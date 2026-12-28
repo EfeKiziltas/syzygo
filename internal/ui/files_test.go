@@ -2,8 +2,10 @@ package ui
 
 import (
 	"bytes"
+	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -11,6 +13,7 @@ import (
 	"gioui.org/io/key"
 	"gioui.org/io/pointer"
 
+	"github.com/EfeKiziltas/syzygo/internal/app"
 	"github.com/EfeKiziltas/syzygo/internal/document"
 	"github.com/EfeKiziltas/syzygo/internal/storage"
 )
@@ -262,5 +265,124 @@ func TestDraftSaveAndOpen(t *testing.T) {
 	}
 	if p, err := storage.Load(first, w.session.Kit); err != nil || p.BPM != 84 {
 		t.Fatal("missing save", err)
+	}
+}
+
+func TestWorkerExitKeepsWindowUsable(t *testing.T) {
+	for _, fail := range []func(*fileResult){
+		func(*fileResult) { runtime.Goexit() },
+		func(*fileResult) { panic("test writer failure") },
+	} {
+		w := window(t, 1000, 736)
+		w.session.Attach(new(app.Library))
+		w.activate(t, "play")
+		w.session.Player.Render(make([]float32, 32))
+		file := filepath.Join(t.TempDir(), "song.mid")
+		w.runJob(fileResult{action: midiFile, path: file}, fail)
+		if w.RequestClose() {
+			t.Fatal("closed before worker returned")
+		}
+		w.finishFile(t)
+		if w.CloseApproved || w.closePending || w.dialog == nil || w.dialog.message == "" || w.busy || !w.session.Player.State().Playing {
+			t.Fatal("failed worker left stale state")
+		}
+		w.Output(errors.New("device changed"))
+		w.frame()
+		if w.dialog == nil || w.dialog.message == "" {
+			t.Fatal("device error hid write failure")
+		}
+		w.Output(nil)
+		w.submit()
+		w.finishFile(t)
+		if _, err := os.Stat(file); err != nil || w.dialog != nil || w.CloseApproved {
+			t.Fatal("second attempt", err)
+		}
+	}
+}
+
+func TestEditInExportCompletionFrame(t *testing.T) {
+	w := window(t, 1000, 736)
+	w.session.Attach(new(app.Library))
+	w.activate(t, "play")
+	w.session.Player.Render(make([]float32, 256))
+	file := filepath.Join(t.TempDir(), "beat.wav")
+	initial := w.session.Editor.Pattern()
+	started, release := make(chan struct{}), make(chan struct{})
+	w.runJob(fileResult{action: wavFile, p: initial, path: file}, func(r *fileResult) {
+		close(started)
+		<-release
+		r.summary = "Exported"
+	})
+	<-started
+	w.ask(midiFile)
+	w.frame()
+	if !w.busy || w.dialog != nil {
+		t.Fatal("overlapping operation")
+	}
+	w.controls["1/step1"].Click()
+	w.frame()
+	w.session.Player.Render(make([]float32, 256))
+	if !w.session.Player.State().Playing || w.session.Editor.Pattern().Equal(initial) {
+		t.Fatal("editing blocked")
+	}
+	w.session.Editor.Undo()
+	if w.RequestClose() {
+		t.Fatal("quit did not wait for export")
+	}
+	close(release)
+	select {
+	case result := <-w.jobs:
+		if !result.p.Equal(initial) {
+			t.Fatal("mutated snapshot")
+		}
+		w.jobs <- result
+	case <-time.After(4 * time.Second):
+		t.Fatal("missing result")
+	}
+	w.controls["1/step0"].Click()
+	w.frame()
+	if !w.confirmClose || w.CloseApproved || !w.session.Dirty() {
+		t.Fatal("missed edit on final frame")
+	}
+}
+
+func TestExportRefreshesWorkingSample(t *testing.T) {
+	w := window(t, 1000, 736)
+	w.session.Attach(new(app.Library))
+	dir := t.TempDir()
+	file := filepath.Join(dir, "own.wav")
+	w.session.Editor.EditTrack(1, func(t *document.Track) { t.File = file; t.Solo = true })
+	w.frame()
+	w.finishSamples(t)
+	if w.problems["Samples"] == "" {
+		t.Fatal("expected missing WAV warning")
+	}
+	w.problems["Recovery"] = "independent"
+	src := []byte("RIFF\x28\x00\x00\x00WAVEfmt \x10\x00\x00\x00\x01\x00\x01\x00\x80\xbb\x00\x00\x80\xbb\x00\x00\x01\x00\x08\x00data\x04\x00\x00\x00\xC0\x80\x80\x80")
+	if err := os.WriteFile(file, src, 0600); err != nil {
+		t.Fatal(err)
+	}
+	w.ask(wavFile)
+	dst := filepath.Join(dir, "out.wav")
+	w.dialog.path.SetText(dst)
+	w.submit()
+	w.finishFile(t)
+	w.finishSamples(t)
+	if w.problems["Samples"] != "" || w.problems["Recovery"] == "" || w.percent.Load() != 100 {
+		t.Fatal("stale notice or progress", w.problems, w.percent.Load())
+	}
+	var buf [32]float32
+	row := w.session.Editor.Pattern().Tracks[0]
+	w.session.Listen(row)
+	w.frame()
+	for _, action := range []string{"Listen", "Play"} {
+		if action == "Play" {
+			w.activate(t, "play")
+			w.finishSamples(t)
+		}
+		w.session.Player.Render(buf[:])
+		if buf[0] != .25*row.Gain() || buf[1] != 0 {
+			t.Fatal("wrong first sound after recovery", action, buf)
+		}
 	}
 }

@@ -290,7 +290,9 @@ func (v *View) submit() {
 }
 
 func (v *View) startFile(action fileAction, path string, last *document.Pattern, replace bool) {
-	v.busy = true
+	if v.busy || v.CloseApproved {
+		return
+	}
 	result := fileResult{action: action, path: path, p: v.session.Editor.Pattern()}
 	if result.action != openFile {
 		v.dialog = nil
@@ -299,14 +301,37 @@ func (v *View) startFile(action fileAction, path string, last *document.Pattern,
 	}
 	kit := v.session.Kit
 	job := app.FileJob{LocalDir: v.session.LocalDir, Source: v.session.Path, Path: path, Pattern: result.p, Kit: kit, Check: last, Replace: replace}
-	go func() {
+	if action == wavFile {
+		job.Progress = func(n int) { v.percent.Store(int32(n)); v.invalidate() }
+	}
+	v.runJob(result, func(result *fileResult) {
 		if result.action == openFile {
 			result.p, result.err = storage.Load(path, kit)
 		} else {
 			result.summary, result.err = job.Run()
 		}
-		v.jobs <- result
-		v.invalidate()
+	})
+}
+
+// Each worker has one result slot, including on an unexpected early exit.
+// The window can always stop waiting and let the drummer retry.
+func (v *View) runJob(result fileResult, run func(*fileResult)) {
+	v.busy = true
+	v.working = result.action
+	v.percent.Store(0)
+	go func() {
+		complete := false
+		defer func() {
+			if cause := recover(); cause != nil {
+				result.err = fmt.Errorf("file operation failed unexpectedly (%v)", cause)
+			} else if !complete {
+				result.err = errors.New("the file operation ended before it finished. Try again")
+			}
+			v.jobs <- result
+			v.invalidate()
+		}()
+		run(&result)
+		complete = true
 	}()
 }
 

@@ -2,6 +2,7 @@ package ui
 
 import (
 	"image"
+	"sync/atomic"
 	"time"
 
 	"gioui.org/font/gofont"
@@ -48,6 +49,8 @@ type View struct {
 	shelfPath                         string
 	shelfIssue                        string
 	jobs                              chan fileResult
+	working                           fileAction
+	percent                           atomic.Int32
 	busy                              bool
 	closePending, confirmClose        bool
 	openAfterSave                     string

@@ -79,7 +79,16 @@ func (c canvas) status(y int) int {
 		}
 	}
 	if c.busy {
-		line("Working on the selected file…", grey)
+		msg := [...]string{"Opening pattern…", "Saving pattern…", "Preparing audio…", "Exporting MIDI…", "Exporting overview…", "Loading WAV…", "Updating my instruments…"}[c.working]
+		if c.working == wavFile {
+			if n := c.percent.Load(); n > 0 {
+				msg = fmt.Sprintf("Exporting WAV · %d%%", n)
+			}
+		}
+		if c.closePending {
+			msg += "   ·   Waiting to close"
+		}
+		line(msg, grey)
 		y += 30
 	} else if c.notice != "" {
 		if c.gtx.Now.Before(c.noticeUntil) {

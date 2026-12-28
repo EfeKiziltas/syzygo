@@ -164,10 +164,8 @@ func (v *View) startShelf(before, next *instrument.Made, reload bool) {
 	if v.busy || v.CloseApproved {
 		return
 	}
-	v.busy = true
 	path := v.shelfPath
-	go func() {
-		r := fileResult{action: shelfChange, reloaded: reload}
+	v.runJob(fileResult{action: shelfChange, reloaded: reload}, func(r *fileResult) {
 		if reload {
 			r.shelf, r.err = storage.ReadShelf(path)
 		} else {
@@ -179,9 +177,7 @@ func (v *View) startShelf(before, next *instrument.Made, reload bool) {
 				r.summary = "Removed from my instruments · " + before.Name
 			}
 		}
-		v.jobs <- r
-		v.invalidate()
-	}()
+	})
 }
 
 func (v *View) finishShelf(r fileResult, gtx layout.Context) {
