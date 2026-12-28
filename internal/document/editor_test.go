@@ -103,6 +103,37 @@ func TestMoveAndStaleAction(t *testing.T) {
 	}
 }
 
+func TestAddTrackDefaults(t *testing.T) {
+	_, kit := starter(t)
+	e := New(Pattern{BPM: 83, Master: Strip{Volume: 100}})
+	order := []instrument.Family{instrument.Kick, instrument.Snare, instrument.HiHat, instrument.Ride, instrument.Cowbell, instrument.Tom}
+	for i := range 16 {
+		if !e.Add(kit) {
+			t.Fatalf("cannot add track %d", i+1)
+		}
+		f := instrument.Kick
+		if i < len(order) {
+			f = order[i]
+		}
+		row := e.Pattern().Tracks[i]
+		if row.Sound != kit[f][0] || row.Cell != "X..." || row.Grid != music.Sixteenth ||
+			row.OwnBPM != 0 || row.BPM(83) != 83 || row.Strip != (Strip{Volume: 100}) {
+			t.Fatalf("unexpected defaults for track %d, %+v", i+1, row)
+		}
+	}
+	if e.Add(kit) || len(e.Pattern().Tracks) != 16 {
+		t.Fatal("accepted a seventeenth track")
+	}
+	for n := 16; n > 0; n-- {
+		if !e.Remove(e.Pattern().Tracks[0].ID) || len(e.Pattern().Tracks) != n-1 {
+			t.Fatalf("failed to remove first of %d tracks", n)
+		}
+	}
+	if !e.Add(kit) || e.Pattern().Tracks[0].ID <= 16 {
+		t.Fatal("could not start again with a fresh identity")
+	}
+}
+
 func TestMasterCycleAndSolo(t *testing.T) {
 	e, _ := starter(t)
 	p := e.Pattern().Clone()

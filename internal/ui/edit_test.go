@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"strconv"
 	"strings"
 	"testing"
 
@@ -143,6 +144,23 @@ func TestTrackSettings(t *testing.T) {
 	}
 }
 
+func TestEveryPresetIsSelectable(t *testing.T) {
+	w := window(t, 820, 600)
+	w.activate(t, "1/sound")
+	for _, family := range instrument.Families {
+		w.activate(t, "1/"+string(family))
+		if w.session.Editor.Pattern().Tracks[0].Sound != w.session.Kit[family][0] {
+			t.Fatalf("wrong first sound for %s", family)
+		}
+		for i, preset := range w.session.Kit[family] {
+			w.activate(t, "1/preset"+strconv.Itoa(i))
+			if p := w.session.Editor.Pattern(); p.Tracks[0].Sound != preset || p.Tracks[1].Sound.Label != "Pedal · Chick" {
+				t.Fatalf("track selections after choosing %s", preset.Label)
+			}
+		}
+	}
+}
+
 func TestRevealLastTrack(t *testing.T) {
 	w := window(t, 820, 480)
 	w.click(118, 391, pointer.ButtonPrimary)
@@ -169,5 +187,25 @@ func TestPadSpacing(t *testing.T) {
 	narrow, _, _ := g.spacing(row, 100)
 	if double != 2*width || normal != width || narrow != 26 || row.Grid.Time(1, 100, 200) != music.Beats(1, 64) {
 		t.Fatal("width or timing changed", width, double, normal, narrow)
+	}
+}
+
+func TestTrackAndMasterGain(t *testing.T) {
+	w := window(t, 1200, 820)
+	editor := w.session.Editor
+	w.click(1043, 203, pointer.ButtonPrimary)
+	w.click(917, 86, pointer.ButtonPrimary)
+	p := editor.Pattern()
+	if p.Tracks[0].Gain() != .25 || p.Master.Gain() != .25 || p.Tracks[1].Gain() != 1 {
+		t.Fatalf("expected two independent half-volume strips, got %d%% and %d%%", p.Tracks[0].Volume, p.Master.Volume)
+	}
+	w.shortcut("Z", key.ModShortcut)
+	p = editor.Pattern()
+	if p.Master.Gain() != 1 || p.Tracks[0].Gain() != .25 {
+		t.Fatal("Undo changed more than one fader")
+	}
+	w.shortcut("Z", key.ModShortcut)
+	if w.session.Dirty() {
+		t.Fatal("second Undo did not restore the ride")
 	}
 }

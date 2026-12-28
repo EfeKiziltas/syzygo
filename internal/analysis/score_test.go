@@ -97,3 +97,24 @@ func TestBounds(t *testing.T) {
 		t.Fatal("unbounded cycle")
 	}
 }
+
+func TestStepLimit(t *testing.T) {
+	p, _ := setup(t)
+	// The first two tracks meet every 800 beats. Each beat needs
+	// 1 + 1 + 23 slots, right up to the 20,000-slot limit.
+	for i, n := range []int{32, 25, 1, 1} {
+		p.Tracks[i].Cell = music.Cell(strings.Repeat(".", n))
+		p.Tracks[i].Grid = music.Quarter
+	}
+	p.Tracks[2].Grid = music.Grid{Steps: 23, Beats: 1, Tuplet: true}
+	first := p
+	first.Tracks = p.Tracks[:3]
+	s := Build(first)
+	if s.Hidden != "" || s.Cycle != music.Beats(800, 1) || len(s.Lanes) != 3 ||
+		len(s.Lanes[0])+len(s.Lanes[1])+len(s.Lanes[2]) != 20000 {
+		t.Fatal("declined a cycle at the limit", s.Cycle, s.Hidden)
+	}
+	if s := Build(p); s.Hidden == "" || s.Lanes != nil || s.Cycle != music.Beats(800, 1) {
+		t.Fatal("constructed an oversized score")
+	}
+}

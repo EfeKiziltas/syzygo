@@ -45,6 +45,7 @@ func TestDelivery(t *testing.T) {
 	}
 	p.Play(a)
 	p.Stop()
+	p.Stop()
 	p.Update(b)
 	p.Render(buf)
 	if p.State().Playing || p.State().Requested || buf[0] != 0 {
