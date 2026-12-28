@@ -1,6 +1,7 @@
 //go:build darwin && cgo && !ios && appkitcheck
 
 #import <AppKit/AppKit.h>
+#include <sys/stat.h>
 
 // Only the tagged integration test uses these helpers. All events are
 // delivered to this process's own live controls on the AppKit thread.
@@ -64,15 +65,22 @@ static const char *checkLocked(NSMenu *bar) {
 
 static const char *checkSheet(NSWindow *window, NSString *expected, NSString *folder) {
     NSSavePanel *panel = [(id)NSApp.delegate valueForKey:@"panel"];
-    if (!window.attachedSheet || !panel) return "wait";
+    if (!window.attachedSheet || !panel || !panel.visible || !panel.directoryURL) return "wait";
     BOOL open = [expected isEqualToString:@"open"];
     if (open != [panel isKindOfClass:NSOpenPanel.class]) return "wrong panel class";
     NSString *ext = open ? @"json" : expected;
     if (![panel.allowedFileTypes containsObject:ext]) return "wrong file filter";
     if (!open && ![panel.nameFieldStringValue isEqualToString:[@"Beat 7" stringByAppendingPathExtension:ext]])
         return "wrong proposed name";
-    if (![panel.directoryURL.URLByResolvingSymlinksInPath.path isEqualToString:folder])
+    // Foundation can shorten /private/var to /var. Compare the selected
+    // directory itself with the one that contains the pattern.
+    struct stat expectedDir, actualDir;
+    if (stat(folder.fileSystemRepresentation, &expectedDir) ||
+        stat(panel.directoryURL.fileSystemRepresentation, &actualDir) ||
+        expectedDir.st_dev != actualDir.st_dev || expectedDir.st_ino != actualDir.st_ino) {
+        NSLog(@"Panel %@ opened %@, expected %@",expected,panel.directoryURL.path,folder);
         return "wrong starting folder";
+    }
     dispatch_async(dispatch_get_main_queue(), ^{ [panel cancel:nil]; });
     return NULL;
 }

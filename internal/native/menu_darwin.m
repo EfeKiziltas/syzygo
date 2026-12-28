@@ -292,11 +292,13 @@ void syzygoPanel(uint64_t request, int open, const char *title, const char *fold
             if ([textFrom(title) hasPrefix:@"Export"]) picker.prompt = @"Export";
         }
         picker.title = textFrom(title);
-        picker.directoryURL = [NSURL fileURLWithPath:textFrom(folder) isDirectory:YES];
         NSString *ext = textFrom(extension);
         picker.allowedFileTypes = [ext isEqualToString:@"mid"] ? @[@"mid", @"midi"] : @[ext];
         picker.allowsOtherFileTypes = NO;
         picker.extensionHidden = NO;
+        // Changing the filter may refresh the directory. Choose the
+        // pattern's folder last, immediately before presenting the sheet.
+        picker.directoryURL = [NSURL fileURLWithPath:textFrom(folder) isDirectory:YES];
         SyzygoMenuController *source = owner;
         source.panel = picker;
         // A sheet may generate layout or focus events synchronously. Let
