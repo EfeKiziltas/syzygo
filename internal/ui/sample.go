@@ -1,11 +1,16 @@
 package ui
 
 import (
+	"fmt"
 	"path/filepath"
 
 	"github.com/EfeKiziltas/syzygo/internal/document"
 	"github.com/EfeKiziltas/syzygo/internal/storage"
 )
+
+func techniqueLabel(t document.Track) string {
+	return fmt.Sprintf("%s · MIDI %d", strokeName(t.Sound), t.Sound.Note)
+}
 
 func soundLabel(t document.Track) string {
 	if t.File != "" {
@@ -24,11 +29,11 @@ func (c canvas) sampleControls(y int, t document.Track, id, name string, tint in
 		if c.chip(box{228, y, 83, 28}, id+"reload", "Reload", name+"reload WAV", false, tint) {
 			c.session.ReloadSample()
 		}
-		c.label(box{325, y, c.width - 350, 28}, storage.Display(filepath.Base(t.Recording()))+" · "+strokeName(t.Sound), 13, tint)
+		c.label(box{325, y, c.width - 350, 28}, techniqueLabel(t)+"   ·   "+storage.Display(filepath.Base(t.Recording())), 13, tint)
 		return
 	}
 	if t.File == "" {
-		c.label(box{234, y, c.width - 266, 28}, "Use a recording with the selected technique and MIDI note.", 13, grey)
+		c.label(box{234, y, c.width - 266, 28}, techniqueLabel(t)+"   ·   Load a recording to use it for this sound.", 13, grey)
 		return
 	}
 	if c.chip(box{228, y, 100, 28}, id+"restore", "Restore", name+"restore "+t.Sound.Label, false, tint) {
@@ -38,7 +43,7 @@ func (c canvas) sampleControls(y int, t document.Track, id, name string, tint in
 	if c.chip(box{336, y, 83, 28}, id+"reload", "Reload", name+"reload WAV", false, tint) {
 		c.session.ReloadSample()
 	}
-	c.label(box{434, y, c.width - 470, 28}, soundLabel(t)+"   ·   "+t.Sound.Label, 13, tint)
+	c.label(box{434, y, c.width - 470, 28}, techniqueLabel(t)+"   ·   "+soundLabel(t), 13, tint)
 }
 
 func (c canvas) chooseSample(t document.Track) {

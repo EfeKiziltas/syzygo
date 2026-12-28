@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"gioui.org/gpu/headless"
+	"gioui.org/io/key"
 
 	"github.com/EfeKiziltas/syzygo/internal/app"
 	"github.com/EfeKiziltas/syzygo/internal/document"
@@ -100,4 +101,18 @@ func TestScreenshots(t *testing.T) {
 	w.activate(t, "1/make/note")
 	w.size = image.Pt(820, 480)
 	snap("notes", w)
+
+	w = window(t, 820, 480)
+	w.showInvalid(t)
+	snap("notation", w)
+	w = window(t, 820, 480)
+	w.session.Attach(new(app.Library))
+	w.session.Editor.EditTrack(1, func(row *document.Track) {
+		row.Grid = music.Grid{Steps: 32, Beats: 1, Tuplet: true}
+		row.SetCell(".gXx.gXx.g")
+	})
+	w.activate(t, "play")
+	w.session.Player.Render(make([]float32, 128))
+	w.router.Source().Execute(key.FocusCmd{Tag: &w.controls["1/step0"].Clickable})
+	snap("focus", w)
 }

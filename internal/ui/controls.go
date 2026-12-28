@@ -47,6 +47,10 @@ var (
 // hit registers a stable target. A control key includes the track identity,
 // while its accessible label uses the current position in the score.
 func (c canvas) hit(b box, id, name string, enabled bool) (pressed, secondary bool) {
+	return c.target(b, id, name, enabled, semantic.Button, false)
+}
+
+func (c canvas) target(b box, id, name string, enabled bool, role semantic.ClassOp, selected bool) (pressed, secondary bool) {
 	w := c.controls[id]
 	if w == nil {
 		w = &control{}
@@ -82,7 +86,8 @@ func (c canvas) hit(b box, id, name string, enabled bool) (pressed, secondary bo
 			inner = inner.Disabled()
 		}
 		w.Layout(inner, func(gtx layout.Context) layout.Dimensions {
-			semantic.Button.Add(gtx.Ops)
+			role.Add(gtx.Ops)
+			semantic.SelectedOp(selected).Add(gtx.Ops)
 			semantic.LabelOp(name).Add(gtx.Ops)
 			if enabled {
 				pointer.CursorPointer.Add(gtx.Ops)
@@ -119,6 +124,10 @@ func (c canvas) hint(b box, id, message string) {
 	width := min(c.width-20, 20+len([]rune(message))*7)
 	x := max(8, min(b.centre()-width/2, c.width-width-8))
 	bg := box{x, b.y + b.h + 6, width, 28}
+	c.tooltip(bg, message)
+}
+
+func (c canvas) tooltip(bg box, message string) {
 	macro := op.Record(c.gtx.Ops)
 	c.fill(bg, 5, rgb(0x35373b))
 	c.stroke(bg, 5, edge)
@@ -142,7 +151,11 @@ func (c canvas) iconButton(b box, id, name string, icon *widget.Icon, enabled bo
 }
 
 func (c canvas) chip(b box, id, label, name string, on bool, tint ink) bool {
-	click, _ := c.hit(b, id, name, true)
+	return c.selectable(b, id, label, name, on, tint, semantic.Button)
+}
+
+func (c canvas) selectable(b box, id, label, name string, on bool, tint ink, role semantic.ClassOp) bool {
+	click, _ := c.target(b, id, name, true, role, on)
 	fg := white
 	if on {
 		c.fill(b, 5, tint)
@@ -159,7 +172,7 @@ func (c canvas) chip(b box, id, label, name string, on bool, tint ink) bool {
 	return click
 }
 
-func (c canvas) stepper(b box, id, name string, n integer) {
+func (c canvas) stepper(b box, id, name string, style numberStyle, n integer) {
 	value, low, high := n.value, n.low, n.high
 	side := min(b.h, (b.w-28)/2)
 	c.gradient(b, 5, button, rgb(0x202123))
@@ -179,7 +192,11 @@ func (c canvas) stepper(b box, id, name string, n integer) {
 	}
 	c.icon(left, minusIcon, 16, minus)
 	c.icon(right, addIcon, 16, plus)
-	c.amount(box{b.x + side, b.y, b.w - 2*side, b.h}, id+"/value", name, plain, n)
+	c.amount(box{b.x + side, b.y, b.w - 2*side, b.h}, id+"/value", name, style, n)
+	if style == spacing {
+		c.hint(left, id+"/minus", spacingTip)
+		c.hint(right, id+"/plus", spacingTip)
+	}
 	if lower {
 		n.set(max(low, value-1))
 	}

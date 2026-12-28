@@ -131,10 +131,13 @@ type numberStyle int
 
 const (
 	plain numberStyle = iota
+	spacing
 	tempo
 	percent
 	decibels
 )
+
+const spacingTip = "Changes step spacing. Use the length controls to change the repeat."
 
 func (c canvas) amount(b box, id, name string, style numberStyle, n integer) {
 	if edit := c.number; edit != nil && edit.id == id {
@@ -167,7 +170,7 @@ func (c canvas) amount(b box, id, name string, style numberStyle, n integer) {
 	pressed, _ := c.hit(b, id, desc+" · Type or adjust with arrow keys", true)
 	w := c.controls[id]
 	c.nudge(&w.Clickable, n)
-	if (style == plain || style == tempo) && c.scrub(b, w, n) {
+	if (style == plain || style == spacing || style == tempo) && c.scrub(b, w, n) {
 		pressed = false
 	}
 	if pressed {
@@ -195,7 +198,11 @@ func (c canvas) amount(b box, id, name string, style numberStyle, n integer) {
 		c.fill(b.inset(1), 4, alpha(white, 15))
 	}
 	c.text(b, label, size, weight, white, align)
-	c.hint(b, id, fmt.Sprintf("Type a value from %d to %d or use the arrow keys", n.low, n.high))
+	tip := fmt.Sprintf("Type a value from %d to %d or use the arrow keys", n.low, n.high)
+	if style == spacing {
+		tip = spacingTip
+	}
+	c.hint(b, id, tip)
 }
 
 // Arrow repeat is a single history entry, even across many frames.

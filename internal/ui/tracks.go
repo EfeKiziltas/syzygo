@@ -8,6 +8,7 @@ import (
 	"gioui.org/gesture"
 	"gioui.org/io/key"
 	"gioui.org/io/pointer"
+	"gioui.org/io/semantic"
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/op/clip"
@@ -45,6 +46,7 @@ func (c canvas) columns(g geometry) int {
 
 type rowState struct {
 	notation widget.Editor
+	keyHover hoverArea
 	last     string
 	drag     gesture.Drag
 	offset   float32
@@ -88,7 +90,7 @@ func (c canvas) track(g geometry, p document.Pattern, i int) int {
 	labelW := g.pattern - labelX - 5
 	info := box{art.x, mid - 28, g.pattern - art.x - 7, 56}
 	label := soundLabel(t)
-	selectSound, _ := c.hit(info, id+"sound", name+t.Name()+" · "+label, true)
+	selectSound, _ := c.target(info, id+"sound", name+t.Name()+" · "+label+" · "+techniqueLabel(t), true, semantic.Button, c.inspector == t.ID)
 	size := min(19, max(15, c.width/70))
 	c.text(box{labelX, mid - 25, labelW, 27}, t.Name(), size, font.Bold, white, layout.W)
 	arrowX := labelX + min(labelW-16, len(t.Name())*(size/2+1)+7)
@@ -116,7 +118,10 @@ func (c canvas) track(g geometry, p document.Pattern, i int) int {
 	editor := c.session.Editor
 	change := func(fn func(*document.Track)) { editor.EditTrack(t.ID, fn) }
 	lenBox := box{g.length, mid - 15, g.rate - g.length - 14, 30}
-	c.stepper(lenBox, id+"length", name+"length", integer{len(t.Cell), 1, music.MaxSteps, func(n int) {
+	if t.Grid.Tuplet {
+		c.centreLabel(box{g.length - 3, mid - 34, g.mix - g.length, 18}, "Repeats after "+countLabel(len(t.Cell), "step"), 11, grey)
+	}
+	c.stepper(lenBox, id+"length", name+"length", plain, integer{len(t.Cell), 1, music.MaxSteps, func(n int) {
 		change(func(t *document.Track) { t.SetCell(t.Cell.Resize(n)) })
 	}})
 	rateBox := box{g.rate, mid - 15, g.mix - g.rate - 14, 30}
@@ -131,10 +136,10 @@ func (c canvas) track(g geometry, p document.Pattern, i int) int {
 
 	bw := min(30, max(25, c.width/39))
 	mute, solo := box{g.mix, mid - bw/2, bw, bw}, box{g.mix + bw + 7, mid - bw/2, bw, bw}
-	if c.chip(mute, id+"mute", "M", name+"mute", t.Muted, warning) {
+	if c.selectable(mute, id+"mute", "M", name+"mute", t.Muted, warning, semantic.CheckBox) {
 		change(func(t *document.Track) { t.Muted = !t.Muted })
 	}
-	if c.chip(solo, id+"solo", "S", name+"solo", t.Solo, rgb(0xffcc66)) {
+	if c.selectable(solo, id+"solo", "S", name+"solo", t.Solo, rgb(0xffcc66), semantic.CheckBox) {
 		change(func(t *document.Track) { t.Solo = !t.Solo })
 	}
 	c.hint(mute, id+"mute", "Mute this track")
@@ -178,7 +183,7 @@ func (c canvas) pad(b box, t document.Track, i int, id, name string, col ink, cu
 	s := t.Cell.At(i)
 	target := fmt.Sprintf("%sstep%d", id, i)
 	title := fmt.Sprintf("%sstep %d: %s", name, i+1, s.Name())
-	click, clear := c.hit(b, target, title, true)
+	click, clear := c.target(b, target, title+" · Change to "+s.Next().Name(), true, semantic.Button, s != music.Rest)
 	if click || clear {
 		c.session.Editor.EditTrack(t.ID, func(row *document.Track) {
 			if i >= len(row.Cell) {
@@ -214,6 +219,10 @@ func (c canvas) pad(b box, t document.Track, i int, id, name string, col ink, cu
 	}
 	if c.controls[target].Hovered() {
 		c.stroke(b, r, white)
+	}
+	if c.gtx.Focused(&c.controls[target].Clickable) {
+		c.stroke(b.inset(2), max(2, r-2), dark)
+		c.stroke(b.inset(3), max(2, r-3), mint)
 	}
 	c.hint(b, target, title)
 }

@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"gioui.org/font"
+	"gioui.org/io/semantic"
 	"gioui.org/layout"
 	"gioui.org/op"
 	"golang.org/x/exp/shiny/materialdesign/icons"
@@ -135,7 +136,7 @@ func (c canvas) transport(y int) int {
 	}
 	b := box{x, mid - 20, mw, 40}
 	on := s.Practice.Enabled
-	if click, _ := c.hit(b, "metro", "Metronome", true); click {
+	if click, _ := c.target(b, "metro", "Metronome", true, semantic.Switch, on); click {
 		s.Practice.Enabled = !on
 	}
 	if !compact {
@@ -244,7 +245,7 @@ func (c canvas) practice(y int) int {
 		}
 	}
 	c.label(box{188, y, 60, 48}, "Beats/bar", 12, grey)
-	c.stepper(box{250, y + 10, 82, 28}, "click.bar", "beats per bar", integer{p.BeatsPerBar, 1, 16, func(n int) { p.BeatsPerBar = n }})
+	c.stepper(box{250, y + 10, 82, 28}, "click.bar", "beats per bar", plain, integer{p.BeatsPerBar, 1, 16, func(n int) { p.BeatsPerBar = n }})
 	c.label(box{350, y, 62, 48}, "Count-in", 13, grey)
 	if c.chip(box{415, y + 10, 65, 28}, "click.count", [3]string{"Off", "1 bar", "2 bars"}[p.CountBars], "Count-in length", false, mint) {
 		p.CountBars = (p.CountBars + 1) % 3

@@ -2,11 +2,13 @@ package ui
 
 import (
 	"fmt"
+	"image"
 
 	"gioui.org/font"
 	"gioui.org/io/key"
 	"gioui.org/io/semantic"
 	"gioui.org/layout"
+	"gioui.org/op/clip"
 	"gioui.org/unit"
 	"gioui.org/widget"
 	"gioui.org/widget/material"
@@ -89,18 +91,18 @@ func (c canvas) inspect(y int, t document.Track, w *rowState, id, name string) i
 		})
 	}
 	if t.OwnBPM != 0 {
-		c.stepper(box{590, yy, 110, 28}, id+"bpm", name+"tempo", integer{t.OwnBPM, music.MinBPM, music.MaxBPM, func(n int) {
+		c.stepper(box{590, yy, 110, 28}, id+"bpm", name+"tempo", plain, integer{t.OwnBPM, music.MinBPM, music.MaxBPM, func(n int) {
 			change(func(t *document.Track) { t.OwnBPM = n })
 		}})
 		c.label(box{711, yy, 45, 28}, "BPM", 13, grey)
 	}
 	yy += 38
 	if t.Grid.Tuplet {
-		c.stepper(box{116, yy, 96, 28}, id+"tsteps", name+"tuplet steps", integer{t.Grid.Steps, 1, 32, func(n int) {
+		c.stepper(box{116, yy, 96, 28}, id+"tsteps", name+"tuplet steps", spacing, integer{t.Grid.Steps, 1, 32, func(n int) {
 			change(func(t *document.Track) { t.Grid.Steps = n })
 		}})
 		c.label(box{224, yy, 83, 28}, "steps over", 13, grey)
-		c.stepper(box{308, yy, 96, 28}, id+"tbeats", name+"tuplet beats", integer{t.Grid.Beats, 1, 32, func(n int) {
+		c.stepper(box{308, yy, 96, 28}, id+"tbeats", name+"tuplet beats", spacing, integer{t.Grid.Beats, 1, 32, func(n int) {
 			change(func(t *document.Track) { t.Grid.Beats = n })
 		}})
 		c.label(box{414, yy, 366, 28}, "beats   ·   Spacing only. Set the repeat length above.", 13, grey)
@@ -140,11 +142,9 @@ func (c canvas) inspect(y int, t document.Track, w *rowState, id, name string) i
 		info, col = t.Error, warning
 	}
 	c.label(box{116, yy, c.width - 303, 21}, info, 12, col)
-	unit := "steps"
-	if len(t.Cell) == 1 {
-		unit = "step"
+	if !t.Grid.Tuplet {
+		c.label(box{c.width - 190, yy, 166, 21}, "Repeats after "+countLabel(len(t.Cell), "step"), 12, grey)
 	}
-	c.label(box{c.width - 190, yy, 166, 21}, fmt.Sprintf("Repeats after %d %s", len(t.Cell), unit), 12, grey)
 	c.equalizer(yy+25, t.ID)
 	c.sampleControls(yy+69, t, id, name, tint)
 	c.instrumentControls(yy+108, t, w, id, name, tint)
@@ -165,6 +165,11 @@ func (c canvas) notation(b box, r *rowState, t document.Track, name string) {
 		field.SetText(r.last)
 	}
 	c.editBox(b, field, name+"notation", t.Error != "")
+	c.trackHover(b, &r.keyHover)
+	if r.keyHover.inside && c.gtx.Enabled() {
+		// Keep the notation key above the field and the diagnostic below it.
+		c.tooltip(box{b.x, b.y - 39, b.w, 28}, music.NotationKey)
+	}
 }
 
 func (c canvas) editBox(b box, field *widget.Editor, name string, invalid bool) {
@@ -180,8 +185,11 @@ func (c canvas) editBox(b box, field *widget.Editor, name string, invalid bool) 
 	c.stroke(b, 5, col)
 	padding := min(8, max(2, (b.w-28)/2))
 	c.at(box{b.x + padding, b.y, b.w - 2*padding, b.h}, func(gtx layout.Context) {
+		defer clip.Rect(image.Rectangle{Max: gtx.Constraints.Min}).Push(gtx.Ops).Pop()
 		semantic.Editor.Add(gtx.Ops)
 		semantic.LabelOp(name).Add(gtx.Ops)
+		semantic.DescriptionOp(field.Text()).Add(gtx.Ops)
+		semantic.EnabledOp(gtx.Enabled()).Add(gtx.Ops)
 		style := material.Editor(c.theme, field, "")
 		style.TextSize = unit.Sp(14)
 		style.Font.Weight = font.Medium
