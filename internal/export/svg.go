@@ -76,7 +76,7 @@ func SVG(out io.Writer, p document.Pattern, title string) error {
 				opacity = ".5"
 			}
 			fmt.Fprintf(w, `<g class="track" transform="translate(0 %d)" opacity="%s"><text x="16" y="15" font-size="11">%s</text>`, 24+j*rowHeight, opacity, escape(score.Labels[j]))
-			tint := p.Tracks[j].Sound.LightRGB()
+			tint := p.Tracks[j].LightRGB()
 			for piece := range line.Pieces(lane) {
 				writePiece(w, piece, tint)
 			}

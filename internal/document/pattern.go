@@ -28,6 +28,7 @@ func (s Strip) Gain() float32 {
 type Track struct {
 	ID    ID
 	Sound *instrument.Preset
+	Made  *instrument.Made
 	// File replaces the audio only. The selected slot still supplies
 	// technique, hat behaviour, MIDI note and the live fallback.
 	File   string
@@ -56,18 +57,36 @@ func (t Track) Limb() instrument.Limb {
 }
 
 // Recording returns the source that replaces the selected design, if any.
-func (t Track) Recording() string { return t.File }
+func (t Track) Recording() string {
+	if t.File != "" {
+		return t.File
+	}
+	return t.Sound.File
+}
 
 func (t *Track) Select(p *instrument.Preset) {
+	if p.ID != 0 {
+		if t.Made == nil {
+			return
+		}
+		slot := t.Made.Slot(p.ID)
+		if slot < 0 {
+			return
+		}
+		t.File = ""
+		t.Use(t.Made, slot)
+		return
+	}
 	t.File = ""
 	t.Switch(p)
 }
 
 // Switch changes instrument, keeping a track recording if present.
 func (t *Track) Switch(p *instrument.Preset) {
-	if p.Limb.Hand() != t.Sound.Limb.Hand() {
+	if !p.Allows(t.Pin) {
 		t.Pin = 0
 	}
+	t.Made = nil
 	t.Sound = p
 }
 
@@ -118,7 +137,7 @@ func (p Pattern) Clone() Pattern {
 }
 
 func (p Pattern) Equal(other Pattern) bool {
-	return p.BPM == other.BPM && p.Master == other.Master && slices.Equal(p.Tracks, other.Tracks)
+	return p.equal(other, false)
 }
 
 func (p Pattern) Index(id ID) int {
@@ -157,14 +176,29 @@ func (p Pattern) ExportSpan() music.Beat {
 // SameNotes compares saved musical work in editor snapshots. Unfinished
 // typing and runtime row identities never go into a playable crash copy.
 func (p Pattern) SameNotes(q Pattern) bool {
+	return p.equal(q, true)
+}
+
+func (p Pattern) equal(q Pattern, playable bool) bool {
 	if p.BPM != q.BPM || p.Master != q.Master || len(p.Tracks) != len(q.Tracks) {
 		return false
 	}
+	if slices.Equal(p.Tracks, q.Tracks) {
+		return true
+	}
 	for i, a := range p.Tracks {
 		b := q.Tracks[i]
-		a.ID, b.ID = 0, 0
-		a.SetCell(a.Cell)
-		b.SetCell(b.Cell)
+		if playable {
+			a.ID, b.ID = 0, 0
+			a.SetCell(a.Cell)
+			b.SetCell(b.Cell)
+		}
+		if a.Made != nil || b.Made != nil {
+			if !a.Made.Equal(b.Made) || a.Sound.Slot != b.Sound.Slot || p.FirstUse(i) != q.FirstUse(i) {
+				return false
+			}
+			a.Sound, a.Made = b.Sound, b.Made
+		}
 		if a != b {
 			return false
 		}

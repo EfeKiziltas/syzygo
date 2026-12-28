@@ -94,7 +94,7 @@ func (s *Score) Advice(p document.Pattern, kit instrument.Kit, index int) Advice
 		if c.Tracks.Contains(i) {
 			tracks = append(tracks, fmt.Sprint(i+1))
 			j := indexAt(c.At, t.Grid) % len(t.Cell)
-			steps = append(steps, fmt.Sprintf("Track %d step %d (%s)", i+1, j+1, t.Sound.Part()))
+			steps = append(steps, fmt.Sprintf("Track %d step %d (%s)", i+1, j+1, t.Part()))
 		}
 	}
 	reason := "need more than two hands"
@@ -117,7 +117,7 @@ func (s *Score) suggest(p document.Pattern, kit instrument.Kit, c Conflict) stri
 		}
 		if c.Kind == tooManyHands {
 			for _, foot := range []instrument.Limb{instrument.RightFoot, instrument.LeftFoot} {
-				for _, sound := range kit[t.Sound.Family] {
+				for _, sound := range t.Sounds(kit) {
 					if sound.Limb != foot {
 						continue
 					}

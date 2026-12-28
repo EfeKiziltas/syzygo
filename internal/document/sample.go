@@ -20,10 +20,24 @@ func (e *Editor) Target(t Track) SoundTarget {
 	return SoundTarget{e, e.epoch, t.ID, t.Sound, t.File}
 }
 
-func (e *Editor) LoadSample(target SoundTarget, path string) error {
+func (e *Editor) resolve(target SoundTarget) (Track, error) {
 	i := e.current.Index(target.id)
-	if target.owner != e || target.epoch != e.epoch || i < 0 || e.current.Tracks[i].Sound != target.sound || e.current.Tracks[i].File != target.file {
-		return errors.New("the selected sound changed. Cancel and choose the track again")
+	if target.owner == e && target.epoch == e.epoch && i >= 0 {
+		t := e.current.Tracks[i]
+		if t.File == target.file && (t.Sound == target.sound || t.Sound.ID != 0 && t.Sound.ID == target.sound.ID) {
+			return t, nil
+		}
+	}
+	return Track{}, errors.New("the selected sound changed. Cancel and choose the track again")
+}
+
+func (e *Editor) LoadSample(target SoundTarget, path string) error {
+	row, err := e.resolve(target)
+	if err != nil {
+		return err
+	}
+	if row.Made != nil {
+		return e.revise(target, func(m *instrument.Made, slot int) (int, error) { return m.AddFile(slot, path) })
 	}
 	e.EditTrack(target.id, func(t *Track) { t.File = path })
 	return nil

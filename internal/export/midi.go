@@ -62,7 +62,7 @@ func MIDI(w io.Writer, p document.Pattern) error {
 		return err
 	}
 	for i, t := range heard {
-		name := t.Sound.Part()
+		name := t.Part()
 		data := append(vlq([]byte{0, 0xff, 3}, uint64(len(name))), name...)
 		step := steps[i]
 		length := max(1, min(tick(step), tick(music.Beats(1, 8))))

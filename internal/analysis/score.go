@@ -97,7 +97,7 @@ func Build(p document.Pattern) Score {
 	first := make(map[music.Beat]Mask)
 	s.Lanes = make([][]Slot, len(p.Tracks))
 	for i, t := range p.Tracks {
-		label := fmt.Sprintf("%d %s", i+1, t.Sound.Part())
+		label := fmt.Sprintf("%d %s", i+1, t.Part())
 		if code := t.Limb().Code(); code != "" {
 			label += " · " + code
 		}

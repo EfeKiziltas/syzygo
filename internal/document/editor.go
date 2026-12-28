@@ -57,7 +57,7 @@ func (e *Editor) Add(kit instrument.Kit) bool {
 	}
 	choice := instrument.Kick
 	for _, f := range instrument.Families {
-		if !slices.ContainsFunc(e.current.Tracks, func(t Track) bool { return t.Sound.Family == f }) {
+		if !slices.ContainsFunc(e.current.Tracks, func(t Track) bool { return t.Made == nil && t.Sound.Family == f }) {
 			choice = f
 			break
 		}
