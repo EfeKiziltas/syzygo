@@ -4,8 +4,6 @@ package instrument
 
 import (
 	_ "embed"
-	"encoding/json"
-	"fmt"
 	"strings"
 )
 
@@ -78,36 +76,8 @@ func (p *Preset) Part() string {
 	return p.Family.Name() + " · " + p.Area
 }
 
-// Load parses only the embedded catalogue. Multiple tracks can safely refer
-// to the same preset across edits and in a concurrently rendering export.
-func Load() (Kit, error) {
-	var rows map[Family][]struct {
-		Name, Articulation string
-		Design
-	}
-	dec := json.NewDecoder(strings.NewReader(catalogue))
-	dec.DisallowUnknownFields()
-	if err := dec.Decode(&rows); err != nil {
-		return nil, fmt.Errorf("read kit: %w", err)
-	}
-	kit := Kit{}
-	for _, family := range Families {
-		if len(rows[family]) == 0 {
-			return nil, fmt.Errorf("no presets for %s", family)
-		}
-		for slot, row := range rows[family] {
-			p := &Preset{
-				Slot: slot, Name: row.Name, Follow: true, Design: row.Design,
-			}
-			if err := p.SetStroke(row.Articulation); err != nil || p.Family != family {
-				return nil, fmt.Errorf("unknown %s technique %q", family, row.Articulation)
-			}
-			p.Label = soundLabel(p.Area, p.Name)
-			kit[family] = append(kit[family], p)
-		}
-	}
-	return kit, nil
-}
+// Load returns the immutable kit embedded when the app was built.
+func Load() (Kit, error) { return ParseKit([]byte(catalogue)) }
 
 func soundLabel(area, name string) string {
 	if area == "" {

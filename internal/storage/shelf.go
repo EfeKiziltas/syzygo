@@ -9,7 +9,6 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"syscall"
 
 	"github.com/EfeKiziltas/syzygo/internal/instrument"
 )
@@ -43,20 +42,24 @@ func ReadShelf(path string) (Shelf, error) {
 	if err != nil {
 		return nil, err
 	}
+	return parseShelf(data)
+}
+
+func parseShelf(data []byte) (Shelf, error) {
 	var version struct {
 		Version int `json:"version"`
 	}
-	if err = json.Unmarshal(data, &version); err != nil {
+	if err := json.Unmarshal(data, &version); err != nil {
 		return nil, err
 	}
 	if version.Version != 1 && version.Version != 2 {
 		return nil, fmt.Errorf("unknown instrument list version %d", version.Version)
 	}
-	if err = checkKeys(json.NewDecoder(bytes.NewReader(data)), "", 0); err != nil {
+	if err := checkKeys(json.NewDecoder(bytes.NewReader(data)), "", 0); err != nil {
 		return nil, err
 	}
 	var f listFile
-	if err = decode(data, &f); err != nil {
+	if err := decode(data, &f); err != nil {
 		return nil, err
 	}
 	if f.Instruments == nil {
@@ -110,31 +113,30 @@ var ErrShelfChanged = errors.New("the saved instrument changed elsewhere. Review
 // before is the exact definition shown when confirming a replacement or
 // removal, or nil to add a new name. A nil next requests removal.
 func ChangeShelf(path string, before, next *instrument.Made) (Shelf, error) {
+	return changeShelf(path, before, next, false)
+}
+
+func changeShelf(path string, before, next *instrument.Made, supplied bool) (Shelf, error) {
 	if path == "" || before == nil && next == nil {
 		return nil, errors.New("no instrument destination")
 	}
 	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
 		return nil, err
 	}
-	lock, err := os.OpenFile(path+".lock", os.O_CREATE|os.O_RDWR|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0600)
+	lock, err := lockLibrary(path)
 	if err != nil {
 		return nil, err
 	}
 	defer lock.Close()
-	if info, err := lock.Stat(); err != nil || !info.Mode().IsRegular() {
-		return nil, errors.New("instruments.json.lock is not a regular file")
-	}
-	if err = syscall.Flock(int(lock.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
-		if errors.Is(err, syscall.EWOULDBLOCK) {
-			return nil, ErrBusy
-		}
-		return nil, err
-	}
 	dst, err := Destination(path, true)
 	if err != nil {
 		return nil, err
 	}
-	list, err := ReadShelf(path)
+	read := ReadShelf
+	if supplied {
+		read = ReadSupplied
+	}
+	list, err := read(path)
 	if err != nil {
 		return nil, err
 	}
@@ -164,6 +166,15 @@ func ChangeShelf(path string, before, next *instrument.Made) (Shelf, error) {
 	b, err := shelfBytes(list)
 	if err != nil {
 		return nil, err
+	}
+	if supplied {
+		written, err := parseSupplied(b)
+		if err != nil {
+			return nil, err
+		}
+		if !written.Named(name).Equal(next) {
+			return nil, errors.New("the written instrument differs from the checked instrument")
+		}
 	}
 	if err = dst.Write(func(w io.Writer) error { _, err := io.Copy(w, bytes.NewReader(b)); return err }); err != nil {
 		return nil, err
