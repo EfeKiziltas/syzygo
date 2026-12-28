@@ -15,6 +15,8 @@ type Mixer struct {
 	master                 channel
 	voices                 voices
 	click                  voice
+	preview                uint16
+	ring                   int
 	ticks, nextBeat, count uint64
 }
 
@@ -42,7 +44,6 @@ func (m *Mixer) Update(p *Plan) {
 	m.plan = p
 	if m.count > 0 && !p.Click.On {
 		m.ticks, m.nextBeat, m.count = 0, 0, 0
-		m.click = voice{}
 	}
 	m.master.set(p.Master)
 	oldLanes := m.lanes
@@ -190,7 +191,7 @@ func (m *Mixer) renderDry(out []float32) {
 		}
 		n := min(len(out), blockFrames, until(m.nextBeat*ticksPerBeat-m.ticks, tempo))
 		if m.count == 0 {
-			m.schedule()
+			m.schedule(true)
 			for i := range m.plan.Parts {
 				l := &m.lanes[i]
 				n = min(n, until(l.next*l.spacing-l.ticks*l.divisions, l.tempo*l.divisions))
@@ -207,6 +208,8 @@ func (m *Mixer) renderDry(out []float32) {
 				l := &m.lanes[i]
 				l.ticks += uint64(n) * l.tempo
 			}
+		} else if m.preview != 0 {
+			m.schedule(false)
 		}
 		m.mix(out[:n])
 		m.ticks += uint64(n) * tempo
@@ -239,23 +242,37 @@ func (m *Mixer) beat() {
 // The shortest supported step at 400 BPM lasts 225 frames, so there is
 // at most one attack per lane per frame. Resolve all hats before starting
 // any of them to avoid making the result depend on track order.
-func (m *Mixer) schedule() {
+func (m *Mixer) schedule(running bool) {
 	var due [music.MaxTracks]music.Step
 	var tight instrument.Hat
+	previews := m.preview
+	m.preview = 0
 	anyHit := false
 	for i := range m.plan.Parts {
 		l := &m.lanes[i]
-		if l.due() {
-			p := &m.plan.Parts[i]
-			step := p.Cell.At(int(l.next))
-			if step != music.Rest && p.Audible && p.Strip.gain > 0 && (p.StepLimit == 0 || l.next < p.StepLimit) {
-				due[i] = step
-				anyHit = true
-				if p.Hat != instrument.NoHat && (tight == instrument.NoHat || p.Hat < tight) {
-					tight = p.Hat
-				}
+		p := &m.plan.Parts[i]
+		due[i] = music.Rest
+		if running && l.due() {
+			if p.StepLimit == 0 || l.next < p.StepLimit {
+				due[i] = p.Cell.At(int(l.next))
 			}
 			l.next++
+		}
+		if !p.Audible || p.Strip.gain <= 0 {
+			due[i] = music.Rest
+			continue
+		}
+		if due[i] != music.Rest {
+			previews &^= 1 << i
+		} else if previews&(1<<i) != 0 {
+			due[i] = music.Accent
+		}
+		if due[i] == music.Rest {
+			continue
+		}
+		anyHit = true
+		if p.Hat != instrument.NoHat && (tight == instrument.NoHat || p.Hat < tight) {
+			tight = p.Hat
 		}
 	}
 	if !anyHit {
@@ -265,10 +282,13 @@ func (m *Mixer) schedule() {
 	for i := range m.plan.Parts {
 		p := &m.plan.Parts[i]
 		step := due[i]
-		if step == 0 || p.Hat > tight {
+		if step == music.Rest || p.Hat > tight {
 			continue
 		}
-		contact := m.lanes[i].contact(step)
+		var contact uint8
+		if previews&(1<<i) == 0 {
+			contact = m.lanes[i].contact(step)
+		}
 		m.voices.start(hitVoice(p.Sound.Hit(step), contact, step.Gain(), p.Hat, i))
 	}
 }

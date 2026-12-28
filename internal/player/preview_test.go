@@ -1,0 +1,102 @@
+package player
+
+import (
+	"slices"
+	"testing"
+
+	"github.com/EfeKiziltas/syzygo/internal/audio"
+	"github.com/EfeKiziltas/syzygo/internal/synth"
+)
+
+func TestPreviewTransport(t *testing.T) {
+	a := plan()
+	a.Click = audio.Click{On: true, CountBars: 1, BeatsPerBar: 2, Gain: .5, Sounds: &[2]synth.Hit{{Samples: []float32{.25, .25, .25}}, {Samples: []float32{.1}}}}
+	buf := make([]float32, 4)
+	var p Player
+	p.Preview(a, 1, false)
+	if p.State().Requested {
+		t.Fatal("preview requested playback")
+	}
+	p.Render(buf)
+	if !slices.Equal(buf, []float32{.25, 0, 0, 0}) || p.State().Playing || p.State().Position.Beat != 0 {
+		t.Fatal("preview advanced transport", buf)
+	}
+	p.Update(a)
+	p.Render(buf)
+	if !slices.Equal(buf, []float32{0, 0, 0, 0}) {
+		t.Fatal("replayed a preview", buf)
+	}
+	p.Preview(a, 0, true)
+	p.Render(buf[:1])
+	if buf[0] != .125 {
+		t.Fatal("missing click preview")
+	}
+	p.Update(a)
+	p.Render(buf)
+	if !slices.Equal(buf, []float32{.125, .125, 0, 0}) {
+		t.Fatal("click was cut off", buf)
+	}
+	p.Preview(a, 1, true)
+	p.Play(a)
+	p.Render(buf)
+	if buf[0] != .125 || p.State().Position.CountLeft != 2 || p.State().Position.Lanes[0] != 0 {
+		t.Fatal("pending preview doubled count", buf)
+	}
+	p.Stop()
+	p.Preview(a, 1, true)
+	p.Stop()
+	p.Render(buf)
+	if !slices.Equal(buf, []float32{0, 0, 0, 0}) {
+		t.Fatal("Stop leaked preview")
+	}
+	a = plan()
+	p.Preview(a, 1, false)
+	p.Play(a)
+	p.Render(buf)
+	if buf[0] != .25 {
+		t.Fatal("doubled first hit", buf)
+	}
+	p.Preview(a, 1, false)
+	p.Render(buf)
+	if buf[0] != .25 || !p.State().Playing || p.State().Position.Beat <= 0 {
+		t.Fatal("Listen during playback", buf)
+	}
+}
+
+func TestPreviewFollowsTrack(t *testing.T) {
+	a, b := plan(), plan()
+	b.Parts[0].ID = 9
+	b.Parts[0].Sound.Accent.Samples[0] = .5
+	a.Parts = append(a.Parts, b.Parts[0])
+	var p Player
+	p.Preview(a, 1, false)
+	p.Preview(a, 2, false)
+	p.Preview(a, 2, false)
+	moved := *a
+	moved.Parts = slices.Clone(a.Parts)
+	slices.Reverse(moved.Parts)
+	moved.Parts[1].Audible = false
+	p.Update(&moved)
+	var buf [4]float32
+	p.Render(buf[:])
+	if buf[0] != .5 {
+		t.Fatal("expected only surviving track once", buf)
+	}
+	p.Preview(&moved, 1, false)
+	p.Update(plan())
+	p.Render(buf[:])
+	if buf[0] != 0 {
+		t.Fatal("preview reached a new track")
+	}
+	old := plan()
+	p.Preview(old, 1, false)
+	p.Update(plan())
+	p.Render(buf[:])
+	if buf[0] != 0 {
+		t.Fatal("preview reached obsolete sound")
+	}
+	p.Preview(old, 1, false)
+	if n := testing.AllocsPerRun(100, func() { p.Render(buf[:]) }); n != 0 {
+		t.Fatal(n)
+	}
+}

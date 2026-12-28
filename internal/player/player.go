@@ -13,14 +13,19 @@ import (
 type request struct {
 	generation uint64
 	plan       *audio.Plan
+	playing    bool
+	hits       [music.MaxTracks]uint64
+	click      uint64
 }
 
 // Player must not be copied after first use.
 type Player struct {
 	desired    atomic.Pointer[request]
 	generation uint64 // window only
+	issued     uint64 // monotonically increasing preview number, window only
 
 	active *request // renderer only
+	heard  uint64
 	mixer  audio.Mixer
 	status report
 }
@@ -28,13 +33,13 @@ type Player struct {
 // Play always rewinds, even if Stop and Play both arrived between buffers.
 func (p *Player) Play(plan *audio.Plan) {
 	p.generation++
-	p.desired.Store(&request{p.generation, plan})
+	p.desired.Store(&request{generation: p.generation, plan: plan, playing: true})
 }
 
 // Update publishes the latest complete edit. It can never start playback.
 func (p *Player) Update(plan *audio.Plan) {
 	if old := p.desired.Load(); old != nil {
-		p.desired.Store(&request{old.generation, plan})
+		p.desired.Store(old.withPlan(plan))
 	}
 }
 
@@ -43,6 +48,9 @@ func (p *Player) Stop() { p.desired.Store(nil) }
 
 // Render is the only method called from the device callback.
 func (p *Player) Render(out []float32) {
+	if len(out) == 0 {
+		return
+	}
 	req := p.desired.Load()
 	if req != p.active {
 		switch {
@@ -53,10 +61,20 @@ func (p *Player) Render(out []float32) {
 		default:
 			p.mixer.Update(req.plan)
 		}
+		if req != nil {
+			p.applyPreviews(req)
+		}
 		p.active = req
 	}
 	if req == nil {
 		clear(out)
+		if p.status.active.Load() != nil {
+			p.status.publish(nil, audio.Position{}, 0)
+		}
+		return
+	}
+	if !req.playing {
+		p.mixer.RenderPreviews(out)
 		if p.status.active.Load() != nil {
 			p.status.publish(nil, audio.Position{}, 0)
 		}
@@ -109,7 +127,8 @@ func (p *Player) State() State {
 			continue
 		}
 		r := s.active.Load()
-		out := State{Requested: p.desired.Load() != nil, Playing: r != nil}
+		want := p.desired.Load()
+		out := State{Requested: want != nil && want.playing, Playing: r != nil}
 		if r != nil {
 			out.Plan = r.plan
 			out.Position.Beat = math.Float64frombits(s.beat.Load())
