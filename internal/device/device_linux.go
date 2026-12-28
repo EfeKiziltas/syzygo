@@ -109,27 +109,37 @@ func (d *Device) run(p *player.Player) {
 			if d.closing.Load() {
 				return
 			}
-			if n < 0 {
-				if n == -C.EPIPE {
-					p.Underrun()
+			if n == 0 || n == -C.EAGAIN {
+				result := C.snd_pcm_wait(d.handle, 100)
+				if result >= 0 || d.closing.Load() {
+					continue
 				}
+				n = C.snd_pcm_sframes_t(result)
+			}
+			if n < 0 {
 				code := C.snd_pcm_recover(d.handle, C.int(n), 1)
-				if code < 0 {
-					d.status.Store(int32(code))
+				if !d.recovered(p, int32(n), int32(code)) {
 					return
 				}
 				continue
-			}
-			if n == 0 {
-				if code := C.snd_pcm_wait(d.handle, 100); code < 0 {
-					d.status.Store(int32(code))
-					return
-				}
 			}
 			sent += int(n)
 		}
 		p.ReportOutput(sent, int(C.frames_queued(d.handle)))
 	}
+}
+
+// Writes and waits can both report a recoverable underrun. A successful
+// recovery resumes the remaining frames without advancing the mixer twice.
+func (d *Device) recovered(p *player.Player, fault, result int32) bool {
+	if fault == -C.EPIPE {
+		p.Underrun()
+	}
+	if result < 0 {
+		d.status.Store(result)
+		return false
+	}
+	return true
 }
 
 func (d *Device) Err() error {
