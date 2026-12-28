@@ -1,0 +1,88 @@
+package music
+
+import (
+	"math"
+	"testing"
+)
+
+func TestGridAndRepeat(t *testing.T) {
+	if got := DefaultTuplet.Time(4, 100, 0).String(); got != "3⅕" {
+		t.Fatal(got)
+	}
+	if got := DefaultTuplet.Time(5, 100, 0).String(); got != "4" {
+		t.Fatal(got)
+	}
+	if got := Triplet.Time(3, 120, 80); got != Beats(3, 2) {
+		t.Fatal(got)
+	}
+	if got := Beats(1, 2).Frames(120, 44101); got != 11025 {
+		t.Fatal(got)
+	}
+	if got := Beats(1, 2).Frames(120, 44102); got != 11026 {
+		t.Fatal(got)
+	}
+	for _, g := range []Grid{{}, {0, 1, true}, {33, 1, true}, {1, 33, true}, {5, 4, false}} {
+		if g.Valid() {
+			t.Errorf("accepted %+v", g)
+		}
+	}
+}
+func TestCycle(t *testing.T) {
+	for _, tc := range []struct {
+		lengths []Beat
+		want    Beat
+	}{
+		{[]Beat{{7, 4}, {1, 1}, {2, 1}, {3, 4}}, Beats(42, 1)},
+		{[]Beat{{2, 3}, {4, 9}}, Beats(4, 3)},
+		{[]Beat{{math.MaxUint64, 1}, {2, 1}}, Beat{}},
+		{[]Beat{{1, 0}}, Beat{}}, {nil, Beat{}},
+	} {
+		got, ok := CommonCycle(tc.lengths)
+		if got != tc.want || ok != (tc.want.Den > 0) {
+			t.Errorf("%v gave %v, %v", tc.lengths, got, ok)
+		}
+	}
+	if !Beats(math.MaxUint64-1, math.MaxUint64).Less(Beats(math.MaxUint64, math.MaxUint64-1)) {
+		t.Fatal("overflow comparing beats")
+	}
+}
+func TestNotation(t *testing.T) {
+	c := Cell(".")
+	for _, s := range []Step{Stroke, Accent, Ghost, Rest} {
+		c = c.Set(0, c.At(0).Next())
+		if c.At(0) != s {
+			t.Fatal(c)
+		}
+	}
+	if NotationKey != "X accent · x stroke · g ghost · . rest" {
+		t.Fatal(NotationKey)
+	}
+	c, err := ParseCell("gX.x")
+	if err != nil || c.Resize(6) != "gX.x.." || c.Resize(2) != "gX" || c.Resize(0) != "g" || len(c.Resize(100)) != 32 {
+		t.Fatal(c, err)
+	}
+	for _, v := range []string{"", "gq", "Ÿ", "🙂", "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"} {
+		if _, err := ParseCell(v); err == nil {
+			t.Errorf("accepted %q", v)
+		}
+	}
+}
+func FuzzCell(f *testing.F) {
+	f.Add("X.gx")
+	f.Add("X?")
+	f.Fuzz(func(t *testing.T, text string) {
+		c, err := ParseCell(text)
+		if err != nil {
+			return
+		}
+		if string(c) != text || len(c) < 1 || len(c) > 32 {
+			t.Fatal(c)
+		}
+		for i := range c {
+			s := c.At(i)
+			if s.Next().Next().Next().Next() != s || s.Name() == "" {
+				t.Fatal(s)
+			}
+		}
+	})
+}

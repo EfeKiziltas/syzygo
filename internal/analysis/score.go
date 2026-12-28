@@ -1,0 +1,141 @@
+// Package analysis builds the written cycle once per relevant edit. Muting
+// a track changes how it is drawn and heard, never what the score contains.
+package analysis
+
+import (
+	"math/bits"
+	"slices"
+
+	"github.com/EfeKiziltas/syzygo/internal/document"
+	"github.com/EfeKiziltas/syzygo/internal/instrument"
+	"github.com/EfeKiziltas/syzygo/internal/music"
+)
+
+const (
+	MaxBeats = 2000
+	MaxSteps = 20000
+)
+
+type Slot struct {
+	Start, End                music.Beat
+	Step                      music.Step
+	Meeting, Conflict, Choked bool
+}
+
+// Mask is a set of track indices in this score's order.
+type Mask uint16
+
+func (m Mask) Contains(i int) bool { return m&(1<<i) != 0 }
+
+type Meeting struct {
+	At     music.Beat
+	Tracks Mask
+}
+
+type Score struct {
+	Cycle        music.Beat
+	Hidden       string
+	Lanes        [][]Slot
+	Meetings     []Meeting
+	LimbMeetings int
+	Conflicts    []Conflict
+}
+
+func Build(p document.Pattern) Score {
+	cycle, ok := p.Cycle()
+	s := Score{Cycle: cycle}
+	if len(p.Tracks) == 0 {
+		s.Hidden = "Add a track to see the overview."
+		return s
+	}
+	for _, t := range p.Tracks {
+		if t.OwnBPM != 0 {
+			s.Hidden = "A track has its own tempo. Follow the master on every track to see the overview."
+			return s
+		}
+	}
+	if !ok || music.Beats(MaxBeats, 1).Less(cycle) {
+		s.Hidden = "The cycle is too long to draw in full."
+		return s
+	}
+	// Count before allocating. All loops divide the common cycle exactly.
+	var counts [document.MaxTracks]int
+	total := 0
+	for i, t := range p.Tracks {
+		n := cycle.Num * uint64(t.Grid.Steps) / (cycle.Den * uint64(t.Grid.Beats))
+		total += int(n)
+		if total > MaxSteps {
+			s.Hidden = "The overview needs more than 20,000 steps."
+			return s
+		}
+		counts[i] = int(n)
+	}
+
+	first := make(map[music.Beat]Mask)
+	s.Lanes = make([][]Slot, len(p.Tracks))
+	for i, t := range p.Tracks {
+		lane := make([]Slot, counts[i])
+		start := music.Beats(0, 1)
+		for j := range lane {
+			end := t.Grid.Time(j+1, p.BPM, 0)
+			step := t.Cell.At(j)
+			lane[j] = Slot{Start: start, End: end, Step: step}
+			if step != music.Rest {
+				first[start] |= 1 << i
+			}
+			start = end
+		}
+		s.Lanes[i] = lane
+	}
+	for at, mask := range first {
+		if bits.OnesCount16(uint16(mask)) > 1 {
+			s.Meetings = append(s.Meetings, Meeting{at, mask})
+		}
+	}
+	slices.SortFunc(s.Meetings, func(a, b Meeting) int {
+		if a.At.Less(b.At) {
+			return -1
+		}
+		if b.At.Less(a.At) {
+			return 1
+		}
+		return 0
+	})
+
+	limbs := assignments(p)
+	for _, m := range s.Meetings {
+		met, problems := check(m.Tracks, limbs)
+		if met {
+			s.LimbMeetings++
+		}
+		var marked Mask
+		for kind, mask := range problems {
+			if mask != 0 {
+				s.Conflicts = append(s.Conflicts, Conflict{m.At, mask, kind})
+				marked |= mask
+			}
+		}
+		tight := instrument.NoHat
+		for i, t := range p.Tracks {
+			h := t.Sound.Hat
+			if m.Tracks.Contains(i) && h != instrument.NoHat && (tight == instrument.NoHat || h < tight) {
+				tight = h
+			}
+		}
+		for i, t := range p.Tracks {
+			if !m.Tracks.Contains(i) {
+				continue
+			}
+			j := indexAt(m.At, t.Grid)
+			a := &s.Lanes[i][j]
+			a.Meeting = true
+			a.Conflict = marked.Contains(i)
+			a.Choked = t.Sound.Hat > tight && tight != instrument.NoHat
+		}
+	}
+	return s
+}
+
+func indexAt(at music.Beat, g music.Grid) int {
+	return int(at.Num * uint64(g.Steps) / (at.Den * uint64(g.Beats)))
+}
