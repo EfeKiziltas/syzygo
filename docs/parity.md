@@ -78,14 +78,14 @@ Syzygo belongs beside the individual check.
 - [x] **EDIT-04** Type `.`, `g`, `x` and `X` in any order. Accept 1–32 steps including all rests. Identify invalid symbols, empty cells and excess length. [Parser and fuzz cases](../internal/music/music_test.go) · [Field input](../internal/ui/edit_test.go)
 - [x] **EDIT-05** While notation is invalid, keep its text up to 256 characters and play the last valid cell. Repair it by typing or editing the grid. Clear stale diagnostics. [Draft repair](../internal/ui/edit_test.go) · [Playback check](../internal/app/files_test.go)
 - [x] **EDIT-06** Resize with the length controls. Add rests on the right, truncate from the end, and stop at 1 and 32. Keep notation synchronised. [Length limits](../internal/music/music_test.go) · [Resize controls](../internal/ui/edit_test.go)
-- [ ] **EDIT-07** Show step widths in proportion to effective duration within display limits. Clamping a narrow or wide pad never changes timing.
+- [x] **EDIT-07** Show step widths in proportion to effective duration within display limits. Clamping a narrow or wide pad never changes timing. [Spacing and tuplet bounds](../internal/ui/edit_test.go) · [Exact time](../internal/music/music_test.go)
 - [ ] **EDIT-08** At the smallest width, rests remain visible and quieter than ghosts. Distinguish keyboard focus and the playing step even on the same rest.
 - [ ] **EDIT-09** Drag a handle to move a track, see the insertion line, scroll near the edge, drop in the indicated slot or cancel with Escape.
 - [ ] **EDIT-10** Move a focused handle one row per arrow press, keep it focused and visible, stop at each boundary and release it with Escape.
 - [ ] **EDIT-11** Reordering updates the overview, track numbers, saved order and exports. Keep sounds, independent clocks, open controls and pending actions with their original tracks.
 - [ ] **EDIT-12** Finish a simultaneous field edit before moving or deleting its target. A delayed result for a removed track cannot land on its replacement.
 - [ ] **EDIT-13** Hover over notation to see `X accent · x stroke · g ghost · . rest`. An unknown symbol stays visible with an error that names it and lists all four choices. Keep the key clear of the error at both window sizes.
-- [ ] **EDIT-14** Hover hints explain that M mutes this track and S plays only the soloed tracks. Keep track-specific accessible names.
+- [x] **EDIT-14** Hover hints explain that M mutes this track and S plays only the soloed tracks. Keep track-specific accessible names. [Track hints](../internal/ui/tracks.go) · [Mute and solo](../internal/ui/edit_test.go)
 - [ ] **EDIT-15** Explain spacing on both tuplet numbers. Show “Repeats after 1 step” or the plural length beside − and +. Changing either number leaves the length intact. Resizing the cell preserves spacing.
 
 ## History
@@ -104,16 +104,16 @@ Syzygo belongs beside the individual check.
 
 [Pattern][ref-engine-pattern] · [Track][ref-engine-track] · [Clock tests][ref-audio-sequencer-timing-tests]
 
-- [ ] **TIME-01** Set master and individual tempos from 20 to 400 BPM. Bound UI input and reject invalid file values. A beat is one quarter note.
-- [ ] **TIME-02** Offer quarter, eighth, eighth triplet and sixteenth in order, plus Tuplet starting at 5 over 4. Support both tuplet numbers from 1 to 32.
+- [x] **TIME-01** Set master and individual tempos from 20 to 400 BPM. Bound UI input and reject invalid file values. A beat is one quarter note. [Tempo fields](../internal/ui/edit_test.go) · [Invalid files](../internal/storage/pattern_test.go)
+- [x] **TIME-02** Offer quarter, eighth, eighth triplet and sixteenth in order, plus Tuplet starting at 5 over 4. Support both tuplet numbers from 1 to 32. [Spacing and tuplet bounds](../internal/ui/edit_test.go) · [Exact time](../internal/music/music_test.go)
 - [x] **TIME-03** A five-step tuplet over four beats returns in four beats. Rests consume the same duration as hits. Fractional coincidences match exactly. [Exact grids](../internal/music/music_test.go) · [Fractional meetings](../internal/analysis/score_test.go)
-- [ ] **TIME-04** Loop each cell independently. Consecutive time windows include their start and exclude their end. No repeated or missed boundary strokes over long runs.
+- [x] **TIME-04** Loop each cell independently. Consecutive time windows include their start and exclude their end. No repeated or missed boundary strokes over long runs. [Clock and far-future step boundaries](../internal/audio/mixer_test.go) · [Split buffers](../internal/audio/voices_test.go)
 - [x] **TIME-05** Compute the exact first common cycle including silent rows. Check 168 sixteenths, 42 beats and 10½ bars for the starter. Handle empty and unrepresentable cycles safely. [Cycle arithmetic and labels](../internal/music/music_test.go) · [Silent rows](../internal/document/editor_test.go) · [Starter lanes](../internal/analysis/score_test.go)
-- [ ] **TIME-06** Own tempo initially copies the master and remains independent even at equal BPM. Turning it off rejoins master time. Neither action resets unrelated clocks.
-- [ ] **TIME-07** Changing master tempo preserves the musical position of following tracks and the speed of independent tracks. Check changes between buffers and during a count-in.
-- [ ] **TIME-08** After a live tempo edit shifts relative phases, explain that the displayed alignment applies after the next Play. A pure reorder keeps alignment. Clear stale advice on restart or return to shared tempo.
-- [ ] **TIME-09** Different frame sizes, rounding boundaries, high-rate tuplets and very long positions give the same ordered strokes without accumulating drift.
-- [ ] **TIME-10** Display exact beats and bars, including common fraction glyphs, mixed numbers and singular units. Explain an unrepresentable cycle without displaying a misleading time.
+- [x] **TIME-06** Own tempo initially copies the master and remains independent even at equal BPM. Turning it off rejoins master time. Neither action resets unrelated clocks. [Own tempo](../internal/ui/edit_test.go) · [Switching clocks](../internal/audio/mixer_test.go) · [Count changes](../internal/audio/click_test.go)
+- [x] **TIME-07** Changing master tempo preserves the musical position of following tracks and the speed of independent tracks. Check changes between buffers and during a count-in. [Own tempo](../internal/ui/edit_test.go) · [Switching clocks](../internal/audio/mixer_test.go) · [Count changes](../internal/audio/click_test.go)
+- [x] **TIME-08** After a live tempo edit shifts relative phases, explain that the displayed alignment applies after the next Play. A pure reorder keeps alignment. Clear stale advice on restart or return to shared tempo. [Live alignment](../internal/app/alignment_test.go) · [Fractional beats and bars](../internal/music/music_test.go)
+- [x] **TIME-09** Different frame sizes, rounding boundaries, high-rate tuplets and very long positions give the same ordered strokes without accumulating drift. [Clock and far-future step boundaries](../internal/audio/mixer_test.go) · [Split buffers](../internal/audio/voices_test.go)
+- [x] **TIME-10** Display exact beats and bars, including common fraction glyphs, mixed numbers and singular units. Explain an unrepresentable cycle without displaying a misleading time. [Live alignment](../internal/app/alignment_test.go) · [Fractional beats and bars](../internal/music/music_test.go)
 
 ## Transport
 
@@ -131,20 +131,20 @@ Syzygo belongs beside the individual check.
 
 [Practice settings][ref-document-metronome] · [Window][ref-app-app-metronome-tests] · [Audio][ref-audio-sequencer-metronome-tests]
 
-- [ ] **MET-01** Start off. Reveal settings only while enabled. Use [the reference defaults](compatibility.md#local-data), retaining the choices when switched off.
-- [ ] **MET-02** Select Click, Wood block or Beep. Changing the sound while stopped plays one preview. Prevent duplicate test clicks over a scheduled downbeat.
-- [ ] **MET-03** Click on each master quarter note. Accent the first beat of bars from 1 to 16. Use the chosen bar length in realignment text, reverting to 4/4 when off.
-- [ ] **MET-04** Adjust click volume independently. Route clicks through master volume and EQ only. Reuse prepared clicks for gain changes, rebuilding for a changed sound or rate.
-- [ ] **MET-05** Offer Off, 1 bar or 2 bars of count-in. Display the count with stationary track heads. Start all tracks together at its exact end, including own-tempo tracks.
-- [ ] **MET-06** Stop cancels a count. A subsequent Play begins a full fresh count. Turning off the entire metronome during a count starts the tracks immediately.
-- [ ] **MET-07** A new count length applies at the next Play. Preserve the current count position through tempo changes. A pattern edited during the count starts with those edits.
-- [ ] **MET-08** Enable whilst already playing to join at the next beat without a count. Changing Click while playing takes effect on a beat without resetting the groove.
-- [ ] **MET-09** With count-in enabled, allow counting only. With no count-in, always click during playback and retain the prior preference for later.
-- [ ] **MET-10** Let a ringing click finish or fade cleanly. Drop unheard previews on transport changes or device replacement. Do not lose or double a beat on volume changes.
+- [x] **MET-01** Start off. Reveal settings only while enabled. Use [the reference defaults](compatibility.md#local-data), retaining the choices when switched off. [Practice controls](../internal/ui/practice_test.go) · [Counting only](../internal/audio/click_test.go)
+- [x] **MET-02** Select Click, Wood block or Beep. Changing the sound while stopped plays one preview. Prevent duplicate test clicks over a scheduled downbeat. [Sound changes](../internal/ui/preview_test.go) · [Single downbeat](../internal/player/preview_test.go)
+- [x] **MET-03** Click on each master quarter note. Accent the first beat of bars from 1 to 16. Use the chosen bar length in realignment text, reverting to 4/4 when off. [All bar lengths](../internal/audio/click_test.go) · [Realignment](../internal/app/alignment_test.go)
+- [x] **MET-04** Adjust click volume independently. Route clicks through master volume and EQ only. Reuse prepared clicks for gain changes, rebuilding for a changed sound or rate. [Routing](../internal/audio/click_test.go) · [Preparation](../internal/app/session_test.go)
+- [x] **MET-05** Offer Off, 1 bar or 2 bars of count-in. Display the count with stationary track heads. Start all tracks together at its exact end, including own-tempo tracks. [Live count-in](../internal/audio/click_test.go) · [Controls](../internal/ui/practice_test.go) · [Edited first hit](../internal/audio/mixer_test.go)
+- [x] **MET-06** Stop cancels a count. A subsequent Play begins a full fresh count. Turning off the entire metronome during a count starts the tracks immediately. [Live count-in](../internal/audio/click_test.go) · [Controls](../internal/ui/practice_test.go) · [Edited first hit](../internal/audio/mixer_test.go)
+- [x] **MET-07** A new count length applies at the next Play. Preserve the current count position through tempo changes. A pattern edited during the count starts with those edits. [Live count-in](../internal/audio/click_test.go) · [Controls](../internal/ui/practice_test.go) · [Edited first hit](../internal/audio/mixer_test.go)
+- [x] **MET-08** Enable whilst already playing to join at the next beat without a count. Changing Click while playing takes effect on a beat without resetting the groove. [Live count-in](../internal/audio/click_test.go) · [Controls](../internal/ui/practice_test.go) · [Edited first hit](../internal/audio/mixer_test.go)
+- [x] **MET-09** With count-in enabled, allow counting only. With no count-in, always click during playback and retain the prior preference for later. [Practice controls](../internal/ui/practice_test.go) · [Counting only](../internal/audio/click_test.go)
+- [x] **MET-10** Let a ringing click finish or fade cleanly. Drop unheard previews on transport changes or device replacement. Do not lose or double a beat on volume changes. [Ringing and fading clicks](../internal/audio/click_test.go) · [Transport and device](../internal/ui/preview_test.go) · [Latest click](../internal/player/preview_test.go)
 - [x] **MET-11** Persist changed settings when the edit settles and on exit. Reopen legacy settings without `while_playing` as true. Keep practice choices out of Undo, patterns and all exports. [Delayed writes and retry](../internal/app/local_test.go) · [Legacy settings](../internal/storage/local_test.go)
 - [x] **MET-12** Warn on unreadable or newer settings and preserve the original. Report write failures, retry on a subsequent change or final save and avoid continuous idle writes. [Delayed writes and retry](../internal/app/local_test.go) · [Legacy settings](../internal/storage/local_test.go)
 - [x] **MET-13** Two windows keep independent live metronome choices. The last saved change becomes the next launch's setting. Closing an unchanged window cannot overwrite it. [Two independent windows](../internal/app/local_test.go)
-- [ ] **MET-14** Hovering over the metronome switch explains that it offers a count-in, a click while playing or both, even when the settings are hidden.
+- [x] **MET-14** Hovering over the metronome switch explains that it offers a count-in, a click while playing or both, even when the settings are hidden. [Switch hint above the settings](../internal/ui/transport.go)
 
 ## Limbs and hats
 
@@ -190,7 +190,7 @@ Syzygo belongs beside the individual check.
 - [x] **KIT-01** Offer Kick, Snare, Hi-hat, Ride, Cowbell and Tom, in that order. Verify all [36 named presets and 27 techniques](compatibility.md#kit-and-techniques) against their released slots, labels and notes. [Order, labels and notes](../internal/instrument/kit_test.go) · [Preset selection](../internal/ui/edit_test.go)
 - [x] **KIT-02** Kick and Cowbell each offer three timbres. Snare offers two centre sounds, rim, rimshot, edge and cross-stick. Retain different techniques even where GM notes coincide. [Playing areas and notes](../internal/instrument/kit_test.go) · [Preset selection](../internal/ui/edit_test.go)
 - [ ] **KIT-03** Offer bow, edge and bell rows with closed, half-open and open hats, plus Chick and Splash. Reach the whole grid by keyboard as well as pointer.
-- [ ] **KIT-04** A ride can use bow, bell or edge independently of other rides. Keep three bow sounds, three bell sounds and Crash. Tom has low, mid and high centre and edge pairs.
+- [x] **KIT-04** A ride can use bow, bell or edge independently of other rides. Keep three bow sounds, three bell sounds and Crash. Tom has low, mid and high centre and edge pairs. [Every preset](../internal/ui/edit_test.go) · [Catalogue](../internal/instrument/kit_test.go)
 - [x] **KIT-05** Switching instruments starts at the appropriate first sound, preserving a track WAV where applicable. Never reinterpret the previous instrument's slot as an unrelated stroke. [Switch and restore](../internal/storage/sound_test.go) · [Chosen sound](../internal/ui/sample_test.go)
 - [ ] **KIT-06** Display technique and sound together where needed. A WAV replacement still reveals the playing technique and MIDI note. Match score and MIDI part labels.
 - [ ] **KIT-07** Show an item once at its first applicable location. Distinguish built-in, supplied, saved and in-pattern instruments with identical names. Preserve selection through a move.
@@ -273,10 +273,10 @@ Syzygo belongs beside the individual check.
 
 [Voices][ref-audio-sequencer-voice-tests] · [Sound replacement][ref-audio-sequencer-swap-tests] · [Mixer][ref-audio-mixer]
 
-- [ ] **MIX-01** Each track and the master expose 0–100% gain with a squared response. At 50% the gain is 0.25. Independent strips retain their settings.
+- [x] **MIX-01** Each track and the master expose 0–100% gain with a squared response. At 50% the gain is 0.25. Independent strips retain their settings. [Independent strips](../internal/ui/edit_test.go) · [Mute and solo](../internal/app/preview_test.go)
 - [ ] **MIX-02** Offer low, mid and high bands at ±12 dB in whole steps, nominally 200 Hz, 1 kHz and 5 kHz. Reset to flat. A folded strip shows when EQ is active.
 - [ ] **MIX-03** A neutral strip passes samples unchanged. Smooth gain and EQ transitions over about 5 ms without a click. A new track starts at its chosen level.
-- [ ] **MIX-04** Mute silences its track. Any Solo excludes non-solo tracks. A muted solo stays silent and still excludes non-solo tracks. Unmute or clear Solo without losing volume or EQ.
+- [x] **MIX-04** Mute silences its track. Any Solo excludes non-solo tracks. A muted solo stays silent and still excludes non-solo tracks. Unmute or clear Solo without losing volume or EQ. [Independent strips](../internal/ui/edit_test.go) · [Mute and solo](../internal/app/preview_test.go)
 - [ ] **MIX-05** A silent track starts no new voices. Keep its time moving and resume at the correct step. Distinguish zero gain from mute in eligibility for MIDI and WAV.
 - [x] **MIX-06** Sum with headroom before the master. The single post-master limiter leaves magnitudes through 0.9 intact and bends louder peaks smoothly towards full scale. [Headroom and limiter](../internal/audio/voices_test.go)
 - [x] **MIX-07** Support 64 ringing voices. Use a free voice first, then the oldest on the most populated track. On ties choose the oldest across tied tracks. [Voice allocation and stealing](../internal/audio/voices_test.go)

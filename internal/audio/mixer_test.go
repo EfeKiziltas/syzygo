@@ -251,3 +251,62 @@ func TestBufferTiming(t *testing.T) {
 	slices.Sort(times)
 	t.Logf("256 frames, %d buffers, median %s, p99 %s, worst %s, %d over %s", len(times), times[len(times)/2], times[len(times)*99/100-1], times[len(times)-1], missed, deadline)
 }
+
+func TestRejoinMasterAndKeepOtherClocks(t *testing.T) {
+	a, b := testPart(1, []float32{.25}), testPart(2, []float32{.125})
+	b.OwnBPM = 50
+	p := testPlan(a, b)
+	var m Mixer
+	m.Start(&p)
+	buf := make([]float32, 7200)
+	m.Render(buf)
+	a.OwnBPM = 100
+	q := testPlan(a, b)
+	m.Update(&q)
+	m.Render(buf)
+	q2 := q
+	q2.BPM = 200
+	m.Update(&q2)
+	m.Render(buf)
+	if pos := m.Position(); pos.Beat != 1 || pos.Lanes[0] != .75 || pos.Lanes[1] != .375 {
+		t.Fatal(pos)
+	}
+	a.OwnBPM = 0
+	r := testPlan(a, b)
+	r.BPM = 200
+	m.Update(&r)
+	m.Render(buf)
+	if pos := m.Position(); pos.Beat != 1.5 || pos.Lanes[0] != 1.5 || pos.Lanes[1] != .5 {
+		t.Fatal(pos)
+	}
+	if buf[0] != .25 || buf[3600] != .25 {
+		t.Fatal("lost boundary when rejoining")
+	}
+}
+
+func TestFarIntoFastTuplet(t *testing.T) {
+	row := testPart(1, []float32{.5})
+	row.Grid = music.Grid{Steps: 32, Beats: 1, Tuplet: true}
+	row.Cell = "X.X"
+	p := testPlan(row)
+	p.BPM = 400
+	var m Mixer
+	m.Start(&p)
+	const beats = uint64(1<<32) + 11
+	m.ticks = beats * ticksPerBeat
+	m.nextBeat = beats
+	m.lanes[0].align(row, p.BPM, m.ticks, false)
+	buf := make([]float32, 32*225*5)
+	for i := 0; i < len(buf); {
+		end := min(len(buf), i+1+(i%225))
+		m.Render(buf[i:end])
+		i = end
+	}
+	for frame, x := range buf {
+		index := beats*32 + uint64(frame/225)
+		hit := frame%225 == 0 && index%3 != 1
+		if (x == .5) != hit {
+			t.Fatalf("frame %d step %d value %v", frame, index, x)
+		}
+	}
+}

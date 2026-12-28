@@ -33,6 +33,7 @@ type Session struct {
 	samples               sampleLoader
 	previews              previews
 	detached, resumed     bool
+	afterPlay             bool
 }
 
 func New(kit instrument.Kit) *Session {
@@ -46,6 +47,7 @@ func (s *Session) Open(pattern document.Pattern, path string) {
 	s.Editor = document.New(pattern)
 	s.saved = pattern
 	s.detached, s.resumed = false, false
+	s.afterPlay = false
 	s.Path = path
 	s.samples.request = reopen
 	s.Conflict = 0
@@ -131,6 +133,7 @@ func (s *Session) Attach(lib *Library) {
 func (s *Session) RefreshScore() {
 	p := s.Editor.Pattern()
 	if !analysis.SameScore(p, s.analysed) {
+		s.checkAlignment(s.analysed, p)
 		s.Score = analysis.Build(p)
 		s.analysed = p
 		s.SelectConflict(min(s.Conflict, len(s.Score.Conflicts)-1))
@@ -167,6 +170,7 @@ func (s *Session) Flush() {
 		s.prepared = s.Practice
 	}
 	if s.WantPlay && !requested {
+		s.afterPlay = false
 		s.previews = previews{}
 		s.Player.Play(s.plan)
 		return

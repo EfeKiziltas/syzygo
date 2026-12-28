@@ -9,6 +9,7 @@ import (
 	"gioui.org/io/pointer"
 	"gioui.org/widget"
 
+	"github.com/EfeKiziltas/syzygo/internal/document"
 	"github.com/EfeKiziltas/syzygo/internal/instrument"
 	"github.com/EfeKiziltas/syzygo/internal/music"
 )
@@ -207,5 +208,35 @@ func TestTrackAndMasterGain(t *testing.T) {
 	w.shortcut("Z", key.ModShortcut)
 	if w.session.Dirty() {
 		t.Fatal("second Undo did not restore the ride")
+	}
+}
+
+func TestRateBounds(t *testing.T) {
+	w := window(t, 820, 960)
+	w.activate(t, "1/sound")
+	e := w.session.Editor
+	for _, g := range []music.Grid{music.Quarter, music.Eighth, music.Triplet, music.Sixteenth, music.DefaultTuplet} {
+		name := g.String()
+		if g.Tuplet {
+			name = "Tuplet"
+		}
+		w.activate(t, "1/"+name)
+		if e.Pattern().Tracks[0].Grid != g {
+			t.Fatal(g)
+		}
+	}
+	w.activate(t, "1/own")
+	for _, test := range []struct {
+		which     string
+		grid, bpm int
+	}{{"minus", 1, 20}, {"plus", 32, 400}} {
+		e.EditTrack(1, func(t *document.Track) { t.Grid.Steps = test.grid; t.Grid.Beats = test.grid; t.OwnBPM = test.bpm })
+		w.frame()
+		for _, id := range []string{"tsteps", "tbeats", "bpm"} {
+			w.activate(t, "1/"+id+"/"+test.which)
+		}
+		if row := e.Pattern().Tracks[0]; row.Grid.Steps != test.grid || row.Grid.Beats != test.grid || row.OwnBPM != test.bpm || row.Cell != "X.x.x.." {
+			t.Fatal(row)
+		}
 	}
 }

@@ -230,10 +230,7 @@ func (c canvas) tempoField(b box, bpm int) {
 }
 
 func (c canvas) beats(b box) {
-	n := 4
-	if c.session.Practice.Enabled {
-		n = c.session.Practice.BeatsPerBar
-	}
+	n := c.session.BarLength()
 	position := c.state.Position
 	beat := int(position.Beat) % n
 	status := fmt.Sprintf("Beat %d", beat+1)
@@ -253,21 +250,16 @@ func (c canvas) beats(b box) {
 		}
 		c.dot(b.x+b.w-7-(count-1-i)*11, b.y+11, 4, col)
 	}
-	title := "Cycle too long"
-	if len(c.session.Editor.Pattern().Tracks) == 0 {
-		title = "Overview needs a track"
-	} else if t := c.session.Score.Cycle; t.Den > 0 {
-		title = t.Label("beat") + " · " + t.Bars(n).Label("bar")
-	}
+	title, detail := c.session.Realignment()
 	link := box{b.x, b.y + 23, b.w, 21}
 	c.label(link, title, 12, grey)
-	if clicked, _ := c.hit(link, "cycle", "Realignment · "+title, true); clicked {
+	if clicked, _ := c.hit(link, "cycle", "Show the overview · "+detail, true); clicked {
 		c.folded = false
 		c.list.ScrollTo(len(c.session.Editor.Pattern().Tracks) + 2)
 		c.gtx.Execute(op.InvalidateCmd{})
 	}
 	c.line(link.x, link.y+18, link.x+min(b.w, len([]rune(title))*7), link.y+18, soft)
-	c.hint(link, "cycle", "Show the overview · "+title)
+	c.hint(link, "cycle", "Show the overview · "+detail)
 }
 
 func (c canvas) practice(y int) int {
