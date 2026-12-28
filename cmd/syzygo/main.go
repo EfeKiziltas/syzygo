@@ -84,7 +84,7 @@ func run(args []string) error {
 	view.StartHome(storage.DataDir())
 	platform := native.New(w, view, kit)
 	title := s.WindowTitle()
-	w.Option(gio.Title(title), gio.Size(1200, 820), gio.MinSize(820, 480))
+	w.Option(gio.Title(title), gio.Size(1200, 820), gio.MinSize(ui.MinWidth, ui.MinHeight))
 	monitor := device.NewMonitor(func(p *player.Player) (device.Stream, error) { return device.Open(p) }, w.Invalidate)
 	autoplay := options.autoplay && s.Offer == nil
 	var ops op.Ops

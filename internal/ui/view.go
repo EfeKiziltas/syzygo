@@ -122,6 +122,7 @@ func (v *View) Layout(gtx layout.Context) layout.Dimensions {
 	if v.CloseApproved {
 		return layout.Dimensions{Size: gtx.Constraints.Max}
 	}
+	gtx = fitWindow(gtx)
 	v.syncMenu()
 	defer v.syncMenu()
 	v.finishJob(gtx)
@@ -145,7 +146,7 @@ func (v *View) Layout(gtx layout.Context) layout.Dimensions {
 	} else {
 		v.peak = 0
 	}
-	c := canvas{View: v, gtx: gtx, width: max(820, int(gtx.Metric.PxToDp(size.X)))}
+	c := canvas{View: v, gtx: gtx, width: max(MinWidth, int(gtx.Metric.PxToDp(size.X)))}
 	clear(v.nav.sites)
 	v.nav.sites = v.nav.sites[:0]
 	v.nav.pointer = false
@@ -183,9 +184,7 @@ func (v *View) Layout(gtx layout.Context) layout.Dimensions {
 	g := c.geometry()
 	h := max(1, size.Y-c.px(y))
 	if v.reveal != 0 {
-		if i := p.Index(v.reveal); i >= 0 && (v.list.Position.First != 0 || c.px(38+(i+1)*g.row+480) > h) {
-			v.list.ScrollTo(i + 1)
-		}
+		c.showRow(p, g, h)
 		v.reveal = 0
 	}
 	body := c.gtx

@@ -194,8 +194,15 @@ func (v *View) navigate(gtx layout.Context, top int, heights []int) {
 				break
 			}
 		}
-	} else if current < 0 && !n.pointer && n.last.id != "" && n.find(n.last) < 0 {
-		target = n.nearby(n.last)
+	} else if current < 0 && !n.pointer && n.last.id != "" {
+		// Editing the selected sound can replace a control's click
+		// target. Move keyboard focus without inheriting a held key
+		// or delayed click. Leave an explicit Escape alone.
+		if i := n.find(n.last); i < 0 {
+			target = n.nearby(n.last)
+		} else if n.sites[i].tag != n.last.tag {
+			target = i
+		}
 	}
 	n.entering = false
 	for {
@@ -249,13 +256,7 @@ func (v *View) navigate(gtx layout.Context, top int, heights []int) {
 	}
 	if !n.modal && s.row > 0 && (s.tag != n.last.tag || s.row != n.last.row) {
 		p := &v.list.Position
-		start := top - p.Offset
-		for i := p.First; i < s.row; i++ {
-			start += heights[i]
-		}
-		for i := p.First - 1; i >= s.row; i-- {
-			start -= heights[i]
-		}
+		start := top + rowTop(*p, heights, s.row)
 		a := start + gtx.Dp(unit.Dp(s.b.y-4))
 		z := start + gtx.Dp(unit.Dp(s.b.y+s.b.h+4))
 		if delta := min(0, a-top) + max(0, z-gtx.Constraints.Max.Y); delta != 0 {

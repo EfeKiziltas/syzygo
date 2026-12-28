@@ -29,8 +29,11 @@ func (c canvas) geometry() geometry {
 	return g
 }
 
+const columnHeight = 38
+const notationHeight = 22
+
 func (c canvas) columns(g geometry) int {
-	h := 38
+	h := columnHeight
 	c.label(box{g.left + 20, 0, 85, h}, "Track", 14, grey)
 	c.label(box{g.pattern, 0, 90, h}, "Pattern", 14, grey)
 	c.centreLabel(box{g.length, 0, g.rate - g.length - 14, h}, "Steps", 14, grey)
@@ -58,15 +61,19 @@ func (g geometry) spacing(t document.Track, master int) (advance, pitch, gap int
 	return
 }
 
+func (g geometry) pads(t document.Track, bpm int) (advance, pitch, gap, perLine, height int) {
+	advance, pitch, gap = g.spacing(t, bpm)
+	perLine = max(1, (g.length-g.pattern-7)/advance)
+	lines := (len(t.Cell) + perLine - 1) / perLine
+	return advance, pitch, gap, perLine, g.row + (lines-1)*pitch
+}
+
 func (c canvas) track(g geometry, p document.Pattern, i int) int {
 	t := p.Tracks[i]
 	id := fmt.Sprintf("%d/", t.ID)
 	name := fmt.Sprintf("Track %d ", i+1)
 	w := c.row(t.ID)
-	advance, pitch, gap := g.spacing(t, p.BPM)
-	perLine := max(1, (g.length-g.pattern-7)/advance)
-	lines := (len(t.Cell) + perLine - 1) / perLine
-	h := g.row + (lines-1)*pitch
+	advance, pitch, gap, perLine, h := g.pads(t, p.BPM)
 	mid := g.row / 2
 	tint := trackTint(t)
 	if !p.Audible(i) {
@@ -163,7 +170,7 @@ func (c canvas) track(g geometry, p document.Pattern, i int) int {
 		h += c.inspect(h, t, w, id, name)
 	} else if t.Error != "" {
 		c.label(box{g.pattern, h - 6, c.width - g.pattern - 15, 22}, t.Error, 12, warning)
-		h += 22
+		h += notationHeight
 	}
 	if w.making && t.Made != nil {
 		h += c.maker(h, t, w, id+"make/", name)

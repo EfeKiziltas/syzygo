@@ -335,3 +335,61 @@ func TestDraftAndReplacement(t *testing.T) {
 		t.Fatal("old sound edit was not rejected")
 	}
 }
+
+func TestKeyboardSurvivesEdits(t *testing.T) {
+	w := window(t, 1000, 900)
+	w.activate(t, "1/sound")
+	w.activate(t, "1/ownSound")
+	e := w.session.Editor
+	row := func() document.Track { return e.Pattern().Tracks[e.Pattern().Index(1)] }
+	w.focusButton(t, "1/make/name")
+	if err := e.EditInstrument(e.Target(row()), func(m *instrument.Made, s *instrument.Preset) error { m.Name = "Brush"; return nil }); err != nil {
+		t.Fatal(err)
+	}
+	w.frame()
+	w.wantFocus(t, "1/make/name")
+	for _, mods := range []key.Modifiers{key.ModShortcut, key.ModShortcut | key.ModShift} {
+		w.shortcut("Z", mods)
+		w.wantFocus(t, "1/make/name")
+	}
+	if row().Name() != "Brush" {
+		t.Fatal(row().Name())
+	}
+	if !e.Move(1, 1) {
+		t.Fatal("move")
+	}
+	w.frame()
+	w.frame()
+	w.wantFocus(t, "1/make/name")
+	w.shortcut("Z", key.ModShortcut)
+	w.wantFocus(t, "1/make/name")
+	w.shortcut("Z", key.ModShortcut|key.ModShift)
+	w.wantFocus(t, "1/make/name")
+	w.focusButton(t, "1/make/duplicate")
+	for range 2 {
+		w.shortcut(key.NameReturn, 0)
+		w.frame()
+		w.wantFocus(t, "1/make/duplicate")
+	}
+	if len(row().Made.Sounds) != 3 {
+		t.Fatal("lost duplicate")
+	}
+	w.focusButton(t, "1/make/remove")
+	for range 12 {
+		w.router.Queue(key.Event{Name: key.NameReturn, State: key.Press})
+		w.frame()
+	}
+	w.router.Queue(key.Event{Name: key.NameReturn, State: key.Release})
+	w.frame()
+	w.frame()
+	w.frame()
+	w.wantFocus(t, "1/make/remove")
+	if len(row().Made.Sounds) != 2 {
+		t.Fatal("held key removed a second sound")
+	}
+	w.shortcut(key.NameSpace, 0)
+	w.frame()
+	if len(row().Made.Sounds) != 1 || w.session.WantPlay || w.nav.last.tag == nil || w.nav.last.row != 2 || w.nav.last.id == "1/make/remove" {
+		t.Fatal("no nearby focus after Remove disappeared", w.nav.last.id)
+	}
+}

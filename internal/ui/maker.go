@@ -68,21 +68,26 @@ func sharedLabel(p document.Pattern, m *instrument.Made) string {
 	return "Linked tracks " + strings.Join(rows, ", ")
 }
 
+func (c canvas) makerGrid(t document.Track) (cols, soundCols, lines, rows, height int) {
+	cols = max(2, min(4, (c.width-80)/345))
+	soundCols = max(1, (c.width-141)/122)
+	lines = (len(t.Made.Sounds) + soundCols - 1) / soundCols
+	rows = (len(t.Sound.Controls()) + cols - 1) / cols
+	if t.Recording() != "" {
+		rows = 1
+	}
+	height = 198 + lines*35 + rows*58
+	return
+}
+
 func (c canvas) maker(y int, t document.Track, w *rowState, id, name string) int {
 	m, s := t.Made, t.Sound
 	c = c.bound(m.ID)
 	tint := trackTint(t)
 	e := c.session.Editor
 	target := e.Target(t)
-	cols := max(2, min(4, (c.width-80)/345))
-	soundCols := max(1, (c.width-141)/122)
-	lines := (len(m.Sounds) + soundCols - 1) / soundCols
+	cols, soundCols, lines, rows, height := c.makerGrid(t)
 	knobs := s.Controls()
-	rows := (len(knobs) + cols - 1) / cols
-	if t.Recording() != "" {
-		rows = 1
-	}
-	height := 198 + lines*35 + rows*58
 	c.fill(box{14, y, c.width - 28, height - 8}, 10, panel)
 	c.fill(box{14, y + 5, 3, height - 18}, 1, tint)
 	x, yy := 31, y+12
@@ -103,7 +108,9 @@ func (c canvas) maker(y int, t document.Track, w *rowState, id, name string) int
 		c.hint(b, id+label, strings.ToUpper(label[:1])+label[1:])
 	}
 	if c.chip(box{c.width - 208, yy, 127, 30}, id+"copy", "Make a copy", name+"make an independent copy", false, tint) {
-		c.editResult(e.Make(t.ID, c.nameTaken))
+		if c.editResult(e.Make(t.ID, c.nameTaken)) {
+			c.reveal = t.ID
+		}
 	}
 	if c.iconButton(box{c.width - 65, yy, 30, 30}, id+"close", name+"close instrument editor", closeIcon, true) {
 		w.making = false

@@ -19,22 +19,27 @@ import (
 	"github.com/EfeKiziltas/syzygo/internal/music"
 )
 
+func (c canvas) inspectorGrid(t document.Track, n int) (per int, hats bool, lines, height int) {
+	per = min(n, max(1, (c.width-136)/135))
+	hats = t.Made == nil && t.Sound.Family == instrument.HiHat
+	if hats {
+		per = 3
+	}
+	lines = (n + per - 1) / per
+	height = 283 + lines*35
+	if t.Grid.Tuplet {
+		height += 40
+	}
+	return
+}
+
 func (c canvas) inspect(y int, t document.Track, w *rowState, id, name string) int {
 	editor := c.session.Editor
 	change := func(edit func(*document.Track)) { editor.EditTrack(t.ID, edit) }
 	f := t.Sound.Family
 	tint := trackTint(t)
 	sounds := t.Sounds(c.session.Kit)
-	per := min(len(sounds), max(1, (c.width-136)/135))
-	hats := t.Made == nil && f == instrument.HiHat
-	if hats {
-		per = 3
-	}
-	lines := (len(sounds) + per - 1) / per
-	height := 283 + lines*35
-	if t.Grid.Tuplet {
-		height += 40
-	}
+	per, hats, lines, height := c.inspectorGrid(t, len(sounds))
 	c.fill(box{14, y, c.width - 28, height - 8}, 8, panel)
 	c.fill(box{14, y + 5, 3, height - 18}, 1, tint)
 	c.label(box{31, y + 8, 78, 32}, "Instrument", 13, grey)
