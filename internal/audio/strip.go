@@ -65,15 +65,24 @@ type bands struct {
 	n      uint8
 }
 
+// Keep the full product until after addition, as in the reference EQ's
+// single-precision multiply-add. Go's standard FMA accepts float64.
+func mulAdd(a, b, c float32) float32 {
+	return float32(math.FMA(float64(a), float64(b), float64(c)))
+}
+
 func (b *bands) filter(x float32) float32 {
 	b.n++
 	for i, c := range b.coeff {
 		if c.b0 == 0 {
 			continue
 		}
-		y := c.b0*x + b.z1[i]
-		b.z1[i] = c.b1*x + b.z2[i] - c.a1*y
-		b.z2[i] = c.b2*x - c.a2*y
+		y := mulAdd(c.b0, x, b.z1[i])
+		b.z1[i] = mulAdd(c.b1, x, b.z2[i]) - float32(c.a1*y)
+		b.z2[i] = float32(c.b2*x) - float32(c.a2*y)
+		if !finite(y) || !finite(b.z1[i]) || !finite(b.z2[i]) {
+			y, b.z1[i], b.z2[i] = 0, 0, 0
+		}
 		x = y
 		if b.n%64 == 0 {
 			if abs(b.z1[i]) < 1e-20 {
@@ -110,6 +119,8 @@ func (c *channel) set(s Strip) {
 	}
 }
 
+func (c *channel) bypass() bool { return c.flat && c.gain == 1 && c.ramp == 0 }
+
 func (c *channel) tick(x float32) float32 {
 	if c.ramp > 0 {
 		c.gain += c.delta
@@ -128,7 +139,7 @@ func (c *channel) tick(x float32) float32 {
 	y := c.active.filter(x)
 	if c.blend > 0 {
 		z := c.coming.filter(x)
-		y = z + (y-z)*(float32(c.blend)/smoothFrames)
+		y = z + float32((y-z)*(float32(c.blend)/smoothFrames))
 		c.blend--
 		if c.blend == 0 {
 			c.active = c.coming
@@ -144,6 +155,8 @@ func abs(x float32) float32 {
 	}
 	return x
 }
+
+func finite(x float32) bool { return math.Float32bits(x)&0x7f800000 != 0x7f800000 }
 
 func limit(x float32) float32 {
 	if x != x {

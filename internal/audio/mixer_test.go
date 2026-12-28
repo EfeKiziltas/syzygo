@@ -2,8 +2,10 @@ package audio
 
 import (
 	"math"
+	"os"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/EfeKiziltas/syzygo/internal/instrument"
 	"github.com/EfeKiziltas/syzygo/internal/music"
@@ -159,19 +161,22 @@ func TestSpanBeforeFrameRounding(t *testing.T) {
 	}
 }
 
+// Same cells, sample tails, gain, EQ and independent tempi as the busy
+// callback in Syzygy v2.1.0, crates/player/src/player.rs.
 func busy() Plan {
 	p := testPlan()
 	p.BPM = 300
-	p.Master = NewStrip(.9, [3]int{2, 1, -1})
-	samples := make([]float32, Rate)
-	for i := range samples {
-		samples[i] = .001 * float32(i%17)
-	}
+	p.Master = NewStrip(.8, [3]int{6, -4, 8})
 	for i := range music.MaxTracks {
+		samples := make([]float32, Rate)
+		for j := range samples {
+			samples[j] = float32((j+7*i)%100)/100 - .5
+		}
 		row := testPart(uint64(i+1), samples)
-		row.Strip = NewStrip(.9, [3]int{1, -2, 2})
-		if i%2 == 1 {
-			row.OwnBPM = 277 + i
+		row.Cell = "XxXxXxXx"
+		row.Strip = NewStrip(.9, [3]int{3, i - 8, -4})
+		if i%2 == 0 {
+			row.OwnBPM = 290
 		}
 		p.Parts = append(p.Parts, row)
 	}
@@ -189,7 +194,7 @@ func TestNoRenderOrUpdateAllocations(t *testing.T) {
 	for range 200 {
 		m.Render(buf)
 	}
-	if m.voices.count != maxVoices {
+	if m.voices.live != ^uint64(0) {
 		t.Fatal("workload failed to fill pool")
 	}
 	if n := testing.AllocsPerRun(100, func() {
@@ -214,4 +219,35 @@ func BenchmarkBusy(b *testing.B) {
 	for b.Loop() {
 		m.Render(buf)
 	}
+}
+
+// Timing is for local release builds. Never gate correctness on the
+// scheduler of a shared host, a race build or an emulated CPU.
+func TestBufferTiming(t *testing.T) {
+	if os.Getenv("SYZYGO_MEASURE_BUFFERS") != "1" {
+		t.Skip("set SYZYGO_MEASURE_BUFFERS=1 for mixer timing")
+	}
+	p := busy()
+	var m Mixer
+	m.Start(&p)
+	buf := make([]float32, 256)
+	for range 200 {
+		m.Render(buf)
+	}
+	times := make([]time.Duration, 2000)
+	deadline := time.Second * time.Duration(len(buf)) / Rate
+	missed := 0
+	for i := range times {
+		at := time.Now()
+		m.Render(buf)
+		times[i] = time.Since(at)
+		if times[i] >= deadline {
+			missed++
+		}
+	}
+	if m.voices.live != ^uint64(0) || slices.Max(buf) == 0 {
+		t.Fatal("workload no longer fills the voice pool")
+	}
+	slices.Sort(times)
+	t.Logf("256 frames, %d buffers, median %s, p99 %s, worst %s, %d over %s", len(times), times[len(times)/2], times[len(times)*99/100-1], times[len(times)-1], missed, deadline)
 }

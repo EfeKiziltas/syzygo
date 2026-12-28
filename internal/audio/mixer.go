@@ -1,6 +1,8 @@
 package audio
 
 import (
+	"math/bits"
+
 	"github.com/EfeKiziltas/syzygo/internal/instrument"
 	"github.com/EfeKiziltas/syzygo/internal/music"
 )
@@ -77,33 +79,68 @@ func (m *Mixer) Update(p *Plan) {
 			l.align(part, p.BPM, start, start == l.ticks)
 		}
 	}
-	m.remap(old, dest, oldLanes)
+	m.remap(old, dest, &oldLanes)
 }
 
-func (m *Mixer) remap(old *Plan, dest [music.MaxTracks]int, previous [music.MaxTracks]lane) {
+func (m *Mixer) remap(old *Plan, dest [music.MaxTracks]int, previous *[music.MaxTracks]lane) {
 	v := &m.voices
-	if v.tails.left > 0 {
-		before := v.tails.samples
-		clear(v.tails.samples[:music.MaxTracks])
-		for i := range old.Parts {
-			if j := dest[i]; j >= 0 {
-				v.tails.samples[j] = before[i]
-			}
+	retain := func(x *voice, left int) bool {
+		j := dest[x.lane]
+		if j >= 0 && old.Parts[x.lane].Sound == m.plan.Parts[j].Sound {
+			x.lane = j
+			return true
+		}
+		v.tails.add(*x, left)
+		return false
+	}
+	for live := v.live; live != 0; live &= live - 1 {
+		i := bits.TrailingZeros64(live)
+		if !retain(&v.active[i], fadeFrames) {
+			v.remove(i)
 		}
 	}
-	for i := v.count - 1; i >= 0; i-- {
-		x := v.active[i]
-		j := dest[x.lane]
-		switch {
-		case j < 0:
-			v.tails.add(x, music.MaxTracks, previous[x.lane].strip.gain)
-		case old.Parts[x.lane].Sound != m.plan.Parts[j].Sound:
-			v.tails.add(x, j, 1)
-		default:
-			v.active[i].lane = j
+	for i := range v.fading {
+		f := &v.fading[i]
+		if f.left > 0 && !retain(&f.voice, f.left) {
+			*f = fade{}
+		}
+	}
+	v.tails.move(dest, previous, len(old.Parts))
+}
+
+// A removed track takes its filter memory with it. Finish its last 3 ms
+// through the old strip, including any previous fade still in progress.
+func (t *tails) move(dest [music.MaxTracks]int, previous *[music.MaxTracks]lane, n int) {
+	if t.left == 0 {
+		removed := false
+		for i := range n {
+			if dest[i] < 0 {
+				removed = true
+				break
+			}
+		}
+		if !removed {
+			return
+		}
+	}
+	before := t.samples
+	clear(t.samples[:music.MaxTracks])
+	for i := range n {
+		if j := dest[i]; j >= 0 {
+			t.samples[j] = before[i]
 			continue
 		}
-		v.remove(i)
+		strip := &previous[i].strip
+		direct := strip.bypass()
+		for k := range fadeFrames {
+			pos := (t.pos + k) % fadeFrames
+			sample := before[i][pos]
+			if !direct {
+				sample = float32(strip.tick(sample) * (float32(fadeFrames-k) / fadeFrames))
+			}
+			t.samples[music.MaxTracks][pos] += sample
+		}
+		t.left = fadeFrames
 	}
 }
 
@@ -134,19 +171,25 @@ func (m *Mixer) Render(out []float32) {
 		return
 	}
 	for i := range out {
-		if 2*m.ticks+uint64(m.plan.BPM) > 2*m.nextBeat*ticksPerBeat {
-			m.beat()
-		}
-		if m.count == 0 {
-			m.schedule()
-		}
-		x := m.mix()
-		if m.click.pos < len(m.click.samples) {
-			x += m.click.sample()
-		}
-		out[i] = limit(m.master.tick(x))
-		m.ticks += uint64(m.plan.BPM)
+		out[i] = limit(m.master.tick(m.nextSample()))
 	}
+}
+
+// nextSample returns the sum before master processing. Keep headroom here,
+// including attacks shared by many tracks, until after the master EQ.
+func (m *Mixer) nextSample() float32 {
+	if 2*m.ticks+uint64(m.plan.BPM) > 2*m.nextBeat*ticksPerBeat {
+		m.beat()
+	}
+	if m.count == 0 {
+		m.schedule()
+	}
+	x := m.mix()
+	if m.click.pos < len(m.click.samples) {
+		x += m.click.sample()
+	}
+	m.ticks += uint64(m.plan.BPM)
+	return x
 }
 
 func (m *Mixer) beat() {
@@ -204,28 +247,51 @@ func (m *Mixer) schedule() {
 }
 
 func (m *Mixer) mix() float32 {
-	var tracks [music.MaxTracks]float32
-	v := &m.voices
-	for i := 0; i < v.count; {
-		x := &v.active[i]
-		tracks[x.lane] += x.sample()
-		if x.pos == len(x.samples) {
-			v.remove(i)
-		} else {
-			i++
+	// Bypassed strips feed one common bus. Process other strips after all
+	// their voices have been summed, so the EQ advances once per frame.
+	const direct = music.MaxTracks
+	var buses [music.MaxTracks + 1]float32
+	var route [music.MaxTracks]int
+	for i := range m.plan.Parts {
+		route[i] = i
+		if m.lanes[i].strip.bypass() {
+			route[i] = direct
 		}
 	}
-	var sum float32
+	v := &m.voices
+	for live := v.live; live != 0; live &= live - 1 {
+		i := bits.TrailingZeros64(live)
+		x := &v.active[i]
+		buses[route[x.lane]] += x.sample()
+		if x.pos == len(x.samples) {
+			v.remove(i)
+		}
+	}
+	for i := range v.fading {
+		f := &v.fading[i]
+		if f.left == 0 {
+			continue
+		}
+		buses[route[f.lane]] += float32(f.sample() * (float32(f.left) / fadeFrames))
+		f.left--
+		if f.left == 0 || f.pos == len(f.samples) {
+			*f = fade{}
+		}
+	}
+	var loose float32
 	if v.tails.left > 0 {
 		for i := range m.plan.Parts {
-			tracks[i] += v.tails.take(i)
+			buses[route[i]] += v.tails.take(i)
 		}
-		sum = v.tails.take(music.MaxTracks)
+		loose = v.tails.take(direct)
 		v.tails.left--
 		v.tails.pos = (v.tails.pos + 1) % fadeFrames
 	}
+	sum := buses[direct]
 	for i := range m.plan.Parts {
-		sum += m.lanes[i].strip.tick(tracks[i])
+		if route[i] != direct {
+			sum += m.lanes[i].strip.tick(buses[i])
+		}
 	}
-	return sum
+	return sum + loose
 }
