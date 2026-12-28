@@ -33,6 +33,10 @@ func (l *Library) sound(p *instrument.Preset) *synth.Sound {
 }
 
 func (l *Library) Prepare(p document.Pattern, practice Practice) *audio.Plan {
+	return l.plan(p, practice, nil)
+}
+
+func (l *Library) plan(p document.Pattern, practice Practice, batch recordings) *audio.Plan {
 	plan := &audio.Plan{BPM: p.BPM, Master: audio.NewStrip(p.Master.Gain(), p.Master.EQ), Parts: make([]audio.Part, len(p.Tracks))}
 	for i, t := range p.Tracks {
 		audible := p.Audible(i)
@@ -40,9 +44,13 @@ func (l *Library) Prepare(p document.Pattern, practice Practice) *audio.Plan {
 		if !audible {
 			gain = 0
 		}
+		sound := batch[t.Recording()].sound
+		if sound == nil {
+			sound = l.sound(t.Sound)
+		}
 		plan.Parts[i] = audio.Part{
 			ID: uint64(t.ID), Cell: t.Cell, Grid: t.Grid, OwnBPM: t.OwnBPM,
-			Audible: audible, Sound: l.sound(t.Sound), Hat: t.Sound.Hat,
+			Audible: audible, Sound: sound, Hat: t.Sound.Hat,
 			Strip: audio.NewStrip(gain, t.EQ),
 		}
 	}

@@ -30,6 +30,7 @@ type Session struct {
 	prepared              Practice
 	library               *Library
 	plan                  *audio.Plan
+	samples               sampleLoader
 	detached, resumed     bool
 }
 
@@ -46,6 +47,7 @@ func (s *Session) Open(pattern document.Pattern, path string) {
 	s.saved = pattern
 	s.detached, s.resumed = false, false
 	s.Path = path
+	s.samples.request = reopen
 	s.Conflict = 0
 	s.analysed = document.Pattern{}
 	s.Flush()
@@ -140,12 +142,19 @@ func (s *Session) Flush() {
 	if !s.WantPlay {
 		s.Player.Stop()
 	}
-	if s.library == nil {
+	if s.library == nil && s.samples.wake == nil {
 		return
+	}
+	ready, loaded := s.samples.prepare(p, s.WantPlay)
+	if !ready || s.library == nil {
+		return
+	}
+	if loaded {
+		s.plan = nil
 	}
 	update := s.plan == nil || !p.Equal(s.sent) || s.prepared != s.Practice
 	if update {
-		s.plan = s.library.Prepare(p, s.Practice)
+		s.plan = s.library.plan(p, s.Practice, s.samples.batch)
 		s.sent = p
 		s.prepared = s.Practice
 	}

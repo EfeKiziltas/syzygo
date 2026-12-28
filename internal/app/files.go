@@ -73,7 +73,12 @@ func (j FileJob) Run() (string, error) {
 			return export.MIDI(w, p)
 		case ".wav":
 			var library Library
-			plan := library.Prepare(p, DefaultPractice())
+			var samples sampleCache
+			batch, err := samples.collect(p, audio.Rate, reopen, true)
+			if err != nil {
+				return err
+			}
+			plan := library.plan(p, DefaultPractice(), batch)
 			tail, err := export.WAV(w, plan, p.ExportSpan())
 			summary = fmt.Sprintf("Exported %s beats of audio plus %.2f s decay", p.ExportSpan(), float64(tail)/audio.Rate)
 			return err

@@ -55,6 +55,9 @@ func (t Track) Limb() instrument.Limb {
 	return t.Pin
 }
 
+// Recording returns the source that replaces the selected design, if any.
+func (t Track) Recording() string { return t.File }
+
 func (t *Track) Select(p *instrument.Preset) {
 	t.File = ""
 	t.Switch(p)

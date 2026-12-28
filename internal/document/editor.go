@@ -16,6 +16,7 @@ type Editor struct {
 	undo, redo []Pattern
 	gesture    *Pattern
 	next       ID
+	epoch      uint64
 }
 
 func New(p Pattern) *Editor {
@@ -130,6 +131,7 @@ func (e *Editor) restore(from, to *[]Pattern) bool {
 		return false
 	}
 	*to = append(*to, e.current)
+	e.epoch++
 	e.current = (*from)[i]
 	*from = slices.Delete(*from, i, i+1)
 	return true
