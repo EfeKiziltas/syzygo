@@ -64,7 +64,7 @@ func TestMonitor(t *testing.T) {
 	if c.Player == nil || c.Player.State().Requested || c.Err != nil {
 		t.Fatal("output did not start silent")
 	}
-	c.Player.Play(&audio.Plan{BPM: 121})
+	c.Player.Play(&audio.Plan{Rate: audio.Rate, BPM: 121})
 	if _, next := m.Poll(now, false); !next.IsZero() {
 		t.Fatal("idle device triggered a repaint")
 	}

@@ -22,12 +22,18 @@ type Mixer struct {
 
 func (m *Mixer) Start(p *Plan) {
 	m.click.finish()
+	// Use whole milliseconds, as in the released fade at 44.1 kHz.
+	length := p.Rate / 1000 * 3
+	if m.click.length != length {
+		m.click = clickVoice{length: length}
+	}
 	*m = Mixer{plan: p, click: m.click}
+	m.voices.tails.length = length
 	if p.Click.On {
 		m.count = uint64(p.Click.CountBars * p.Click.BeatsPerBar)
 	}
 	for i, part := range p.Parts {
-		m.lanes[i].align(part, p.BPM, 0, false)
+		m.lanes[i].align(part, p, 0, false)
 		m.lanes[i].strip.snap(part.Strip)
 	}
 	m.master.snap(p.Master)
@@ -41,7 +47,7 @@ func (m *Mixer) Stop() {
 		if m.click.active.pos == 0 {
 			m.click.active = voice{}
 		}
-		*m = Mixer{click: m.click, master: m.master, ring: n + Rate/4}
+		*m = Mixer{click: m.click, master: m.master, ring: n + m.plan.Rate/4}
 		return
 	}
 	*m = Mixer{}
@@ -83,7 +89,7 @@ func (m *Mixer) Update(p *Plan) {
 		}
 		if prev < 0 {
 			*l = lane{}
-			l.align(part, p.BPM, start, false)
+			l.align(part, p, start, false)
 			l.strip.snap(part.Strip)
 			continue
 		}
@@ -94,7 +100,7 @@ func (m *Mixer) Update(p *Plan) {
 			start = l.ticks
 		}
 		if part.Grid != previous.Grid || part.OwnBPM != previous.OwnBPM || part.bpm(p.BPM) != l.tempo {
-			l.align(part, p.BPM, start, start == l.ticks)
+			l.align(part, p, start, start == l.ticks)
 		}
 	}
 	m.remap(old, dest, &oldLanes)
@@ -113,7 +119,7 @@ func (m *Mixer) remap(old *Plan, dest [music.MaxTracks]int, previous *[music.Max
 	}
 	for live := v.live; live != 0; live &= live - 1 {
 		i := bits.TrailingZeros64(live)
-		if !retain(&v.active[i], fadeFrames) {
+		if !retain(&v.active[i], v.tails.length) {
 			v.remove(i)
 		}
 	}
@@ -150,15 +156,15 @@ func (t *tails) move(dest [music.MaxTracks]int, previous *[music.MaxTracks]lane,
 		}
 		strip := &previous[i].strip
 		direct := strip.bypass()
-		for k := range fadeFrames {
-			pos := (t.pos + k) % fadeFrames
+		for k := range t.length {
+			pos := (t.pos + k) % t.length
 			sample := before[i][pos]
 			if !direct {
-				sample = float32(strip.tick(sample) * (float32(fadeFrames-k) / fadeFrames))
+				sample = float32(strip.tick(sample) * (float32(t.length-k) / float32(t.length)))
 			}
 			t.samples[music.MaxTracks][pos] += sample
 		}
-		t.left = fadeFrames
+		t.left = t.length
 	}
 }
 
@@ -170,15 +176,17 @@ type Position struct {
 }
 
 func (m *Mixer) Position() Position {
-	out := Position{Beat: float64(m.ticks) / ticksPerBeat}
+	if m.plan == nil {
+		return Position{}
+	}
+	ticksPerBeat := m.plan.ticksPerBeat()
+	out := Position{Beat: float64(m.ticks) / float64(ticksPerBeat)}
 	if m.count > 0 {
 		out.CountLeft = max(1, int(m.count)-int(m.ticks/ticksPerBeat))
 		return out
 	}
-	if m.plan != nil {
-		for i := range m.plan.Parts {
-			out.Lanes[i] = float64(m.lanes[i].ticks) / ticksPerBeat
-		}
+	for i := range m.plan.Parts {
+		out.Lanes[i] = float64(m.lanes[i].ticks) / float64(ticksPerBeat)
 	}
 	return out
 }
@@ -201,6 +209,7 @@ func (m *Mixer) Render(out []float32) {
 func (m *Mixer) renderDry(out []float32) {
 	clear(out)
 	tempo := uint64(m.plan.BPM)
+	ticksPerBeat := m.plan.ticksPerBeat()
 	for len(out) > 0 {
 		if 2*m.ticks+tempo > 2*m.nextBeat*ticksPerBeat {
 			m.beat()
@@ -255,7 +264,7 @@ func (m *Mixer) beat() {
 	m.nextBeat++
 }
 
-// The shortest supported step at 400 BPM lasts 225 frames, so there is
+// Even the shortest supported step spans several frames, so there is
 // at most one attack per lane per frame. Resolve all hats before starting
 // any of them to avoid making the result depend on track order.
 func (m *Mixer) schedule(running bool) {
@@ -342,7 +351,7 @@ func (m *Mixer) mix(out []float32) {
 		dest := inputs[f.lane]
 		n := min(len(out), f.left, len(f.samples)-f.pos)
 		for j := range n {
-			dest[j] += float32(f.sample() * (float32(f.left) / fadeFrames))
+			dest[j] += float32(f.sample() * (float32(f.left) / float32(v.tails.length)))
 			f.left--
 		}
 		if f.left == 0 || f.pos == len(f.samples) {
@@ -367,6 +376,6 @@ func (m *Mixer) mix(out []float32) {
 	if tailFrames > 0 {
 		v.tails.addTo(out[:tailFrames], music.MaxTracks)
 		v.tails.left -= tailFrames
-		v.tails.pos = (v.tails.pos + tailFrames) % fadeFrames
+		v.tails.pos = (v.tails.pos + tailFrames) % v.tails.length
 	}
 }

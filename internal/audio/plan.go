@@ -8,11 +8,14 @@ import (
 	"github.com/EfeKiziltas/syzygo/internal/synth"
 )
 
-const Rate = synth.Rate
+const (
+	Rate    = synth.Rate
+	MaxRate = 192000
+)
 
-// A beat is exactly 60*Rate ticks. A frame advances BPM ticks, including
-// across a live tempo edit. No fractional frame error carries to the next hit.
-const ticksPerBeat = 60 * Rate
+// ValidRate bounds the fixed tail storage in the mixer. Even at the
+// minimum, the shortest step lasts several frames.
+func ValidRate(rate int) bool { return rate >= 1000 && rate <= MaxRate }
 
 type Part struct {
 	ID      uint64
@@ -45,6 +48,7 @@ type Click struct {
 // A Plan is immutable once published. Live and offline mixers can safely
 // share the same samples. Each owns its playback state.
 type Plan struct {
+	Rate   int
 	BPM    int
 	Master Strip
 	Parts  []Part
@@ -54,8 +58,8 @@ type Plan struct {
 // ForExport returns a finite arrangement without practice settings or
 // excluded voices. A silent track still contributed to the caller's span.
 func (p Plan) ForExport(span music.Beat) (Plan, int) {
-	export := Plan{BPM: p.BPM, Master: p.Master}
-	tail := Rate
+	export := Plan{Rate: p.Rate, BPM: p.BPM, Master: p.Master}
+	tail := p.Rate
 	for _, part := range p.Parts {
 		if !part.Audible {
 			continue
@@ -65,8 +69,12 @@ func (p Plan) ForExport(span music.Beat) (Plan, int) {
 		tail = max(tail, len(part.Sound.Accent.Samples), len(part.Sound.Stroke.Samples), len(part.Sound.Ghost.Samples))
 		export.Parts = append(export.Parts, part)
 	}
-	return export, min(tail, 10*Rate)
+	return export, min(tail, 10*p.Rate)
 }
+
+// A beat is exactly 60*rate ticks. A frame advances BPM ticks, including
+// across a live tempo edit. No fractional frame error carries to the next hit.
+func (p *Plan) ticksPerBeat() uint64 { return 60 * uint64(p.Rate) }
 
 type lane struct {
 	ticks, tempo, next uint64
@@ -76,7 +84,7 @@ type lane struct {
 	strip              channel
 }
 
-func (l *lane) align(p Part, master int, ticks uint64, continuing bool) {
+func (l *lane) align(p Part, plan *Plan, ticks uint64, continuing bool) {
 	// Retain a boundary rounded onto this frame even if it is slightly
 	// behind it. The previous clock decided what was already rendered.
 	start := 2 * ticks
@@ -84,9 +92,9 @@ func (l *lane) align(p Part, master int, ticks uint64, continuing bool) {
 		start -= l.tempo
 	}
 	l.ticks = ticks
-	l.tempo = p.bpm(master)
+	l.tempo = p.bpm(plan.BPM)
 	l.divisions = uint64(p.Grid.Steps)
-	l.spacing = ticksPerBeat * uint64(p.Grid.Beats)
+	l.spacing = plan.ticksPerBeat() * uint64(p.Grid.Beats)
 	l.next = (start*l.divisions + 2*l.spacing - 1) / (2 * l.spacing)
 }
 

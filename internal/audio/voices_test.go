@@ -11,7 +11,7 @@ import (
 
 func TestStealFromBusiestTrack(t *testing.T) {
 	for _, tc := range []struct{ first, want int }{{33, 32}, {32, 63}} {
-		var pool voices
+		pool := voices{tails: tails{length: fadeFrames}}
 		for i := range maxVoices {
 			lane := 0
 			if i >= tc.first {

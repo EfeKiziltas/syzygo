@@ -1,33 +1,30 @@
 package audio
 
-import (
-	"math"
-
-	"github.com/EfeKiziltas/syzygo/internal/synth"
-)
-
-const smoothFrames = synth.Rate / 200
+import "math"
 
 // Strip contains only control values and precomputed coefficients. Filter
 // memory belongs to the mixer so a control edit cannot reset a ringing note.
 type Strip struct {
 	gain    float32
+	smooth  int
 	filters [3]biquad
 }
 
 type biquad struct{ b0, b1, b2, a1, a2 float32 }
 
-// NewStrip designs two shelves and a peaking filter from the RBJ audio EQ
+func NewStrip(gain float32, db [3]int) Strip { return NewStripAt(gain, db, Rate) }
+
+// NewStripAt designs two shelves and a peaking filter from the RBJ audio EQ
 // cookbook. Expensive operations happen only when preparing the plan.
-func NewStrip(gain float32, db [3]int) Strip {
-	s := Strip{gain: gain}
+func NewStripAt(gain float32, db [3]int, rate int) Strip {
+	s := Strip{gain: gain, smooth: max(1, rate/200)}
 	for i, level := range db {
 		if level == 0 {
 			continue
 		}
 		hz := [3]float64{200, 1000, 5000}[i]
 		a := math.Pow(10, float64(level)/40)
-		si, co := math.Sincos(2 * math.Pi * hz / synth.Rate)
+		si, co := math.Sincos(2 * math.Pi * min(hz, .45*float64(rate)) / float64(rate))
 		q := 1 / math.Sqrt2
 		if i == 1 {
 			q = .7
@@ -113,8 +110,8 @@ func (c *channel) snap(s Strip) {
 
 func (c *channel) set(s Strip) {
 	if s.gain != c.target.gain {
-		c.ramp = smoothFrames
-		c.delta = (s.gain - c.gain) / smoothFrames
+		c.ramp = s.smooth
+		c.delta = (s.gain - c.gain) / float32(s.smooth)
 	}
 	c.target = s
 	c.pending = s.filters != c.active.coeff
@@ -138,12 +135,12 @@ func (c *channel) tick(x float32) float32 {
 	}
 	if c.blend == 0 && c.pending {
 		c.coming = bands{coeff: c.target.filters}
-		c.blend = smoothFrames
+		c.blend = c.target.smooth
 	}
 	y := c.active.filter(x)
 	if c.blend > 0 {
 		z := c.coming.filter(x)
-		y = z + float32((y-z)*(float32(c.blend)/smoothFrames))
+		y = z + float32((y-z)*(float32(c.blend)/float32(c.target.smooth)))
 		c.blend--
 		if c.blend == 0 {
 			c.active = c.coming

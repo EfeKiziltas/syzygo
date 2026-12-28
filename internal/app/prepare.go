@@ -66,7 +66,7 @@ func (l *Library) Prepare(p document.Pattern, practice Practice) *audio.Plan {
 }
 
 func (l *Library) plan(p document.Pattern, practice Practice, batch recordings) *audio.Plan {
-	plan := &audio.Plan{BPM: p.BPM, Master: audio.NewStrip(p.Master.Gain(), p.Master.EQ), Parts: make([]audio.Part, len(p.Tracks))}
+	plan := &audio.Plan{Rate: audio.Rate, BPM: p.BPM, Master: audio.NewStrip(p.Master.Gain(), p.Master.EQ), Parts: make([]audio.Part, len(p.Tracks))}
 	for i, t := range p.Tracks {
 		audible := p.Audible(i)
 		gain := t.Gain()

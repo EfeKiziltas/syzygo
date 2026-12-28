@@ -9,8 +9,8 @@ import (
 )
 
 const (
-	maxVoices  = 64
-	fadeFrames = 3 * Rate / 1000
+	maxVoices = 64
+	maxFade   = 3 * MaxRate / 1000
 )
 
 // Every voice borrows its samples. Only the short attack can vary.
@@ -63,22 +63,22 @@ func addScaled(out, samples []float32, gain float32) {
 // Pre-mix a short tail so an old sound can be released without a click.
 // One extra slot handles the last samples of tracks removed from the mix.
 type tails struct {
-	samples   [music.MaxTracks + 1][fadeFrames]float32
-	pos, left int
+	samples           [music.MaxTracks + 1][maxFade]float32
+	pos, left, length int
 }
 
 func (t *tails) add(v voice, left int) {
 	n := min(left, len(v.samples)-v.pos)
 	for i := range n {
-		x := float32(v.sample() * (float32(left-i) / fadeFrames))
-		t.samples[v.lane][(t.pos+i)%fadeFrames] += x
+		x := float32(v.sample() * (float32(left-i) / float32(t.length)))
+		t.samples[v.lane][(t.pos+i)%t.length] += x
 	}
 	t.left = max(t.left, n)
 }
 
 func (t *tails) addTo(out []float32, lane int) {
 	for i := range out {
-		pos := (t.pos + i) % fadeFrames
+		pos := (t.pos + i) % t.length
 		out[i] += t.samples[lane][pos]
 		t.samples[lane][pos] = 0
 	}
@@ -133,7 +133,7 @@ func (v *voices) start(next voice) {
 	}
 	for i := range v.fading {
 		if v.fading[i].left == 0 {
-			v.fading[i] = fade{v.active[oldest], fadeFrames}
+			v.fading[i] = fade{v.active[oldest], v.tails.length}
 			break
 		}
 	}
@@ -147,7 +147,7 @@ func (v *voices) closeHats(tight instrument.Hat) {
 	for live := v.live; live != 0; live &= live - 1 {
 		i := bits.TrailingZeros64(live)
 		if x := &v.active[i]; x.hat > tight {
-			v.tails.add(*x, fadeFrames)
+			v.tails.add(*x, v.tails.length)
 			v.remove(i)
 		}
 	}

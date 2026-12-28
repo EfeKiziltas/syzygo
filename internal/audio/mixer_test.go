@@ -17,7 +17,15 @@ func testPart(id uint64, samples []float32) Part {
 	return Part{ID: id, Cell: "X", Grid: music.Sixteenth, Sound: &synth.Sound{Ghost: h, Stroke: h, Accent: h},
 		Audible: true, Strip: NewStrip(1, [3]int{})}
 }
-func testPlan(parts ...Part) Plan { return Plan{Master: NewStrip(1, [3]int{}), BPM: 100, Parts: parts} }
+
+const (
+	ticksPerBeat = 60 * Rate
+	fadeFrames   = 3 * Rate / 1000
+)
+
+func testPlan(parts ...Part) Plan {
+	return Plan{Rate: Rate, Master: NewStrip(1, [3]int{}), BPM: 100, Parts: parts}
+}
 
 func TestExactClockAcrossBuffers(t *testing.T) {
 	row := testPart(1, []float32{.5})
@@ -295,7 +303,7 @@ func TestFarIntoFastTuplet(t *testing.T) {
 	const beats = uint64(1<<32) + 11
 	m.ticks = beats * ticksPerBeat
 	m.nextBeat = beats
-	m.lanes[0].align(row, p.BPM, m.ticks, false)
+	m.lanes[0].align(row, &p, m.ticks, false)
 	buf := make([]float32, 32*225*5)
 	for i := 0; i < len(buf); {
 		end := min(len(buf), i+1+(i%225))

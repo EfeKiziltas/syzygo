@@ -10,7 +10,7 @@ import (
 
 func plan() *audio.Plan {
 	strip := audio.NewStrip(1, [3]int{})
-	return &audio.Plan{
+	return &audio.Plan{Rate: audio.Rate,
 		BPM: 100, Master: strip, Parts: []audio.Part{{
 			ID: 7, Cell: "X", Grid: music.Sixteenth, Strip: strip, Audible: true,
 			Sound: &synth.Sound{Accent: synth.Hit{Samples: []float32{.25}}},

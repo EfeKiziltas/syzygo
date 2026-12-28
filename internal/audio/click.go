@@ -8,9 +8,9 @@ import (
 // A click only goes through the master. Its short fade is kept separate
 // from track tails so a transport change can retire all track voices.
 type clickVoice struct {
-	active       voice
-	fade         [fadeFrames]float32
-	offset, left int
+	active               voice
+	fade                 [maxFade]float32
+	offset, left, length int
 }
 
 func (c *clickVoice) start(h *synth.Hit, gain float32) {
@@ -21,9 +21,9 @@ func (c *clickVoice) start(h *synth.Hit, gain float32) {
 func (c *clickVoice) finish() {
 	v := &c.active
 	if v.pos > 0 {
-		n := min(fadeFrames, len(v.samples)-v.pos)
+		n := min(c.length, len(v.samples)-v.pos)
 		for i := range n {
-			c.fade[(c.offset+i)%fadeFrames] += float32(v.sample() * (float32(fadeFrames-i) / fadeFrames))
+			c.fade[(c.offset+i)%c.length] += float32(v.sample() * (float32(c.length-i) / float32(c.length)))
 		}
 		c.left = max(c.left, n)
 	}
@@ -41,7 +41,7 @@ func (c *clickVoice) addTo(out []float32) {
 	for i := range min(c.left, len(out)) {
 		out[i] += c.fade[c.offset]
 		c.fade[c.offset] = 0
-		c.offset = (c.offset + 1) % fadeFrames
+		c.offset = (c.offset + 1) % c.length
 		c.left--
 	}
 }
