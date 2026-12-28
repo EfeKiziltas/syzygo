@@ -1,0 +1,56 @@
+name: Check Syzygo
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: ${{ matrix.os }} · Go 1.26
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
+        with:
+          go-version: '1.26.x'
+      - name: Install Linux development libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y pkg-config libasound2-dev libwayland-dev \
+            libxkbcommon-x11-dev libx11-xcb-dev libxcursor-dev libxfixes-dev \
+            libvulkan-dev libegl-dev libgles-dev libffi-dev
+      - name: Check formatting and dependencies
+        run: |
+          go version
+          test -z "$(gofmt -l cmd internal)"
+          go mod download
+          go mod verify
+          go vet -mod=readonly ./...
+      - name: Build and test
+        run: |
+          go build -mod=readonly ./cmd/...
+          go test -mod=readonly -count=1 ./...
+          go test -mod=readonly -race -short -count=1 ./...
+      - name: Check both Mac architectures
+        if: runner.os == 'macOS'
+        run: |
+          for arch in arm64 amd64; do
+            CGO_ENABLED=1 GOOS=darwin GOARCH="$arch" go build -mod=readonly -o "$RUNNER_TEMP/syzygo-$arch" ./cmd/syzygo
+            file "$RUNNER_TEMP/syzygo-$arch"
+          done
