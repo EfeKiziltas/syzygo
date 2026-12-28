@@ -45,8 +45,11 @@ func scene() ([]float32, []float32) {
 	r.Parts[0].Cell = "Xg.x"
 	r.Parts[1].Cell, r.Parts[1].Grid = "x.X", music.Quarter
 	r.Parts[2].ID, r.Parts[2].Cell, r.Parts[2].Grid = 3, "xxgXx", music.Sixteenth
-	for i := range frames {
-		switch i {
+	// Vary the buffer sizes just as an output device can. The final block
+	// drains the remaining voices without scheduling another attack.
+	start := 0
+	for _, end := range []int{48000, 72000, 96000, 132000, 144000, 156000, frames} {
+		switch start {
 		case 48000:
 			m.Update(&q)
 		case 72000:
@@ -58,12 +61,19 @@ func scene() ([]float32, []float32) {
 		case 144000:
 			m.master.set(NewStrip(1, [3]int{}))
 		}
-		if i < 156000 {
-			dry[i] = m.nextSample()
-		} else {
-			dry[i] = m.mix()
+		for j := 0; start < end; j++ {
+			n := min(end-start, [4]int{480, 333, 1024, 77}[j%4])
+			if start < 156000 {
+				m.renderDry(dry[start : start+n])
+			} else {
+				n = min(n, blockFrames)
+				m.mix(dry[start : start+n])
+			}
+			for i := start; i < start+n; i++ {
+				wet[i] = m.master.tick(dry[i])
+			}
+			start += n
 		}
-		wet[i] = m.master.tick(dry[i])
 	}
 	return dry, wet
 }

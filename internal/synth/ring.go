@@ -22,8 +22,10 @@ func (p *partials) next() float32 {
 	var sum float32
 	for i, x := range p.x {
 		y := p.y[i]
-		p.x[i] = x*p.cos[i] - y*p.sin[i]
-		p.y[i] = x*p.sin[i] + y*p.cos[i]
+		// Round each product before rotating. Fusing these operations on
+		// ARM64 would change the phase over thousands of samples.
+		p.x[i] = float32(x*p.cos[i]) - float32(y*p.sin[i])
+		p.y[i] = float32(x*p.sin[i]) + float32(y*p.cos[i])
 		sum += p.y[i]
 	}
 	return sum
@@ -87,7 +89,7 @@ func ring(out []float32, g group, hardness, edge float64) {
 				missing = 0
 			}
 			for i := start; i < min(start+block, len(out)); i++ {
-				out[i] += p.next() * (1 - missing)
+				out[i] += float32(p.next() * (1 - missing))
 				missing *= rise
 			}
 			if p.quiet() {

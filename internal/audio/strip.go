@@ -65,15 +65,16 @@ type bands struct {
 	n      uint8
 }
 
-// Keep the full product until after addition, as in the reference EQ's
-// single-precision multiply-add. Go's standard FMA accepts float64.
+// The product of two 24-bit significands fits exactly in float64. Retain
+// it until after addition, as in the reference's single-precision EQ.
 func mulAdd(a, b, c float32) float32 {
-	return float32(math.FMA(float64(a), float64(b), float64(c)))
+	return float32(float64(a)*float64(b) + float64(c))
 }
 
 func (b *bands) filter(x float32) float32 {
 	b.n++
-	for i, c := range b.coeff {
+	for i := range b.coeff {
+		c := &b.coeff[i]
 		if c.b0 == 0 {
 			continue
 		}
@@ -84,7 +85,9 @@ func (b *bands) filter(x float32) float32 {
 			y, b.z1[i], b.z2[i] = 0, 0, 0
 		}
 		x = y
-		if b.n%64 == 0 {
+	}
+	if b.n%64 == 0 {
+		for i := range b.coeff {
 			if abs(b.z1[i]) < 1e-20 {
 				b.z1[i] = 0
 			}
@@ -101,7 +104,7 @@ type channel struct {
 	target         Strip
 	gain, delta    float32
 	ramp, blend    int
-	flat           bool
+	flat, pending  bool
 }
 
 func (c *channel) snap(s Strip) {
@@ -114,8 +117,9 @@ func (c *channel) set(s Strip) {
 		c.delta = (s.gain - c.gain) / smoothFrames
 	}
 	c.target = s
-	if s.filters != c.active.coeff {
-		c.flat = false
+	c.pending = s.filters != c.active.coeff
+	if c.blend == 0 {
+		c.flat = !c.pending && c.active.coeff == [3]biquad{}
 	}
 }
 
@@ -132,7 +136,7 @@ func (c *channel) tick(x float32) float32 {
 	if c.flat {
 		return x * c.gain
 	}
-	if c.blend == 0 && c.target.filters != c.active.coeff {
+	if c.blend == 0 && c.pending {
 		c.coming = bands{coeff: c.target.filters}
 		c.blend = smoothFrames
 	}
@@ -143,7 +147,8 @@ func (c *channel) tick(x float32) float32 {
 		c.blend--
 		if c.blend == 0 {
 			c.active = c.coming
-			c.flat = c.active.coeff == [3]biquad{} && c.target.filters == [3]biquad{}
+			c.pending = c.target.filters != c.active.coeff
+			c.flat = !c.pending && c.active.coeff == [3]biquad{}
 		}
 	}
 	return y * c.gain
@@ -167,7 +172,7 @@ func limit(x float32) float32 {
 	if abs(x) <= threshold {
 		return x
 	}
-	y := threshold + room*float32(math.Tanh(float64((abs(x)-threshold)/room)))
+	y := threshold + float32(room*float32(math.Tanh(float64((abs(x)-threshold)/room))))
 	if x < 0 {
 		return -y
 	}

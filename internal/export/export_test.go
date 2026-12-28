@@ -91,7 +91,7 @@ type shortWriter struct{}
 func (shortWriter) Write(p []byte) (int, error) { return len(p) - 1, nil }
 
 // Optional fixtures are independent exports from an isolated Syzygy v2.1.0.
-// The tolerance is one quantisation step per 16-bit PCM sample.
+// The header, every 16-bit PCM frame and the complete MIDI file must agree.
 func TestRustStarter(t *testing.T) {
 	dir := os.Getenv("SYZYGO_REFERENCE_DIR")
 	if dir == "" {
@@ -123,15 +123,11 @@ func TestRustStarter(t *testing.T) {
 		t.Fatal("waveform size or format changed")
 	}
 	sample := func(b []byte) int { return int(int16(binary.LittleEndian.Uint16(b))) }
-	diffs := 0
 	for i := 44; i < len(want); i += 2 {
 		d := sample(want[i:]) - sample(got[i:])
-		if d < -1 || d > 1 {
+		if d != 0 {
 			t.Fatalf("frame %d differs by %d", (i-44)/2, d)
 		}
-		if d != 0 {
-			diffs++
-		}
 	}
-	t.Logf("%d of %d frames differ by one PCM unit", diffs, (len(want)-44)/2)
+	t.Logf("MIDI and WAV match exactly, including all %d PCM frames", (len(want)-44)/2)
 }

@@ -40,6 +40,26 @@ func (v *voice) sample() float32 {
 	return float32(x * v.gain)
 }
 
+// addTo can cross from a short alternative attack into its shared tail.
+// The two spans avoid a contact check in the innermost mix loop.
+func (v *voice) addTo(out []float32) {
+	if v.pos < len(v.contact) {
+		n := min(len(out), len(v.contact)-v.pos)
+		addScaled(out[:n], v.contact[v.pos:v.pos+n], v.gain)
+		v.pos += n
+		out = out[n:]
+	}
+	n := min(len(out), len(v.samples)-v.pos)
+	addScaled(out[:n], v.samples[v.pos:v.pos+n], v.gain)
+	v.pos += n
+}
+
+func addScaled(out, samples []float32, gain float32) {
+	for i, sample := range samples {
+		out[i] += float32(sample * gain)
+	}
+}
+
 // Pre-mix a short tail so an old sound can be released without a click.
 // One extra slot handles the last samples of tracks removed from the mix.
 type tails struct {
@@ -56,10 +76,12 @@ func (t *tails) add(v voice, left int) {
 	t.left = max(t.left, n)
 }
 
-func (t *tails) take(lane int) float32 {
-	v := t.samples[lane][t.pos]
-	t.samples[lane][t.pos] = 0
-	return v
+func (t *tails) addTo(out []float32, lane int) {
+	for i := range out {
+		pos := (t.pos + i) % fadeFrames
+		out[i] += t.samples[lane][pos]
+		t.samples[lane][pos] = 0
+	}
 }
 
 // Preserve the order in which voices are summed. A bit per slot lets us

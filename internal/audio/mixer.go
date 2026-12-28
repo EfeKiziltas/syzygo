@@ -9,6 +9,7 @@ import (
 
 // Mixer belongs to one renderer. Its zero value is stopped.
 type Mixer struct {
+	buses                  [music.MaxTracks][blockFrames]float32
 	plan                   *Plan
 	lanes                  [music.MaxTracks]lane
 	master                 channel
@@ -165,31 +166,58 @@ func (m *Mixer) Position() Position {
 	return out
 }
 
+const blockFrames = 128
+
 func (m *Mixer) Render(out []float32) {
 	if m.plan == nil {
 		clear(out)
 		return
 	}
-	for i := range out {
-		out[i] = limit(m.master.tick(m.nextSample()))
+	m.renderDry(out)
+	for i, x := range out {
+		out[i] = limit(m.master.tick(x))
 	}
 }
 
-// nextSample returns the sum before master processing. Keep headroom here,
-// including attacks shared by many tracks, until after the master EQ.
-func (m *Mixer) nextSample() float32 {
-	if 2*m.ticks+uint64(m.plan.BPM) > 2*m.nextBeat*ticksPerBeat {
-		m.beat()
+// renderDry leaves headroom for the master. Work up to the next attack or
+// beat, never across it. Each event still occurs at its own rounded frame.
+func (m *Mixer) renderDry(out []float32) {
+	clear(out)
+	tempo := uint64(m.plan.BPM)
+	for len(out) > 0 {
+		if 2*m.ticks+tempo > 2*m.nextBeat*ticksPerBeat {
+			m.beat()
+		}
+		n := min(len(out), blockFrames, until(m.nextBeat*ticksPerBeat-m.ticks, tempo))
+		if m.count == 0 {
+			m.schedule()
+			for i := range m.plan.Parts {
+				l := &m.lanes[i]
+				n = min(n, until(l.next*l.spacing-l.ticks*l.divisions, l.tempo*l.divisions))
+				// A strip returning to neutral changes summation order. Switch
+				// buses on that exact frame, independent of the device block.
+				if l.strip.ramp > 0 {
+					n = min(n, l.strip.ramp)
+				}
+				if l.strip.blend > 0 {
+					n = min(n, l.strip.blend)
+				}
+			}
+			for i := range m.plan.Parts {
+				l := &m.lanes[i]
+				l.ticks += uint64(n) * l.tempo
+			}
+		}
+		m.mix(out[:n])
+		m.ticks += uint64(n) * tempo
+		out = out[n:]
 	}
-	if m.count == 0 {
-		m.schedule()
-	}
-	x := m.mix()
-	if m.click.pos < len(m.click.samples) {
-		x += m.click.sample()
-	}
-	m.ticks += uint64(m.plan.BPM)
-	return x
+}
+
+// The current frame's events have already been handled. Round the distance
+// to the next boundary from the exact position, with ties going forward.
+func until(distance, perFrame uint64) int {
+	return max(1, int((distance+perFrame/2)/perFrame))
 }
 
 func (m *Mixer) beat() {
@@ -229,7 +257,6 @@ func (m *Mixer) schedule() {
 			}
 			l.next++
 		}
-		l.ticks += l.tempo
 	}
 	if !anyHit {
 		return
@@ -246,23 +273,27 @@ func (m *Mixer) schedule() {
 	}
 }
 
-func (m *Mixer) mix() float32 {
-	// Bypassed strips feed one common bus. Process other strips after all
-	// their voices have been summed, so the EQ advances once per frame.
-	const direct = music.MaxTracks
-	var buses [music.MaxTracks + 1]float32
-	var route [music.MaxTracks]int
+// mix sums voices into a cleared block. A neutral strip sends its voices
+// straight to the output, preserving the reference summation order. Other
+// strips filter one bus per track, irrespective of how many voices ring.
+func (m *Mixer) mix(out []float32) {
+	var inputs [music.MaxTracks][]float32
+	var through uint16
 	for i := range m.plan.Parts {
-		route[i] = i
 		if m.lanes[i].strip.bypass() {
-			route[i] = direct
+			inputs[i] = out
+		} else {
+			through |= 1 << i
+			inputs[i] = m.buses[i][:len(out)]
+			clear(inputs[i])
 		}
 	}
+
 	v := &m.voices
 	for live := v.live; live != 0; live &= live - 1 {
 		i := bits.TrailingZeros64(live)
 		x := &v.active[i]
-		buses[route[x.lane]] += x.sample()
+		x.addTo(inputs[x.lane])
 		if x.pos == len(x.samples) {
 			v.remove(i)
 		}
@@ -272,26 +303,36 @@ func (m *Mixer) mix() float32 {
 		if f.left == 0 {
 			continue
 		}
-		buses[route[f.lane]] += float32(f.sample() * (float32(f.left) / fadeFrames))
-		f.left--
+		dest := inputs[f.lane]
+		n := min(len(out), f.left, len(f.samples)-f.pos)
+		for j := range n {
+			dest[j] += float32(f.sample() * (float32(f.left) / fadeFrames))
+			f.left--
+		}
 		if f.left == 0 || f.pos == len(f.samples) {
 			*f = fade{}
 		}
 	}
-	var loose float32
-	if v.tails.left > 0 {
+	tailFrames := min(v.tails.left, len(out))
+	if tailFrames > 0 {
 		for i := range m.plan.Parts {
-			buses[route[i]] += v.tails.take(i)
-		}
-		loose = v.tails.take(direct)
-		v.tails.left--
-		v.tails.pos = (v.tails.pos + 1) % fadeFrames
-	}
-	sum := buses[direct]
-	for i := range m.plan.Parts {
-		if route[i] != direct {
-			sum += m.lanes[i].strip.tick(buses[i])
+			v.tails.addTo(inputs[i][:tailFrames], i)
 		}
 	}
-	return sum + loose
+	for through != 0 {
+		i := bits.TrailingZeros16(through)
+		through &= through - 1
+		strip := &m.lanes[i].strip
+		for j, sample := range inputs[i] {
+			out[j] += strip.tick(sample)
+		}
+	}
+	if m.click.pos < len(m.click.samples) {
+		m.click.addTo(out)
+	}
+	if tailFrames > 0 {
+		v.tails.addTo(out[:tailFrames], music.MaxTracks)
+		v.tails.left -= tailFrames
+		v.tails.pos = (v.tails.pos + tailFrames) % fadeFrames
+	}
 }

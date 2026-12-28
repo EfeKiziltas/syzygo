@@ -67,14 +67,14 @@ func reflect(mix, work []float32, level float64) {
 	smooth := float32(1 - math.Exp(-tau*5800/Rate))
 	var last float32
 	for i, direct := range mix {
-		last += smooth * (direct - last)
+		last += float32(smooth * (direct - last))
 		work[i] = last
 	}
 	for _, echo := range [][2]float64{{.0053, .86}, {.0091, -.93}, {.0123, .78}, {.0206, -.62}, {.0283, .43}} {
 		offset := frames(echo[0])
 		gain := float32(echo[1] * level)
 		for i := offset; i < len(mix); i++ {
-			mix[i] += work[i-offset] * gain
+			mix[i] += float32(work[i-offset] * gain)
 		}
 	}
 }

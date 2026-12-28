@@ -136,13 +136,13 @@ func join(a, main []float32, peak float32) {
 		if a[i] < 0 {
 			room = -peak
 		}
-		gain = min(gain, (room-(1-w)*main[i])/a[i])
+		gain = min(gain, (room-float32((1-w)*main[i]))/a[i])
 	}
 	var target, energy float32
 	for i := range a {
-		a[i] = a[i]*gain + main[i]*(1-weight(i))
-		target += main[i] * main[i]
-		energy += a[i] * a[i]
+		a[i] = float32(a[i]*gain) + float32(main[i]*(1-weight(i)))
+		target += float32(main[i] * main[i])
+		energy += float32(a[i] * a[i])
 	}
 	if energy == 0 {
 		return
@@ -151,7 +151,7 @@ func join(a, main []float32, peak float32) {
 	change := min(.5, max(-.5, (ratio-1)*1.5))
 	for i, v := range a {
 		height := v / peak
-		a[i] *= 1 + weight(i)*change*(1-height*height)
+		a[i] *= 1 + float32(weight(i)*change*(1-float32(height*height)))
 	}
 }
 
