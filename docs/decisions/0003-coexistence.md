@@ -3,6 +3,10 @@
 **Proposed.** The safety requirement is to leave existing work under the
 drummer's control. The import experience is still open.
 
+The [first writer](../../internal/storage/write.go) creates a new file for
+each save and export. The current build reads only a selected pattern and
+does not persist application state. The rules below cover later releases.
+
 ## Choice
 
 Use a separate application identity and data directory. On macOS the proposed

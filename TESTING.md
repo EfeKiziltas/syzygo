@@ -4,7 +4,9 @@ A passing check should tell us what a drummer can rely on. Use the
 [parity checklist](docs/parity.md) to pick an outcome, the
 [compatibility guide](docs/compatibility.md) to get the numbers and the
 [pinned reference](docs/compatibility.md#reference) to investigate surprises.
-This is the verification plan. No Go tests or CI jobs exist yet.
+See the [first milestone](docs/first-milestone.md) for recorded results,
+environment and open platform checks. Later scenarios describe the full
+parity target. Some of them still need a test or an implementation.
 
 ## Checks by change
 
@@ -22,14 +24,16 @@ For document-only work, inspect new files as well as tracked diffs. A new task
 box starts unchecked. Verify each checked box has evidence and each link reaches
 the intended revision. No Go installation is needed for these steps.
 
-## Go checks once the module exists
+## Go checks
 
-Run from the repository root in a configured development environment. The
-first group is the proposed baseline for implementation changes.
+Run from the repository root after installing the
+[build prerequisites](README.md#run-from-source). The usual tests use temporary
+files and simulated inputs and require no window or audio hardware.
 
 | Command | Expectation |
 | --- | --- |
 | `gofmt -l .` | No project Go files listed |
+| `go mod verify` | Downloaded modules pass checksum verification |
 | `go vet ./...` | No unexplained diagnostics |
 | `go test ./...` | Portable tests pass without user files or an audio device |
 | `go test -race ./...` | Exercise concurrent paths on a supported host |
@@ -47,6 +51,51 @@ Aim for high coverage of core behaviour. Go statement coverage and the
 measure different things. For a critical rule, break that rule in an isolated
 copy, check that the expected assertion fails, then discard the copy. A build
 failure gives no evidence about runtime behaviour.
+
+## Reproduce the first checks
+
+The [cycle comparison](internal/app/files_test.go) checks every PCM frame
+of live playback after an edit, Undo and restart. The
+[reference scene](internal/audio/golden_test.go) compares dry and processed
+sample hashes on every normal run. Both checks are self-contained.
+
+```sh
+go test -count=1 -run TestLiveCycleMatchesWAV ./internal/app
+go test -count=1 -run TestReferenceScene ./internal/audio
+go test -run '^$' -fuzz '^FuzzCell$' -fuzztime=30s ./internal/music
+go test -run '^$' -fuzz '^FuzzPattern$' -fuzztime=30s ./internal/storage
+go test -run '^$' -bench '^BenchmarkBusy$' -benchmem -count=5 ./internal/audio
+SYZYGO_MEASURE_BUFFERS=1 go test -count=5 -v -run '^TestBufferTiming$' ./internal/audio
+```
+
+The [Gio event tests](internal/ui/view_test.go) simulate input and time.
+To inspect real layout output with a working graphics backend, run
+`SYZYGO_SCREENSHOTS="$PWD/screenshots" go test -count=1 -run '^TestScreenshots$' ./internal/ui`.
+On a headless Linux machine with Mesa, also set `EGL_PLATFORM=surfaceless`
+and `LIBGL_ALWAYS_SOFTWARE=1`. Inspect the default, narrow, expanded, playing,
+conflict and export views. The PNG files are local review material.
+
+**The device check can make sound.** Lower the output level before running
+`SYZYGO_TEST_AUDIO=1 go test -count=1 -v ./internal/device`. On Linux, an
+ALSA null device can exercise the writer without producing sound. Record
+whether the test used a real output. The check confirms that position advances
+and Stop takes effect. It cannot establish audible quality or latency.
+
+For an independent comparison, set `SYZYGO_REFERENCE_DIR` to an absolute
+directory containing exports from an isolated copy of the
+[pinned Rust revision](docs/compatibility.md#reference). Run
+`go test -count=1 -v -run 'TestReference|TestRustStarter' ./internal/storage ./internal/export ./internal/audio`.
+The directory must contain these files.
+
+| File | Expected content |
+| --- | --- |
+| `starter-rust.json` | The default pattern saved by Syzygy |
+| `starter-rust.mid` and `starter-rust.wav` | Syzygy's whole-cycle exports with default settings |
+| `golden-rust.raw` | 180,000 frames from the [Rust scene](https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/audio/tests/golden.rs), each containing little-endian dry float32, processed float32 and independent float64 EQ output in that order |
+
+These checks compare independently generated data. Keep inputs outside
+the repository. Replacing them with output from the Go implementation would
+hide compatibility errors.
 
 ## Scenarios that cross boundaries
 

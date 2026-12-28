@@ -5,10 +5,10 @@ Start with the change a drummer should notice. Find its
 [compatibility rules](docs/compatibility.md) and identify the
 [package that owns the behaviour](ARCHITECTURE.md#who-owns-each-rule).
 
-At this stage the repository contains design documents. There is no toolchain
-requirement to review Markdown. When implementation starts, record the supported
-Go version, Gio version, platform prerequisites and working build commands in
-[the README](README.md) with the first buildable application.
+Follow [Run from source](README.md#run-from-source) for Go, Gio and platform
+requirements. Start with `go test ./...`. The [first milestone](docs/first-milestone.md)
+records what has been exercised on each platform. Reviewing Markdown alone
+requires no Go installation.
 
 ## A small change from start to finish
 

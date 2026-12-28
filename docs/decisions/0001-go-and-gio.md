@@ -1,7 +1,8 @@
 # 0001 · Go and Gio for a macOS drum machine
 
 **Accepted.** This fixes the language, UI toolkit, visual direction and primary
-platform. The audio adapter and packaging toolchain remain open.
+platform. The first build tries Core Audio on macOS and ALSA on Linux.
+Final adapter selection and packaging remain open.
 
 ## Why
 

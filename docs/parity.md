@@ -1,8 +1,9 @@
 # Feature parity checklist
 
 **Target** — [Syzygy v2.1.0 at `60c975a`][ref-baseline].
-Each box describes an observable outcome to reproduce in Syzygo. All start
-open. Use the [compatibility tables](compatibility.md) for precise values
+Each box describes an observable outcome to reproduce in Syzygo. The
+[first milestone](first-milestone.md) records the test setup and outstanding
+native checks. Use the [compatibility tables](compatibility.md) for precise values
 and the [test plan](../TESTING.md) for reproducible checks. Links under
 each heading point to the source of the expected behaviour. Evidence for
 Syzygo belongs beside the individual check.
@@ -32,7 +33,7 @@ Syzygo belongs beside the individual check.
 
 [Window tests][ref-app-app-window-tests] · [Native menus][ref-app-native-menu] · [Mac window][ref-app-main]
 
-- [ ] **APP-01** A fresh home opens the [four-track starter](compatibility.md#starter-groove) stopped, untitled and clean, with empty Undo and Redo.
+- [x] **APP-01** A fresh home opens the [four-track starter](compatibility.md#starter-groove) stopped, untitled and clean, with empty Undo and Redo. [Session](../internal/app/session_test.go) · [Desktop run](first-milestone.md#where-it-ran)
 - [ ] **APP-02** At 1000 × 736 points all four rows and Add track fit with the metronome off. At 820 × 480 all controls remain reachable.
 - [ ] **APP-03** Constrain opening and minimum sizes to the actual work area. Reflow long text, tuplets, controls and notices without hiding the track list.
 - [ ] **APP-04** Follow the system light or dark appearance. Retain instrument identity, focus, selection, playhead and contrast in each theme.
@@ -71,12 +72,12 @@ Syzygo belongs beside the individual check.
 
 [Model][ref-document-model] · [Step symbols][ref-engine-step] · [Controls][ref-app-app-ui-tests] · [Reordering][ref-app-app-reorder-tests]
 
-- [ ] **EDIT-01** Add up to 16 tracks. Choose the first unused kit instrument in catalogue order, then Kick. Start at `X...` in sixteenths, following the master.
+- [x] **EDIT-01** Add up to 16 tracks. Choose the first unused kit instrument in catalogue order, then Kick. Start at `X...` in sixteenths, following the master. [Track defaults and limit](../internal/document/editor_test.go)
 - [ ] **EDIT-02** At capacity, disable every route to another track, including menu actions. Removal restores availability. Removing the last track leaves a usable empty editor.
-- [ ] **EDIT-03** Left click cycles rest → stroke → accent → ghost → rest. Right click clears. Pads and notation stay in agreement.
-- [ ] **EDIT-04** Type `.`, `g`, `x` and `X` in any order. Accept 1–32 steps including all rests. Identify invalid symbols, empty cells and excess length.
-- [ ] **EDIT-05** While notation is invalid, keep its text up to 256 characters and play the last valid cell. Repair it by typing or editing the grid. Clear stale diagnostics.
-- [ ] **EDIT-06** Resize with the length controls. Add rests on the right, truncate from the end, and stop at 1 and 32. Keep notation synchronised.
+- [x] **EDIT-03** Left click cycles rest → stroke → accent → ghost → rest. Right click clears. Pads and notation stay in agreement. [Pad and notation input](../internal/ui/edit_test.go)
+- [x] **EDIT-04** Type `.`, `g`, `x` and `X` in any order. Accept 1–32 steps including all rests. Identify invalid symbols, empty cells and excess length. [Parser and fuzz cases](../internal/music/music_test.go) · [Field input](../internal/ui/edit_test.go)
+- [x] **EDIT-05** While notation is invalid, keep its text up to 256 characters and play the last valid cell. Repair it by typing or editing the grid. Clear stale diagnostics. [Draft repair](../internal/ui/edit_test.go) · [Playback check](../internal/app/files_test.go)
+- [x] **EDIT-06** Resize with the length controls. Add rests on the right, truncate from the end, and stop at 1 and 32. Keep notation synchronised. [Length limits](../internal/music/music_test.go) · [Resize controls](../internal/ui/edit_test.go)
 - [ ] **EDIT-07** Show step widths in proportion to effective duration within display limits. Clamping a narrow or wide pad never changes timing.
 - [ ] **EDIT-08** At the smallest width, rests remain visible and quieter than ghosts. Distinguish keyboard focus and the playing step even on the same rest.
 - [ ] **EDIT-09** Drag a handle to move a track, see the insertion line, scroll near the edge, drop in the indicated slot or cancel with Escape.
@@ -93,7 +94,7 @@ Syzygo belongs beside the individual check.
 
 - [ ] **UNDO-01** Undo and redo up to 100 pattern changes, including timing, sound, linking, limb, mix, order, addition and removal. Disable unavailable actions.
 - [ ] **UNDO-02** One drag or held nudge is one step. Consecutive typing in the same field groups until focus changes or a one-second pause. A later click or drag is separate.
-- [ ] **UNDO-03** A gesture ending back at its starting value consumes no step and preserves Redo. A committed new edit drops the old redo branch.
+- [x] **UNDO-03** A gesture ending back at its starting value consumes no step and preserves Redo. A committed new edit drops the old redo branch. [History and no-op gesture](../internal/document/editor_test.go)
 - [ ] **UNDO-04** Text-field Undo takes priority while editing text. Handle rapid Undo, Redo and menu events in order, including a final character in the same frame.
 - [ ] **UNDO-05** Restore identities and selections even after swapping two identical rows or linking equal instruments. A removed row returns with its surviving UI state.
 - [ ] **UNDO-06** Continue playback through Undo and Redo with the restored mix and tempo. Refresh score, edited mark and recovery. Leave practice settings alone.
@@ -105,9 +106,9 @@ Syzygo belongs beside the individual check.
 
 - [ ] **TIME-01** Set master and individual tempos from 20 to 400 BPM. Bound UI input and reject invalid file values. A beat is one quarter note.
 - [ ] **TIME-02** Offer quarter, eighth, eighth triplet and sixteenth in order, plus Tuplet starting at 5 over 4. Support both tuplet numbers from 1 to 32.
-- [ ] **TIME-03** A five-step tuplet over four beats returns in four beats. Rests consume the same duration as hits. Fractional coincidences match exactly.
+- [x] **TIME-03** A five-step tuplet over four beats returns in four beats. Rests consume the same duration as hits. Fractional coincidences match exactly. [Exact grids](../internal/music/music_test.go) · [Fractional meetings](../internal/analysis/score_test.go)
 - [ ] **TIME-04** Loop each cell independently. Consecutive time windows include their start and exclude their end. No repeated or missed boundary strokes over long runs.
-- [ ] **TIME-05** Compute the exact first common cycle including silent rows. Check 168 sixteenths, 42 beats and 10½ bars for the starter. Handle empty and unrepresentable cycles safely.
+- [x] **TIME-05** Compute the exact first common cycle including silent rows. Check 168 sixteenths, 42 beats and 10½ bars for the starter. Handle empty and unrepresentable cycles safely. [Cycle arithmetic and labels](../internal/music/music_test.go) · [Silent rows](../internal/document/editor_test.go) · [Starter lanes](../internal/analysis/score_test.go)
 - [ ] **TIME-06** Own tempo initially copies the master and remains independent even at equal BPM. Turning it off rejoins master time. Neither action resets unrelated clocks.
 - [ ] **TIME-07** Changing master tempo preserves the musical position of following tracks and the speed of independent tracks. Check changes between buffers and during a count-in.
 - [ ] **TIME-08** After a live tempo edit shifts relative phases, explain that the displayed alignment applies after the next Play. A pure reorder keeps alignment. Clear stale advice on restart or return to shared tempo.
@@ -119,7 +120,7 @@ Syzygo belongs beside the individual check.
 [Play requests][ref-app-transport] · [Playback tests][ref-app-app-playback-tests] · [Position][ref-document-model-position]
 
 - [ ] **PLAY-01** Button, menu and free Space start or stop one groove. Each fresh Play starts from the beginning with the current settings. Stop ends playback or count-in.
-- [ ] **PLAY-02** A second press cancels a pending Play, including one accepted before the first buffer. A repeated Stop cannot restart playback.
+- [x] **PLAY-02** A second press cancels a pending Play, including one accepted before the first buffer. A repeated Stop cannot restart playback. [Pending Play and repeated Stop](../internal/player/player_test.go)
 - [ ] **PLAY-03** Keep editing during playback. Apply the last complete edit before a simultaneous Play. A simultaneous mute silences the very first hit, including on retry.
 - [ ] **PLAY-04** Show position and a separate playhead for each running track. Use reported output latency to follow what is heard. Remove playing indicators when stopped.
 - [ ] **PLAY-05** After a move, removal or addition, follow the order actually adopted by the audio output. Redraw when the new positions arrive even after a delayed update.
@@ -154,10 +155,10 @@ Syzygo belongs beside the individual check.
 - [ ] **LIMB-03** Allocate spare hands anew at each exact instant. Count a meeting once when at least two distinct limbs meet. Mere rests and two demands on the same lone fixed limb do not count.
 - [ ] **LIMB-04** Detect a double booking per fixed limb and too many simultaneous hand strokes. Report just the implicated tracks, steps, areas and beat, including fractional offsets.
 - [ ] **LIMB-05** Analyse the whole written pattern including muted tracks. Preserve playback, saving and exports despite conflicts. Distinguish an unavailable check from zero conflicts.
-- [ ] **LIMB-06** Starter gives 52 meetings and zero conflicts. Switching Chick to Bow · Open gives all [nine expected conflicts](compatibility.md#starter-groove).
+- [x] **LIMB-06** Starter gives 52 meetings and zero conflicts. Switching Chick to Bow · Open gives all [nine expected conflicts](compatibility.md#starter-groove). [Starter conflict positions](../internal/analysis/score_test.go)
 - [ ] **LIMB-07** Open the conflict count and move through conflicts by keyboard or pointer. If an edit removes the selected conflict, keep a valid position. Expose explanations without relying on colour.
 - [ ] **LIMB-08** For a double booking, name the first track where Either hand or the other foot works [throughout the cycle](compatibility.md#limb-advice). Reject a choice that creates a new conflict, including one at the same beat.
-- [ ] **LIMB-09** For too many hands, name a safe pedal sound available on the affected track. Switching the starter back to Pedal · Chick on track 2 clears all nine conflicts.
+- [x] **LIMB-09** For too many hands, name a safe pedal sound available on the affected track. Switching the starter back to Pedal · Chick on track 2 clears all nine conflicts. [Advice](../internal/analysis/score_test.go) · [Sound change](../internal/ui/edit_test.go)
 - [ ] **LIMB-10** If no safe menu choice exists, suggest moving a hit. Check a foot occupied only on a later repeat and a made instrument with no pedal sound. An unrelated existing conflict need not block a safe choice.
 - [ ] **LIMB-11** Renaming, removing or changing the technique of an unselected pedal sound updates the advice even when the playing sound and score stay the same.
 - [ ] **HAT-01** Stick and pedal strokes share the same pair across tracks, samples, previews and synthesised sounds. An unchanged timbre can still have a different hat action.
@@ -177,7 +178,7 @@ Syzygo belongs beside the individual check.
 - [ ] **VIEW-05** Move the overview playhead in step with audible playback. Dim excluded lanes and their markings while preserving the written analysis.
 - [ ] **VIEW-06** Fold and reopen the overview without losing edits or playback. Keep it folded across edits. Undo refreshes the correct cycle, colours and marks.
 - [ ] **VIEW-07** For no tracks prompt to add one. Explain independent tempo, too many steps, excessive length and arithmetic limits. Make the same availability decision for SVG.
-- [ ] **VIEW-08** Accept exactly 20,000 total steps or 2,000 beats when all other limits pass. Decline above either limit without constructing an oversized layout.
+- [x] **VIEW-08** Accept exactly 20,000 total steps or 2,000 beats when all other limits pass. Decline above either limit without constructing an oversized layout. [Cycle and slot limits](../internal/analysis/score_test.go)
 - [ ] **VIEW-09** The realignment time is an underlined link in both themes before hover. Expose its link role and “Show the overview” hint. Keep one Tab stop when it wraps, clear of the metronome.
 - [ ] **VIEW-10** Clicking the link opens and scrolls to the overview or its explanation without taking keyboard focus. With no tracks, the link reads “Overview needs a track”.
 - [ ] **VIEW-11** Enter, focused Space and screen reader activation move focus to the heading or explanation. Preserve focus and pending activation as the first beat appears. Playback continues.
@@ -186,8 +187,8 @@ Syzygo belongs beside the individual check.
 
 [Catalogue][ref-document-instrument-kit] · [Techniques][ref-engine-articulation] · [Pickers][ref-app-ui-pickers]
 
-- [ ] **KIT-01** Offer Kick, Snare, Hi-hat, Ride, Cowbell and Tom, in that order. Verify all [36 named presets and 27 techniques](compatibility.md#kit-and-techniques) against their released slots, labels and notes.
-- [ ] **KIT-02** Kick and Cowbell each offer three timbres. Snare offers two centre sounds, rim, rimshot, edge and cross-stick. Retain different techniques even where GM notes coincide.
+- [x] **KIT-01** Offer Kick, Snare, Hi-hat, Ride, Cowbell and Tom, in that order. Verify all [36 named presets and 27 techniques](compatibility.md#kit-and-techniques) against their released slots, labels and notes. [Order, labels and notes](../internal/instrument/kit_test.go) · [Preset selection](../internal/ui/edit_test.go)
+- [x] **KIT-02** Kick and Cowbell each offer three timbres. Snare offers two centre sounds, rim, rimshot, edge and cross-stick. Retain different techniques even where GM notes coincide. [Playing areas and notes](../internal/instrument/kit_test.go) · [Preset selection](../internal/ui/edit_test.go)
 - [ ] **KIT-03** Offer bow, edge and bell rows with closed, half-open and open hats, plus Chick and Splash. Reach the whole grid by keyboard as well as pointer.
 - [ ] **KIT-04** A ride can use bow, bell or edge independently of other rides. Keep three bow sounds, three bell sounds and Crash. Tom has low, mid and high centre and edge pairs.
 - [ ] **KIT-05** Switching instruments starts at the appropriate first sound, preserving a track WAV where applicable. Never reinterpret the previous instrument's slot as an unrelated stroke.
@@ -277,8 +278,8 @@ Syzygo belongs beside the individual check.
 - [ ] **MIX-03** A neutral strip passes samples unchanged. Smooth gain and EQ transitions over about 5 ms without a click. A new track starts at its chosen level.
 - [ ] **MIX-04** Mute silences its track. Any Solo excludes non-solo tracks. A muted solo stays silent and still excludes non-solo tracks. Unmute or clear Solo without losing volume or EQ.
 - [ ] **MIX-05** A silent track starts no new voices. Keep its time moving and resume at the correct step. Distinguish zero gain from mute in eligibility for MIDI and WAV.
-- [ ] **MIX-06** Sum with headroom before the master. The single post-master limiter leaves magnitudes through 0.9 intact and bends louder peaks smoothly towards full scale.
-- [ ] **MIX-07** Support 64 ringing voices. Use a free voice first, then the oldest on the most populated track. On ties choose the oldest across tied tracks.
+- [x] **MIX-06** Sum with headroom before the master. The single post-master limiter leaves magnitudes through 0.9 intact and bends louder peaks smoothly towards full scale. [Headroom and limiter](../internal/audio/voices_test.go)
+- [x] **MIX-07** Support 64 ringing voices. Use a free voice first, then the oldest on the most populated track. On ties choose the oldest across tied tracks. [Voice allocation and stealing](../internal/audio/voices_test.go)
 - [ ] **MIX-08** A preview burst cannot displace a scheduled attack due now. Keep long, unrelated tails alive when busy tracks consume voices.
 - [ ] **MIX-09** Remove or replace a ringing sound with a three-millisecond fade through its strip. Test a second swap during the fade, moves, muting, Stop and different render block sizes.
 - [ ] **MIX-10** Identical sounds continue ringing across a pattern swap. Unaffected tracks retain clock, gain, filter state and active voices. Verify both live and offline mixes.

@@ -1,0 +1,7 @@
+/syzygo
+/render
+/bin/
+/coverage.out
+/screenshots/
+*.test
+.DS_Store

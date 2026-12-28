@@ -45,7 +45,7 @@ Use British English and describe what a drummer sees, hears or does.
 
 - Follow the relevant [verification steps](TESTING.md). Inspect the whole diff
   and untracked files. For text changes check links, headings, checklist IDs
-  and the accuracy of claims. Run the Go checks once the project has Go code.
+  and the accuracy of claims. Run the Go checks for implementation changes.
 - Change a parity box only with evidence for all its conditions. Reference
   behaviour, a mockup and a successful build alone do not establish parity.
 - Keep docs and decisions current where behaviour or ownership changed. Report

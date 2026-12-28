@@ -1,7 +1,10 @@
 # 0002 · One owner for edits and one owner for live rendering
 
-**Proposed.** Validate with the starter groove, shared instruments and a full
-playback queue.
+**Proposed.** The [first implementation](../../ARCHITECTURE.md#what-runs-today)
+uses a single pending playback plan. [Delivery tests](../../internal/player/player_test.go)
+cover edits before the first buffer, Stop and a fresh Play. Validate shared
+instruments, pressure from future preview requests and real device timing
+before accepting this decision.
 
 ## Problem
 

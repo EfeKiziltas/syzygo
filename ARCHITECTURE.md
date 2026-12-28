@@ -1,31 +1,59 @@
-# Proposed architecture
+# Syzygo architecture
 
 A drummer should be able to edit a loop without interrupting the groove.
 A contributor should be able to change that edit without understanding the
-device driver. These are design constraints for the Go implementation.
+device driver.
 
 [Decisions](docs/decisions/README.md) record the choices and open questions.
-[Compatibility](docs/compatibility.md) defines the results to preserve. The
-package names below are a starting map. Create a package when it has a job.
+[Compatibility](docs/compatibility.md) defines the results to preserve.
+The [first milestone](docs/first-milestone.md) separates working features from
+the remaining design goals.
+
+## What runs today
+
+- [The desktop entry point](cmd/syzygo/main.go) owns the Gio window and
+  device lifetime. A worker prepares the 36 presets before passing the
+  library to the window. An unavailable output leaves editing and file
+  operations available. A retry opens a silent device.
+- [The editor](internal/document/editor.go) copies at most 16 rows per
+  change. History shares read-only presets. Each track keeps valid steps
+  separate from unfinished notation. The [session](internal/app/session.go)
+  owns the last saved snapshot and the practice settings. It rebuilds the
+  [score](internal/analysis/score.go) only when a written part changes.
+- At the end of a frame, the session prepares a complete playback plan when
+  needed. The [player](internal/player/player.go) publishes the latest plan
+  through one atomic pointer. A new Play advances a generation. Edits retain
+  the generation and Stop clears the pointer. The single renderer adopts
+  changes at a buffer boundary and publishes position, peak and the plan it
+  actually used. The UI can distinguish a request from a rendered buffer.
+  Physical output latency still needs to be measured and accounted for.
+- [Desktop file jobs](internal/ui/files.go) capture a snapshot and return
+  their result to the window. [The command-line renderer](cmd/render/main.go)
+  calls the same [writer](internal/app/files.go) synchronously. WAV uses
+  a separate mixer with the same code and no practice click. MIDI consumes
+  the written timings directly. Both paths use [new files](internal/storage/write.go)
+  and preserve an existing destination, including when another writer wins
+  the name during export.
 
 ## Who owns each rule
 
-Use one module. A small application entry point will connect Gio, files, the
-device adapter and the application. Keep implementation packages internal.
-Sound Lab should use the same editor and renderer as the main window.
+This map includes planned work such as linked instruments, session recovery,
+SVG and Sound Lab. Keep packages internal to the one module. Sound Lab
+should use the same editor and renderer as the main window.
 
 | Package | Owns | Needs from elsewhere |
 | --- | --- | --- |
 | `music` | Valid steps, cells, tempo, rational durations, cycle and stroke times | No UI, device, file or audio types |
 | `instrument` | Kit identities, presets, playing techniques, limbs, MIDI mapping and design parameters | Plain musical values |
 | `analysis` | Exact meetings, conflicts, limb advice, hi-hat markers and one device-independent overview layout | Written parts, timing, limbs, available pedal sounds and display dimensions |
-| `document` | Ordered tracks, draft text, editable instruments, links, history, save state and mix decisions | Musical and instrument values |
+| `document` | Ordered tracks, draft text, editable instruments, links, history and mix decisions | Musical and instrument values |
 | `synth` | Drum, bell and cymbal rendering, strengths, attack variations and sample preparation | Design parameters, decoded input and sample rate |
 | `audio` | Sample clocks, sequencing, metronome, voices, track strips, master and limiter | Prepared sounds, timing, playing techniques and mix values |
-| `player` | Output device, bounded delivery, transport, timing reports, retries and reconnection | Audio renderer and prepared updates |
+| `player` | Transport requests, bounded delivery and timing reports | Audio renderer and prepared updates |
+| `device` | Core Audio or ALSA stream, buffer delivery, errors and disposal | Player and the native sound system |
 | `storage` | Versioned readers and writers, path handling, atomic replacement, session and recovery files | Document snapshots, validation and file system |
 | `export` | Span rules, MIDI events, streamed WAV and SVG encoding | A fixed selection of tracks, shared renderer or shared overview layout |
-| `app` | Coordinates edits, playback preparation, sound cache, persistence, background work and notices | The packages above and small external capabilities |
+| `app` | Coordinates edits, playback preparation, sound cache, save state and file operations | Musical values, snapshots, player, storage and export |
 | `ui` | Gio widgets, focus, layout, themes, accessibility and native menu integration | Visible application state and operations |
 
 Read the table from the consumer towards its inputs. Keep imports acyclic.
@@ -36,7 +64,10 @@ Neither renderer decides where an attack belongs.
 
 ## One edit from pad to speaker
 
-Consider muting the ride at the same instant as pressing Play.
+Consider muting the ride at the same instant as pressing Play. The steps
+below describe the full target, including native menus, recovery and latency
+compensation. The current [session test](internal/app/session_test.go)
+exercises a mute before the first buffer, an edit during playback and Undo.
 
 1. Gio resolves focus and collects input. Menu, key and button requests refer
    to the same application operations. Keep the action shown at the time of
@@ -47,9 +78,8 @@ Consider muting the ride at the same instant as pressing Play.
 3. Derive the new playable pattern, audible tracks and practice settings.
    History sees one gesture. The save indicator and recovery use the relevant
    document state. The overview keeps the written ride and dims it.
-4. Send changed mix values to the player. Deliver the current settings before
-   Play, including when a full queue later accepts the request. Stop takes
-   priority. The first buffer must contain no ride attack.
+4. Publish the current settings with Play. Stop can cancel a pending request
+   without waiting for space. The first buffer must contain no ride attack.
 5. The renderer reports position. Schedule a redraw for the next visible
    change, accounting for output latency. Undo restores the previous document
    through the same path without restarting the other tracks.
