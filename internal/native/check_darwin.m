@@ -1,0 +1,131 @@
+//go:build darwin && cgo && !ios && appkitcheck
+
+#import <AppKit/AppKit.h>
+
+// Only the tagged integration test uses these helpers. All events are
+// delivered to this process's own live controls on the AppKit thread.
+static NSMenuItem *find(NSMenu *parent, NSString *name) {
+    for (NSMenuItem *entry in parent.itemArray) {
+        if ([entry.title isEqualToString:name]) return entry;
+        if (entry.submenu) {
+            NSMenuItem *child = find(entry.submenu, name);
+            if (child) return child;
+        }
+    }
+    return nil;
+}
+
+static const char *invoke(NSMenuItem *entry) {
+    if (!entry || !entry.enabled || !entry.action) return "menu item disabled or absent";
+    if (![NSApp sendAction:entry.action to:entry.target from:entry]) return "action not handled";
+    return NULL;
+}
+
+static const char *checkMenu(NSMenu *bar, NSString *version) {
+    for (NSString *name in @[@"About Syzygo", @"Services", @"Hide Syzygo", @"Hide Others",
+        @"Show All", @"Quit Syzygo", @"Close Window", @"Minimise", @"Zoom",
+        @"Bring All to Front", @"Syzygo Project Page", @"New Instrument"]) {
+        NSMenuItem *entry = find(bar,name);
+        if (!entry || !entry.enabled) {
+            NSLog(@"Missing or disabled menu item %@", name);
+            return "standard command unavailable";
+        }
+    }
+    if (find(bar,@"Services").submenu != NSApp.servicesMenu) return "Services not registered";
+    if (![[find(bar,@"About Syzygo").target valueForKey:@"version"] isEqual:version]) return "wrong About version";
+    if (find(bar,@"New Instrument").submenu.numberOfItems != 6) return "wrong kit family count";
+    if (find(bar,@"Undo").enabled || find(bar,@"Redo").enabled) return "history available on a clean start";
+    NSEventModifierFlags cmd = NSEventModifierFlagCommand;
+    NSEventModifierFlags shift = cmd | NSEventModifierFlagShift;
+    NSEventModifierFlags option = cmd | NSEventModifierFlagOption;
+    for (NSArray *spec in @[
+        @[@"Open…",@"o",@(cmd)], @[@"Save",@"s",@(cmd)], @[@"Save As…",@"s",@(shift)],
+        @[@"Export MIDI…",@"e",@(cmd)], @[@"Export WAV…",@"e",@(shift)],
+        @[@"Export Overview…",@"e",@(option)], @[@"Undo",@"z",@(cmd)], @[@"Redo",@"z",@(shift)],
+        @[@"Minimise",@"m",@(cmd)], @[@"Quit Syzygo",@"q",@(cmd)]]) {
+        NSMenuItem *entry = find(bar,spec[0]);
+        if (![entry.keyEquivalent isEqual:spec[1]] ||
+            entry.keyEquivalentModifierMask != [spec[2] unsignedIntegerValue]) return "wrong shortcut";
+    }
+    return NULL;
+}
+
+static const char *checkLocked(NSMenu *bar) {
+    for (NSString *name in @[@"About Syzygo", @"Services", @"Hide Syzygo", @"Hide Others",
+         @"Show All", @"Minimise", @"Zoom", @"Bring All to Front", @"Close Window",
+         @"Save", @"Save As…", @"Open…", @"Export MIDI…", @"Export WAV…",
+         @"Export Overview…", @"Undo", @"Redo", @"New Instrument", @"Play"]) {
+        if (find(bar,name).enabled) return "command still enabled during question";
+    }
+    if (!find(bar,@"Quit Syzygo").enabled || !find(bar,@"Syzygo Project Page").enabled)
+        return "Quit or help unavailable";
+    return NULL;
+}
+
+static const char *checkSheet(NSWindow *window, NSString *expected, NSString *folder) {
+    NSSavePanel *panel = [(id)NSApp.delegate valueForKey:@"panel"];
+    if (!window.attachedSheet || !panel) return "wait";
+    BOOL open = [expected isEqualToString:@"open"];
+    if (open != [panel isKindOfClass:NSOpenPanel.class]) return "wrong panel class";
+    NSString *ext = open ? @"json" : expected;
+    if (![panel.allowedFileTypes containsObject:ext]) return "wrong file filter";
+    if (!open && ![panel.nameFieldStringValue isEqualToString:[@"Beat 7" stringByAppendingPathExtension:ext]])
+        return "wrong proposed name";
+    if (![panel.directoryURL.URLByResolvingSymlinksInPath.path isEqualToString:folder])
+        return "wrong starting folder";
+    dispatch_async(dispatch_get_main_queue(), ^{ [panel cancel:nil]; });
+    return NULL;
+}
+
+const char *syzygoCheck(uintptr_t view, const char *step, const char *folder, const char *version) {
+    @autoreleasepool {
+        if (!NSThread.isMainThread) return "not on the AppKit thread";
+        NSView *content = (__bridge NSView *)(void *)view;
+        NSWindow *window = content.window;
+        if (!window || !window.screen || !window.visible) return "wait";
+        NSMenu *bar = NSApp.mainMenu;
+        NSString *action = [NSString stringWithUTF8String:step];
+        if ([action isEqualToString:@"window"]) {
+            NSRect area = window.screen.visibleFrame;
+            if (!NSContainsRect(NSInsetRect(area,-1,-1),window.frame)) return "window exceeds work area";
+            NSRect available = [window contentRectForFrameRect:area];
+            if (!NSEqualSizes(window.contentMinSize, NSMakeSize(MIN(820,NSWidth(available)),MIN(480,NSHeight(available)))))
+                return "wrong window minimum";
+            return checkMenu(bar,[NSString stringWithUTF8String:version]);
+        }
+        if ([action isEqualToString:@"light"] || [action isEqualToString:@"dark"]) {
+            NSAppearanceName name = [action isEqualToString:@"light"] ? NSAppearanceNameAqua : NSAppearanceNameDarkAqua;
+            NSApp.appearance = [NSAppearance appearanceNamed:name];
+            return NULL;
+        }
+        if ([action hasPrefix:@"sheet "])
+            return checkSheet(window,[action substringFromIndex:6],[NSString stringWithUTF8String:folder]);
+        if ([action isEqualToString:@"locked"]) return checkLocked(bar);
+        if ([action isEqualToString:@"new"]) {
+            NSMenu *choices = find(bar,@"New Instrument").submenu;
+            return invoke(choices.itemArray.firstObject.submenu.itemArray.firstObject);
+        }
+        if ([action isEqualToString:@"escape"]) {
+            dispatch_async(dispatch_get_main_queue(), ^{
+                for (int down = 1; down >= 0; --down) {
+                    NSEvent *event = [NSEvent keyEventWithType:down ? NSEventTypeKeyDown : NSEventTypeKeyUp
+                        location:NSZeroPoint modifierFlags:0 timestamp:NSProcessInfo.processInfo.systemUptime
+                        windowNumber:window.windowNumber context:nil characters:@"\033"
+                        charactersIgnoringModifiers:@"\033" isARepeat:NO keyCode:53];
+                    if (down) [content keyDown:event];
+                    else [content keyUp:event];
+                }
+            });
+            return NULL;
+        }
+        if ([action isEqualToString:@"close"]) {
+            dispatch_async(dispatch_get_main_queue(), ^{ [window performClose:nil]; });
+            return NULL;
+        }
+        NSDictionary *items = @{@"open":@"Open…", @"saveAs":@"Save As…",
+            @"midi":@"Export MIDI…", @"wav":@"Export WAV…", @"svg":@"Export Overview…",
+            @"play":@"Play", @"stop":@"Stop", @"undo":@"Undo", @"redo":@"Redo",
+            @"quit":@"Quit Syzygo", @"clean":@"Undo"};
+        return invoke(find(bar,items[action]));
+    }
+}

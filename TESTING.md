@@ -65,6 +65,16 @@ go test -run 'TestReconnectDuringRead|TestIncrementalPreparation' ./internal/app
 go test -run 'TestBurstBeforeFirstReport|TestIrregularOutput' ./internal/player
 ```
 
+## Check AppKit on a Mac
+
+Run `go test -tags appkitcheck -count=1 -timeout=3m -v ./internal/native`
+in a logged-in desktop session. It opens a Gio window and drives its own
+menus and sheets, including cancellation in a temporary directory, a
+theme change, a dirty quit and closing a clean window. Leave that test
+window alone while it runs. The test uses no personal session files, GPU
+renderer or physical sound device. Test the final app separately with
+VoiceOver, a recording, real output and a second display where available.
+
 ## Reproduce the first checks
 
 The [cycle comparison](internal/app/files_test.go) checks every PCM frame

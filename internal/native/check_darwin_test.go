@@ -1,0 +1,145 @@
+//go:build darwin && cgo && !ios && appkitcheck
+
+package native
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+
+	gio "gioui.org/app"
+	"gioui.org/io/system"
+	"gioui.org/op"
+
+	"github.com/EfeKiziltas/syzygo/internal/app"
+	"github.com/EfeKiziltas/syzygo/internal/instrument"
+	"github.com/EfeKiziltas/syzygo/internal/ui"
+)
+
+// AppKit runs on the initial thread, as in cmd/syzygo.
+func TestMain(m *testing.M) {
+	go func() { os.Exit(m.Run()) }()
+	gio.Main()
+}
+
+func TestAppKitWindow(t *testing.T) {
+	dir, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	kit, err := instrument.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := app.New(kit)
+	s.Attach(new(app.Library))
+	s.Open(s.Editor.Pattern(), filepath.Join(dir, "Beat 7.json"))
+	w := new(gio.Window)
+	v := ui.New(s, w.Invalidate)
+	v.Output(nil)
+	adapter := New(w, v, kit)
+	defer v.Close()
+	// Hosted Macs need no GPU, permissions to control other apps or
+	// physical audio output for this test.
+	w.Option(gio.Title(s.WindowTitle()), gio.Size(2400, 1600), gio.MinSize(ui.MinWidth, ui.MinHeight), gio.CustomRenderer(true))
+
+	var ops op.Ops
+	var view uintptr
+	var last appearance
+	var frames int
+	steps := []string{"window", "light", "dark", "open", "sheet open", "saveAs", "sheet json", "midi", "sheet mid", "wav", "sheet wav", "svg", "sheet svg", "play", "stop", "new", "undo", "redo", "quit", "locked", "escape", "clean", "close"}
+	deadline := time.Now().Add(25 * time.Second)
+	for {
+		event := w.Event()
+		adapter.Event(event)
+		switch e := event.(type) {
+		case gio.AppKitViewEvent:
+			view = e.View
+		case *gio.ClosingEvent:
+			if !v.WindowClose() {
+				e.Abort()
+			}
+		case gio.DestroyEvent:
+			if e.Err != nil || len(steps) > 0 || !v.CloseApproved {
+				t.Fatalf("early close, %v remaining, %v", steps, e.Err)
+			}
+			return
+		case gio.FrameEvent:
+			gtx := gio.NewContext(&ops, e)
+			adapter.mu.Lock()
+			for _, m := range adapter.pending {
+				if m.look != 0 {
+					last = m.look
+				}
+			}
+			adapter.mu.Unlock()
+			adapter.BeforeFrame()
+			v.Layout(gtx)
+			gtx.Execute(op.InvalidateCmd{At: gtx.Now.Add(35 * time.Millisecond)})
+			e.Frame(&ops)
+			adapter.AfterFrame()
+			frames++
+			if time.Now().After(deadline) {
+				t.Fatalf("no progress at %v, state %+v", steps, v.Menu())
+			}
+			if len(steps) == 0 {
+				if v.CloseApproved {
+					w.Perform(system.ActionClose)
+				}
+				continue
+			}
+			if view == 0 || frames < 3 {
+				continue
+			}
+			step := steps[0]
+			state := v.Menu()
+			switch step {
+			case "dark":
+				if last != light {
+					continue
+				}
+			case "open":
+				if last != dark {
+					continue
+				}
+			case "saveAs", "midi", "wav", "svg", "play", "clean":
+				if state.Locked {
+					continue
+				}
+			case "stop":
+				if !state.Playing {
+					continue
+				}
+			case "new":
+				if state.Playing {
+					continue
+				}
+			case "undo", "quit":
+				if len(s.Editor.Pattern().Tracks) != 5 || !s.Dirty() {
+					continue
+				}
+			case "redo", "close":
+				if s.Dirty() || len(s.Editor.Pattern().Tracks) != 4 {
+					continue
+				}
+			case "locked", "escape":
+				if !state.Locked || v.CloseApproved {
+					continue
+				}
+			}
+			var result string
+			w.Run(func() { result = checkWindow(view, step, dir) })
+			if result == "wait" {
+				continue
+			}
+			if result != "" {
+				t.Fatalf("%s: %s", step, result)
+			}
+			t.Logf("AppKit %s", step)
+			frames = 0
+			steps = steps[1:]
+			deadline = time.Now().Add(25 * time.Second)
+		}
+	}
+}

@@ -11,8 +11,9 @@ from a kit sound or WAV recording. Share a pattern, MIDI file, WAV mix or
 SVG score. See [verified features and remaining work](docs/parity.md).
 
 **In development.** The [latest checks](docs/parity-checks.md) cover
-the Linux desktop and the portable renderer. The macOS window, VoiceOver
-and physical audio still need testing on Apple silicon and Intel.
+the Linux desktop, the portable renderer, tests on Apple silicon and
+both Mac builds. VoiceOver, Intel execution and physical audio still
+need testing.
 
 ![Syzygo playing the starter groove. The ride, hi-hat, snare and kick repeat independently above a paged view of the 42-beat cycle.](docs/images/syzygo-starter.png)
 

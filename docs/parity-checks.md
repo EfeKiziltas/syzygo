@@ -1,8 +1,8 @@
 # Checks for the next desktop build
 
 These checks use the [pinned Syzygy release](compatibility.md#reference), a
-separate export of its source and temporary data directories. All results
-below were obtained on Linux. See the [parity list](parity.md) for what
+separate export of its source and temporary data directories. Results are
+from Linux unless stated. See the [parity list](parity.md) for what
 remains, including checks that need a Mac.
 
 ## Pattern interchange
@@ -194,6 +194,12 @@ Linux and simulations. Mac route changes, audible output, underruns and
 end-to-end latency still require a physical device.
 
 ## Menu actions and file sheets
+
+The [hosted Mac run](https://github.com/EfeKiziltas/syzygo/actions/runs/52405264193)
+at `cde22d8` passed vet, the full suite and the short race suite with Go
+1.26.12 on Apple silicon. It built the desktop command with cgo for
+arm64 and x86_64. This run predates the opt-in AppKit window test and
+did not execute the Intel binary.
 
 The [Gio tests](../internal/ui/menu_test.go) at `f4bb9b3` drive the same
 menu requests and path replies used by [AppKit](../internal/native/menu_darwin.m).
