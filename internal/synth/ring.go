@@ -10,10 +10,10 @@ type partials struct {
 	x, y, cos, sin [8]float32
 }
 
-func (p *partials) tune(tones []mode, pitch float64) {
+func (p *partials) tune(tones []mode, pitch, rate float64) {
 	for i, t := range tones {
-		sine, cosine := math.Sincos(tau * t.hz * pitch / Rate)
-		decay := math.Exp(-6.9 / (t.seconds * Rate))
+		sine, cosine := math.Sincos(tau * t.hz * pitch / rate)
+		decay := math.Exp(-6.9 / (t.seconds * rate))
 		p.cos[i], p.sin[i] = float32(cosine*decay), float32(sine*decay)
 	}
 }
@@ -46,15 +46,15 @@ func (p *partials) quiet() bool {
 	return done
 }
 
-func ring(out []float32, g group, hardness, edge float64) {
+func ring(out []float32, g group, hardness, edge, rate float64) {
 	glide := g.glide * hardness
 	block := 32
 	if g.settle > 1 {
 		block = 256
 	}
-	settle := math.Exp(-6.9 * float64(block) / (g.settle * Rate))
-	rise := float32(math.Exp(-1 / (max(g.rise, 1e-9) * Rate)))
-	highest := Rate * .45 / (1 + glide)
+	settle := math.Exp(-6.9 * float64(block) / (g.settle * rate))
+	rise := float32(math.Exp(-1 / (max(g.rise, 1e-9) * rate)))
+	highest := rate * .45 / (1 + glide)
 	modes := g.modes
 	for len(modes) > 0 {
 		var group [8]mode
@@ -74,7 +74,7 @@ func ring(out []float32, g group, hardness, edge float64) {
 		if n == 0 {
 			return
 		}
-		p.tune(group[:n], 1)
+		p.tune(group[:n], 1, rate)
 		missing := float32(0)
 		if g.rise > 0 {
 			missing = 1
@@ -82,7 +82,7 @@ func ring(out []float32, g group, hardness, edge float64) {
 		above := glide
 		for start := 0; start < len(out); start += block {
 			if above > 1e-4 {
-				p.tune(group[:n], 1+above)
+				p.tune(group[:n], 1+above, rate)
 				above *= settle
 			}
 			if missing < 1e-30 {

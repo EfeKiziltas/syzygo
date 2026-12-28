@@ -20,6 +20,7 @@ type burst struct {
 	level, low, high, seconds, bite, rise float64
 }
 type recipe struct {
+	rate                                     float64
 	seconds, level, edge, reflections, drive float64
 	groups                                   []group
 	noise                                    []burst

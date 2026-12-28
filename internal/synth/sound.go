@@ -8,8 +8,7 @@ import (
 	"github.com/EfeKiziltas/syzygo/internal/music"
 )
 
-// Rate is the mix rate for live sound and exported WAV. Device conversion
-// happens in the output adapter, outside the musical clock.
+// Rate is the exported WAV rate and the default for devices without a preference.
 const Rate = 48000
 
 // Hit shares its tail between three variations of the initial contact.
@@ -33,7 +32,11 @@ func (s *Sound) Hit(step music.Step) *Hit {
 	}
 }
 
-func Render(d instrument.Design) *Sound {
+func Render(d instrument.Design) *Sound { return RenderAt(d, Rate) }
+
+// RenderAt prepares a sound at the validated output rate. Generate the
+// resonances and noise on that clock, including both alternate contacts.
+func RenderAt(d instrument.Design, rate int) *Sound {
 	var r recipe
 	switch d.Kind {
 	case "drum":
@@ -45,7 +48,8 @@ func Render(d instrument.Design) *Sound {
 	default:
 		panic("unknown embedded sound design: " + d.Kind)
 	}
-	work := make([]float32, frames(r.seconds))
+	r.rate = float64(rate)
+	work := make([]float32, frames(r.seconds, r.rate))
 	return &Sound{
 		Ghost:  r.strike(.4, 0x9e3779b9, work, true),
 		Stroke: r.strike(.7, 0x85ebca6b, work, true),
@@ -53,7 +57,7 @@ func Render(d instrument.Design) *Sound {
 	}
 }
 
-func frames(seconds float64) int { return max(1, int(math.Ceil(seconds*Rate))) }
+func frames(seconds, rate float64) int { return max(1, int(math.Ceil(seconds*rate))) }
 
 func (r recipe) strike(hardness float64, seed uint32, work []float32, variations bool) Hit {
 	h := Hit{Samples: make([]float32, len(work))}
@@ -65,11 +69,11 @@ func (r recipe) strike(hardness float64, seed uint32, work []float32, variations
 			continue
 		}
 		clear(work)
-		ring(work, g, hardness, r.edge*hardness)
+		ring(work, g, hardness, r.edge*hardness, r.rate)
 		mixPart(h.Samples, work, g.level)
 	}
 	// Preserve the resonances before adding the noise of the stick.
-	const contact = Rate / 50
+	contact := frames(.02, r.rate)
 	if variations && len(work) >= contact {
 		for _, n := range r.noise {
 			if n.level > 0 {
@@ -82,7 +86,7 @@ func (r recipe) strike(hardness float64, seed uint32, work []float32, variations
 	}
 	peak := float32(.45) * float32(r.level)
 	r.excite(h.Samples, work, hardness, noise(seed))
-	length := min(Rate/100, len(work))
+	length := min(frames(.01, r.rate), len(work))
 	fade, step := float32(0), 1/float32(length)
 	for i := range length {
 		h.Samples[len(work)-1-i] *= fade
@@ -116,6 +120,13 @@ func normalise(v []float32, peak float32) {
 		return
 	}
 	gain := peak / loud
+	if math.IsInf(float64(gain), 0) {
+		// A user's barely audible layer can need a gain above MaxFloat32.
+		for i := range v {
+			v[i] = (v[i] / loud) * peak
+		}
+		return
+	}
 	for i := range v {
 		v[i] *= gain
 	}
@@ -124,7 +135,7 @@ func normalise(v []float32, peak float32) {
 // Crossfade into the common tail over 5 ms, matching the peak and bringing
 // the energy of the contacts closer without flattening the loudest hits.
 func join(a, main []float32, peak float32) {
-	weight := func(i int) float32 { return min(1, float32(len(a)-1-i)/float32(len(a)/4)) }
+	weight := func(i int) float32 { return min(1, float32(len(a)-1-i)/float32(max(1, len(a)/4))) }
 	gain := float32(math.MaxFloat32)
 	for i := range a {
 		w := weight(i)
@@ -156,7 +167,9 @@ func join(a, main []float32, peak float32) {
 }
 
 // Clicks prepares the downbeat and the remaining quarter notes, in order.
-func Clicks(kind int) [2]Hit {
+func Clicks(kind int) [2]Hit { return ClicksAt(kind, Rate) }
+
+func ClicksAt(kind, rate int) [2]Hit {
 	var d instrument.Design
 	k := &d.Knobs
 	k.Seconds, k.Level = .07, 1
@@ -175,7 +188,9 @@ func Clicks(kind int) [2]Hit {
 	var hits [2]Hit
 	for i, hz := range pitch {
 		k.Pitch = hz
-		hits[i] = bell(d).strike(1, 0x27d4eb2f, make([]float32, frames(k.Seconds)), false)
+		r := bell(d)
+		r.rate = float64(rate)
+		hits[i] = r.strike(1, 0x27d4eb2f, make([]float32, frames(k.Seconds, r.rate)), false)
 	}
 	return hits
 }
