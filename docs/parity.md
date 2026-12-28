@@ -242,14 +242,14 @@ Syzygo belongs beside the individual check.
 
 [Designs][ref-audio-synth-design] · [Strikes][ref-audio-synth-strike] · [Sound checks][ref-audio-synth-flaw]
 
-- [ ] **SYN-01** Render all shipped presets from the published design parameters. Check reproducible output for a fixed design, strength, attack variant and rate.
-- [ ] **SYN-02** Drum synthesis responds to pitch, length, pitch drop, overtones, click, snare wires, brightness, punch, body and level.
-- [ ] **SYN-03** Bell synthesis responds to pitch, length, clank, overtones, stick, brightness, body and level. Compare the ride bell with the cowbell.
-- [ ] **SYN-04** Cymbal synthesis responds to length, brightness, stick, ping, wash, ring, body and level. Verify the [released ranges](compatibility.md#editable-instruments) for all three kinds.
-- [ ] **SYN-05** Ghost, stroke and accent have distinct tone as well as loudness. Harder strikes brighten. Rests produce no voice. Check 0.2, 0.55 and 1.0 playback gains.
-- [ ] **SYN-06** Where contacts vary, cycle through three attacks per track and strength. Only the first 20 ms vary, joining a shared tail smoothly. Listen uses the first variant.
-- [ ] **SYN-07** A track move, tempo change or preview does not scramble scheduled attack rotation. Buffer splits inside contact and fade regions preserve the output.
-- [ ] **SYN-08** Validate shipped sounds at all [six reference rates](../TESTING.md#comparing-reference-results). Catch non-finite, too quiet, too loud, uneven, cut-off, late and dull results.
+- [x] **SYN-01** Render all shipped presets from the published design parameters. Check reproducible output for a fixed design, strength, attack variant and rate. [Reference stream](../internal/synth/reference_test.go) · [Repeatability](../internal/synth/check_test.go) · [Results](parity-checks.md#six-output-rates)
+- [x] **SYN-02** Drum synthesis responds to pitch, length, pitch drop, overtones, click, snare wires, brightness, punch, body and level. [Control response](../internal/synth/check_test.go) · [Knob ranges](../internal/instrument/made_test.go)
+- [x] **SYN-03** Bell synthesis responds to pitch, length, clank, overtones, stick, brightness, body and level. Compare the ride bell with the cowbell. [Control response](../internal/synth/check_test.go) · [Knob ranges](../internal/instrument/made_test.go)
+- [x] **SYN-04** Cymbal synthesis responds to length, brightness, stick, ping, wash, ring, body and level. Verify the [released ranges](compatibility.md#editable-instruments) for all three kinds. [Control response](../internal/synth/check_test.go) · [Knob ranges](../internal/instrument/made_test.go)
+- [x] **SYN-05** Ghost, stroke and accent have distinct tone as well as loudness. Harder strikes brighten. Rests produce no voice. Check 0.2, 0.55 and 1.0 playback gains. [Attacks and gains](../internal/audio/contacts_test.go) · [Tail joins](../internal/synth/check_test.go)
+- [x] **SYN-06** Where contacts vary, cycle through three attacks per track and strength. Only the first 20 ms vary, joining a shared tail smoothly. Listen uses the first variant. [Attacks and gains](../internal/audio/contacts_test.go) · [Tail joins](../internal/synth/check_test.go)
+- [x] **SYN-07** A track move, tempo change or preview does not scramble scheduled attack rotation. Buffer splits inside contact and fade regions preserve the output. [Attacks and gains](../internal/audio/contacts_test.go) · [Tail joins](../internal/synth/check_test.go)
+- [x] **SYN-08** Validate shipped sounds at all [six reference rates](../TESTING.md#comparing-reference-results). Catch non-finite, too quiet, too loud, uneven, cut-off, late and dull results. [Quality and deliberate faults](../internal/synth/check_test.go) · [Results](parity-checks.md#six-output-rates)
 - [x] **SYN-09** Reuse prepared designs at the same rate across repeated edits and shared tracks. Retain needed alternatives, release abandoned ones and bound memory after many replacements. [Rendered design reuse and release](../internal/app/design_test.go)
 
 ## WAV input

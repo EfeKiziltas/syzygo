@@ -118,3 +118,28 @@ It saw exactly two changes. The name went from `Test.json — Syzygo` to
 byte for byte equal to the independent reference files. Its SVG matched
 the standalone Go renderer for the same named input. The window then
 handled normal Quit and wrote the session without changing the source file.
+
+## Six output rates
+
+The [independent comparison](../internal/synth/reference_test.go) at
+Syzygo `288aaa7` matched 76,768,380 finite float32 values on Linux amd64.
+The capture used the pinned Rust revision's 36 kit sounds at 44,100,
+48,000, 88,200, 96,000, 176,400 and 192,000 Hz. This covers the full
+ghost, stroke and accent and the two separate contacts for each strength.
+The [quality tests](../internal/synth/check_test.go) also check the
+loudest part of each attack, the join to its tail, the last sample, the
+first 10 ms and how much the sound brightens at each strength. A separate
+[mixer test](../internal/audio/contacts_test.go) checks the gains and
+contact rotation through a tempo change, move, preview and restart.
+These are signal comparisons. Listening on real equipment is outstanding.
+
+To reproduce the binary fixture, use a temporary archive of the reference
+and make `SoundSet::alternatives` public in that copy for observation.
+In a `syzygy-document` example, loop over the rates above, then
+`Kit::shipped().sounds` for Kick, Snare, HiHat, Ride, Cowbell and Tom.
+Iterate each family's slots in order and call `design.sounds(rate)`.
+For each `Step::strengths()` entry, write `set.of(step)` followed by
+each of `set.alternatives(step)`. Write a little-endian uint32 sample count
+before each little-endian float32 sequence, with count zero for each
+missing alternative. Set `SYZYGO_REFERENCE_CONTACTS` to the file path
+and run `go test -count=1 -v -run TestRustContacts ./internal/synth`.
