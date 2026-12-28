@@ -41,9 +41,15 @@ const (
 
 func (w *Window) enqueue(m message) {
 	w.mu.Lock()
+	first := len(w.pending) == 0
 	w.pending = append(w.pending, m)
 	w.mu.Unlock()
-	w.window.Invalidate()
+	if first {
+		// Invalidate holds Gio's invalidation mutex. On the AppKit thread
+		// it can synchronously re-enter the event loop, which needs the
+		// same mutex. Wake on a Go thread once per batch of native events.
+		go w.window.Invalidate()
+	}
 }
 
 func New(w *app.Window, view *ui.View, kit instrument.Kit) *Window {
