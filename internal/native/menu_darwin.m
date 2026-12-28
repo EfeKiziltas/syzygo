@@ -2,6 +2,7 @@
 
 #import <AppKit/AppKit.h>
 #import "menu_darwin.h"
+#import "access_darwin.h"
 #import "_cgo_export.h"
 
 // All AppKit objects below are owned by the main thread. Gio still owns
@@ -232,6 +233,7 @@ void syzygoInstall(uintptr_t view, const char *version) {
         owner.view = (__bridge NSView *)(void *)view;
         owner.version = textFrom(version);
         [owner install];
+        syzygoAccessHost(view);
     }
 }
 
@@ -263,6 +265,7 @@ void syzygoUpdateMenu(SyzygoMenu state) {
 void syzygoUninstall(void) {
     @autoreleasepool {
         if (!owner) return;
+        syzygoAccessHost(0);
         [NSApp removeObserver:owner forKeyPath:@"effectiveAppearance" context:&appearanceKey];
         [NSNotificationCenter.defaultCenter removeObserver:owner];
         NSApp.delegate = owner.original;

@@ -39,6 +39,10 @@ func (w *Window) Event(e event.Event) {
 		current.CompareAndSwap(w, nil)
 		w.window.Run(func() { C.syzygoUninstall() })
 		w.editor.NativePanels(false)
+		w.editor.EnableAccess(false)
+		w.mu.Lock()
+		w.pending = nil
+		w.mu.Unlock()
 		w.active = false
 	}
 	if native.View == 0 {
@@ -46,6 +50,7 @@ func (w *Window) Event(e event.Event) {
 	}
 	w.active = true
 	w.editor.NativePanels(true)
+	w.editor.EnableAccess(true)
 	current.Store(w)
 	w.menu = w.editor.Menu()
 	w.window.Run(func() {

@@ -26,6 +26,7 @@ type Window struct {
 type message struct {
 	look    appearance
 	action  ui.MenuAction
+	access  ui.AccessAction
 	panel   uint64
 	path    string
 	replace bool
@@ -63,6 +64,8 @@ func (w *Window) BeforeFrame() {
 			continue
 		} else if m.panel != 0 {
 			w.editor.AnswerPanel(m.panel, m.path, m.replace)
+		} else if m.access.ID != 0 {
+			w.editor.QueueAccess(m.access)
 		} else {
 			w.editor.QueueMenu(m.action)
 		}
@@ -75,12 +78,19 @@ func (w *Window) AfterFrame() {
 	}
 	state := w.editor.Menu()
 	panel, pick := w.editor.TakePanel()
-	if state == w.menu && !pick {
+	tree, refresh := w.editor.TakeAccess()
+	if state == w.menu && !pick && !refresh {
 		return
 	}
+	changed := state != w.menu
 	w.menu = state
 	w.window.Run(func() {
-		update(state)
+		if changed {
+			update(state)
+		}
+		if refresh {
+			publishAccess(tree)
+		}
 		if pick {
 			showPanel(panel)
 		}

@@ -1,0 +1,137 @@
+//go:build darwin && cgo && !ios
+
+#import <AppKit/AppKit.h>
+#import "access_darwin.h"
+#import "_cgo_export.h"
+
+// Keep a native element alive while the underlying Gio input target is
+// visible. A stale VoiceOver reference cannot operate a replacement.
+@interface SyzygoControl : NSAccessibilityElement
+@property (nonatomic, weak) NSView *host;
+@property (nonatomic) uint64_t serial;
+@property (nonatomic) NSRect pixels;
+@property (nonatomic) BOOL chosen, focused, adjustable, editable, readOnly;
+@property (nonatomic, strong) id reading;
+@end
+
+@implementation SyzygoControl
+- (BOOL)isAccessibilityElement { return self.host != nil; }
+- (BOOL)isAccessibilityEnabled { return self.host && !self.host.window.attachedSheet; }
+- (BOOL)isAccessibilitySelected { return self.chosen; }
+- (BOOL)isAccessibilityFocused { return self.focused; }
+- (id)accessibilityValue { return self.reading; }
+
+// Backing scale and screen origin may change without a new layout.
+- (NSRect)accessibilityFrame {
+    NSView *view = self.host;
+    if (!view.window) return NSZeroRect;
+    NSRect rect = [view convertRectFromBacking:self.pixels];
+    if (!view.isFlipped) rect.origin.y = NSHeight(view.bounds) - NSMaxY(rect);
+    return [view.window convertRectToScreen:[view convertRect:rect toView:nil]];
+}
+
+- (BOOL)send:(char *)action value:(NSString *)value {
+    if (!self.isAccessibilityEnabled || self.readOnly) return NO;
+    syzygoAccessAction(self.serial, action, (char *)value.UTF8String);
+    return YES;
+}
+- (void)setAccessibilityFocused:(BOOL)focused {
+    if (focused && !self.focused) [self send:"focus" value:nil];
+}
+- (void)setAccessibilityValue:(id)value {
+    if (self.editable && [value isKindOfClass:NSString.class]) [self send:"set" value:value];
+    if (self.adjustable && [value isKindOfClass:NSNumber.class]) [self send:"set" value:[value stringValue]];
+}
+- (BOOL)accessibilityPerformPress { return [self send:"press" value:nil]; }
+- (BOOL)accessibilityPerformIncrement { return self.adjustable && [self send:"increment" value:nil]; }
+- (BOOL)accessibilityPerformDecrement { return self.adjustable && [self send:"decrement" value:nil]; }
+
+- (BOOL)isAccessibilitySelectorAllowed:(SEL)action {
+    if (action == @selector(accessibilityPerformIncrement) || action == @selector(accessibilityPerformDecrement))
+        return self.adjustable;
+    if (action == @selector(setAccessibilityValue:)) return self.adjustable || self.editable;
+    if (action == @selector(accessibilityPerformPress) || action == @selector(setAccessibilityFocused:))
+        return !self.readOnly;
+    return [super isAccessibilitySelectorAllowed:action];
+}
+@end
+
+static __weak NSView *host;
+static NSDictionary<NSNumber *, SyzygoControl *> *active;
+
+void syzygoAccessHost(uintptr_t view) {
+    for (SyzygoControl *node in active.allValues) node.host = nil;
+    host.accessibilityChildren = nil;
+    active = nil;
+    host = (__bridge NSView *)(void *)view;
+    if (host) {
+        host.accessibilityElement = YES;
+        host.accessibilityRole = NSAccessibilityGroupRole;
+        host.accessibilityLabel = @"Syzygo";
+    }
+}
+
+void syzygoAccessItems(const SyzygoAccessItem *items, size_t count, const char *text) {
+    @autoreleasepool {
+        if (!host) return;
+        NSDictionary *roles = @{@"checkbox":NSAccessibilityCheckBoxRole,
+            @"radio":NSAccessibilityRadioButtonRole, @"link":@"AXLink",
+            @"text":NSAccessibilityStaticTextRole, @"slider":NSAccessibilitySliderRole,
+            @"editor":NSAccessibilityTextFieldRole};
+        NSMutableDictionary *next = [NSMutableDictionary dictionaryWithCapacity:count];
+        NSMutableArray *children = [NSMutableArray arrayWithCapacity:count];
+        SyzygoControl *newFocus = nil;
+        for (size_t i = 0; i < count; ++i) {
+            const SyzygoAccessItem *item = items + i;
+            NSNumber *key = @(item->serial);
+            NSString *kind = [NSString stringWithUTF8String:text+item->role];
+            NSString *label = [NSString stringWithUTF8String:text+item->label];
+            NSString *value = [NSString stringWithUTF8String:text+item->value];
+            NSString *hint = [NSString stringWithUTF8String:text+item->hint];
+            SyzygoControl *node = active[key];
+            if (!node) {
+                node = [SyzygoControl new];
+                node.host = host;
+                node.serial = item->serial;
+                node.accessibilityParent = host;
+                node.accessibilityRole = roles[kind] ?: NSAccessibilityButtonRole;
+                node.adjustable = [kind isEqualToString:@"slider"];
+                node.editable = [kind isEqualToString:@"editor"];
+                node.readOnly = [kind isEqualToString:@"text"];
+            }
+            if (item->focused && !node.focused) newFocus = node;
+            id prior = node.reading;
+            BOOL selected = node.chosen;
+            node.pixels = NSMakeRect(item->x, item->y, item->width, item->height);
+            node.accessibilityLabel = label;
+            node.accessibilityHelp = hint.length ? hint : nil;
+            node.focused = item->focused;
+            node.chosen = item->selected;
+            if (node.adjustable) {
+                node.reading = @(item->number);
+                node.accessibilityMinValue = @(item->low);
+                node.accessibilityMaxValue = @(item->high);
+                node.accessibilityValueDescription = value;
+            } else if (node.editable) {
+                node.reading = value;
+            } else if (node.readOnly) {
+                node.reading = label;
+            } else if ([kind isEqualToString:@"checkbox"] || [kind isEqualToString:@"radio"]) {
+                node.reading = @(node.chosen);
+            }
+            if (active[key] && (selected != node.chosen || (prior && ![prior isEqual:node.reading])))
+                NSAccessibilityPostNotification(node, NSAccessibilityValueChangedNotification);
+            next[key] = node;
+            [children addObject:node];
+        }
+        for (NSNumber *key in active) {
+            if (!next[key]) active[key].host = nil;
+        }
+        active = next;
+        if (![host.accessibilityChildren isEqualToArray:children]) {
+            host.accessibilityChildren = children;
+            NSAccessibilityPostNotification(host, NSAccessibilityLayoutChangedNotification);
+        }
+        if (newFocus) NSAccessibilityPostNotification(newFocus, NSAccessibilityFocusedUIElementChangedNotification);
+    }
+}

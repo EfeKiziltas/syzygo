@@ -48,7 +48,12 @@ func TestAppKitWindow(t *testing.T) {
 	var view uintptr
 	var last appearance
 	var frames int
-	steps := []string{"window", "light", "dark", "open", "sheet open", "saveAs", "sheet json", "midi", "sheet mid", "wav", "sheet wav", "svg", "sheet svg", "play", "stop", "new", "undo", "redo", "quit", "locked", "escape", "clean", "close"}
+	steps := []string{
+		"window", "controls", "reset tempo", "light", "dark",
+		"open", "sheet open", "saveAs", "sheet json", "midi", "sheet mid",
+		"wav", "sheet wav", "svg", "sheet svg", "play", "overview", "focus",
+		"stop", "new", "undo", "redo", "quit", "locked", "escape", "clean", "close",
+	}
 	deadline := time.Now().Add(25 * time.Second)
 	for {
 		event := w.Event()
@@ -95,6 +100,14 @@ func TestAppKitWindow(t *testing.T) {
 			step := steps[0]
 			state := v.Menu()
 			switch step {
+			case "reset tempo":
+				if s.Editor.Pattern().BPM != 101 {
+					continue
+				}
+			case "light":
+				if s.Dirty() {
+					continue
+				}
 			case "dark":
 				if last != light {
 					continue
@@ -107,7 +120,7 @@ func TestAppKitWindow(t *testing.T) {
 				if state.Locked {
 					continue
 				}
-			case "stop":
+			case "overview", "stop":
 				if !state.Playing {
 					continue
 				}

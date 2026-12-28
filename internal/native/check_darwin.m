@@ -77,6 +77,13 @@ static const char *checkSheet(NSWindow *window, NSString *expected, NSString *fo
     return NULL;
 }
 
+static id<NSAccessibility> control(NSView *view, NSString *prefix) {
+    for (id<NSAccessibility> item in view.accessibilityChildren) {
+        if ([item.accessibilityLabel hasPrefix:prefix]) return item;
+    }
+    return nil;
+}
+
 const char *syzygoCheck(uintptr_t view, const char *step, const char *folder, const char *version) {
     @autoreleasepool {
         if (!NSThread.isMainThread) return "not on the AppKit thread";
@@ -93,6 +100,33 @@ const char *syzygoCheck(uintptr_t view, const char *step, const char *folder, co
                 return "wrong window minimum";
             return checkMenu(bar,[NSString stringWithUTF8String:version]);
         }
+        if ([action isEqualToString:@"controls"]) {
+            id<NSAccessibility> hit = control(content,@"Track 1 step 1:");
+            if (!hit.isAccessibilitySelected || !hit.isAccessibilityEnabled || NSIsEmptyRect(hit.accessibilityFrame))
+                return "step not marked selected";
+            id<NSAccessibility> tempo = control(content,@"Master tempo");
+            if (![tempo.accessibilityRole isEqual:NSAccessibilitySliderRole] ||
+                ![tempo.accessibilityValue isEqual:@100] ||
+                ![tempo accessibilityPerformIncrement]) return "tempo cannot be adjusted";
+            return NULL;
+        }
+        if ([action isEqualToString:@"reset tempo"]) {
+            if (![control(content,@"Master tempo").accessibilityValue isEqual:@101])
+                return "accessible value not refreshed";
+            return invoke(find(bar,@"Undo"));
+        }
+        if ([action isEqualToString:@"overview"]) {
+            id<NSAccessibility> link = control(content,@"Show the overview");
+            if (![link.accessibilityRole isEqual:@"AXLink"] ||
+                ![link.accessibilityHelp isEqual:@"Show the overview"] ||
+                ![link accessibilityPerformPress]) return "overview link not available";
+            return NULL;
+        }
+        if ([action isEqualToString:@"focus"]) {
+            if (!control(content,@"Cycle overview").isAccessibilityFocused)
+                return "overview did not receive focus";
+            return NULL;
+        }
         if ([action isEqualToString:@"light"] || [action isEqualToString:@"dark"]) {
             NSAppearanceName name = [action isEqualToString:@"light"] ? NSAppearanceNameAqua : NSAppearanceNameDarkAqua;
             NSApp.appearance = [NSAppearance appearanceNamed:name];
@@ -100,7 +134,11 @@ const char *syzygoCheck(uintptr_t view, const char *step, const char *folder, co
         }
         if ([action hasPrefix:@"sheet "])
             return checkSheet(window,[action substringFromIndex:6],[NSString stringWithUTF8String:folder]);
-        if ([action isEqualToString:@"locked"]) return checkLocked(bar);
+        if ([action isEqualToString:@"locked"]) {
+            if (control(content,@"Master tempo") || !control(content,@"Keep editing"))
+                return "wrong accessibility layer during close question";
+            return checkLocked(bar);
+        }
         if ([action isEqualToString:@"new"]) {
             NSMenu *choices = find(bar,@"New Instrument").submenu;
             return invoke(choices.itemArray.firstObject.submenu.itemArray.firstObject);

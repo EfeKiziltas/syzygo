@@ -21,5 +21,6 @@ func (w *Window) Event(ev event.Event) {
 		w.stopAppearance = watchAppearance(func(a appearance) { w.enqueue(message{look: a}) })
 	}
 }
-func update(ui.MenuState)       {}
-func showPanel(ui.PanelRequest) {}
+func update(ui.MenuState)           {}
+func showPanel(ui.PanelRequest)     {}
+func publishAccess([]ui.AccessItem) {}

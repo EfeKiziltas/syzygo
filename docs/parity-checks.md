@@ -235,3 +235,16 @@ supplied a light preference and then switched to dark and back.
 The [AppKit adapter](../internal/native/menu_darwin.m) observes changes
 to the effective appearance and fits the window to the visible screen.
 Check actual menu bar, Dock, display and theme changes on a Mac.
+
+## Assistive input
+
+At `556caa0` the [input tests](../internal/ui/access_test.go) drive the
+same requests that the [AppKit elements](../internal/native/access_darwin.m)
+send to the window. They cover reading a selected accent, changing a
+tempo, typing a draft, adjusting length in hundredths of a second and
+level in percent, Undo, the conflict explanation and the overview link
+during playback. Once a control is clipped, replaced, disabled or covered
+by a question, its previous identity no longer activates anything.
+
+A native test can query these roles and perform actions. A separate
+listening check with VoiceOver is still required.
