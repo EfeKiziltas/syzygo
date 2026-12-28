@@ -118,3 +118,77 @@ func TestStepLimit(t *testing.T) {
 		t.Fatal("constructed an oversized score")
 	}
 }
+
+func TestFreshSpareHands(t *testing.T) {
+	p, k := setup(t)
+	p.Tracks = p.Tracks[:3]
+	for i, v := range []music.Cell{"Xx.", "X..", ".x."} {
+		row := &p.Tracks[i]
+		row.Cell = v
+		row.Grid = music.Triplet
+		row.Switch(k[instrument.Ride][0])
+	}
+	p.Tracks[1].Pin = instrument.RightHand
+	p.Tracks[2].Pin = instrument.LeftHand
+	s := Build(p)
+	if len(s.Conflicts) != 0 || s.LimbMeetings != 2 || len(s.Meetings) != 2 || s.Lanes[0][2].Meeting {
+		t.Fatal("did not reassign the flexible hand", s)
+	}
+	p.Tracks[0].Pin = instrument.LeftHand
+	s = Build(p)
+	if len(s.Conflicts) != 1 || s.LimbMeetings != 1 || s.Conflicts[0].At != music.Beats(1, 3) || s.Conflicts[0].Tracks != 5 {
+		t.Fatal(s.Conflicts, s.LimbMeetings)
+	}
+	advice := s.Advice(p, k, 0)
+	if advice.Reason != "Beat 1⅓ · Tracks 1, 3 need the same left hand" || advice.Steps != "Track 1 step 2 (Ride · Bow)   /   Track 3 step 2 (Ride · Bow)" || advice.Suggestion != "Choose Either hand on track 1." {
+		t.Fatal(advice)
+	}
+	if !strings.HasPrefix(s.Lanes[0][1].Mark, "Track 1 step 2 (Ride · Bow)") || s.Lanes[1][1].Mark != "" {
+		t.Fatal("misleading marker")
+	}
+	p.Tracks[1].Cell = "Xx."
+	if got := Build(p); len(got.Conflicts) != 1 || got.Advice(p, k, 0).Suggestion != "Move a hit to another step." {
+		t.Fatal("created a new hand shortage at the same beat")
+	}
+}
+
+func TestAllFixedLimbs(t *testing.T) {
+	for l := instrument.RightHand; l <= instrument.LeftFoot; l++ {
+		met, collisions := check(3, limbs{l, l})
+		if met || collisions[l-1] != 3 {
+			t.Fatal(l, met, collisions)
+		}
+	}
+	p, k := setup(t)
+	for i := range p.Tracks {
+		p.Tracks[i].Cell = "X"
+		if i < 2 {
+			p.Tracks[i].Switch(k[instrument.Kick][0])
+		} else {
+			p.Tracks[i].Switch(k[instrument.Snare][0])
+			p.Tracks[i].Pin = instrument.LeftHand
+		}
+	}
+	s := Build(p)
+	if len(s.Conflicts) != 2 || s.LimbMeetings != 1 || s.Advice(p, k, 1).Suggestion != "Choose Left foot on track 1." {
+		t.Fatal("unrelated double booking blocked a safe change", s.Conflicts)
+	}
+}
+
+func TestWrittenHatMarks(t *testing.T) {
+	p, k := setup(t)
+	for i, j := range []int{2, 10, 1, 9} {
+		p.Tracks[i].Switch(k[instrument.HiHat][j])
+		p.Tracks[i].Cell = "X."
+	}
+	p.Tracks[3].Muted = true
+	s := Build(p)
+	if !s.HasChokes {
+		t.Fatal("missing written chokes")
+	}
+	for i, row := range s.Lanes {
+		if row[0].Choked != (i < 3) || strings.Contains(row[0].Mark, "Closed by") != (i < 3) || row[1].Mark != "" {
+			t.Fatal(i, row)
+		}
+	}
+}

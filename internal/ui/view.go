@@ -36,6 +36,8 @@ type View struct {
 	tempo                             *widget.Editor
 	masterEQ, folded, focused, typing bool
 	page                              int
+	mark                              hoverArea
+	markText                          string
 	follow                            bool
 	peak                              float32
 	pendingKnob                       *knobEdit
@@ -107,6 +109,7 @@ func (v *View) Layout(gtx layout.Context) layout.Dimensions {
 	before := v.session.Editor.Pattern()
 	size := gtx.Constraints.Max
 	v.focused, v.typing = false, false
+	v.markText = ""
 	v.state = v.session.Player.State()
 	v.state.Position = v.state.AudiblePosition()
 	if v.session.WantPlay && v.state.Playing {

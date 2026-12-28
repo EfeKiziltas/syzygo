@@ -21,6 +21,7 @@ type Slot struct {
 	Start, End                music.Beat
 	Step                      music.Step
 	Meeting, Conflict, Choked bool
+	Mark                      string
 }
 
 // Mask is a set of track indices in this score's order.
@@ -35,14 +36,15 @@ type Meeting struct {
 }
 
 type Score struct {
-	Cycle        music.Beat
-	Hidden       string
-	Lanes        [][]Slot
-	Labels       []string
-	HasChokes    bool
-	Meetings     []Meeting
-	LimbMeetings int
-	Conflicts    []Conflict
+	Cycle                       music.Beat
+	Hidden                      string
+	Lanes                       [][]Slot
+	Labels                      []string
+	HasChokes                   bool
+	Meetings                    []Meeting
+	LimbMeetings                int
+	Conflicts                   []Conflict
+	MeetingLabel, ConflictLabel string
 }
 
 // SameScore compares just the inputs to Build and Advice. Gain, EQ, mute,
@@ -182,9 +184,34 @@ func Build(p document.Pattern) Score {
 			a.Conflict = marked.Contains(i)
 			a.Choked = t.Sound.Hat > tight && tight != instrument.NoHat
 			s.HasChokes = s.HasChokes || a.Choked
+			if a.Conflict || a.Choked {
+				a.Mark = stepLabel(i, j, t)
+				if a.Conflict {
+					a.Mark += " · Limb conflict"
+				}
+				if a.Choked {
+					a.Mark += " · Closed by a tighter hi-hat"
+				}
+			}
 		}
 	}
+	s.MeetingLabel = labelCount(s.LimbMeetings, "limb meeting")
+	s.ConflictLabel = labelCount(len(s.Conflicts), "conflict")
+	if len(s.Conflicts) == 0 {
+		s.ConflictLabel = "No conflicts"
+	}
 	return s
+}
+
+func labelCount(n int, noun string) string {
+	if n != 1 {
+		noun += "s"
+	}
+	return fmt.Sprintf("%d %s", n, noun)
+}
+
+func stepLabel(i, j int, track document.Track) string {
+	return fmt.Sprintf("Track %d step %d (%s)", i+1, j%len(track.Cell)+1, track.Part())
 }
 
 func indexAt(at music.Beat, g music.Grid) int {

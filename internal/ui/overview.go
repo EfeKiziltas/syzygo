@@ -5,7 +5,9 @@ import (
 	"math"
 
 	"gioui.org/font"
+	"gioui.org/io/key"
 	"gioui.org/layout"
+	"gioui.org/op"
 
 	"github.com/EfeKiziltas/syzygo/internal/document"
 	"github.com/EfeKiziltas/syzygo/internal/music"
@@ -59,15 +61,13 @@ func (c canvas) overview(p document.Pattern) int {
 	for i := range 3 {
 		c.dot(341+i*7, 26, 2, grey)
 	}
-	c.label(box{370, 8, 151, 37}, countLabel(score.LimbMeetings, "limb meeting"), 15, white)
+	c.label(box{370, 8, 151, 37}, score.MeetingLabel, 15, white)
 	if n := len(score.Conflicts); n == 0 {
 		c.icon(box{519, 8, 21, 37}, checkIcon, 17, mint)
-		c.label(box{545, 8, 92, 37}, "No conflicts", 14, grey)
+		c.label(box{545, 8, 92, 37}, score.ConflictLabel, 14, grey)
 	} else {
-		label := fmt.Sprintf("%d conflicts", n)
-		if n == 1 {
-			label = "1 conflict"
-		}
+		label := score.ConflictLabel
+		c.navigateConflicts(per)
 		if clicked, _ := c.hit(box{516, 8, 113, 37}, "conflicts", "Show "+label, true); clicked {
 			c.folded = false
 			c.page = int(score.Conflicts[c.session.Conflict].At.Float64()) / per
@@ -104,13 +104,16 @@ func (c canvas) overview(p document.Pattern) int {
 	}
 	y := h
 	if len(score.Conflicts) > 0 {
-		y += c.conflict(y)
+		y += c.conflict(y, per)
 	}
 	line := sheet.Line(c.page)
 	left, first, stop, xAt := sheet.Left, line.First, line.Stop, line.X
 	rowH := min(36, max(27, c.width/38))
 	top := y + 43
 	floor := top + len(p.Tracks)*rowH
+	if score.HasChokes || len(score.Conflicts) > 0 {
+		c.trackHover(box{left, top - 5, c.width - left, floor - top + 5}, &c.mark)
+	}
 	c.line(left, y+33, xAt(stop), y+33, soft)
 	for j := first; j < int(math.Ceil(stop)); j++ {
 		x := xAt(float64(j))
@@ -166,6 +169,9 @@ func (c canvas) overview(p document.Pattern) int {
 					c.fill(box{pad.centre() - w, pad.y + k, 2*w + 1, 1}, 0, warning)
 				}
 			}
+			if piece.Conflict || piece.Choked {
+				c.marker(pad, lane[piece.Index].Mark)
+			}
 		}
 	}
 	if stop == cycle {
@@ -181,21 +187,56 @@ func (c canvas) overview(p document.Pattern) int {
 	return floor + 24
 }
 
-func (c canvas) conflict(y int) int {
+func (c canvas) stepConflict(delta, per int) {
+	s := c.session
+	s.SelectConflict(s.Conflict + delta)
+	c.page = int(s.Score.Conflicts[s.Conflict].At.Float64()) / per
+	c.folded, c.follow = false, false
+	c.gtx.Execute(op.InvalidateCmd{})
+}
+
+func (c canvas) navigateConflicts(per int) {
+	for _, id := range []string{"conflicts", "prevConflict", "nextConflict"} {
+		btn := c.controls[id]
+		if btn == nil || !c.gtx.Focused(&btn.Clickable) {
+			continue
+		}
+		tag := &btn.Clickable
+		for {
+			ev, ok := c.gtx.Event(key.Filter{Focus: tag, Name: key.NameLeftArrow}, key.Filter{Focus: tag, Name: key.NameRightArrow})
+			if !ok {
+				break
+			}
+			if k, ok := ev.(key.Event); ok && k.State == key.Press {
+				delta := 1
+				if k.Name == key.NameLeftArrow {
+					delta = -1
+				}
+				c.stepConflict(delta, per)
+			}
+		}
+	}
+}
+
+func (c canvas) conflict(y, per int) int {
 	s := c.session
 	n := len(s.Score.Conflicts)
-	c.fill(box{16, y, c.width - 32, 81}, 6, rgb(0x2c2321))
-	c.text(box{29, y + 4, c.width - 266, 26}, s.Advice.Reason, 14, font.Bold, warning, layout.W)
-	c.label(box{29, y + 28, c.width - 60, 23}, s.Advice.Steps, 12, grey)
-	c.label(box{29, y + 50, c.width - 60, 26}, s.Advice.Suggestion, 14, white)
+	macro := op.Record(c.gtx.Ops)
+	height := 9
+	height += max(23, c.paragraph(29, y+height, c.width-235, s.Advice.Reason, 14, font.Bold, warning)+5)
+	height += c.paragraph(29, y+height, c.width-60, s.Advice.Steps, 12, font.Normal, grey) + 6
+	height += c.paragraph(29, y+height, c.width-60, s.Advice.Suggestion, 14, font.Normal, white) + 9
+	text := macro.Stop()
+	c.fill(box{16, y, c.width - 32, height}, 6, rgb(0x2c2321))
+	text.Add(c.gtx.Ops)
 	if n > 1 {
 		if c.iconButton(box{c.width - 184, y + 5, 28, 26}, "prevConflict", "Previous conflict", leftIcon, true) {
-			s.SelectConflict(s.Conflict - 1)
+			c.stepConflict(-1, per)
 		}
 		c.centreLabel(box{c.width - 150, y + 5, 84, 26}, fmt.Sprintf("%d of %d", s.Conflict+1, n), 13, white)
 		if c.iconButton(box{c.width - 60, y + 5, 28, 26}, "nextConflict", "Next conflict", rightIcon, true) {
-			s.SelectConflict(s.Conflict + 1)
+			c.stepConflict(1, per)
 		}
 	}
-	return 89
+	return height + 8
 }

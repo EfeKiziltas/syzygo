@@ -120,7 +120,11 @@ func (s *Session) SelectConflict(i int) {
 		s.Conflict = 0
 		return
 	}
-	s.Conflict = (i%n + n) % n
+	selected := (i%n + n) % n
+	if selected == s.Conflict && s.Advice.Reason != "" {
+		return
+	}
+	s.Conflict = selected
 	s.Advice = s.Score.Advice(s.Editor.Pattern(), s.Kit, s.Conflict)
 }
 
@@ -136,6 +140,7 @@ func (s *Session) RefreshScore() {
 		s.checkAlignment(s.analysed, p)
 		s.Score = analysis.Build(p)
 		s.analysed = p
+		s.Advice = analysis.Advice{}
 		s.SelectConflict(min(s.Conflict, len(s.Score.Conflicts)-1))
 	}
 }

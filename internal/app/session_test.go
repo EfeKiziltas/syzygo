@@ -107,3 +107,58 @@ func TestPracticeClickPreparation(t *testing.T) {
 		b = c
 	}
 }
+
+func TestUnselectedPedalAdvice(t *testing.T) {
+	s := newSession(t)
+	e := s.Editor
+	e.EditTrack(2, func(row *document.Track) { row.Select(s.Kit[instrument.HiHat][2]) })
+	if err := e.Make(2, nil); err != nil {
+		t.Fatal(err)
+	}
+	expect := func(text string) {
+		t.Helper()
+		s.Flush()
+		if len(s.Score.Conflicts) != 9 || s.Advice.Suggestion != text {
+			t.Fatal(s.Advice)
+		}
+	}
+	const move = "Move a hit to another step."
+	expect(move)
+	t2 := func() document.Track { return e.Pattern().Tracks[1] }
+	if err := e.AddSound(e.Target(t2()), s.Kit[instrument.HiHat][9]); err != nil {
+		t.Fatal(err)
+	}
+	e.EditTrack(2, func(row *document.Track) { row.Select(row.Made.Sounds[0]) })
+	expect("Choose the sound Chick on track 2.")
+	original := t2().Sound.ID
+	if err := e.EditInstrument(e.Target(t2()), func(m *instrument.Made, _ *instrument.Preset) error {
+		m.Sounds[1].Name = "Foot"
+		m.Sounds[1].Follow = false
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	expect("Choose the sound Foot on track 2.")
+	if n := testing.AllocsPerRun(200, func() {
+		s.RefreshScore()
+		s.SelectConflict(s.Conflict)
+		if s.Advice.Steps == "" || s.Advice.Suggestion == "" || s.Score.MeetingLabel != "52 limb meetings" || s.Score.ConflictLabel != "9 conflicts" {
+			panic("missing cached wording")
+		}
+	}); n != 0 {
+		t.Fatal("steady conflict reads allocated", n)
+	}
+	if err := e.EditInstrument(e.Target(t2()), func(m *instrument.Made, _ *instrument.Preset) error { return m.Sounds[1].SetStroke("snare_rim") }); err != nil {
+		t.Fatal(err)
+	}
+	expect(move)
+	e.Undo()
+	expect("Choose the sound Foot on track 2.")
+	if err := e.EditInstrument(e.Target(t2()), func(m *instrument.Made, _ *instrument.Preset) error { m.Sounds = m.Sounds[:1]; return nil }); err != nil {
+		t.Fatal(err)
+	}
+	expect(move)
+	if t2().Sound.ID != original {
+		t.Fatal("changed selected sound")
+	}
+}
