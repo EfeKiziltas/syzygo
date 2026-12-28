@@ -2,4 +2,51 @@
 // are control operations, never called during rendering.
 package device
 
+import (
+	"fmt"
+
+	"github.com/EfeKiziltas/syzygo/internal/audio"
+)
+
 const frames = 256
+
+// A missing range means the driver will choose the nearest value or
+// refuse the request. With a contradictory range use its default directly.
+func requestFrames(low, high int) int {
+	if low == 0 && high == 0 {
+		return frames
+	}
+	if low < 1 || low > high {
+		return 0
+	}
+	return min(max(frames, low), high)
+}
+
+// Negotiate on the control worker. The implementation opens a fresh
+// stream on each attempt and disposes any partial stream on failure.
+func tryBuffer(preferred, fallback int, start func(int) error) error {
+	if preferred <= 0 || preferred == fallback {
+		return start(fallback)
+	}
+	err := start(preferred)
+	if err == nil {
+		return nil
+	}
+	if err2 := start(fallback); err2 != nil {
+		return fmt.Errorf("start %d-frame output: %w (device default: %w)", preferred, err, err2)
+	}
+	return nil
+}
+
+// Validate before allocating an interleaved buffer or starting callbacks.
+func validateFormat(rate, channels, period int) error {
+	switch {
+	case !audio.ValidRate(rate):
+		return fmt.Errorf("unsupported output sample rate %d Hz", rate)
+	case channels < 1 || channels > 256:
+		return fmt.Errorf("unsupported output channel count %d", channels)
+	case period < 1 || period > 1<<20 || period*channels > 1<<22:
+		return fmt.Errorf("unsupported output buffer of %d frames for %d channels", period, channels)
+	}
+	return nil
+}

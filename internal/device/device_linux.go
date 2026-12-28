@@ -7,6 +7,35 @@ package device
 #include <alsa/asoundlib.h>
 #include <stdlib.h>
 #include <errno.h>
+// Choose interleaved floating-point samples, then the nearest channel
+// count and rate actually available. ALSA selects the nearest period size
+// within its hardware constraints. Passing zero keeps the driver's default.
+static int configure_output(snd_pcm_t *pcm, unsigned *rate, unsigned *channels,
+                            snd_pcm_uframes_t *period) {
+    snd_pcm_hw_params_t *hw;
+    snd_pcm_hw_params_alloca(&hw);
+    int rc = snd_pcm_hw_params_any(pcm, hw);
+    if (rc < 0) return rc;
+    rc = snd_pcm_hw_params_set_access(pcm, hw, SND_PCM_ACCESS_RW_INTERLEAVED);
+    if (rc < 0) return rc;
+    rc = snd_pcm_hw_params_set_format(pcm, hw, SND_PCM_FORMAT_FLOAT_LE);
+    if (rc < 0) return rc;
+    rc = snd_pcm_hw_params_set_channels_near(pcm, hw, channels);
+    if (rc < 0) return rc;
+    rc = snd_pcm_hw_params_set_rate_near(pcm, hw, rate, NULL);
+    if (rc < 0) return rc;
+    if (*period != 0) {
+        rc = snd_pcm_hw_params_set_period_size_near(pcm, hw, period, NULL);
+        if (rc < 0) return rc;
+        snd_pcm_uframes_t buffer = 3 * *period;
+        rc = snd_pcm_hw_params_set_buffer_size_near(pcm, hw, &buffer);
+        if (rc < 0) return rc;
+    }
+    rc = snd_pcm_hw_params(pcm, hw);
+    if (rc < 0) return rc;
+    return snd_pcm_hw_params_get_period_size(hw, period, NULL);
+}
+
 static long frames_queued(snd_pcm_t *pcm) {
     snd_pcm_sframes_t delay;
     return snd_pcm_delay(pcm, &delay) < 0 ? -1 : delay;
@@ -26,37 +55,43 @@ import (
 // Device submits mono frames to ALSA from a dedicated writer. Blocking device
 // IO happens after the mixer returns, away from the editor goroutine.
 type Device struct {
-	handle   *C.snd_pcm_t
-	closing  atomic.Bool
-	done     chan struct{}
-	status   atomic.Int32
-	channels int
+	handle           *C.snd_pcm_t
+	closing          atomic.Bool
+	done             chan struct{}
+	status           atomic.Int32
+	channels, period int
 }
 
 func Open(p *player.Player) (*Device, error) {
 	name := C.CString("default")
 	defer C.free(unsafe.Pointer(name))
 	d := &Device{done: make(chan struct{})}
-	var pcm *C.snd_pcm_t
-	if n := C.snd_pcm_open(&pcm, name, C.SND_PCM_STREAM_PLAYBACK, 0); n < 0 {
-		return nil, alsaError(n)
-	}
-	d.handle = pcm
-	// set_params targets four periods. Try the requested block size
-	// first, then let a less flexible driver choose a larger buffer.
-	var code C.int
-	for _, channels := range []int{2, 1} {
-		for _, usec := range []int{4 * frames * 1_000_000 / audio.Rate, 50000} {
-			code = C.snd_pcm_set_params(pcm, C.SND_PCM_FORMAT_FLOAT_LE, C.SND_PCM_ACCESS_RW_INTERLEAVED, C.uint(channels), audio.Rate, 1, C.uint(usec))
-			if code >= 0 {
-				d.channels = channels
-				go d.run(p)
-				return d, nil
-			}
+	err := tryBuffer(requestFrames(0, 0), 0, func(request int) error {
+		var pcm *C.snd_pcm_t
+		if n := C.snd_pcm_open(&pcm, name, C.SND_PCM_STREAM_PLAYBACK, 0); n < 0 {
+			return alsaError(n)
 		}
+		rate, channels, period := C.uint(audio.Rate), C.uint(2), C.snd_pcm_uframes_t(request)
+		if code := C.configure_output(pcm, &rate, &channels, &period); code < 0 {
+			C.snd_pcm_close(pcm)
+			return fmt.Errorf("open interleaved floating-point output: %w", alsaError(code))
+		}
+		if err := validateFormat(int(rate), int(channels), int(period)); err != nil {
+			C.snd_pcm_close(pcm)
+			return err
+		}
+		if err := p.Configure(int(rate)); err != nil {
+			C.snd_pcm_close(pcm)
+			return err
+		}
+		d.handle, d.channels, d.period = pcm, int(channels), int(period)
+		return nil
+	})
+	if err != nil {
+		return nil, err
 	}
-	C.snd_pcm_close(pcm)
-	return nil, fmt.Errorf("open 48 kHz mono or stereo floating-point output: %w", alsaError(code))
+	go d.run(p)
+	return d, nil
 }
 
 func alsaError(code C.int) error {
@@ -65,12 +100,12 @@ func alsaError(code C.int) error {
 
 func (d *Device) run(p *player.Player) {
 	defer close(d.done)
-	var samples [2 * frames]float32
+	samples := make([]float32, d.channels*d.period)
 	for !d.closing.Load() {
-		p.RenderChannels(samples[:frames*d.channels], d.channels)
+		p.RenderChannels(samples, d.channels)
 		sent := 0
-		for sent < frames && !d.closing.Load() {
-			n := C.snd_pcm_writei(d.handle, unsafe.Pointer(&samples[sent*d.channels]), C.snd_pcm_uframes_t(frames-sent))
+		for sent < d.period && !d.closing.Load() {
+			n := C.snd_pcm_writei(d.handle, unsafe.Pointer(&samples[sent*d.channels]), C.snd_pcm_uframes_t(d.period-sent))
 			if d.closing.Load() {
 				return
 			}
