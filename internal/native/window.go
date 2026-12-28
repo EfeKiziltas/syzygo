@@ -58,16 +58,19 @@ func New(w *app.Window, view *ui.View, kit instrument.Kit) *Window {
 	return &Window{window: w, editor: view, kit: kit}
 }
 
-// NextEvent owns the lifetime of the single editor window. AppKit can
-// keep the native view alive after the window has closed. Its detachment
-// ends an approved close even if the final deallocation happens later.
-// A transient detachment during normal use must leave the editor running.
+// NextEvent owns the lifetime of the single editor window.
 func (w *Window) NextEvent() event.Event {
-	e := w.window.Event()
-	attached := w.active
+	return w.translate(w.window.Event())
+}
+
+// AppKit can retain the view after close. On X11 the driver is already
+// gone after detachment and another Event can initialise a second window.
+// Treat detachment as final only after the editor has approved closing.
+func (w *Window) translate(e event.Event) event.Event {
 	w.handle(e)
-	if attached && !w.active && w.closing {
-		return app.DestroyEvent{}
+	if view, ok := e.(app.ViewEvent); ok && !view.Valid() && w.closing {
+		e = app.DestroyEvent{}
+		w.handle(e)
 	}
 	return e
 }
