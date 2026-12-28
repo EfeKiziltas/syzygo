@@ -192,6 +192,16 @@ func (m *Made) LoadPreset(slot int, p *Preset) {
 	}
 }
 
+// LoadKnobs replaces only the synthesiser settings. Released kit slots
+// keep their name, technique and note even when borrowing another voice.
+func (m *Made) LoadKnobs(slot int, p *Preset) {
+	s := m.Sounds[slot]
+	if s.Design != p.Design {
+		s.Design = p.Design
+		s.ID = identity.Add(1)
+	}
+}
+
 func (m *Made) NeedsNewFormat() bool {
 	for _, s := range m.Sounds {
 		if s.Knobs.Body != 0 || s.Stroke != "" || s.Follow || s.Note != m.Sounds[0].Note {
