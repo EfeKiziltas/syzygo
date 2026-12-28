@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/EfeKiziltas/syzygo/internal/music"
@@ -27,7 +28,9 @@ func checkKeys(d *json.Decoder, name string, depth int) error {
 	}
 	switch tok {
 	case nil:
-		if name != "own_bpm" && name != "limb" && name != "file" {
+		switch name {
+		case "own_bpm", "limb", "file", "instrument_copy", "articulation", "midi_key":
+		default:
 			return fmt.Errorf("unexpected null in %q", name)
 		}
 	case json.Delim('{'):
@@ -46,10 +49,16 @@ func checkKeys(d *json.Decoder, name string, depth int) error {
 				return err
 			}
 		}
+		if name == "sound" && len(seen) != 1 {
+			return fmt.Errorf("select one source for the sound")
+		}
 		_, err = d.Token()
 	case json.Delim('['):
-		for d.More() {
+		for i := 1; d.More(); i++ {
 			if err := checkKeys(d, "", depth+1); err != nil {
+				if name == "tracks" {
+					return fmt.Errorf("track %d: %w", i, err)
+				}
 				return err
 			}
 		}
@@ -100,4 +109,59 @@ func (g *grid) UnmarshalJSON(data []byte) error {
 	}
 	*g = grid{Steps: file.Tuplet.Strokes, Beats: file.Tuplet.Beats, Tuplet: true}
 	return nil
+}
+
+type trackFiles []trackFile
+
+func (list *trackFiles) UnmarshalJSON(b []byte) error {
+	var rows []json.RawMessage
+	if err := json.Unmarshal(b, &rows); err != nil {
+		return err
+	}
+	if len(rows) > music.MaxTracks {
+		return fmt.Errorf("a pattern can have up to %d tracks", music.MaxTracks)
+	}
+	*list = make(trackFiles, len(rows))
+	for i, raw := range rows {
+		if err := decode(raw, &(*list)[i]); err != nil {
+			return fmt.Errorf("track %d: %w", i+1, err)
+		}
+	}
+	return nil
+}
+
+// encoding/json replaces an unmatched escaped surrogate with U+FFFD.
+// Reject it before a filename or instrument name can silently change.
+func validEscapes(b []byte) bool {
+	for len(b) > 0 {
+		i := bytes.IndexByte(b, '\\')
+		if i < 0 || len(b)-i < 2 {
+			return true
+		}
+		b = b[i+1:]
+		if b[0] != 'u' {
+			b = b[1:]
+			continue
+		}
+		if len(b) < 5 {
+			return false
+		}
+		code, err := strconv.ParseUint(string(b[1:5]), 16, 16)
+		if err != nil {
+			return false
+		}
+		b = b[5:]
+		if code < 0xd800 || code > 0xdfff {
+			continue
+		}
+		if code >= 0xdc00 || len(b) < 6 || string(b[:2]) != `\u` {
+			return false
+		}
+		low, err := strconv.ParseUint(string(b[2:6]), 16, 16)
+		if err != nil || low < 0xdc00 || low > 0xdfff {
+			return false
+		}
+		b = b[6:]
+	}
+	return true
 }

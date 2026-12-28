@@ -33,7 +33,7 @@ func localRead(path string, limit int64) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	if !utf8.Valid(data) || !json.Valid(data) {
+	if !utf8.Valid(data) || !validEscapes(data) || !json.Valid(data) {
 		return nil, errors.New("invalid UTF-8 JSON")
 	}
 	return data, nil

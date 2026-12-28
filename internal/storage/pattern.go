@@ -19,16 +19,17 @@ type patternFile struct {
 	Version int `json:"version"`
 	BPM     int `json:"bpm"`
 	StripFile
-	Tracks []trackFile `json:"tracks"`
+	Tracks trackFiles `json:"tracks"`
 }
 
 type trackFile struct {
-	Instrument instrument.Family `json:"instrument"`
-	Cell       string            `json:"cell"`
-	Step       grid              `json:"step"`
-	BPM        *int              `json:"own_bpm"`
-	Sound      *choice           `json:"sound,omitempty"`
-	Limb       *string           `json:"limb,omitempty"`
+	Instrument json.RawMessage `json:"instrument"`
+	Copy       *uint64         `json:"instrument_copy,omitempty"`
+	Cell       string          `json:"cell"`
+	Step       grid            `json:"step"`
+	BPM        *int            `json:"own_bpm"`
+	Sound      *choice         `json:"sound,omitempty"`
+	Limb       *string         `json:"limb,omitempty"`
 	StripFile
 	Muted bool `json:"muted,omitempty"`
 	Solo  bool `json:"solo,omitempty"`
@@ -65,7 +66,7 @@ func stored(s document.Strip) StripFile {
 	return StripFile{Volume: &s.Volume, EQ: equalizer{s.EQ[0], s.EQ[1], s.EQ[2]}}
 }
 
-func (r trackFile) track(kit instrument.Kit, folder string) (document.Track, error) {
+func (r trackFile) track(kit instrument.Kit, folder string, version int, groups *[]group) (document.Track, error) {
 	var t document.Track
 	var err error
 	if t.Cell, err = music.ParseCell(r.Cell); err != nil {
@@ -86,23 +87,41 @@ func (r trackFile) track(kit instrument.Kit, folder string) (document.Track, err
 		return t, err
 	}
 	t.File = file
-	f := r.Instrument
-	if f == "ride_bell" && slot >= 0 && slot <= 2 {
-		f = instrument.Ride
-		slot += 3
+	made := len(r.Instrument) > 0 && r.Instrument[0] == '{'
+	if r.Copy != nil && (version < 4 || !made) {
+		return t, fmt.Errorf("only a made instrument in version 4 may have a copy label")
 	}
-	if slot < 0 || slot >= len(kit[f]) {
-		return t, fmt.Errorf("unknown instrument or sound %q, slot %d", f, slot)
+	if made {
+		m, err := groupFor(r.Instrument, r.Copy, folder, groups)
+		if err != nil {
+			return t, err
+		}
+		if slot < 0 || slot >= len(m.Sounds) {
+			return t, fmt.Errorf("unknown sound %d on %s", slot, m.Name)
+		}
+		t.Use(m, slot)
+	} else {
+		var f instrument.Family
+		if err := json.Unmarshal(r.Instrument, &f); err != nil {
+			return t, fmt.Errorf("expected a kit name or an instrument definition")
+		}
+		if f == "ride_bell" && slot >= 0 && slot <= 2 {
+			f = instrument.Ride
+			slot += 3
+		}
+		if slot < 0 || slot >= len(kit[f]) {
+			return t, fmt.Errorf("unknown instrument or sound %q, slot %d", f, slot)
+		}
+		t.Sound = kit[f][slot]
 	}
-	t.Sound = kit[f][slot]
 	if r.Limb != nil {
 		for pin := instrument.RightHand; pin <= instrument.LeftFoot; pin++ {
 			if pin.Code() == *r.Limb {
 				t.Pin = pin
 			}
 		}
-		if t.Pin == 0 || t.Pin.Hand() != t.Sound.Limb.Hand() {
-			return t, fmt.Errorf("invalid limb %q for %s", *r.Limb, f)
+		if t.Pin == 0 || !t.Sound.Allows(t.Pin) {
+			return t, fmt.Errorf("invalid limb %q for %s", *r.Limb, t.Name())
 		}
 	}
 	t.Muted, t.Solo = r.Muted, r.Solo
@@ -124,8 +143,9 @@ func (f patternFile) pattern(kit instrument.Kit, folder string) (document.Patter
 	if f.Tracks == nil || len(f.Tracks) > document.MaxTracks {
 		return p, fmt.Errorf("expected a list of up to %d tracks", document.MaxTracks)
 	}
+	var groups []group
 	for i, r := range f.Tracks {
-		t, err := r.track(kit, folder)
+		t, err := r.track(kit, folder, f.Version, &groups)
 		if err != nil {
 			return document.Pattern{}, fmt.Errorf("track %d: %w", i+1, err)
 		}
@@ -187,7 +207,7 @@ func Read(r io.Reader, kit instrument.Kit) (document.Pattern, error) {
 
 func parsePattern(b []byte, folder string, kit instrument.Kit) (document.Pattern, error) {
 	var p document.Pattern
-	if !utf8.Valid(b) {
+	if !utf8.Valid(b) || !validEscapes(b) {
 		return p, fmt.Errorf("pattern must be UTF-8")
 	}
 	b = bytes.TrimPrefix(b, []byte{0xef, 0xbb, 0xbf})
@@ -205,7 +225,7 @@ func parsePattern(b []byte, folder string, kit instrument.Kit) (document.Pattern
 	}
 	var file patternFile
 	if err := decode(b, &file); err != nil {
-		return p, fmt.Errorf("expected a built-in kit pattern: %w", err)
+		return p, fmt.Errorf("invalid pattern: %w", err)
 	}
 	return file.pattern(kit, folder)
 }
@@ -229,28 +249,27 @@ func patternBytes(p document.Pattern, kit instrument.Kit, folder string) ([]byte
 			return nil, fmt.Errorf("track %d: invalid sound or limb", i+1)
 		}
 		slot := t.Sound.Slot
-		family := t.Sound.Family
 		sound, err := soundChoice(slot, t.File, folder)
 		if err != nil {
 			return nil, fmt.Errorf("track %d: %w", i+1, err)
 		}
-		r := trackFile{Instrument: family, Cell: string(t.Cell), Step: grid(t.Grid), Sound: sound,
+		r := trackFile{Cell: string(t.Cell), Step: grid(t.Grid), Sound: sound,
 			StripFile: stored(t.Strip), Muted: t.Muted, Solo: t.Solo}
 		if t.OwnBPM != 0 {
 			r.BPM = &t.OwnBPM
 		}
-		if slot > 2 || family == instrument.Cowbell || family == instrument.Tom {
-			f.Version = max(f.Version, 2)
-		}
 		if sound.At != nil {
-			f.Version = 3
+			f.Version = max(f.Version, 3)
 		}
 		if t.Pin != 0 {
-			f.Version = 3
+			f.Version = max(f.Version, 3)
 			code := t.Pin.Code()
 			r.Limb = &code
 		}
 		f.Tracks[i] = r
+		if err := f.setInstrument(p, i, folder); err != nil {
+			return nil, fmt.Errorf("track %d: %w", i+1, err)
+		}
 	}
 	if _, err := f.pattern(kit, folder); err != nil {
 		return nil, err

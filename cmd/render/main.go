@@ -13,7 +13,7 @@ import (
 )
 
 func main() {
-	input := flag.String("in", "", "path to a built-in kit pattern (default: starter groove)")
+	input := flag.String("in", "", "path to a pattern (default: starter groove)")
 	flag.Usage = func() {
 		fmt.Fprintln(os.Stderr, "Usage: render [-in pattern.json] OUTPUT.wav|OUTPUT.mid|OUTPUT.svg|OUTPUT.json")
 	}
