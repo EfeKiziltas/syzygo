@@ -143,3 +143,14 @@ each of `set.alternatives(step)`. Write a little-endian uint32 sample count
 before each little-endian float32 sequence, with count zero for each
 missing alternative. Set `SYZYGO_REFERENCE_CONTACTS` to the file path
 and run `go test -count=1 -v -run TestRustContacts ./internal/synth`.
+
+## Streaming WAV
+
+At `b57909e` on Linux amd64, `SYZYGO_LONG_WAV=1 go test -count=1 -v -run
+TestThirtyMinuteWAV ./internal/export` wrote 172,896,044 bytes in 21,107
+writes. The largest write was 8,192 bytes. The process allocated 8,560
+heap bytes between readings of `runtime.MemStats.TotalAlloc` around the
+writer. This used 3,600 quarter notes at 120 BPM with a short synthetic
+hit and a one-second tail, a counting writer and no sample decoding.
+The ordinary tests include a writer failing on its third call, excessive
+and overflowing spans and invalid rates before the first byte.

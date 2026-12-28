@@ -387,7 +387,7 @@ Syzygo belongs beside the individual check.
 - [x] **WAV-03** Keep a stroke strictly before the endpoint even if it rounds to the first tail frame. Reject a stroke exactly at the endpoint. Test a pedal and multiple steps rounding to that frame. [Pedal at the first tail frame](../internal/export/wav_test.go) · [Exact cut-off](../internal/audio/mixer_test.go)
 - [x] **WAV-04** Append the longest heard sound length clamped to 1–10 seconds. Report the ring-out duration. Muted or excluded tracks contribute neither missing-file errors nor extra tail. [Tail limits](../internal/export/wav_test.go) · [Reported duration](../internal/app/files_test.go) · [Excluded WAVs](../internal/app/samples_test.go)
 - [x] **WAV-05** Refuse a missing or bad audible WAV even if a cached sound remains available for playback. Stop at the first required failure. Do not synthesise a substitute for export. [Audible files and prior playback](../internal/app/samples_test.go)
-- [ ] **WAV-06** Reject invalid rates and spans exceeding 30 minutes at the writer boundary. Exercise a failing writer and demonstrate bounded extra memory on a long render.
+- [x] **WAV-06** Reject invalid rates and spans exceeding 30 minutes at the writer boundary. Exercise a failing writer and demonstrate bounded extra memory on a long render. [Boundary and streaming tests](../internal/export/wav_test.go) · [30-minute measurement](parity-checks.md#streaming-wav)
 
 ## SVG
 
