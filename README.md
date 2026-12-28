@@ -11,9 +11,9 @@ from a kit sound or WAV recording. Share a pattern, MIDI file, WAV mix or
 SVG score. See [verified features and remaining work](docs/parity.md).
 
 **In development.** The [latest checks](docs/parity-checks.md) cover
-the Linux desktop, the portable renderer, tests on Apple silicon and
-both Mac builds. VoiceOver, Intel execution and physical audio still
-need testing.
+the Linux desktop, the portable renderer and native Gio windows, menus and
+file sheets on Apple silicon and Intel Macs. VoiceOver listening and
+physical audio still need testing.
 
 ![Syzygo playing the starter groove. The ride, hi-hat, snare and kick repeat independently above a paged view of the 42-beat cycle.](docs/images/syzygo-starter.png)
 
@@ -99,6 +99,33 @@ go run ./cmd/render -in starter.json starter.wav
 go run ./cmd/render -in starter.json starter.mid
 go run ./cmd/render -in starter.json starter.svg
 ```
+
+## Sound Lab
+
+Run `go run ./cmd/soundlab` from the source folder to edit the kit or
+the instruments supplied with future builds. To try it without changing
+the source files, point the command at a disposable copy.
+
+```sh
+assets="$(mktemp -d)"
+cp internal/instrument/kit.json internal/instrument/instruments.json "$assets/"
+go run ./cmd/soundlab -assets "$assets"
+```
+
+![Sound Lab with the selected ride, accent pattern, comparison controls and eight knobs.](docs/images/sound-lab.png)
+
+**New** starts from a kit preset. **Open** lists kit instruments, supplied
+instruments and parked drafts. Changing drafts retains unsaved edits until
+you close Sound Lab. **Listen** plays one accent. Press Space to loop the
+part alone or in the starter groove. Choose a kit sound, then alternate
+between that sound and **This instrument** to compare them on the same part.
+
+**Save to kit** preserves released names and techniques. Duplicate a sound
+and edit its design to add a new slot. **Save to app** adds an editable
+instrument to More instruments. Existing patterns keep their own copies.
+The first save checks all selected designs at six output rates. Rebuild
+Syzygo after changing the source files. **Copy code** copies a Go expression
+for the selected design. Personal WAV recordings stay in the pattern editor.
 
 ## Start here
 

@@ -75,6 +75,22 @@ window alone while it runs. The test uses no personal session files, GPU
 renderer or physical sound device. Test the final app separately with
 VoiceOver, a recording, real output and a second display where available.
 
+## Check Sound Lab
+
+Run `go test -count=1 ./internal/lab` and `go test -count=1 -run TestLab ./internal/ui`.
+The tests copy the kit into temporary folders. The full tests include real
+six-rate synthesis. The competing-writer tests control the check results
+to exercise more file histories without waiting for each synthesis pass.
+
+For manual checks use the [disposable folder](README.md#sound-lab). Choose
+a kick from New, press Space, change the backing and compare with a pedal
+hi-hat. Check that the other parts keep ringing. Edit a knob, open a second
+instrument and resume the first draft. Use Save to app, try a numbered
+copy and open it again. Compare the source kit with the disposable kit.
+Repeat with two windows editing the same kit family. The second save
+must request review before publishing the combined result. Close with
+unsaved work and check both choices.
+
 ## Reproduce the first checks
 
 The [cycle comparison](internal/app/files_test.go) checks every PCM frame

@@ -35,13 +35,13 @@ Syzygo belongs beside the individual check.
 
 - [x] **APP-01** A fresh home opens the [four-track starter](compatibility.md#starter-groove) stopped, untitled and clean, with empty Undo and Redo. [Session](../internal/app/session_test.go) · [Desktop run](first-milestone.md#where-it-ran)
 - [x] **APP-02** At 1000 × 736 points all four rows and Add track fit with the metronome off. At 820 × 480 all controls remain reachable. [Visible starter and compact controls](../internal/ui/viewport_test.go) · [Forward and reverse Tab](../internal/ui/navigation_test.go)
-- [ ] **APP-03** Constrain opening and minimum sizes to the actual work area. Reflow long text, tuplets, controls and notices without hiding the track list.
-- [ ] **APP-04** Follow the system light or dark appearance. Retain instrument identity, focus, selection, playhead and contrast in each theme.
-- [ ] **APP-05** The native app menu provides About with version, Services, Hide, Hide Others, Show All and Quit. Window provides Minimise, Zoom and Bring All to Front.
-- [ ] **APP-06** Menus and buttons reach the same Open (⌘O), Save (⌘S), Save As (⇧⌘S), MIDI (⌘E), WAV (⇧⌘E) and overview export actions.
-- [ ] **APP-07** Edit exposes Undo (⌘Z), Redo (⇧⌘Z) and New Instrument with starting choices. Playback toggles Play and Stop. Help opens the project page.
-- [ ] **APP-08** Quit (⌘Q) and closing the window use the same pending-edit, export and unsaved-work checks, including when minimised.
-- [ ] **APP-09** While asking about unsaved work or recovery, only Quit and the project link remain active in the menus. Dismissing a question cannot replay a blocked request.
+- [x] **APP-03** Constrain opening and minimum sizes to the actual work area. Reflow long text, tuplets, controls and notices without hiding the track list. [Work area on both Macs](parity-checks.md#menu-actions-and-file-sheets) · [Compact reflow](../internal/ui/viewport_test.go) · [Notices](../internal/ui/notices_test.go)
+- [x] **APP-04** Follow the system light or dark appearance. Retain instrument identity, focus, selection, playhead and contrast in each theme. [Mac appearance](parity-checks.md#menu-actions-and-file-sheets) · [Focus and contrast](../internal/ui/theme_test.go) · [Desktop portal](../internal/native/appearance_linux_test.go)
+- [x] **APP-05** The native app menu provides About with version, Services, Hide, Hide Others, Show All and Quit. Window provides Minimise, Zoom and Bring All to Front. [Native menu checks](../internal/native/check_darwin.m) · [Both Mac runs](parity-checks.md#menu-actions-and-file-sheets)
+- [x] **APP-06** Menus and buttons reach the same Open (⌘O), Save (⌘S), Save As (⇧⌘S), MIDI (⌘E), WAV (⇧⌘E) and overview export actions. [AppKit and Gio](parity-checks.md#menu-actions-and-file-sheets) · [Commands and replies](../internal/ui/menu_test.go)
+- [x] **APP-07** Edit exposes Undo (⌘Z), Redo (⇧⌘Z) and New Instrument with starting choices. Playback toggles Play and Stop. Help opens the project page. [AppKit and Gio](parity-checks.md#menu-actions-and-file-sheets) · [Commands and replies](../internal/ui/menu_test.go)
+- [x] **APP-08** Quit (⌘Q) and closing the window use the same pending-edit, export and unsaved-work checks, including when minimised. [Minimised Quit](parity-checks.md#menu-actions-and-file-sheets) · [Final input](../internal/ui/home_test.go) · [Outstanding writes](../internal/ui/files_test.go)
+- [x] **APP-09** While asking about unsaved work or recovery, only Quit and the project link remain active in the menus. Dismissing a question cannot replay a blocked request. [AppKit and Gio](parity-checks.md#menu-actions-and-file-sheets) · [Commands and replies](../internal/ui/menu_test.go)
 - [x] **APP-10** The window title reflects the current filename or Untitled and its edited state. An unchanged frame sends no redundant title update. [Desktop title events](parity-checks.md#keyboard-notices-and-native-title) · [Untitled and edited state](../internal/app/session_test.go)
 
 ## Input and accessibility
@@ -181,7 +181,7 @@ Syzygo belongs beside the individual check.
 - [x] **VIEW-08** Accept exactly 20,000 total steps or 2,000 beats when all other limits pass. Decline above either limit without constructing an oversized layout. [Cycle and slot limits](../internal/analysis/score_test.go)
 - [ ] **VIEW-09** The realignment time is an underlined link in both themes before hover. Expose its link role and “Show the overview” hint. Keep one Tab stop when it wraps, clear of the metronome.
 - [x] **VIEW-10** Clicking the link opens and scrolls to the overview or its explanation without taking keyboard focus. With no tracks, the link reads “Overview needs a track”. [Pointer and keyboard activation](../internal/ui/overview_test.go)
-- [ ] **VIEW-11** Enter, focused Space and screen reader activation move focus to the heading or explanation. Preserve focus and pending activation as the first beat appears. Playback continues.
+- [x] **VIEW-11** Enter, focused Space and screen reader activation move focus to the heading or explanation. Preserve focus and pending activation as the first beat appears. Playback continues. [Link focus and first beat](../internal/ui/overview_test.go) · [Assistive activation](../internal/ui/access_test.go) · [Mac focus](parity-checks.md#menu-actions-and-file-sheets)
 
 ## Kit
 
@@ -304,7 +304,7 @@ Syzygo belongs beside the individual check.
 
 [Reader and writer][ref-document-storage] · [Files][ref-document-files] · [Dialog tests][ref-app-app-document-tests]
 
-- [ ] **FILE-01** Open, Save and Save As use the right native dialogs. Start in the current folder and suggest the current stem or `pattern.json`. Save asks for a filename only when needed.
+- [x] **FILE-01** Open, Save and Save As use the right native dialogs. Start in the current folder and suggest the current stem or `pattern.json`. Save asks for a filename only when needed. [AppKit and Gio](parity-checks.md#menu-actions-and-file-sheets) · [Commands and replies](../internal/ui/menu_test.go)
 - [x] **FILE-02** Ask before replacing unsaved work. Save, Discard, Cancel and Escape honour the action that opened the question. Cancelling a dialog or failing to open or save preserves the current work. [Save, open and draft checks](../internal/ui/files_test.go)
 - [x] **FILE-03** Save a readable ordered JSON pattern and reopen it in both applications. Test optional leading UTF-8 BOM, older missing fields, no tracks and the 16-track limit. [Interchange](parity-checks.md#pattern-interchange) · [Legacy and empty documents](../internal/storage/pattern_test.go) · [Full document](../internal/storage/instrument_test.go)
 - [x] **FILE-04** Read versions 1–4. A v1-compatible document stays v1. Use v2 for the additional kit slots, instruments and basic made sounds in the [writer table](compatibility.md#writer-version-selection). [Writer versions](../internal/storage/instrument_test.go) · [Kit and defaults](../internal/storage/pattern_test.go) · [Recording slots](../internal/storage/sound_test.go)
@@ -406,21 +406,21 @@ Syzygo belongs beside the individual check.
 Sound Lab is a separate contributor tool. Exercise its writes against a disposable
 copy of **Syzygo** assets. Keep the original kit and personal library untouched.
 
-- [ ] **LAB-01** Start from a kit preset. Open an existing kit instrument, supplied instrument or draft. Reuse the main editor's sound controls, focus rules and preset browser.
-- [ ] **LAB-02** Park multiple drafts within the session. Switching away during a drag retains the value. Reopen the chosen draft on its selected sound with its own pending edits.
-- [ ] **LAB-03** Listen plays an accent. Alone plays `X.x.x.g.X.xgx.g.` through the three strengths. Play, Stop and Space retain their normal keyboard behaviour.
-- [ ] **LAB-04** In the groove uses the starter backing with the auditioned part substituted. Avoid doubling the instrument or requiring a third hand. Exercise both pedal and stick comparisons.
-- [ ] **LAB-05** Switch between This instrument and a kit sound on the same part with the same backing. The heard sample, technique, hat closure and note come from the selected slot. Keep backing tails ringing.
-- [ ] **LAB-06** Reuse the two recent comparison sounds when switching back. Release older comparisons. A MIDI-only edit leaves the current comparison and sound alone.
-- [ ] **LAB-07** A delayed Listen, Save or Discard cannot follow a change of side, preset, draft or selection. Disable sound controls on device loss and preserve editing.
-- [ ] **LAB-08** Existing kit slots keep their labels, order and techniques. Load knobs changes the design only. A new kit slot must have a valid matching technique.
-- [ ] **LAB-09** Save one instrument to the kit. Reject duplicate designs or ambiguous labels, incompatible techniques, note overrides and personal files. Preserve other instruments.
-- [ ] **LAB-10** Save to the app adds a supplied editable instrument. Support explicit replace, a numbered new name and removal. Exclude personal WAVs and keep existing patterns independent.
-- [ ] **LAB-11** Copy code puts a reusable representation of the selected design and all knob values on the clipboard, including for non-kit uses such as a metronome click.
-- [ ] **LAB-12** Validate shipped sounds at all six rates off the window thread. Reuse successful unchanged checks, recheck changed or failed designs and validate the final written values.
-- [ ] **LAB-13** Detect a competing writer, including while a draft is parked. Preserve compatible concurrent additions in their released order, follow the local selection and surface genuine conflicts.
-- [ ] **LAB-14** Keep Stop available while checking and saving. Show progress and errors. A failed or lost worker keeps the editor open with its changes available for retry.
-- [ ] **LAB-15** Wait for an outstanding write on close. Include final digits, held edits and parked drafts in the loss warning. Allow Keep editing or Discard and close. Avoid prompting after clean saves.
+- [x] **LAB-01** Start from a kit preset. Open an existing kit instrument, supplied instrument or draft. Reuse the main editor's sound controls, focus rules and preset browser. [Sound Lab window](../internal/ui/lab_test.go) · [Draft tests](../internal/lab/session_test.go)
+- [x] **LAB-02** Park multiple drafts within the session. Switching away during a drag retains the value. Reopen the chosen draft on its selected sound with its own pending edits. [Sound Lab window](../internal/ui/lab_test.go) · [Draft tests](../internal/lab/session_test.go)
+- [x] **LAB-03** Listen plays an accent. Alone plays `X.x.x.g.X.xgx.g.` through the three strengths. Play, Stop and Space retain their normal keyboard behaviour. [Alone and strengths](../internal/lab/session_test.go) · [Accent and transport](../internal/lab/playback_test.go) · [Space](../internal/ui/lab_test.go)
+- [x] **LAB-04** In the groove uses the starter backing with the auditioned part substituted. Avoid doubling the instrument or requiring a third hand. Exercise both pedal and stick comparisons. [Every pair of kit sounds](../internal/lab/session_test.go)
+- [x] **LAB-05** Switch between This instrument and a kit sound on the same part with the same backing. The heard sample, technique, hat closure and note come from the selected slot. Keep backing tails ringing. [Technique and note](../internal/lab/session_test.go) · [Backing tails](../internal/lab/playback_test.go)
+- [x] **LAB-06** Reuse the two recent comparison sounds when switching back. Release older comparisons. A MIDI-only edit leaves the current comparison and sound alone. [Two recent designs](../internal/app/comparison_test.go) · [Unchanged audio](../internal/lab/playback_test.go)
+- [x] **LAB-07** A delayed Listen, Save or Discard cannot follow a change of side, preset, draft or selection. Disable sound controls on device loss and preserve editing. [Stale actions](../internal/lab/session_test.go) · [Device loss and Discard](../internal/ui/lab_test.go) · [Pending Listen](../internal/lab/playback_test.go)
+- [x] **LAB-08** Existing kit slots keep their labels, order and techniques. Load knobs changes the design only. A new kit slot must have a valid matching technique. [Protected controls](../internal/ui/lab_test.go) · [Kit slot checks](../internal/lab/saving_test.go)
+- [x] **LAB-09** Save one instrument to the kit. Reject duplicate designs or ambiguous labels, incompatible techniques, note overrides and personal files. Preserve other instruments. [Kit rules](../internal/instrument/catalogue_test.go) · [Isolated writes](../internal/storage/catalogue_test.go) · [Checked draft](../internal/lab/saving_test.go)
+- [x] **LAB-10** Save to the app adds a supplied editable instrument. Support explicit replace, a numbered new name and removal. Exclude personal WAVs and keep existing patterns independent. [Save, replace and remove](../internal/ui/lab_test.go) · [Independent copies](../internal/lab/saving_test.go) · [Supplied list](../internal/storage/catalogue_test.go)
+- [x] **LAB-11** Copy code puts a reusable representation of the selected design and all knob values on the clipboard, including for non-kit uses such as a metronome click. [Clipboard](../internal/ui/lab_test.go) · [Parsed Go expressions](../internal/lab/session_test.go)
+- [x] **LAB-12** Validate shipped sounds at all six rates off the window thread. Reuse successful unchanged checks, recheck changed or failed designs and validate the final written values. [Six-rate checks and reuse](../internal/lab/saving_test.go) · [Final values](../internal/storage/catalogue_test.go)
+- [x] **LAB-13** Detect a competing writer, including while a draft is parked. Preserve compatible concurrent additions in their released order, follow the local selection and surface genuine conflicts. [Parked drafts and conflicting writers](../internal/lab/saving_test.go) · [Concurrent file writes](../internal/storage/catalogue_test.go)
+- [x] **LAB-14** Keep Stop available while checking and saving. Show progress and errors. A failed or lost worker keeps the editor open with its changes available for retry. [Stop, edit, retry and close](../internal/ui/lab_test.go) · [Worker failures](../internal/lab/saving_test.go) · [Native window](parity-checks.md#sound-lab)
+- [x] **LAB-15** Wait for an outstanding write on close. Include final digits, held edits and parked drafts in the loss warning. Allow Keep editing or Discard and close. Avoid prompting after clean saves. [Stop, edit, retry and close](../internal/ui/lab_test.go) · [Worker failures](../internal/lab/saving_test.go) · [Native window](parity-checks.md#sound-lab)
 
 ## Performance
 

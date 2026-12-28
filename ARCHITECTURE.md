@@ -45,8 +45,12 @@ The [parity checklist](docs/parity.md) links each verified result to its evidenc
 
 ## Who owns each rule
 
-This map includes the planned Sound Lab. Keep packages internal to the one module. Sound Lab
-should use the same editor and renderer as the main window.
+Both windows use the same [event loop](internal/native/run.go). Sound Lab
+binds the shared instrument editor to one draft at a time. It keeps two
+recent comparison sounds and the current backing on a preparation worker.
+A separate worker checks the designs and writes one catalogue change.
+Each draft keeps its own baseline so a save cannot approve changes to a
+parked draft. The contributor tool never starts the personal session service.
 
 | Package | Owns | Needs from elsewhere |
 | --- | --- | --- |
@@ -61,7 +65,8 @@ should use the same editor and renderer as the main window.
 | `storage` | Versioned readers and writers, path handling, atomic replacement, session and recovery files | Document snapshots, validation and file system |
 | `export` | Span rules, MIDI events, streamed WAV and SVG encoding | A fixed selection of tracks, shared renderer or shared overview layout |
 | `app` | Coordinates edits, playback preparation, sound cache, save state and file operations | Musical values, snapshots, player, storage and export |
-| `native` | AppKit menus, platform events and file sheets | Gio window, UI commands and kit labels |
+| `lab` | Drafts, backing, comparison, catalogue checks and competing edits | Shared editor, sound preparation, player, kit and supplied files |
+| `native` | Both window lifecycles, AppKit menus, platform events and file sheets | Gio window, UI commands, device monitor and kit labels |
 | `ui` | Gio widgets, focus, layout, themes, accessibility and command routing | Visible application state and operations |
 
 Read the table from the consumer towards its inputs. Keep imports acyclic.

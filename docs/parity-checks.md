@@ -210,9 +210,19 @@ boundaries. Held transport controls and an old menu command cannot act on
 a replacement output. The [text editing tests](../internal/ui/input_test.go)
 exercise Gio's own Undo history for the focused editor.
 
-The Linux run covers the Gio side of this boundary. Native window behaviour,
-including forwarding a text command, menu placement, a minimised window,
-and confirmation of file replacements by macOS, needs its own check.
+At `dd1f384` the [native run](https://github.com/EfeKiziltas/syzygo/actions/runs/52410748354)
+passed on both Apple silicon and Intel Macs, and on Linux. On the Macs
+the [AppKit test](../internal/native/check_darwin_test.go) opened a real
+Gio window, checked the work area, minimum size, application version and
+menu commands, then opened and cancelled the five pattern and export
+sheets. The test checked each filter, directory and suggested filename.
+It changed tempo through accessibility, invoked Undo, switched themes,
+activated the overview link during playback, chose a starting preset,
+then used Undo and Redo. Quit restored a minimised window and locked the
+menus during the close question. Escape retained edits and an ordinary
+clean close finished after the native view detached. These checks use a
+custom renderer and an in-memory player. They do not measure graphics or
+sound hardware, interactive overwrite prompts or spoken feedback.
 
 ## Appearance and small windows
 
@@ -246,5 +256,26 @@ level in percent, Undo, the conflict explanation and the overview link
 during playback. Once a control is clipped, replaced, disabled or covered
 by a question, its previous identity no longer activates anything.
 
-A native test can query these roles and perform actions. A separate
-listening check with VoiceOver is still required.
+The [native checks](#menu-actions-and-file-sheets) queried the selected
+step, slider value, link role, hint and focus and performed the actions.
+A separate listening check with VoiceOver is still required.
+
+## Sound Lab
+
+At `86f70a6` the Linux desktop commands ran under Xvfb with Mesa software
+rendering and ALSA null output. The Sound Lab run opened an isolated copy
+of both catalogues, started and stopped playback, changed the backing,
+chose a kick, saved it to the supplied list and quit. Its kit matched the
+input byte for byte. The pattern window separately played and edited
+the starter, undid the edit, exported three files and quit. Both processes
+exited after the final window detached.
+
+The [comparison tests](../internal/lab/session_test.go) try every pair of
+kit sounds. The [playback checks](../internal/lab/playback_test.go)
+compare the ringing backing sample by sample and hold preparation through
+4,000 changes. The [writer tests](../internal/lab/saving_test.go) cover
+competing changes to parked drafts, failed validation and a worker that
+exits without replying. [Gio tests](../internal/ui/lab_test.go) include
+the clipboard, a held pointer, final digits, Stop during checks and
+close after a failed save. See the [manual steps](../TESTING.md#check-sound-lab)
+for an isolated trial.
