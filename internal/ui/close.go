@@ -20,6 +20,7 @@ func (v *View) RequestClose() bool {
 	v.session.WantPlay = false
 	v.session.Player.Stop()
 	v.dialog = nil
+	v.openAfterSave = ""
 	v.confirmClose = true
 	v.invalidate()
 	return false
@@ -42,7 +43,7 @@ func (c canvas) closeDialog(height int) {
 	c.label(box{x, y + 46, 494, 28}, message, 14, grey)
 	discard := c.chip(box{x, y + 101, 121, 34}, "quit.discard", "Discard", "Discard and quit", false, warning)
 	cancel := c.chip(box{x + 207, y + 101, 116, 34}, "quit.cancel", "Cancel", "Keep editing", false, mint)
-	save := c.chip(box{x + 333, y + 101, 159, 34}, "quit.save", "Save a copy", "Save before closing", true, mint)
+	save := c.chip(box{x + 333, y + 101, 159, 34}, "quit.save", "Save", "Save before closing", true, mint)
 	for {
 		e, ok := c.gtx.Event(key.Filter{Name: key.NameEscape})
 		if !ok {
@@ -59,7 +60,7 @@ func (c canvas) closeDialog(height int) {
 		c.CloseApproved = discard
 		if save {
 			c.closePending = true
-			c.ask(saveFile)
+			c.save()
 		}
 	}
 }

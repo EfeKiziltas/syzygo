@@ -35,11 +35,13 @@ func (a fileAction) ext() string {
 }
 
 type dialog struct {
-	action   fileAction
-	path     widget.Editor
-	lastPath string
-	message  string
-	focus    bool
+	action      fileAction
+	path        widget.Editor
+	lastPath    string
+	message     string
+	focus       bool
+	original    string
+	replacePath string
 }
 
 type fileResult struct {
@@ -73,7 +75,8 @@ func (v *View) ask(a fileAction) {
 }
 
 func newDialog(a fileAction, path string) *dialog {
-	d := &dialog{action: a, focus: true, lastPath: path}
+	d := &dialog{action: a, focus: true, lastPath: storage.Display(path), original: path}
+	path = d.lastPath
 	d.path.SingleLine = true
 	d.path.Submit = true
 	d.path.SetText(path)
@@ -90,7 +93,7 @@ func (c canvas) fileDialog(height int) {
 	c.stroke(b, 12, edge)
 	x, y := b.x+24, b.y+12
 	title, okLabel := "Export", "Export"
-	detail := fmt.Sprintf("%s beats of the current mix. Use a new file name.", c.session.Editor.Pattern().ExportSpan())
+	detail := fmt.Sprintf("%s beats of the current mix. Choose a destination.", c.session.Editor.Pattern().ExportSpan())
 	warn := false
 	switch d.action {
 	case openFile:
@@ -102,8 +105,8 @@ func (c canvas) fileDialog(height int) {
 			okLabel = "Discard and open"
 		}
 	case saveFile:
-		title, okLabel = "Save a copy", "Save"
-		detail = "Use a new name. Only playable notes are saved."
+		title, okLabel = "Save As", "Save"
+		detail = "Save the playable pattern. Unfinished text stays in the editor."
 	default:
 		for i, a := range []fileAction{wavFile, midiFile, svgFile} {
 			label := []string{"WAV", "MIDI", "SVG"}[i]
@@ -149,13 +152,15 @@ func (c canvas) fileDialog(height int) {
 			break
 		}
 		if _, ok := ev.(widget.SubmitEvent); ok {
-			submit = !warn
+			submit = !warn && d.replacePath == ""
 		}
 	}
 	// SetText also emits ChangeEvent when restoring a failed path. Preserve
 	// its explanation until the user actually changes that path.
 	if current := d.path.Text(); current != d.lastPath {
 		d.lastPath = current
+		d.replacePath = ""
+		d.original = ""
 		d.message = ""
 	}
 	c.editBox(box{x, y + 75, 544, 34}, &d.path, "File path", d.message != "")
@@ -165,6 +170,10 @@ func (c canvas) fileDialog(height int) {
 		c.label(box{x, y + 115, 544, 26}, "Enter or paste a path ending in "+d.action.ext(), 13, grey)
 	}
 
+	if d.replacePath != "" {
+		okLabel = "Replace"
+	}
+	saveFirst := d.action == openFile && warn && c.chip(box{x, y + 154, 155, 34}, "file.saveFirst", "Save and open", "Save before opening", false, mint)
 	cancel := c.chip(box{x + 271, y + 154, 104, 34}, "file.cancel", "Cancel", "Cancel", false, mint)
 	for {
 		e, ok := c.gtx.Event(key.Filter{Name: key.NameEscape})
@@ -184,7 +193,18 @@ func (c canvas) fileDialog(height int) {
 	if cancel {
 		c.dialog = nil
 		c.closePending = false
+		c.openAfterSave = ""
 		c.gtx.Execute(key.FocusCmd{})
+		c.gtx.Execute(op.InvalidateCmd{})
+	} else if saveFirst {
+		path, err := d.filename()
+		if err != nil {
+			d.message = err.Error()
+			return
+		}
+		c.openAfterSave = path
+		c.dialog = nil
+		c.save()
 		c.gtx.Execute(op.InvalidateCmd{})
 	} else if submit {
 		c.submit()
@@ -194,6 +214,9 @@ func (c canvas) fileDialog(height int) {
 
 func (d *dialog) filename() (string, error) {
 	path := d.path.Text()
+	if d.original != "" && path == storage.Display(d.original) {
+		path = d.original
+	}
 	if strings.HasPrefix(path, "~/") {
 		dir, err := os.UserHomeDir()
 		if err != nil {
@@ -206,6 +229,20 @@ func (d *dialog) filename() (string, error) {
 		return "", fmt.Errorf("use a file name ending in %s", d.action.ext())
 	}
 	return filepath.Abs(path)
+}
+
+// Save As always asks for a destination. Save on a named document
+// compares the disk contents before replacing that file.
+func (v *View) save() {
+	if v.busy || v.dialog != nil || v.CloseApproved {
+		return
+	}
+	if v.session.Path == "" {
+		v.ask(saveFile)
+		return
+	}
+	last := v.session.SavePoint()
+	v.startFile(saveFile, v.session.Path, &last, false)
 }
 
 // File IO only sees the snapshot captured on submission. Keep the dialog
@@ -224,20 +261,24 @@ func (v *View) submit() {
 		v.dialog.message = err.Error()
 		return
 	}
+	v.startFile(v.dialog.action, path, nil, path == v.dialog.replacePath)
+}
+
+func (v *View) startFile(action fileAction, path string, last *document.Pattern, replace bool) {
 	v.busy = true
-	result := fileResult{action: v.dialog.action, path: path, p: v.session.Editor.Pattern()}
+	result := fileResult{action: action, path: path, p: v.session.Editor.Pattern()}
 	if result.action != openFile {
 		v.dialog = nil
 	} else {
 		v.dialog.message = "Opening pattern…"
 	}
 	kit := v.session.Kit
-	source := v.session.Path
+	job := app.FileJob{Source: v.session.Path, Path: path, Pattern: result.p, Kit: kit, Check: last, Replace: replace}
 	go func() {
 		if result.action == openFile {
 			result.p, result.err = storage.Load(path, kit)
 		} else {
-			result.summary, result.err = app.WriteFrom(source, path, result.p, kit)
+			result.summary, result.err = job.Run()
 		}
 		v.jobs <- result
 		v.invalidate()
@@ -251,14 +292,13 @@ func (v *View) finishJob(gtx layout.Context) {
 		if r.err != nil {
 			v.closePending = false
 			v.dialog = newDialog(r.action, r.path)
-			v.dialog.message = r.err.Error()
+			v.openAfterSave = ""
+			v.dialog.message = storage.Display(r.err.Error())
 			if errors.Is(r.err, os.ErrExist) {
-				v.dialog.message = "This name is taken. Give the new file a different name."
+				v.dialog.message = "Name taken. Choose a different name or click Replace."
+				v.dialog.replacePath = r.path
 			}
 			return
-		}
-		if v.closePending {
-			defer func() { v.closePending = false; v.CloseApproved = v.RequestClose() }()
 		}
 		if r.action == openFile {
 			v.dialog = nil
@@ -279,6 +319,27 @@ func (v *View) finishJob(gtx layout.Context) {
 		v.notice = r.summary + "   ·   " + storage.Display(filepath.Base(r.path))
 		v.noticeUntil = gtx.Now.Add(30 * time.Second)
 	default:
+	}
+}
+
+// Evaluate a delayed Open or Quit only after this frame's edits have
+// landed. A draft or another edit must keep the window open.
+func (v *View) afterFile() {
+	if v.busy || v.dialog != nil || v.confirmClose || v.CloseApproved {
+		return
+	}
+	if v.closePending {
+		v.closePending = false
+		v.openAfterSave = ""
+		v.CloseApproved = v.RequestClose()
+	} else if path := v.openAfterSave; path != "" {
+		v.openAfterSave = ""
+		if !v.session.Dirty() {
+			v.dialog = newDialog(openFile, path)
+			v.submit()
+		} else {
+			v.notice += ". Finish editing before opening another pattern."
+		}
 	}
 }
 

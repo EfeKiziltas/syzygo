@@ -157,3 +157,110 @@ func TestFailedOpenAndRetry(t *testing.T) {
 		t.Fatal("export changed original file identity")
 	}
 }
+
+func TestOrdinarySaveAndExplicitReplacement(t *testing.T) {
+	w := window(t, 1000, 736)
+	dir := t.TempDir()
+	dest := filepath.Join(dir, "Song.json")
+	w.ask(saveFile)
+	w.dialog.path.SetText(dest)
+	w.submit()
+	w.finishFile(t)
+	saved, err := os.ReadFile(dest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Reformatting is not an edit to a beat.
+	if err = os.WriteFile(dest, append([]byte("\n  "), saved...), 0600); err != nil {
+		t.Fatal(err)
+	}
+	w.session.Editor.Change(func(p *document.Pattern) { p.BPM = 121 })
+	w.shortcut("S", key.ModShortcut)
+	w.finishFile(t)
+	p, err := storage.Load(dest, w.session.Kit)
+	if err != nil || p.BPM != 121 || w.session.Dirty() || !w.session.Editor.CanUndo() {
+		t.Fatal("ordinary save", err)
+	}
+	// A future format must survive the ordinary save.
+	future := []byte(`{"version":99}`)
+	if err = os.WriteFile(dest, future, 0600); err != nil {
+		t.Fatal(err)
+	}
+	w.session.Editor.Undo()
+	w.shortcut("S", key.ModShortcut)
+	w.finishFile(t)
+	if w.dialog == nil || !strings.Contains(w.dialog.message, "changed") || !w.session.Dirty() {
+		t.Fatal("missed outside change")
+	}
+	if b, _ := os.ReadFile(dest); !bytes.Equal(b, future) {
+		t.Fatal("damaged newer file")
+	}
+	w.shortcut(key.NameEscape, 0)
+	w.shortcut("S", key.ModShortcut|key.ModShift)
+	if w.dialog == nil || w.dialog.action != saveFile {
+		t.Fatal("Save As")
+	}
+	w.dialog.path.SetText(dest)
+	w.submit()
+	w.finishFile(t)
+	w.shortcut(key.NameReturn, 0)
+	if w.dialog == nil || w.busy || w.dialog.replacePath != dest {
+		t.Fatal("implicit Replace")
+	}
+	w.activate(t, "file.submit")
+	w.finishFile(t)
+	if p, err = storage.Load(dest, w.session.Kit); err != nil || p.BPM != 100 || w.session.Dirty() {
+		t.Fatal("explicit Replace failed", err)
+	}
+	if err = os.Remove(dest); err != nil {
+		t.Fatal(err)
+	}
+	w.session.Editor.Redo()
+	w.shortcut("S", key.ModShortcut)
+	w.finishFile(t)
+	if p, err = storage.Load(dest, w.session.Kit); err != nil || p.BPM != 121 {
+		t.Fatal("could not recreate a missing file", err)
+	}
+}
+
+func TestDraftSaveAndOpen(t *testing.T) {
+	w := window(t, 1200, 820)
+	dir := t.TempDir()
+	first := filepath.Join(dir, "first.json")
+	second := filepath.Join(dir, "second.json")
+	for _, name := range []string{second, first} {
+		w.ask(saveFile)
+		w.dialog.path.SetText(name)
+		w.submit()
+		w.finishFile(t)
+	}
+	w.session.Editor.EditTrack(2, func(row *document.Track) { row.Type("gX"); row.Type("gX?") })
+	w.ask(openFile)
+	w.dialog.path.SetText(second)
+	w.frame()
+	w.activate(t, "file.saveFirst")
+	w.finishFile(t)
+	if w.session.Path != first || !w.session.Dirty() || !strings.Contains(w.notice, "track 2") || w.session.Editor.Pattern().Tracks[1].Draft != "gX?" {
+		t.Fatal("opened over draft", w.notice)
+	}
+	p, err := storage.Load(first, w.session.Kit)
+	if err != nil || p.Tracks[1].Cell != "gX" {
+		t.Fatal("missed playable change", err)
+	}
+	w.session.Editor.EditTrack(2, func(row *document.Track) { row.Type("gX") })
+	if w.session.Dirty() {
+		t.Fatal("correcting to saved notes should clear edited mark")
+	}
+	w.session.Editor.Change(func(p *document.Pattern) { p.BPM = 84 })
+	w.ask(openFile)
+	w.dialog.path.SetText(second)
+	w.frame()
+	w.activate(t, "file.saveFirst")
+	w.finishFile(t)
+	if w.session.Path != second || w.session.Editor.Pattern().BPM != 100 || w.session.Editor.CanUndo() {
+		t.Fatal("did not switch to selected file")
+	}
+	if p, err := storage.Load(first, w.session.Kit); err != nil || p.BPM != 84 {
+		t.Fatal("missing save", err)
+	}
+}

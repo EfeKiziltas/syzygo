@@ -41,6 +41,8 @@ type View struct {
 	jobs                              chan fileResult
 	busy                              bool
 	closePending, confirmClose        bool
+	openAfterSave                     string
+	saveRequested                     bool
 	CloseApproved                     bool
 	invalidate                        func()
 }
@@ -65,6 +67,9 @@ func (v *View) Output(err error) {
 }
 
 func (v *View) Layout(gtx layout.Context) layout.Dimensions {
+	if v.CloseApproved {
+		return layout.Dimensions{Size: gtx.Constraints.Max}
+	}
 	v.finishJob(gtx)
 	before := v.session.Editor.Pattern()
 	size := gtx.Constraints.Max
@@ -134,6 +139,11 @@ func (v *View) Layout(gtx layout.Context) layout.Dimensions {
 	} else {
 		v.shortcuts(gtx)
 	}
+	if v.saveRequested {
+		v.saveRequested = false
+		v.save()
+	}
+	v.afterFile()
 	v.session.Flush()
 	if !v.session.Editor.Pattern().Equal(before) {
 		gtx.Execute(op.InvalidateCmd{})
@@ -188,7 +198,11 @@ func (v *View) shortcuts(gtx layout.Context) {
 		case "Q":
 			v.CloseApproved = v.RequestClose()
 		case "S":
-			v.ask(saveFile)
+			if k.Modifiers.Contain(key.ModShift) {
+				v.ask(saveFile)
+			} else {
+				v.save()
+			}
 		case "E":
 			if k.Modifiers.Contain(key.ModAlt) {
 				v.ask(svgFile)
