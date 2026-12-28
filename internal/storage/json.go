@@ -18,7 +18,7 @@ func decode(b []byte, to any) error {
 // encoding/json normally accepts duplicate keys, case variants and null
 // for integers. The reference rejects all three. Check before decoding.
 func checkKeys(d *json.Decoder, name string, depth int) error {
-	if depth > 8 {
+	if depth > 14 {
 		return fmt.Errorf("unexpected nesting in pattern")
 	}
 	tok, err := d.Token()
@@ -27,7 +27,7 @@ func checkKeys(d *json.Decoder, name string, depth int) error {
 	}
 	switch tok {
 	case nil:
-		if name != "own_bpm" && name != "limb" {
+		if name != "own_bpm" && name != "limb" && name != "file" {
 			return fmt.Errorf("unexpected null in %q", name)
 		}
 	case json.Delim('{'):

@@ -6,18 +6,14 @@ import (
 	"github.com/EfeKiziltas/syzygo/internal/audio"
 	"github.com/EfeKiziltas/syzygo/internal/document"
 	"github.com/EfeKiziltas/syzygo/internal/instrument"
+	"github.com/EfeKiziltas/syzygo/internal/music"
 	"github.com/EfeKiziltas/syzygo/internal/synth"
 )
 
 // Practice is independent of the pattern, history and exports.
-type Practice struct {
-	Enabled, WhilePlaying                 bool
-	Sound, Volume, BeatsPerBar, CountBars int
-}
+type Practice = music.Practice
 
-func DefaultPractice() Practice {
-	return Practice{WhilePlaying: true, Volume: 80, BeatsPerBar: 4, CountBars: 1}
-}
+func DefaultPractice() Practice { return music.DefaultPractice() }
 
 // Library is owned by one preparation worker. Only immutable sound data
 // crosses into the mixer. Its size is bounded by the shipped kit.
