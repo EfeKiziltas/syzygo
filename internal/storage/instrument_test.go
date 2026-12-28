@@ -210,3 +210,89 @@ func TestReferenceFiles(t *testing.T) {
 		}
 	}
 }
+
+func TestReopenNumberedAndPersonalNames(t *testing.T) {
+	kit := recoveryKit(t)
+	e := document.New(document.Starter(kit))
+	if err := e.Make(1, nil); err != nil {
+		t.Fatal(err)
+	}
+	get := func() document.Track { return e.Pattern().Tracks[0] }
+	if err := e.AddSound(e.Target(get()), nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.AddSound(e.Target(get()), nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.EditInstrument(e.Target(get()), func(_ *instrument.Made, s *instrument.Preset) error {
+		s.Name, s.Follow = "Metal", false
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	b, err := patternBytes(e.Pattern(), kit, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := parsePattern(b, "", kit)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := p.Tracks[0].Made
+	if m.Sounds[1].Name != "Bright 2" || !m.Sounds[1].Follow || m.Sounds[2].Follow {
+		t.Fatal("lost naming policy")
+	}
+	for i := range m.Sounds {
+		m.LoadPreset(i, kit[instrument.Kick][0])
+	}
+	for i, want := range []string{"Deep", "Deep 2", "Metal"} {
+		if m.Sounds[i].Name != want || !m.Sounds[i].Matches(kit[instrument.Kick][0]) {
+			t.Fatal(i, *m.Sounds[i])
+		}
+	}
+}
+
+func TestIndependentNamesakesThroughMoveAndResume(t *testing.T) {
+	kit := recoveryKit(t)
+	e := document.New(document.Starter(kit))
+	if err := e.Make(1, nil); err != nil {
+		t.Fatal(err)
+	}
+	a := e.Pattern().Tracks[0].Made
+	b := a.Independent()
+	e.EditTrack(2, func(t *document.Track) { t.Use(b, 0) })
+	e.EditTrack(3, func(t *document.Track) { t.Use(a, 0) })
+	e.EditTrack(4, func(t *document.Track) { t.Use(b, 0) })
+	e.Move(4, 0)
+	p := e.Pattern()
+	if p.FirstUse(3) != 1 || p.FirstUse(2) != 0 {
+		t.Fatal("move changed groups")
+	}
+	var out bytes.Buffer
+	if err := Write(&out, p, kit); err != nil {
+		t.Fatal(err)
+	}
+	q, err := Read(&out, kit)
+	if err != nil || !q.SameNotes(p) {
+		t.Fatal("reopen", err)
+	}
+	q.Tracks[2].Type("unfinished")
+	path := filepath.Join(t.TempDir(), "session.json")
+	if err := SaveSession(path, Snapshot{Pattern: q}, kit); err != nil {
+		t.Fatal(err)
+	}
+	saved, err := ReadSession(path, kit)
+	if err != nil || !saved.Pattern.Equal(q) {
+		t.Fatal("resume", err)
+	}
+	e = document.New(saved.Pattern)
+	target := e.Target(e.Pattern().Tracks[2])
+	if err := e.EditInstrument(target, func(_ *instrument.Made, s *instrument.Preset) error { return s.Set("brightness", .145) }); err != nil {
+		t.Fatal(err)
+	}
+	for i, row := range e.Pattern().Tracks {
+		if (row.Sound.Knobs.Brightness == .145) != (i == 0 || i == 2) {
+			t.Fatal("changed the wrong instrument", i)
+		}
+	}
+}

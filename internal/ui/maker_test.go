@@ -221,3 +221,103 @@ func TestShelfWindow(t *testing.T) {
 		t.Fatal("failed save changed draft")
 	}
 }
+
+func TestMakerRestoreKnobs(t *testing.T) {
+	w := window(t, 1200, 1190)
+	e := w.session.Editor
+	before := e.Pattern().Tracks[0].Sound.Design
+	file := filepath.Join(t.TempDir(), "Brush.wav")
+	e.EditTrack(1, func(t *document.Track) { t.File = file })
+	w.frame()
+	w.activate(t, "1/sound")
+	w.activate(t, "1/ownSound")
+	w.finishSamples(t)
+	if r := e.Pattern().Tracks[0]; r.File != "" || r.Sound.File != file || r.Sound.Design != before {
+		t.Fatal("did not preserve recording")
+	}
+	w.activate(t, "1/make/knobs")
+	w.finishSamples(t)
+	if r := e.Pattern().Tracks[0]; r.Recording() != "" || r.Sound.Design != before || w.sliders[fmt.Sprintf("1/make/%d/seconds", r.Sound.ID)] == nil {
+		t.Fatal("did not restore original knobs")
+	}
+	e.EditTrack(1, func(t *document.Track) { t.File = file })
+	w.frame()
+	w.activate(t, "1/make/knobs")
+	w.finishSamples(t)
+	if e.Pattern().Tracks[0].Recording() != "" {
+		t.Fatal("override still present")
+	}
+}
+
+func TestShelfFreshChoice(t *testing.T) {
+	w := window(t, 1200, 1350)
+	w.StartHome(t.TempDir(), nil)
+	defer w.Close()
+	e := w.session.Editor
+	w.activate(t, "1/sound")
+	w.activate(t, "1/ownSound")
+	first := e.Pattern().Tracks[0].Made
+	e.EditTrack(2, func(t *document.Track) { t.Use(first, 0) })
+	w.activate(t, "1/make/save")
+	// Complete the other linked inspector's gesture after opening Save As.
+	if err := e.EditInstrument(e.Target(e.Pattern().Tracks[1]), func(_ *instrument.Made, s *instrument.Preset) error { return s.Set("brightness", .48) }); err != nil {
+		t.Fatal(err)
+	}
+	w.inputChoice(t, "Rider")
+	w.finishFile(t)
+	if len(w.shelf) != 1 || w.shelf[0].Sounds[0].Knobs.Brightness != .48 || e.Pattern().Tracks[1].Name() != "Rider" {
+		t.Fatal("save missed the linked value or did not update its name")
+	}
+	w.activate(t, "1/make/save")
+	w.typeText(t, &w.chooser.field, "Brand new")
+	w.router.Queue(key.EditEvent{Range: key.Range{End: w.chooser.field.Len()}, Text: "Rider"})
+	w.activate(t, "choice/accept")
+	if w.busy || w.chooser == nil || w.chooser.offered == nil {
+		t.Fatal("accepted a replacement before displaying it")
+	}
+	e.Undo()
+	w.activate(t, "choice/accept")
+	if w.busy || w.chooser == nil || w.chooser.message == "" {
+		t.Fatal("stale click after undo")
+	}
+	w.shortcut(key.NameEscape, 0)
+	w.activate(t, "1/make/save")
+	w.typeText(t, &w.chooser.field, "Another")
+	e.Remove(1)
+	w.activate(t, "choice/accept")
+	if w.busy || w.chooser == nil || w.chooser.message == "" || len(w.shelf) != 1 {
+		t.Fatal("stale save after removal")
+	}
+}
+
+func TestShelfRetry(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "instruments.json")
+	if err := os.WriteFile(path, []byte("broken"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	w := window(t, 1200, 1200)
+	w.StartHome(dir, nil)
+	defer w.Close()
+	w.activate(t, "1/sound")
+	w.activate(t, "1/ownSound")
+	w.activate(t, "1/make/save")
+	if w.chooser == nil || w.chooser.mode != useSaved || w.chooser.message == "" {
+		t.Fatal("no explanation of unavailable list")
+	}
+	if err := os.WriteFile(path, []byte(`{"version":1,"instruments":[]}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	w.activate(t, "choice/reload")
+	w.finishFile(t)
+	if w.shelfIssue != "" || w.chooser.message != "" {
+		t.Fatal("stuck after reload")
+	}
+	w.shortcut(key.NameEscape, 0)
+	w.activate(t, "1/make/save")
+	w.inputChoice(t, "Repaired")
+	w.finishFile(t)
+	if w.shelf.Named("Repaired") == nil {
+		t.Fatal("retry failed")
+	}
+}

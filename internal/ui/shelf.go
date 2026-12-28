@@ -148,7 +148,14 @@ func (c canvas) changeShelf(d *chooser) {
 	}
 	next := row.Made.Clone()
 	next.Name = name
-	c.startShelf(c.shelf.Named(name), next, false)
+	if c.shelf.Named(name) != d.offered {
+		d.message = "Review the saved instrument and try again."
+		return
+	}
+	// Match the completion against the revision actually saved, including
+	// any linked gesture that finished while the name field was open.
+	d.row = row
+	c.startShelf(d.offered, next, false)
 }
 
 // The file worker keeps the exact selection and shelf entry confirmed in

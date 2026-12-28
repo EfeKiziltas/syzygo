@@ -106,3 +106,25 @@ func TestSVGMarks(t *testing.T) {
 		t.Fatal("wrote an unavailable score")
 	}
 }
+
+func TestSVGCustomInstrument(t *testing.T) {
+	e := document.New(starter(t))
+	if err := e.Make(1, nil); err != nil {
+		t.Fatal(err)
+	}
+	target := e.Target(e.Pattern().Tracks[0])
+	if err := e.EditInstrument(target, func(m *instrument.Made, _ *instrument.Preset) error {
+		m.Name = "Çin & Co"
+		m.Tint = "forest"
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	var out bytes.Buffer
+	if err := export.SVG(&out, e.Pattern(), "Kit"); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out.String(), "Çin &amp; Co") || !strings.Contains(out.String(), `fill="#106038"`) {
+		t.Fatal("missing instrument identity")
+	}
+}

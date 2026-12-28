@@ -43,6 +43,7 @@ type chooser struct {
 	focus   bool
 	page    int
 	saved   *instrument.Made
+	offered *instrument.Made
 }
 
 func (c canvas) browse(mode choiceMode, t document.Track) {
@@ -235,6 +236,7 @@ func (c canvas) choiceField(b box, d *chooser) {
 	title := "Use up to 14 characters."
 	label := "Apply"
 	showField := true
+	offered := d.offered
 	switch d.mode {
 	case setKnob:
 		a := d.knob
@@ -242,10 +244,6 @@ func (c canvas) choiceField(b box, d *chooser) {
 	case saveToShelf:
 		title = "Choose a name for the saved copy."
 		label = "Save"
-		if c.shelf.Named(strings.TrimSpace(d.field.Text())) != nil {
-			title = "Replace the saved instrument or type a new name to save a copy."
-			label = "Replace"
-		}
 	case removeSaved:
 		title = "Remove “" + d.saved.Name + "” from my instruments?"
 		label = "Remove"
@@ -269,6 +267,13 @@ func (c canvas) choiceField(b box, d *chooser) {
 				apply = d.mode != saveToShelf || c.shelf.Named(strings.TrimSpace(d.field.Text())) == nil
 			}
 		}
+		if d.mode == saveToShelf {
+			d.offered = c.shelf.Named(strings.TrimSpace(d.field.Text()))
+			if d.offered != nil {
+				title = "Replace the saved instrument or type a new name to save a copy."
+				label = "Replace"
+			}
+		}
 		c.editBox(box{x, y + 34, b.w - 44, 35}, &d.field, title, d.message != "")
 	}
 	c.label(box{x, y, b.w - 44, 27}, title, 14, grey)
@@ -277,7 +282,9 @@ func (c canvas) choiceField(b box, d *chooser) {
 		return
 	}
 	if c.chip(box{x + b.w - 169, y + 84, 125, 33}, "choice/accept", label, label, true, mint) {
-		apply = d.mode != saveToShelf || label == "Replace" || c.shelf.Named(strings.TrimSpace(d.field.Text())) == nil
+		// A click on a previous label cannot authorise replacement of
+		// a different instrument typed in this frame.
+		apply = d.mode != saveToShelf || d.offered == nil || d.offered == offered
 	}
 	if apply {
 		c.commitField(d)

@@ -200,43 +200,43 @@ Syzygo belongs beside the individual check.
 [Inspector][ref-app-maker] · [Instrument operations][ref-app-app-maker-tests] · [Sound lists][ref-document-instrument-sounds]
 
 - [ ] **MAKE-01** New instrument from either menu or button starts a track with the chosen kit sound, opens its inspector, selects that sound and scrolls it into view.
-- [ ] **MAKE-02** Make my own starts from the track's actual sound. Make a copy of an editable instrument preserves all its sounds and creates independent edit targets. Undo restores the previous link.
-- [ ] **MAKE-03** Open and close Edit instrument on individual tracks. Change a name and choose among six tints. Reflect changes in rows, pickers, overview and exported picture.
-- [ ] **MAKE-04** Apply [name rules](compatibility.md#editable-instruments), offer distinct default and numbered names, keep existing namesakes distinguishable, and abandon an invalid rename without losing the previous name.
-- [ ] **MAKE-05** Select among 1–16 sounds. Add from kit and Duplicate append a distinct sound and select it on the initiating track. Respect both limits in every action.
-- [ ] **MAKE-06** Remove the selected sound when another remains. Preserve others' selections by identity. A track losing its sound takes the successor or the new last sound.
-- [ ] **MAKE-07** Load preset replaces the selected design, technique and note. Preserve a personal name or update a preset-following name, including a numbered one. Reopening retains that distinction.
-- [ ] **MAKE-08** Mark a matching preset using design, technique and note. A changed knob clears the match. Reopening the browser returns to the appropriate family and selection.
-- [ ] **MAKE-09** Played as changes technique and standard note while retaining knobs. Other keeps the note and permits any hand or foot. Preserve a selected sample when changing technique.
-- [ ] **MAKE-10** MIDI export note offers GM percussion 35–81, with names. A note-only change affects MIDI but neither the timbre nor an automatic preview.
+- [x] **MAKE-02** Make my own starts from the track's actual sound. Make a copy of an editable instrument preserves all its sounds and creates independent edit targets. Undo restores the previous link. [Sound identities and links](../internal/document/instrument_test.go) · [Two editors](../internal/ui/maker_test.go)
+- [x] **MAKE-03** Open and close Edit instrument on individual tracks. Change a name and choose among six tints. Reflect changes in rows, pickers, overview and exported picture. [Colour and name](../internal/ui/maker_test.go) · [Printed score](../internal/export/svg_test.go)
+- [x] **MAKE-04** Apply [name rules](compatibility.md#editable-instruments), offer distinct default and numbered names, keep existing namesakes distinguishable, and abandon an invalid rename without losing the previous name. [Names](../internal/instrument/made_test.go) · [Cancel and retry](../internal/ui/maker_test.go)
+- [x] **MAKE-05** Select among 1–16 sounds. Add from kit and Duplicate append a distinct sound and select it on the initiating track. Respect both limits in every action. [Slot limit](../internal/instrument/made_test.go) · [Selected sound](../internal/document/instrument_test.go) · [Add and duplicate](../internal/ui/maker_test.go)
+- [x] **MAKE-06** Remove the selected sound when another remains. Preserve others' selections by identity. A track losing its sound takes the successor or the new last sound. [Sound identities and links](../internal/document/instrument_test.go) · [Two editors](../internal/ui/maker_test.go)
+- [x] **MAKE-07** Load preset replaces the selected design, technique and note. Preserve a personal name or update a preset-following name, including a numbered one. Reopening retains that distinction. [Following a kit name](../internal/storage/instrument_test.go) · [Replace in the editor](../internal/ui/maker_test.go)
+- [x] **MAKE-08** Mark a matching preset using design, technique and note. A changed knob clears the match. Reopening the browser returns to the appropriate family and selection. [Preset, note and technique](../internal/instrument/made_test.go) · [Picker and sound editor](../internal/ui/maker_test.go)
+- [x] **MAKE-09** Played as changes technique and standard note while retaining knobs. Other keeps the note and permits any hand or foot. Preserve a selected sample when changing technique. [Preset, note and technique](../internal/instrument/made_test.go) · [Picker and sound editor](../internal/ui/maker_test.go)
+- [x] **MAKE-10** MIDI export note offers GM percussion 35–81, with names. A note-only change affects MIDI but neither the timbre nor an automatic preview. [GM notes](../internal/ui/maker_test.go) · [Silent edits](../internal/ui/preview_test.go) · [MIDI override](../internal/export/export_test.go)
 - [ ] **MAKE-11** Drive knob labels, units, help, ranges and defaults from the design. Display shares as percentages. Support dragging, typing, keyboard and assisted input.
-- [ ] **MAKE-12** Shared tracks see one edit, even from two open inspectors. Merge simultaneous edits to different controls. Protect the current value when a gesture ends as another starts.
+- [x] **MAKE-12** Shared tracks see one edit, even from two open inspectors. Merge simultaneous edits to different controls. Protect the current value when a gesture ends as another starts. [Simultaneous changes](../internal/document/instrument_test.go) · [Linked inspectors](../internal/ui/maker_test.go)
 - [ ] **MAKE-13** Preserve a surviving sound's focus, draft and selection as neighbours are removed. A new preset in the same slot retires old edits and queued actions.
-- [ ] **MAKE-14** In this pattern links to the indicated set of tracks. Linking equal copies still affects Undo and the edited mark. Temporarily equal settings never merge independent instruments.
-- [ ] **MAKE-15** Namesakes identify their first track and colour. Reorder, save, reopen, resume a draft and turn one knob. Only the intended group changes.
+- [x] **MAKE-14** In this pattern links to the indicated set of tracks. Linking equal copies still affects Undo and the edited mark. Temporarily equal settings never merge independent instruments. [Sound identities and links](../internal/document/instrument_test.go) · [Two editors](../internal/ui/maker_test.go)
+- [x] **MAKE-15** Namesakes identify their first track and colour. Reorder, save, reopen, resume a draft and turn one knob. Only the intended group changes. [Namesakes after a move and restart](../internal/storage/instrument_test.go) · [Picker labels](../internal/ui/shelf.go)
 
 ## Instrument library
 
 [Shelf][ref-document-instrument-shelf] · [Actions][ref-app-maker-footer]
 
-- [ ] **LIB-01** Save to my instruments makes an independent definition available to another pattern on the next launch. Loading it cannot silently link an existing pattern copy.
-- [ ] **LIB-02** A name collision offers explicit replacement or a distinct Save As name. Cancel or fail the save without renaming the working instrument.
-- [ ] **LIB-03** Remove a saved definition without altering existing pattern copies. Replacing a definition also leaves existing patterns alone.
-- [ ] **LIB-04** Read and write shelf versions 1 and 2, using the oldest sufficient [local data format](compatibility.md#local-data). Check duplicate trimmed names, paths, count, ranges and size.
-- [ ] **LIB-05** Lock and reread the current shelf before changes. Keep unrelated concurrent edits. Reject stale deletion or replacement, including another window's new instrument with the same name.
-- [ ] **LIB-06** A busy lock, unreadable list, invalid file or failed write preserves the previous list and pattern. Explain disabled actions and permit a fresh, correctly targeted retry.
-- [ ] **LIB-07** A held edit on any linked track reaches the saved instrument. A stale click, Undo, deletion or switch cannot redirect a pending Save As or Replace.
+- [x] **LIB-01** Save to my instruments makes an independent definition available to another pattern on the next launch. Loading it cannot silently link an existing pattern copy. [Working copy and retries](../internal/ui/maker_test.go) · [Locked shelf](../internal/storage/shelf_test.go)
+- [x] **LIB-02** A name collision offers explicit replacement or a distinct Save As name. Cancel or fail the save without renaming the working instrument. [Working copy and retries](../internal/ui/maker_test.go) · [Locked shelf](../internal/storage/shelf_test.go)
+- [x] **LIB-03** Remove a saved definition without altering existing pattern copies. Replacing a definition also leaves existing patterns alone. [Working copy and retries](../internal/ui/maker_test.go) · [Locked shelf](../internal/storage/shelf_test.go)
+- [x] **LIB-04** Read and write shelf versions 1 and 2, using the oldest sufficient [local data format](compatibility.md#local-data). Check duplicate trimmed names, paths, count, ranges and size. [Versions and competing writers](../internal/storage/shelf_test.go) · [Embedded definitions](../internal/storage/instrument_test.go)
+- [x] **LIB-05** Lock and reread the current shelf before changes. Keep unrelated concurrent edits. Reject stale deletion or replacement, including another window's new instrument with the same name. [Versions and competing writers](../internal/storage/shelf_test.go) · [Embedded definitions](../internal/storage/instrument_test.go)
+- [x] **LIB-06** A busy lock, unreadable list, invalid file or failed write preserves the previous list and pattern. Explain disabled actions and permit a fresh, correctly targeted retry. [Working copy and retries](../internal/ui/maker_test.go) · [Locked shelf](../internal/storage/shelf_test.go)
+- [x] **LIB-07** A held edit on any linked track reaches the saved instrument. A stale click, Undo, deletion or switch cannot redirect a pending Save As or Replace. [Working copy and retries](../internal/ui/maker_test.go) · [Locked shelf](../internal/storage/shelf_test.go)
 
 ## Audition
 
 [Preview behaviour][ref-app-app-hearing-tests] · [Input timing][ref-app-app-input-tests]
 
-- [ ] **HEAR-01** With playback stopped, a changed sound or loaded WAV previews once on the selected track. A knob edit previews on release, after the last key settles or when leaving the control.
-- [ ] **HEAR-02** Listen plays one accent through the intended mix. Disable it for muted or excluded tracks. Explain unavailable output.
-- [ ] **HEAR-03** Suppress automatic previews for silent edits, unchanged values, an immediately undone change, Undo itself and file opening. While playing, only explicit Listen requests a hit.
-- [ ] **HEAR-04** A click ending a text edit and requesting Listen yields one hit. An edit followed by Play cannot double the first beat.
-- [ ] **HEAR-05** Retry a refused preview after the new sound is delivered. Follow its track through moves, recheck mute, reject an obsolete preset or WAV and preserve unrelated requests.
-- [ ] **HEAR-06** Stop or device replacement drops stale previews. Confirm a fresh request still works after a change of device.
+- [x] **HEAR-01** With playback stopped, a changed sound or loaded WAV previews once on the selected track. A knob edit previews on release, after the last key settles or when leaving the control. [Audition and device changes](../internal/ui/preview_test.go) · [Mixed accents and cancellation](../internal/app/preview_test.go)
+- [x] **HEAR-02** Listen plays one accent through the intended mix. Disable it for muted or excluded tracks. Explain unavailable output. [Audition and device changes](../internal/ui/preview_test.go) · [Mixed accents and cancellation](../internal/app/preview_test.go)
+- [x] **HEAR-03** Suppress automatic previews for silent edits, unchanged values, an immediately undone change, Undo itself and file opening. While playing, only explicit Listen requests a hit. [Audition and device changes](../internal/ui/preview_test.go) · [Mixed accents and cancellation](../internal/app/preview_test.go)
+- [x] **HEAR-04** A click ending a text edit and requesting Listen yields one hit. An edit followed by Play cannot double the first beat. [Audition and device changes](../internal/ui/preview_test.go) · [Mixed accents and cancellation](../internal/app/preview_test.go)
+- [x] **HEAR-05** Retry a refused preview after the new sound is delivered. Follow its track through moves, recheck mute, reject an obsolete preset or WAV and preserve unrelated requests. [Delayed delivery and moves](../internal/app/preview_test.go) · [Pending requests](../internal/player/preview_test.go)
+- [x] **HEAR-06** Stop or device replacement drops stale previews. Confirm a fresh request still works after a change of device. [Audition and device changes](../internal/ui/preview_test.go) · [Mixed accents and cancellation](../internal/app/preview_test.go)
 
 ## Synthesis
 
@@ -258,7 +258,7 @@ Syzygo belongs beside the individual check.
 
 - [x] **IN-01** Load WAV from the track menu. On a kit row replace the selected sound for that track only, keeping its technique, hat behaviour, note and fallback. Label the file. [Inspector controls](../internal/ui/sample_test.go) · [Preserved hat and MIDI](../internal/app/samples_test.go)
 - [x] **IN-02** On a made instrument add or select a sound named from the file. Re-selecting a WAV respects a deliberately duplicated slot, fallback, note and technique. [Recording identity and duplication](../internal/instrument/made_test.go)
-- [ ] **IN-03** Make an instrument from a track with a WAV and retain its sound. Explain any track-level override. Use the knobs instead removes the sound's file and reveals its original design.
+- [x] **IN-03** Make an instrument from a track with a WAV and retain its sound. Explain any track-level override. Use the knobs instead removes the sound's file and reveals its original design. [Recording to knobs](../internal/ui/maker_test.go) · [Copying the selected WAV](../internal/document/instrument_test.go)
 - [x] **IN-04** Accept the [supported PCM formats](compatibility.md#sample-files), average channels, resample linearly to the requested rate and apply 0.5 input gain. Dynamics scale volume alone. [PCM, padding and unfinished recordings](../internal/synth/wav_test.go)
 - [x] **IN-05** Accept the 50 MiB limit, refuse larger files before decoding and bound reads regardless of the header. Keep the first ten seconds of a long file with a short fade. [Size boundary](../internal/app/samples_test.go) · [Cut and fade](../internal/synth/wav_test.go)
 - [x] **IN-06** Reject empty, truncated, unsupported or malformed input, zero channels or rate and source rates over 768 kHz. Report the offending file without breaking the pattern. [Decoder limits](../internal/synth/wav_test.go) · [Missing source](../internal/ui/sample_test.go)

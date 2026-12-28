@@ -131,3 +131,25 @@ func TestRustStarter(t *testing.T) {
 	}
 	t.Logf("MIDI and WAV match exactly, including all %d PCM frames", (len(want)-44)/2)
 }
+
+func TestCustomNote(t *testing.T) {
+	e := document.New(starter(t))
+	if err := e.Make(1, nil); err != nil {
+		t.Fatal(err)
+	}
+	e.EditTrack(1, func(t *document.Track) { t.Solo = true })
+	r := e.Pattern().Tracks[0]
+	if r.Sound.Note == 72 {
+		t.Fatal("expected a different original note")
+	}
+	if err := e.EditInstrument(e.Target(r), func(_ *instrument.Made, s *instrument.Preset) error { s.Note = 72; return nil }); err != nil {
+		t.Fatal(err)
+	}
+	var out bytes.Buffer
+	if err := export.MIDI(&out, e.Pattern()); err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Contains(out.Bytes(), []byte{0x99, 72}) || !bytes.Contains(out.Bytes(), []byte{0x89, 72, 0}) || e.Pattern().Tracks[0].Sound.Design != r.Sound.Design {
+		t.Fatal("note override lost or altered the sound")
+	}
+}
