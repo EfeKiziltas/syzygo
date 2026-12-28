@@ -191,7 +191,7 @@ Syzygo belongs beside the individual check.
 - [x] **KIT-02** Kick and Cowbell each offer three timbres. Snare offers two centre sounds, rim, rimshot, edge and cross-stick. Retain different techniques even where GM notes coincide. [Playing areas and notes](../internal/instrument/kit_test.go) · [Preset selection](../internal/ui/edit_test.go)
 - [ ] **KIT-03** Offer bow, edge and bell rows with closed, half-open and open hats, plus Chick and Splash. Reach the whole grid by keyboard as well as pointer.
 - [ ] **KIT-04** A ride can use bow, bell or edge independently of other rides. Keep three bow sounds, three bell sounds and Crash. Tom has low, mid and high centre and edge pairs.
-- [ ] **KIT-05** Switching instruments starts at the appropriate first sound, preserving a track WAV where applicable. Never reinterpret the previous instrument's slot as an unrelated stroke.
+- [x] **KIT-05** Switching instruments starts at the appropriate first sound, preserving a track WAV where applicable. Never reinterpret the previous instrument's slot as an unrelated stroke. [Switch and restore](../internal/storage/sound_test.go) · [Chosen sound](../internal/ui/sample_test.go)
 - [ ] **KIT-06** Display technique and sound together where needed. A WAV replacement still reveals the playing technique and MIDI note. Match score and MIDI part labels.
 - [ ] **KIT-07** Show an item once at its first applicable location. Distinguish built-in, supplied, saved and in-pattern instruments with identical names. Preserve selection through a move.
 
@@ -256,18 +256,18 @@ Syzygo belongs beside the individual check.
 
 [Decoder][ref-audio-decode] · [Cache][ref-document-sound-library] · [Selection][ref-document-model-model-tests]
 
-- [ ] **IN-01** Load WAV from the track menu. On a kit row replace the selected sound for that track only, keeping its technique, hat behaviour, note and fallback. Label the file.
+- [x] **IN-01** Load WAV from the track menu. On a kit row replace the selected sound for that track only, keeping its technique, hat behaviour, note and fallback. Label the file. [Inspector controls](../internal/ui/sample_test.go) · [Preserved hat and MIDI](../internal/app/samples_test.go)
 - [ ] **IN-02** On a made instrument add or select a sound named from the file. Re-selecting a WAV respects a deliberately duplicated slot, fallback, note and technique.
 - [ ] **IN-03** Make an instrument from a track with a WAV and retain its sound. Explain any track-level override. Use the knobs instead removes the sound's file and reveals its original design.
-- [ ] **IN-04** Accept the [supported PCM formats](compatibility.md#sample-files), average channels, resample linearly to the requested rate and apply 0.5 input gain. Dynamics scale volume alone.
-- [ ] **IN-05** Accept the 50 MiB limit, refuse larger files before decoding and bound reads regardless of the header. Keep the first ten seconds of a long file with a short fade.
-- [ ] **IN-06** Reject empty, truncated, unsupported or malformed input, zero channels or rate and source rates over 768 kHz. Report the offending file without breaking the pattern.
-- [ ] **IN-07** Cache by file and rate. Avoid repeated reads of a known failure on ordinary frames. Recheck on a detected change, a fresh choice, Play after failure, Open and WAV export.
-- [ ] **IN-08** Recognise replacement with matching length and modification time. Revalidate recently written files at the three-second boundary. Identical audio continues ringing.
-- [ ] **IN-09** Deduplicate warnings for a shared failed file. Use the live fallback where needed. Keep a working buffer available after a failed refresh. Never silently substitute in WAV export.
+- [x] **IN-04** Accept the [supported PCM formats](compatibility.md#sample-files), average channels, resample linearly to the requested rate and apply 0.5 input gain. Dynamics scale volume alone. [PCM, padding and unfinished recordings](../internal/synth/wav_test.go)
+- [x] **IN-05** Accept the 50 MiB limit, refuse larger files before decoding and bound reads regardless of the header. Keep the first ten seconds of a long file with a short fade. [Size boundary](../internal/app/samples_test.go) · [Cut and fade](../internal/synth/wav_test.go)
+- [x] **IN-06** Reject empty, truncated, unsupported or malformed input, zero channels or rate and source rates over 768 kHz. Report the offending file without breaking the pattern. [Decoder limits](../internal/synth/wav_test.go) · [Missing source](../internal/ui/sample_test.go)
+- [x] **IN-07** Cache by file and rate. Avoid repeated reads of a known failure on ordinary frames. Recheck on a detected change, a fresh choice, Play after failure, Open and WAV export. [Cache, fallback and export checks](../internal/app/samples_test.go)
+- [x] **IN-08** Recognise replacement with matching length and modification time. Revalidate recently written files at the three-second boundary. Identical audio continues ringing. [Cache, fallback and export checks](../internal/app/samples_test.go)
+- [x] **IN-09** Deduplicate warnings for a shared failed file. Use the live fallback where needed. Keep a working buffer available after a failed refresh. Never silently substitute in WAV export. [Cache, fallback and export checks](../internal/app/samples_test.go)
 - [ ] **IN-10** A restored file reaches the first hit of Play, even after queue refusal. A refresh during export also updates playback. Clear the resolved warning only.
-- [ ] **IN-11** Remove unused files and failures from the cache. An old file dialog result cannot overwrite another track, preset or undone selection.
-- [ ] **IN-12** Read recordings with extra metadata, odd padded or unpadded chunks, extended format sections and complete samples in an unfinished file. Distinguish a finished empty WAV from a truncated one.
+- [x] **IN-11** Remove unused files and failures from the cache. An old file dialog result cannot overwrite another track, preset or undone selection. [Cache cleanup](../internal/app/samples_test.go) · [Late dialog answers](../internal/ui/sample_test.go)
+- [x] **IN-12** Read recordings with extra metadata, odd padded or unpadded chunks, extended format sections and complete samples in an unfinished file. Distinguish a finished empty WAV from a truncated one. [PCM, padding and unfinished recordings](../internal/synth/wav_test.go)
 
 ## Mixer
 
@@ -310,12 +310,12 @@ Syzygo belongs beside the individual check.
 - [ ] **FILE-04** Read versions 1–4. A v1-compatible document stays v1. Use v2 for the additional kit slots, instruments and basic made sounds in the [writer table](compatibility.md#writer-version-selection).
 - [ ] **FILE-05** Emit v3 for explicit limbs, later-slot WAV overrides or made sounds needing Body, an explicit technique, preset naming or per-sound note differences. A kit preset alone does not force v3.
 - [ ] **FILE-06** Emit v4 only when necessary to preserve independent identical instruments. Check local `instrument_copy` labels, original unlabelled groups, links and unrelated equal copies after another edit.
-- [ ] **FILE-07** Migrate old `ride_bell` slots 0–2 to ride slots 3–5. Keep the chosen bell behind a WAV. Reject missing variants and invalid copy labels.
+- [x] **FILE-07** Migrate old `ride_bell` slots 0–2 to ride slots 3–5. Keep the chosen bell behind a WAV. Reject missing variants and invalid copy labels. [Original bell slots](../internal/storage/sound_test.go) · [Invalid labels](../internal/storage/pattern_test.go)
 - [ ] **FILE-08** Round-trip cells, steps, tuplets, master and own tempi, strips, true mute and solo flags, limbs, sound overrides and full embedded instruments. Exclude runtime IDs, practice settings and history.
 - [ ] **FILE-09** Reject future or malformed versions, invalid encodings, unknown fields, invalid ranges, incompatible limbs and bad designs. Name the affected track or setting and preserve the prior document.
 - [x] **FILE-10** Save last playable cells during invalid typing. Name affected tracks, preserve their unfinished text and edited indicator, and clear the mark when corrected to what was saved. [Save, open and draft checks](../internal/ui/files_test.go)
 - [ ] **FILE-11** Save local track and instrument WAVs relative to the real pattern folder. Move the folder and reopen. Keep external paths absolute. Reject relative traversal or a path that cannot be represented.
-- [ ] **FILE-12** Open, compare and save through an existing symbolic link using the target folder. Keep the link intact. Refuse a dangling destination link.
+- [x] **FILE-12** Open, compare and save through an existing symbolic link using the target folder. Keep the link intact. Refuse a dangling destination link. [Real folder and alias](../internal/storage/sound_test.go) · [Atomic updates](../internal/storage/atomic_test.go)
 - [ ] **FILE-13** Move a file so two prior paths become the same. Change tempo, save, reopen and edit one instrument. Preserve the original [sharing groups](compatibility.md#instrument-sharing).
 - [ ] **FILE-14** Ordinary Save detects external edits including a sharing-only change or incompatible replacement. Protect unreadable data, permit recreation of a missing ordinary file and support explicit Save As replacement.
 - [ ] **FILE-15** Bound reads to regular files, accept exact [size limits](compatibility.md#file-safety) and prevent oversize writes. Report a busy destination or disk failure without committing partial work.
