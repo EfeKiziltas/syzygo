@@ -15,7 +15,7 @@ import (
 func testPart(id uint64, samples []float32) Part {
 	h := synth.Hit{Samples: samples}
 	return Part{ID: id, Cell: "X", Grid: music.Sixteenth, Sound: &synth.Sound{Ghost: h, Stroke: h, Accent: h},
-		Audible: true, Strip: NewStrip(1, [3]int{})}
+		Audible: true}
 }
 
 const (
@@ -24,7 +24,11 @@ const (
 )
 
 func testPlan(parts ...Part) Plan {
-	return Plan{Rate: Rate, Master: NewStrip(1, [3]int{}), BPM: 100, Parts: parts}
+	p := Plan{Rate: Rate, Master: NewStrip(1, [3]int{}), BPM: 100, Parts: parts}
+	for i := range p.Strips {
+		p.Strips[i] = p.Master
+	}
+	return p
 }
 
 func TestExactClockAcrossBuffers(t *testing.T) {
@@ -182,7 +186,7 @@ func busy() Plan {
 		}
 		row := testPart(uint64(i+1), samples)
 		row.Cell = "XxXxXxXx"
-		row.Strip = NewStrip(.9, [3]int{3, i - 8, -4})
+		p.Strips[i] = NewStrip(.9, [3]int{3, i - 8, -4})
 		if i%2 == 0 {
 			row.OwnBPM = 290
 		}

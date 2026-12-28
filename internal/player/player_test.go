@@ -11,8 +11,8 @@ import (
 func plan() *audio.Plan {
 	strip := audio.NewStrip(1, [3]int{})
 	return &audio.Plan{Rate: audio.Rate,
-		BPM: 100, Master: strip, Parts: []audio.Part{{
-			ID: 7, Cell: "X", Grid: music.Sixteenth, Strip: strip, Audible: true,
+		BPM: 100, Master: strip, Strips: [music.MaxTracks]audio.Strip{strip, strip}, Parts: []audio.Part{{
+			ID: 7, Cell: "X", Grid: music.Sixteenth, Audible: true,
 			Sound: &synth.Sound{Accent: synth.Hit{Samples: []float32{.25}}},
 		}},
 	}

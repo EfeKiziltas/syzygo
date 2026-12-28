@@ -19,11 +19,15 @@ import (
 
 func samplePart(id uint64, samples ...float32) audio.Part {
 	h := synth.Hit{Samples: samples}
-	return audio.Part{ID: id, Cell: "X", Grid: music.Quarter, Audible: true, Sound: &synth.Sound{Accent: h, Stroke: h, Ghost: h}, Strip: audio.NewStrip(1, [3]int{})}
+	return audio.Part{ID: id, Cell: "X", Grid: music.Quarter, Audible: true, Sound: &synth.Sound{Accent: h, Stroke: h, Ghost: h}}
 }
 
 func samplePlan(parts ...audio.Part) *audio.Plan {
-	return &audio.Plan{Rate: audio.Rate, BPM: 120, Parts: parts, Master: audio.NewStrip(1, [3]int{})}
+	p := &audio.Plan{Rate: audio.Rate, BPM: 120, Parts: parts, Master: audio.NewStrip(1, [3]int{})}
+	for i := range parts {
+		p.Strips[i] = p.Master
+	}
+	return p
 }
 
 func TestWAVEncoding(t *testing.T) {

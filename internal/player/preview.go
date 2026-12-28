@@ -9,6 +9,10 @@ func (old *request) withPlan(plan *audio.Plan) *request {
 	if old.plan.Click.Sounds == plan.Click.Sounds && plan.Click.On {
 		next.click = old.click
 	}
+	if old.plan.SameParts(plan) {
+		next.hits = old.hits
+		return next
+	}
 	for i, part := range plan.Parts {
 		if !part.Audible {
 			continue

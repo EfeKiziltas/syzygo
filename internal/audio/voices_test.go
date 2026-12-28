@@ -134,8 +134,8 @@ func TestChokeUsesHeardStrikesOnly(t *testing.T) {
 	wash.Grid = music.Grid{Steps: 32, Beats: 1, Tuplet: true}
 	closer.Grid = wash.Grid
 	for _, gain := range []float32{0, 1} {
-		closer.Strip = NewStrip(gain, [3]int{})
 		p := testPlan(wash, closer)
+		p.Strips[1] = NewStrip(gain, [3]int{})
 		p.BPM = 400
 		var m Mixer
 		m.Start(&p)
@@ -159,11 +159,12 @@ func TestBusyBufferSplits(t *testing.T) {
 	base := busy()
 	next := base
 	next.Parts = slices.Clone(base.Parts)
-	next.Parts[0].Strip = NewStrip(1, [3]int{})
-	next.Parts[2].Strip = NewStrip(0, [3]int{})
+	next.Strips[0] = NewStrip(1, [3]int{})
+	next.Strips[2] = NewStrip(0, [3]int{})
 	next.Parts[4].Sound = base.Parts[2].Sound
 	next.BPM = 299
 	slices.Reverse(next.Parts)
+	slices.Reverse(next.Strips[:len(next.Parts)])
 	render := func(single bool) []float32 {
 		var m Mixer
 		m.Start(&base)
@@ -193,11 +194,13 @@ func TestSameSourceMovedAndAdded(t *testing.T) {
 		a.Sound.Accent.Samples[i] = float32(i%93-40) / 120
 	}
 	a.Cell = "Xgx"
-	a.Strip = NewStrip(.4, [3]int{4, -7, 8})
+
 	a.OwnBPM = 173
 	silence := testPart(2, []float32{0})
 	p := testPlan(a, silence)
 	q := testPlan(silence, a)
+	p.Strips[0] = NewStrip(.4, [3]int{4, -7, 8})
+	q.Strips[1] = p.Strips[0]
 	var moving, still Mixer
 	moving.Start(&p)
 	still.Start(&p)
@@ -216,8 +219,8 @@ func TestSameSourceMovedAndAdded(t *testing.T) {
 	empty := testPlan()
 	added.Start(&empty)
 	next := testPart(55, []float32{.5})
-	next.Strip = NewStrip(.25, [3]int{})
 	plan := testPlan(next)
+	plan.Strips[0] = NewStrip(.25, [3]int{})
 	added.Update(&plan)
 	added.Render(out[:1])
 	if out[0] != .125 {
@@ -227,15 +230,16 @@ func TestSameSourceMovedAndAdded(t *testing.T) {
 
 func TestFadeAcrossMoveMuteAndStop(t *testing.T) {
 	a := testPart(1, slices.Repeat([]float32{.5}, 10000))
-	a.Strip = NewStrip(.5, [3]int{})
+
 	b := testPart(2, []float32{0})
 	p := testPlan(a, b)
 	replacement := testPart(1, []float32{.1})
-	replacement.Strip = a.Strip
+	p.Strips[0] = NewStrip(.5, [3]int{})
 	changed := testPlan(replacement, b)
-	replacement.Strip = NewStrip(0, [3]int{})
+	changed.Strips[0] = p.Strips[0]
 	replacement.Audible = false
 	moved := testPlan(b, replacement)
+	moved.Strips[1] = NewStrip(0, [3]int{})
 	run := func(single bool) []float32 {
 		var m Mixer
 		var start [7]float32

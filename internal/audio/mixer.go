@@ -34,7 +34,7 @@ func (m *Mixer) Start(p *Plan) {
 	}
 	for i, part := range p.Parts {
 		m.lanes[i].align(part, p, 0, false)
-		m.lanes[i].strip.snap(part.Strip)
+		m.lanes[i].strip.snap(p.Strips[i])
 	}
 	m.master.snap(p.Master)
 }
@@ -68,6 +68,14 @@ func (m *Mixer) Update(p *Plan) {
 		m.ticks, m.nextBeat, m.count = 0, 0, 0
 	}
 	m.master.set(p.Master)
+	if old.BPM == p.BPM && old.SameParts(p) {
+		for i := range p.Parts {
+			if old.Strips[i] != p.Strips[i] {
+				m.lanes[i].strip.set(p.Strips[i])
+			}
+		}
+		return
+	}
 	oldLanes := m.lanes
 	var dest [music.MaxTracks]int
 	for i := range dest {
@@ -90,11 +98,11 @@ func (m *Mixer) Update(p *Plan) {
 		if prev < 0 {
 			*l = lane{}
 			l.align(part, p, start, false)
-			l.strip.snap(part.Strip)
+			l.strip.snap(p.Strips[i])
 			continue
 		}
 		*l = oldLanes[prev]
-		l.strip.set(part.Strip)
+		l.strip.set(p.Strips[i])
 		previous := old.Parts[prev]
 		if part.OwnBPM != 0 && previous.OwnBPM != 0 {
 			start = l.ticks
@@ -283,7 +291,7 @@ func (m *Mixer) schedule(running bool) {
 			}
 			l.next++
 		}
-		if !p.Audible || p.Strip.gain <= 0 {
+		if !p.Audible || m.plan.Strips[i].gain <= 0 {
 			due[i] = music.Rest
 			continue
 		}

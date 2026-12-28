@@ -170,8 +170,8 @@ func TestClickRingAndFade(t *testing.T) {
 func TestClickEditsAndRouting(t *testing.T) {
 	part := testPart(1, []float32{.5})
 	part.Cell = "."
-	part.Strip = NewStrip(0, [3]int{-12, 11, 8})
 	p := testPlan(part)
+	p.Strips[0] = NewStrip(0, [3]int{-12, 11, 8})
 	p.Click = clicks(1, 0)
 	p.Master = NewStrip(.25, [3]int{4, 5, 0})
 	reference := testPlan()

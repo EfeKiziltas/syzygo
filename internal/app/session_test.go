@@ -186,7 +186,7 @@ func TestUndoAndRedoWhilePlaying(t *testing.T) {
 		}
 		before = state.Position.Beat
 		a := state.Plan
-		if a.BPM != p.BPM || a.Master != audio.NewStrip(p.Master.Gain(), p.Master.EQ) || a.Parts[0].Strip != audio.NewStrip(p.Tracks[0].Gain(), p.Tracks[0].EQ) {
+		if a.BPM != p.BPM || a.Master != audio.NewStrip(p.Master.Gain(), p.Master.EQ) || a.Strips[0] != audio.NewStrip(p.Tracks[0].Gain(), p.Tracks[0].EQ) {
 			t.Fatal("stale playback controls")
 		}
 		if s.Dirty() != edited || strings.Contains(s.WindowTitle(), "•") != edited || (len(s.Score.Conflicts) > 0) != edited {

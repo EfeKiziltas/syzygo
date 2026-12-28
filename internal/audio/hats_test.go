@@ -39,13 +39,13 @@ func TestSplashAndSilentCloses(t *testing.T) {
 	a := testPart(1, slices.Repeat([]float32{.5}, 10000))
 	a.Hat = instrument.Splash
 	a.Cell = "X..."
-	a.Strip = NewStrip(.5, [3]int{})
 	b := testPart(2, []float32{.1})
 	b.Cell = ".X"
 	b.Hat = instrument.HalfOpen
 	for _, audible := range []bool{false, true} {
 		b.Audible = audible
 		p := testPlan(a, b)
+		p.Strips[0] = NewStrip(.5, [3]int{})
 		var m Mixer
 		m.Start(&p)
 		buf := make([]float32, 7600)
@@ -106,8 +106,8 @@ func TestScheduledCloseUnderPressure(t *testing.T) {
 func TestMutedClock(t *testing.T) {
 	row := testPart(1, []float32{.25})
 	row.Cell = "X.gx"
-	row.Strip = NewStrip(0, [3]int{})
 	p := testPlan(row)
+	p.Strips[0] = NewStrip(0, [3]int{})
 	var m Mixer
 	m.Start(&p)
 	buf := make([]float32, 14400)
@@ -116,7 +116,7 @@ func TestMutedClock(t *testing.T) {
 		t.Fatal("silent lane started voices")
 	}
 	q := testPlan(row)
-	q.Parts[0].Strip = NewStrip(1, [3]int{})
+	q.Strips[0] = NewStrip(1, [3]int{})
 	m.Update(&q)
 	m.Render(buf)
 	if buf[7100] != .25*music.Ghost.Gain() || buf[14300] != .25*music.Stroke.Gain() {

@@ -17,8 +17,9 @@ func TestDeviceClocks(t *testing.T) {
 			a := testPart(1, []float32{.25})
 			a.Grid = music.Grid{Steps: 7, Beats: 2, Tuplet: true}
 			a.OwnBPM = 173
-			a.Strip = NewStripAt(1, [3]int{}, rate)
+
 			p := testPlan(a)
+			p.Strips[0] = NewStripAt(1, [3]int{}, rate)
 			p.Rate = rate
 			p.Master = NewStripAt(1, [3]int{}, rate)
 			p.BPM = 120
@@ -61,10 +62,11 @@ func TestRateTransitions(t *testing.T) {
 	for _, rate := range synth.ReferenceRates() {
 		frames := rate / 1000 * 3
 		a := testPart(1, slices.Repeat([]float32{.25}, rate/10))
-		a.Strip = NewStripAt(1, [3]int{}, rate)
+
 		p := testPlan(a)
+		p.Strips[0] = NewStripAt(1, [3]int{}, rate)
 		p.Rate = rate
-		p.Master = a.Strip
+		p.Master = p.Strips[0]
 		var m Mixer
 		m.Start(&p)
 		buf := make([]float32, frames+1)
@@ -77,7 +79,7 @@ func TestRateTransitions(t *testing.T) {
 			t.Fatal(rate, "fade length", buf[frames-1:])
 		}
 		var strip channel
-		strip.snap(a.Strip)
+		strip.snap(p.Strips[0])
 		strip.set(NewStripAt(0, [3]int{4, -6, 9}, rate))
 		for range rate/200 - 1 {
 			if x := strip.tick(.5); !finite(x) || x == 0 {

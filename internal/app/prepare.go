@@ -80,8 +80,8 @@ func (l *Library) plan(p document.Pattern, practice Practice, batch recordings) 
 		plan.Parts[i] = audio.Part{
 			ID: uint64(t.ID), Cell: t.Cell, Grid: t.Grid, OwnBPM: t.OwnBPM,
 			Audible: audible, Sound: sound, Hat: t.Sound.Hat,
-			Strip: audio.NewStrip(gain, t.EQ),
 		}
+		plan.Strips[i] = audio.NewStrip(gain, t.EQ)
 	}
 	if practice.Enabled {
 		if l.clicks[practice.Sound] == nil {

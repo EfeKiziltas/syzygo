@@ -25,7 +25,6 @@ type Part struct {
 	Sound   *synth.Sound
 	Hat     instrument.Hat
 	Audible bool
-	Strip   Strip
 	// Zero for live playback. Export decides inclusion in musical time,
 	// before rounding the last hit onto an audio frame.
 	StepLimit uint64
@@ -51,7 +50,9 @@ type Plan struct {
 	Rate   int
 	BPM    int
 	Master Strip
+	// Strip changes reuse the immutable parts, samples and clocks.
 	Parts  []Part
+	Strips [music.MaxTracks]Strip
 	Click  Click
 }
 
@@ -60,13 +61,14 @@ type Plan struct {
 func (p Plan) ForExport(span music.Beat) (Plan, int) {
 	export := Plan{Rate: p.Rate, BPM: p.BPM, Master: p.Master}
 	tail := p.Rate
-	for _, part := range p.Parts {
+	for i, part := range p.Parts {
 		if !part.Audible {
 			continue
 		}
 		d := part.Grid.Time(1, p.BPM, part.OwnBPM)
 		part.StepLimit = span.StepsBefore(d)
 		tail = max(tail, len(part.Sound.Accent.Samples), len(part.Sound.Stroke.Samples), len(part.Sound.Ghost.Samples))
+		export.Strips[len(export.Parts)] = p.Strips[i]
 		export.Parts = append(export.Parts, part)
 	}
 	return export, min(tail, 10*p.Rate)
@@ -113,4 +115,10 @@ func (l *lane) contact(step music.Step) uint8 {
 	v := l.contacts[i]
 	l.contacts[i] = (v + 1) % 3
 	return v
+}
+
+// SameParts reports shared, immutable arrangement storage. A BPM, practice
+// or strip edit needs no voice remapping when the arrangement is unchanged.
+func (p *Plan) SameParts(other *Plan) bool {
+	return len(p.Parts) == len(other.Parts) && (len(p.Parts) == 0 || &p.Parts[0] == &other.Parts[0])
 }
