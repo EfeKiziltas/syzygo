@@ -1,0 +1,24 @@
+package main
+
+import "testing"
+
+func TestLaunchOptions(t *testing.T) {
+	for _, tc := range []struct {
+		args    []string
+		want    launch
+		invalid bool
+	}{
+		{nil, launch{}, false},
+		{[]string{"test.json"}, launch{path: "test.json"}, false},
+		{[]string{"--autoplay"}, launch{autoplay: true}, false},
+		{[]string{"--autoplay", "my pattern.json"}, launch{path: "my pattern.json", autoplay: true}, false},
+		{[]string{"--autoplay", "--autoplay"}, launch{}, true},
+		{[]string{"a.json", "b.json"}, launch{}, true},
+		{[]string{"--auto"}, launch{}, true},
+	} {
+		got, err := parseArgs(tc.args)
+		if (err != nil) != tc.invalid || got != tc.want {
+			t.Fatal(tc.args, got, err)
+		}
+	}
+}

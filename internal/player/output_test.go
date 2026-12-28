@@ -1,0 +1,108 @@
+package player
+
+import (
+	"math"
+	"slices"
+	"testing"
+	"time"
+
+	"github.com/EfeKiziltas/syzygo/internal/audio"
+	"github.com/EfeKiziltas/syzygo/internal/music"
+	"github.com/EfeKiziltas/syzygo/internal/synth"
+)
+
+func TestIrregularOutput(t *testing.T) {
+	a := plan()
+	a.BPM = 399
+	a.Parts[0].Grid = music.Grid{Steps: 32, Beats: 1, Tuplet: true}
+	a.Parts[0].Sound.Accent.Samples = []float32{.1, .2, .3, .4}
+	var mono, multi Player
+	mono.Play(a)
+	multi.Play(a)
+	for _, n := range []int{1, 37, 255, 256, 257, 10003, 3, 11111} {
+		for _, channels := range []int{1, 2, 6} {
+			out, want := make([]float32, n*channels), make([]float32, n)
+			mono.Render(want)
+			multi.RenderChannels(out, channels)
+			for i, x := range out {
+				if x != want[i/channels] {
+					t.Fatalf("%d frames, channel %d frame %d", n, i%channels, i/channels)
+				}
+			}
+			if mono.State().Position != multi.State().Position {
+				t.Fatal("channel count changed the transport")
+			}
+		}
+	}
+	bad := []float32{1, 2, 3}
+	multi.RenderChannels(bad, 2)
+	if slices.Max(bad) != 0 {
+		t.Fatal("incomplete frame not cleared")
+	}
+	buf := make([]float32, 1024)
+	if n := testing.AllocsPerRun(100, func() { multi.RenderChannels(buf, 2); multi.ReportOutput(512, 1024) }); n != 0 {
+		t.Fatal("callback allocated", n)
+	}
+}
+
+func TestLatencyAndReorder(t *testing.T) {
+	a := plan()
+	row := a.Parts[0]
+	row.ID = 10
+	row.OwnBPM = 200
+	a.Parts = append(a.Parts, row)
+	var p Player
+	if stamp := p.Timing(); stamp.Measured || stamp.Frames != 0 {
+		t.Fatal("invented startup delay")
+	}
+	p.Play(a)
+	buf := make([]float32, 14400)
+	p.Render(buf)
+	p.ReportOutput(256, -1)
+	if s := p.State(); s.Timing.Measured || s.Position != s.AudiblePosition() {
+		t.Fatal("estimated unavailable latency")
+	}
+	p.ReportOutput(240, 480)
+	p.Underrun()
+	stamp := p.Timing()
+	if !stamp.Measured || stamp.Buffer() != 5*time.Millisecond || stamp.Latency() != 10*time.Millisecond || stamp.Underruns != 1 {
+		t.Fatal(stamp)
+	}
+	pos := p.State().AudiblePosition()
+	if math.Abs(pos.Beat-29.0/60) > 1e-10 || pos.Lanes[0] != pos.Beat || pos.Lanes[1] != 2*pos.Beat {
+		t.Fatal(pos)
+	}
+	b := *a
+	b.Parts = slices.Clone(a.Parts)
+	slices.Reverse(b.Parts)
+	p.Update(&b)
+	if p.State().Plan != a {
+		t.Fatal("reported order too soon")
+	}
+	p.Render(buf[:240])
+	if s := p.State(); s.Plan != &b || s.Position.Lanes[0] != 2*s.Position.Lanes[1] {
+		t.Fatal("wrong reported order", s)
+	}
+	p.Stop()
+	p.Render(buf[:1])
+	if s := p.State(); s.Playing || s.AudiblePosition() != (audio.Position{}) {
+		t.Fatal("stale stopped position")
+	}
+	p.ReportOutput(256, 0)
+	if !p.Timing().Measured || p.Timing().Latency() != 0 {
+		t.Fatal("a measured zero delay is valid")
+	}
+}
+
+func TestDelayedCount(t *testing.T) {
+	a := plan()
+	a.Click = audio.Click{On: true, CountBars: 1, BeatsPerBar: 3, Sounds: &[2]synth.Hit{}}
+	var p Player
+	p.Play(a)
+	p.Render(make([]float32, 28801))
+	p.ReportOutput(256, 512)
+	s := p.State()
+	if s.Position.CountLeft != 2 || s.AudiblePosition().CountLeft != 3 || s.AudiblePosition().Lanes[0] != 0 {
+		t.Fatal(s.Position, s.AudiblePosition())
+	}
+}

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
 	gio "gioui.org/app"
 	"gioui.org/io/system"
@@ -30,23 +31,39 @@ func main() {
 	gio.Main()
 }
 
-type output struct {
-	library *app.Library
-	device  *device.Device
-	err     error
+type launch struct {
+	path     string
+	autoplay bool
+}
+
+func parseArgs(args []string) (launch, error) {
+	var options launch
+	usage := errors.New("usage: syzygo [--autoplay] [pattern.json]")
+	for _, arg := range args {
+		switch {
+		case arg == "--autoplay" && !options.autoplay:
+			options.autoplay = true
+		case arg == "" || strings.HasPrefix(arg, "-") || options.path != "":
+			return launch{}, usage
+		default:
+			options.path = arg
+		}
+	}
+	return options, nil
 }
 
 func run(args []string) error {
-	if len(args) > 1 {
-		return errors.New("usage: syzygo [pattern.json]")
+	options, err := parseArgs(args)
+	if err != nil {
+		return err
 	}
 	kit, err := instrument.Load()
 	if err != nil {
 		return err
 	}
 	s := app.New(kit)
-	if len(args) == 1 {
-		path, err := filepath.Abs(args[0])
+	if options.path != "" {
+		path, err := filepath.Abs(options.path)
 		if err != nil {
 			return err
 		}
@@ -61,70 +78,57 @@ func run(args []string) error {
 	view.StartHome(storage.DataDir())
 	title := s.WindowTitle()
 	w.Option(gio.Title(title), gio.Size(1200, 820), gio.MinSize(820, 480))
-	// One opening at a time. Never attach a second output to the same player.
-	var pending chan output
-	var active *device.Device
-	connect := func(warm bool) {
-		s.Player = new(player.Player)
-		outputPlayer := s.Player
-		ch := make(chan output, 1)
-		pending = ch
-		go func() {
-			var library *app.Library
-			if warm {
-				library = new(app.Library)
-				library.Warm(kit)
-			}
-			d, err := device.Open(outputPlayer)
-			ch <- output{library, d, err}
-			w.Invalidate()
-		}()
-	}
-	connect(true)
+	warmed := make(chan *app.Library, 1)
+	go func() {
+		library := new(app.Library)
+		library.Warm(kit)
+		warmed <- library
+		w.Invalidate()
+	}()
+	monitor := device.NewMonitor(func(p *player.Player) (device.Stream, error) { return device.Open(p) }, w.Invalidate)
+	autoplay := options.autoplay && s.Offer == nil
 	var ops op.Ops
 	for {
 		switch e := w.Event().(type) {
 		case gio.DestroyEvent:
 			s.Player.Stop()
-			if pending != nil {
-				active = (<-pending).device
-			}
-			if active != nil {
-				active.Close()
-			}
+			monitor.Close()
 			return errors.Join(e.Err, view.Close())
 		case *gio.ClosingEvent:
 			if !view.RequestClose() {
 				e.Abort()
 			}
 		case gio.FrameEvent:
+			gtx := gio.NewContext(&ops, e)
 			select {
-			case out := <-pending:
-				pending = nil
-				if out.library != nil {
-					s.Attach(out.library)
-				}
-				active = out.device
-				view.Output(out.err)
+			case lib := <-warmed:
+				s.Attach(lib)
+				warmed = nil
 			default:
 			}
-			if active != nil {
-				if err := active.Err(); err != nil {
-					view.Output(err)
-					active.Close()
-					active = nil
+			if warmed == nil {
+				change, next := monitor.Poll(gtx.Now, view.Retry)
+				view.Retry = false
+				if change.Err != nil {
+					view.Output(change.Err)
+					autoplay = false
+				} else if change.Player != nil {
+					s.Player = change.Player
+					view.Output(nil)
+					if autoplay && s.Offer == nil && !view.CloseApproved {
+						s.WantPlay = true
+					}
+					autoplay = false
+				}
+				if !next.IsZero() {
+					gtx.Execute(op.InvalidateCmd{At: next})
 				}
 			}
-			gtx := gio.NewContext(&ops, e)
 			view.Layout(gtx)
 			e.Frame(gtx.Ops)
 			if next := s.WindowTitle(); next != title {
 				title = next
 				w.Option(gio.Title(title))
-			}
-			if view.Retry && pending == nil && active == nil {
-				view.Retry = false
-				connect(false)
 			}
 			if view.CloseApproved {
 				w.Perform(system.ActionClose)

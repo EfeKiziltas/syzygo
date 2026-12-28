@@ -83,6 +83,16 @@ func (c canvas) transport(y int) int {
 		label, icon = "Stop", stopIcon
 	}
 	clicked, _ := c.hit(play, "play", label, c.ready)
+	if report := c.state.Timing; report.Frames != 0 {
+		detail := fmt.Sprintf("%d frames · %.1f ms per buffer", report.Frames, float64(report.Buffer().Microseconds())/1000)
+		if report.Measured {
+			detail += fmt.Sprintf(" · %.1f ms latency", float64(report.Latency().Microseconds())/1000)
+		}
+		if report.Underruns > 0 {
+			detail += fmt.Sprintf(" · %d underruns", report.Underruns)
+		}
+		c.hint(play, "play", detail)
+	}
 	if clicked {
 		s.WantPlay = !s.WantPlay
 	}

@@ -61,7 +61,6 @@ func (c canvas) status(y int) int {
 		line("Audio unavailable · "+text, warning)
 		if c.chip(box{c.width - 106, y + 2, 88, 26}, "retry", "Retry", "Retry audio output", false, mint) {
 			c.Retry = true
-			c.outputError = nil
 		}
 		c.hint(box{c.width - 106, y + 2, 88, 26}, "retry", text)
 		y += 30

@@ -168,3 +168,96 @@ func TestShortcutsAndFocus(t *testing.T) {
 		t.Fatal("Escape did not dismiss dialog")
 	}
 }
+
+func TestHeldPlayOnReplacement(t *testing.T) {
+	w := window(t, 1000, 736)
+	press := key.Event{Name: key.NameSpace, State: key.Press}
+	w.router.Queue(press)
+	w.frame()
+	if !w.session.WantPlay {
+		t.Fatal("initial Space")
+	}
+	w.Output(errors.New("disconnected"))
+	w.frame()
+	w.Output(nil)
+	w.frame()
+	w.router.Queue(press, press, key.Event{Name: key.NameSpace, State: key.Release})
+	w.frame()
+	if w.session.WantPlay {
+		t.Fatal("held key restarted new device")
+	}
+	w.shortcut(key.NameSpace, 0)
+	if !w.session.WantPlay {
+		t.Fatal("fresh key ignored")
+	}
+	x := f32.Pt(60, 82)
+	w.router.Queue(pointer.Event{Kind: pointer.Press, Source: pointer.Mouse, Position: x, Buttons: pointer.ButtonPrimary})
+	w.frame()
+	w.Output(errors.New("disconnected"))
+	w.Output(nil)
+	w.router.Queue(pointer.Event{Kind: pointer.Release, Source: pointer.Mouse, Position: x})
+	w.frame()
+	w.frame()
+	if w.session.WantPlay {
+		t.Fatal("old click reached replacement")
+	}
+	w.click(60, 82, pointer.ButtonPrimary)
+	if !w.session.WantPlay {
+		t.Fatal("fresh click missed")
+	}
+}
+
+func TestIdlePlaybackAndDialogTiming(t *testing.T) {
+	w := window(t, 1000, 736)
+	s := w.session
+	s.Attach(new(app.Library))
+	for range 4 {
+		w.frame()
+	}
+	if at, ok := w.router.WakeupTime(); ok {
+		t.Fatal("idle window asked for redraw", at)
+	}
+	w.controls["1/mute"].Click()
+	w.controls["1/solo"].Click()
+	w.controls["play"].Click()
+	w.frame()
+	// Consume the immediate redraw for the edit, as Gio does each frame.
+	w.router.WakeupTime()
+	w.frame()
+	if at, ok := w.router.WakeupTime(); !ok || !at.After(w.now) || at.Sub(w.now) > time.Second/30 {
+		t.Fatal("unbounded or missing playback timer", at, w.now)
+	}
+	var buf [256]float32
+	s.Player.Render(buf[:])
+	for _, x := range buf {
+		if x != 0 {
+			t.Fatal("mute missed first buffer")
+		}
+	}
+	if !s.Player.State().Playing {
+		t.Fatal("play not accepted")
+	}
+	w.controls["play"].Click()
+	w.controls["export"].Click()
+	w.frame()
+	if s.Player.State().Requested || w.dialog == nil {
+		t.Fatal("Stop waited behind export")
+	}
+	s.Player.Render(buf[:])
+	if s.Player.State().Playing {
+		t.Fatal("audio continued in dialog")
+	}
+	w.shortcut(key.NameEscape, 0)
+	w.controls["play"].Click()
+	w.frame()
+	if !s.Player.State().Requested {
+		t.Fatal("play was not pending")
+	}
+	w.controls["play"].Click()
+	w.controls["open"].Click()
+	w.frame()
+	s.Player.Render(buf[:])
+	if s.Player.State().Playing || s.Player.State().Requested || w.dialog == nil {
+		t.Fatal("waiting play survived cancellation")
+	}
+}

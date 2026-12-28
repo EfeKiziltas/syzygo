@@ -2,6 +2,7 @@ package ui
 
 import (
 	"image"
+	"strings"
 	"sync/atomic"
 	"time"
 
@@ -39,6 +40,7 @@ type View struct {
 	peak                              float32
 	pendingKnob                       *knobEdit
 	ready                             bool
+	spaceHeld, changedOutput          bool
 	outputError                       error
 	Retry                             bool
 	notice                            string
@@ -73,9 +75,22 @@ func New(s *app.Session, invalidate func()) *View {
 // Output is called on the window goroutine. Reconnecting always requires
 // another Play, including when a device vanished during a count-in.
 func (v *View) Output(err error) {
+	// Retire queued key and pointer releases from the previous stream.
+	// A focused editor elsewhere in the window remains intact.
+	if err == nil || v.ready {
+		for id := range v.controls {
+			if id == "play" || id == "retry" || strings.HasSuffix(id, "/listen") {
+				delete(v.controls, id)
+			}
+		}
+		v.changedOutput = true
+	}
 	v.ready = err == nil
 	v.outputError = err
 	v.session.Stop()
+	if err != nil {
+		v.session.Player = new(player.Player)
+	}
 	v.pendingKnob = nil
 }
 
@@ -93,6 +108,7 @@ func (v *View) Layout(gtx layout.Context) layout.Dimensions {
 	size := gtx.Constraints.Max
 	v.focused, v.typing = false, false
 	v.state = v.session.Player.State()
+	v.state.Position = v.state.AudiblePosition()
 	if v.session.WantPlay && v.state.Playing {
 		v.peak = max(v.peak*.85, v.state.Peak)
 	} else {
@@ -173,6 +189,7 @@ func (v *View) Layout(gtx layout.Context) layout.Dimensions {
 		v.save()
 	}
 	v.afterFile()
+	v.changedOutput = false
 	v.settleKnob(gtx)
 	v.session.Flush()
 	if text, changed := v.session.SampleNotice(); changed {
@@ -207,6 +224,13 @@ func (v *View) shortcuts(gtx layout.Context) {
 			break
 		}
 		k, ok := ev.(key.Event)
+		if ok && k.Name == key.NameSpace {
+			was := v.spaceHeld
+			v.spaceHeld = k.State == key.Press
+			if was || v.changedOutput {
+				continue
+			}
+		}
 		if !ok || k.State != key.Press {
 			continue
 		}

@@ -24,10 +24,11 @@ type Player struct {
 	generation uint64 // window only
 	issued     uint64 // monotonically increasing preview number, window only
 
-	active *request // renderer only
-	heard  uint64
-	mixer  audio.Mixer
-	status report
+	active            *request // renderer only
+	heard             uint64
+	mixer             audio.Mixer
+	status            report
+	timing, underruns atomic.Uint64
 }
 
 // Play always rewinds, even if Stop and Play both arrived between buffers.
@@ -46,7 +47,7 @@ func (p *Player) Update(plan *audio.Plan) {
 // Stop needs no free queue slot and cancels an unobserved Play.
 func (p *Player) Stop() { p.desired.Store(nil) }
 
-// Render is the only method called from the device callback.
+// Render fills the mono mix for one callback.
 func (p *Player) Render(out []float32) {
 	if len(out) == 0 {
 		return
@@ -89,6 +90,7 @@ func (p *Player) Render(out []float32) {
 }
 
 type State struct {
+	Timing             Timing
 	Requested, Playing bool
 	Plan               *audio.Plan
 	Position           audio.Position
@@ -128,7 +130,7 @@ func (p *Player) State() State {
 		}
 		r := s.active.Load()
 		want := p.desired.Load()
-		out := State{Requested: want != nil && want.playing, Playing: r != nil}
+		out := State{Requested: want != nil && want.playing, Playing: r != nil, Timing: p.Timing()}
 		if r != nil {
 			out.Plan = r.plan
 			out.Position.Beat = math.Float64frombits(s.beat.Load())

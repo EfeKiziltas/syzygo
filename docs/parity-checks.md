@@ -44,3 +44,21 @@ launch, Restore opened the change as edited Untitled. Discard on quit kept
 the local session. The following launch reopened the draft with no second
 recovery question. [Window tests](../internal/ui/home_test.go) also cover
 invalid text, cancellation, blocked storage and a protected filename.
+
+## Output changes
+
+On Linux, two more Xvfb launches used a fresh temporary profile. The first
+used `--autoplay` with an ALSA null device. Playback advanced and Space
+stopped it. The second started with the same option and a deliberately
+unavailable default output. The window showed the device error. MIDI export
+still matched the independent reference file. Restoring the ALSA null
+configuration cleared the error automatically. The new device was stopped
+until a fresh Space started playback.
+
+[Monitor tests](../internal/device/monitor_test.go) simulate startup failure,
+loss and shutdown during connection. [Output tests](../internal/player/output_test.go)
+supply synthetic queue delays for independently timed tracks, run irregular
+mono and multichannel buffers, and check the transition to silence. A
+[window test](../internal/ui/view_test.go) also exercises held input through a
+replacement. None of these runs measures physical output latency or tests
+Core Audio on macOS.

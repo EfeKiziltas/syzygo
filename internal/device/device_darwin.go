@@ -43,7 +43,12 @@ func Open(p *player.Player) (*Device, error) {
 //export syzygoRender
 func syzygoRender(token C.uintptr_t, data unsafe.Pointer, n C.int) {
 	d := cgo.Handle(token).Value().(*Device)
-	d.player.Render(unsafe.Slice((*float32)(data), int(n)))
+	d.player.RenderChannels(unsafe.Slice((*float32)(data), int(n)*2), 2)
+}
+
+//export syzygoTiming
+func syzygoTiming(token C.uintptr_t, frames, latency C.int) {
+	cgo.Handle(token).Value().(*Device).player.ReportOutput(int(frames), int(latency))
 }
 
 //export syzygoOutputError

@@ -121,11 +121,11 @@ Syzygo belongs beside the individual check.
 
 - [ ] **PLAY-01** Button, menu and free Space start or stop one groove. Each fresh Play starts from the beginning with the current settings. Stop ends playback or count-in.
 - [x] **PLAY-02** A second press cancels a pending Play, including one accepted before the first buffer. A repeated Stop cannot restart playback. [Pending Play and repeated Stop](../internal/player/player_test.go)
-- [ ] **PLAY-03** Keep editing during playback. Apply the last complete edit before a simultaneous Play. A simultaneous mute silences the very first hit, including on retry.
-- [ ] **PLAY-04** Show position and a separate playhead for each running track. Use reported output latency to follow what is heard. Remove playing indicators when stopped.
-- [ ] **PLAY-05** After a move, removal or addition, follow the order actually adopted by the audio output. Redraw when the new positions arrive even after a delayed update.
-- [ ] **PLAY-06** Honour the measurement option `--autoplay` at launch when possible. Normal launches and resumed sessions remain stopped.
-- [ ] **PLAY-07** A Stop preceding a file dialog reaches the output first. Cancelling a waiting Play cannot leave it queued behind a dialog.
+- [x] **PLAY-03** Keep editing during playback. Apply the last complete edit before a simultaneous Play. A simultaneous mute silences the very first hit, including on retry. [Same-frame controls and pending Play](../internal/ui/view_test.go) · [Stop during preparation](../internal/app/samples_test.go)
+- [x] **PLAY-04** Show position and a separate playhead for each running track. Use reported output latency to follow what is heard. Remove playing indicators when stopped. [Reported and audible clocks](../internal/player/output_test.go) · [Track heads](../internal/ui/tracks.go)
+- [x] **PLAY-05** After a move, removal or addition, follow the order actually adopted by the audio output. Redraw when the new positions arrive even after a delayed update. [Reported lane order](../internal/player/output_test.go) · [Live update](../internal/audio/mixer_test.go)
+- [x] **PLAY-06** Honour the measurement option `--autoplay` at launch when possible. Normal launches and resumed sessions remain stopped. [Launch options](../cmd/syzygo/main_test.go) · [Linux launch](parity-checks.md#output-changes)
+- [x] **PLAY-07** A Stop preceding a file dialog reaches the output first. Cancelling a waiting Play cannot leave it queued behind a dialog. [Same-frame controls and pending Play](../internal/ui/view_test.go) · [Stop during preparation](../internal/app/samples_test.go)
 
 ## Metronome
 
@@ -290,15 +290,15 @@ Syzygo belongs beside the individual check.
 
 - [ ] **DEV-01** Start the default device silently at its supported sample rate. Request 256 frames within device limits and fall back to its default buffer if necessary.
 - [ ] **DEV-02** Fill all output channels from the mono mix, including irregular and oversized buffers. Preserve the sample clock across internal splits. Report unsupported formats or failed stream startup clearly.
-- [ ] **DEV-03** Once known, expose actual buffer duration, output latency, count-in and per-track positions. Do not invent a latency value before the first report.
-- [ ] **DEV-04** If no device opens, explain why. Keep editing and offline export usable. Attempt reconnection about once a second and wake promptly for a lost device.
+- [x] **DEV-03** Once known, expose actual buffer duration, output latency, count-in and per-track positions. Do not invent a latency value before the first report. [Clock and latency](../internal/player/output_test.go) · [Output report](../internal/device/device_test.go)
+- [x] **DEV-04** If no device opens, explain why. Keep editing and offline export usable. Attempt reconnection about once a second and wake promptly for a lost device. [Device monitor](../internal/device/monitor_test.go) · [Offline desktop check](parity-checks.md#output-changes)
 - [ ] **DEV-05** Distinguish a recoverable underrun from a fatal stream error. Count underruns, report fatal loss, stop showing false progress and release obsolete devices.
 - [ ] **DEV-06** On immediate or delayed replacement discard stale Play, Stop, held keys, delayed clicks and previews. Prepare current sounds at the new rate, resend settings and wait silently for fresh input.
 - [ ] **DEV-07** Send the full initial arrangement, tempo, master, strips and metronome. Subsequent unchanged frames send nothing. A strip edit alone needs no new arrangement.
 - [ ] **DEV-08** Mark only accepted updates as sent. A refused arrangement or partial settings change retries against current intent, preserving other accepted work. No stale preset or removed strip returns.
 - [ ] **DEV-09** Reattempt a refused transport command on the next frame and then at most once per 50 ms while still wanted. An accepted Play awaiting its report is never submitted twice.
 - [ ] **DEV-10** Reserve room for Stop when the queue is full. Stop precedes pending edits and survives repeated refusal. Resource retirement during a burst cannot strand an accepted Stop.
-- [ ] **DEV-11** Keep the UI awake while a command or first report is pending without busy-looping. A permanent device error is reported separately from a full queue.
+- [x] **DEV-11** Keep the UI awake while a command or first report is pending without busy-looping. A permanent device error is reported separately from a full queue. [Idle and playback timers](../internal/ui/view_test.go) · [Wake on failure](../internal/device/monitor_test.go)
 
 ## Patterns
 
@@ -429,7 +429,7 @@ copy of **Syzygo** assets. Keep the original kit and personal library untouched.
 Use the [measurement protocol](../TESTING.md#performance-and-device-tests).
 Identify physical devices and simulators separately.
 
-- [ ] **PERF-01** A settled idle window needs no continuous redraw. While playing, wake around visible changes and fresh buffer reports. Bound repaint frequency and honour pending timers.
+- [x] **PERF-01** A settled idle window needs no continuous redraw. While playing, wake around visible changes and fresh buffer reports. Bound repaint frequency and honour pending timers. [Idle and playback timers](../internal/ui/view_test.go) · [Wake on failure](../internal/device/monitor_test.go)
 - [ ] **PERF-02** No new render allocations, blocking, locks, logging, file work or resource disposal on the callback. Exercise swaps, previews, maximum voices and large buffers.
 - [ ] **PERF-03** Reproduce the 16-track reference workload at 48 kHz. Warm 200 buffers and time 2,000. On a quiet machine keep the median below one quarter of the 256-frame deadline.
 - [ ] **PERF-04** Measure worst case, p99, underruns, CPU and retained memory against the reference during background work and repeated edits. Investigate missed deadlines and unbounded growth.

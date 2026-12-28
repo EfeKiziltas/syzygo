@@ -44,6 +44,9 @@ func TestDevice(t *testing.T) {
 		}
 	}
 	wait(func(s player.State) bool { return s.Playing && s.Position.Beat > .5 })
+	if timing := p.Timing(); timing.Frames < 1 || timing.Buffer() <= 0 {
+		t.Fatal("no buffer timing report", timing)
+	}
 	p.Stop()
 	wait(func(s player.State) bool { return !s.Playing })
 }
