@@ -243,8 +243,8 @@ func TestDraftSaveAndOpen(t *testing.T) {
 	w.frame()
 	w.activate(t, "file.saveFirst")
 	w.finishFile(t)
-	if w.session.Path != first || !w.session.Dirty() || !strings.Contains(w.notice, "track 2") || w.session.Editor.Pattern().Tracks[1].Draft != "gX?" {
-		t.Fatal("opened over draft", w.notice)
+	if w.session.Path != first || !w.session.Dirty() || !strings.Contains(w.alerts.text("Action"), "track 2") || w.session.Editor.Pattern().Tracks[1].Draft != "gX?" {
+		t.Fatal("opened over draft", w.alerts.text("Action"))
 	}
 	p, err := storage.Load(first, w.session.Kit)
 	if err != nil || p.Tracks[1].Cell != "gX" {
@@ -354,10 +354,10 @@ func TestExportRefreshesWorkingSample(t *testing.T) {
 	w.session.Editor.EditTrack(1, func(t *document.Track) { t.File = file; t.Solo = true })
 	w.frame()
 	w.finishSamples(t)
-	if w.problems["Samples"] == "" {
+	if w.alerts.text("Samples") == "" {
 		t.Fatal("expected missing WAV warning")
 	}
-	w.problems["Recovery"] = "independent"
+	w.alerts.post("Recovery", failure, "independent")
 	src := []byte("RIFF\x28\x00\x00\x00WAVEfmt \x10\x00\x00\x00\x01\x00\x01\x00\x80\xbb\x00\x00\x80\xbb\x00\x00\x01\x00\x08\x00data\x04\x00\x00\x00\xC0\x80\x80\x80")
 	if err := os.WriteFile(file, src, 0600); err != nil {
 		t.Fatal(err)
@@ -368,8 +368,8 @@ func TestExportRefreshesWorkingSample(t *testing.T) {
 	w.submit()
 	w.finishFile(t)
 	w.finishSamples(t)
-	if w.problems["Samples"] != "" || w.problems["Recovery"] == "" || w.percent.Load() != 100 {
-		t.Fatal("stale notice or progress", w.problems, w.percent.Load())
+	if w.alerts.text("Samples") != "" || w.alerts.text("Recovery") == "" || w.percent.Load() != 100 {
+		t.Fatal("stale notice or progress", w.alerts, w.percent.Load())
 	}
 	var buf [32]float32
 	row := w.session.Editor.Pattern().Tracks[0]

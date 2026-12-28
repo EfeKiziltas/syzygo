@@ -23,7 +23,9 @@ import (
 type View struct {
 	session                           *app.Session
 	home                              *app.Home
-	problems                          map[string]string
+	alerts                            notices
+	noticePage                        int
+	details                           *noticeDetails
 	discardRisk                       string
 	theme                             *material.Theme
 	controls                          map[string]*control
@@ -51,8 +53,6 @@ type View struct {
 	spaceHeld, changedOutput          bool
 	outputError                       error
 	Retry                             bool
-	notice                            string
-	noticeUntil                       time.Time
 	dialog                            *dialog
 	chooser                           *chooser
 	shelf                             storage.Shelf
@@ -74,7 +74,7 @@ func New(s *app.Session, invalidate func()) *View {
 	th := material.NewTheme()
 	th.Shaper = text.NewShaper(text.WithCollection(gofont.Collection()))
 	th.Fg, th.Bg, th.ContrastBg, th.ContrastFg = white, background, mint, dark
-	return &View{session: s, problems: make(map[string]string), theme: th, follow: true,
+	return &View{session: s, alerts: make(notices), theme: th, follow: true,
 		controls: make(map[string]*control), sliders: make(map[string]*slider),
 		rows: make(map[document.ID]*rowState), list: layout.List{Axis: layout.Vertical},
 		jobs: make(chan fileResult, 1), invalidate: invalidate}
@@ -95,6 +95,11 @@ func (v *View) Output(err error) {
 	}
 	v.ready = err == nil
 	v.outputError = err
+	if err == nil {
+		delete(v.alerts, "Audio")
+	} else {
+		v.alerts.follow("Audio", failure, "Audio unavailable · "+err.Error())
+	}
 	v.session.Stop()
 	if err != nil {
 		v.session.Player = new(player.Player)
@@ -109,7 +114,11 @@ func (v *View) Layout(gtx layout.Context) layout.Dimensions {
 	v.finishJob(gtx)
 	if v.home != nil {
 		for topic, text := range v.home.Changes() {
-			v.problems[topic] = text
+			level := failure
+			if topic == "Session" || topic == "Recovery" {
+				level = caution
+			}
+			v.alerts.follow(topic, level, text)
 		}
 	}
 	before := v.session.Editor.Pattern()
@@ -189,6 +198,10 @@ func (v *View) Layout(gtx layout.Context) layout.Dimensions {
 		modal := c
 		modal.gtx = gtx
 		modal.recoveryDialog(c.dp(size.Y))
+	} else if v.details != nil {
+		modal := c
+		modal.gtx = gtx
+		modal.readNotice(c.dp(size.Y))
 	} else if v.confirmClose {
 		modal := c
 		modal.gtx = gtx
@@ -222,7 +235,7 @@ func (v *View) Layout(gtx layout.Context) layout.Dimensions {
 	v.retireControls()
 	v.session.Flush()
 	if text, changed := v.session.SampleNotice(); changed {
-		v.problems["Samples"] = text
+		v.alerts.post("Samples", caution, text)
 		gtx.Execute(op.InvalidateCmd{})
 	}
 	if v.home != nil && !v.CloseApproved {
@@ -285,8 +298,8 @@ func (v *View) shortcuts(gtx layout.Context) {
 				v.masterEQ = false
 			}
 		case key.NameSpace:
-			if !v.focused && !v.typing && v.ready {
-				v.session.WantPlay = !v.session.WantPlay
+			if !v.focused && !v.typing {
+				v.togglePlay()
 			}
 		case "Z":
 			if !v.typing {

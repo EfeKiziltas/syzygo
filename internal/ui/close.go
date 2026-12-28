@@ -21,6 +21,7 @@ func (v *View) RequestClose() bool {
 	v.session.Stop()
 	v.pendingKnob = nil
 	v.chooser = nil
+	v.details = nil
 	v.dialog = nil
 	v.openAfterSave = ""
 	v.confirmClose = true

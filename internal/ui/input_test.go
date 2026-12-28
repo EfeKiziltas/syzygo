@@ -155,7 +155,7 @@ func TestLastEditBeforeAction(t *testing.T) {
 		}
 	}
 	checkFile(80)
-	w.activate(t, "notice")
+	w.activate(t, "dismiss.Action")
 	w.router.Queue(pointer.Event{Source: pointer.Mouse, Kind: pointer.Press, Buttons: pointer.ButtonPrimary, Position: f32.Pt(1060, 203)})
 	w.frame()
 	if !w.sliders["1/volume"].Dragging() {

@@ -81,7 +81,7 @@ func (c canvas) transport(y int) int {
 	if s.WantPlay {
 		label, icon = "Stop", stopIcon
 	}
-	clicked, _ := c.hit(play, "play", label, c.ready)
+	clicked, _ := c.hit(play, "play", label, c.ready || c.outputError != nil)
 	if report := c.state.Timing; report.Frames != 0 {
 		detail := fmt.Sprintf("%d frames · %.1f ms per buffer", report.Frames, float64(report.Buffer().Microseconds())/1000)
 		if report.Measured {
@@ -93,7 +93,7 @@ func (c canvas) transport(y int) int {
 		c.hint(play, "play", detail)
 	}
 	if clicked {
-		s.WantPlay = !s.WantPlay
+		c.togglePlay()
 	}
 	col := mint
 	if !c.ready {

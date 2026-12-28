@@ -176,7 +176,7 @@ func TestShelfWindow(t *testing.T) {
 	m := w.shelf.Named("Rider")
 	first := func() document.Track { return e.Pattern().Tracks[0] }
 	if m == nil || first().Name() != "Rider" || first().Made == m || first().Sound.ID == m.Sounds[0].ID {
-		t.Fatal("saved list not independent", w.problems, w.notice)
+		t.Fatal("saved list not independent", w.alerts, w.alerts.text("Action"))
 	}
 	w.activate(t, "1/make/forest")
 	w.activate(t, "1/make/save")

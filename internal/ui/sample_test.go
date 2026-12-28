@@ -46,8 +46,8 @@ func TestRecordingDialog(t *testing.T) {
 	w.activate(t, "file.submit")
 	w.finishSamples(t)
 	p := w.session.Editor.Pattern()
-	if w.dialog != nil || p.Tracks[1].Sound != w.session.Kit[instrument.HiHat][9] || p.Tracks[1].File != path || soundLabel(p.Tracks[1]) != "Özel.wav" || !strings.Contains(w.problems["Samples"], "Özel.wav") {
-		t.Fatal("recording selection", w.problems, p.Tracks[1])
+	if w.dialog != nil || p.Tracks[1].Sound != w.session.Kit[instrument.HiHat][9] || p.Tracks[1].File != path || soundLabel(p.Tracks[1]) != "Özel.wav" || !strings.Contains(w.alerts.text("Samples"), "Özel.wav") {
+		t.Fatal("recording selection", w.alerts, p.Tracks[1])
 	}
 	for i, row := range p.Tracks {
 		if i != 1 && row.Recording() != "" {
@@ -58,11 +58,11 @@ func TestRecordingDialog(t *testing.T) {
 	if err := os.WriteFile(path, src, 0600); err != nil {
 		t.Fatal(err)
 	}
-	w.problems["Recovery"] = "Keep this notice"
+	w.alerts.post("Recovery", failure, "Keep this notice")
 	w.activate(t, "2/reload")
 	w.finishSamples(t)
-	if w.problems["Samples"] != "" || w.problems["Recovery"] == "" {
-		t.Fatal("resolved file notice affected unrelated topic", w.problems)
+	if w.alerts.text("Samples") != "" || w.alerts.text("Recovery") == "" {
+		t.Fatal("resolved file notice affected unrelated topic", w.alerts)
 	}
 	w.activate(t, "2/restore")
 	w.finishSamples(t)

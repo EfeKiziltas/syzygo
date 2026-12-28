@@ -34,7 +34,7 @@ type navigation struct {
 }
 
 func (v *View) modalOpen() bool {
-	return v.dialog != nil || v.chooser != nil || v.confirmClose || v.session.Offer != nil
+	return v.dialog != nil || v.chooser != nil || v.confirmClose || v.session.Offer != nil || v.details != nil
 }
 
 func (n *navigation) scope(modal bool) {

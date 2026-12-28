@@ -6,7 +6,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"time"
 	"unicode/utf8"
 
 	"gioui.org/font"
@@ -351,6 +350,7 @@ func (v *View) finishJob(gtx layout.Context) {
 			v.dialog = newDialog(r.action, r.path)
 			v.openAfterSave = ""
 			v.dialog.message = storage.Display(r.err.Error())
+			v.alerts.post(r.action.topic(), failure, v.dialog.message)
 			if errors.Is(r.err, os.ErrExist) {
 				v.dialog.message = "Name taken. Choose a different name or click Replace."
 				v.dialog.replacePath = r.path
@@ -373,15 +373,23 @@ func (v *View) finishJob(gtx layout.Context) {
 			clear(v.rows)
 			clear(v.controls)
 			clear(v.sliders)
-			v.notice = ""
+			delete(v.alerts, "Action")
 			gtx.Execute(key.FocusCmd{})
 			return
 		}
 		if r.action == saveFile {
 			v.session.Saved(r.p, r.path)
 		}
-		v.notice = r.summary + "   ·   " + storage.Display(filepath.Base(r.path))
-		v.noticeUntil = gtx.Now.Add(30 * time.Second)
+		level := information
+		if r.action == saveFile {
+			for _, row := range r.p.Tracks {
+				if row.Error != "" {
+					level = caution
+					break
+				}
+			}
+		}
+		v.alerts.post(r.action.topic(), level, r.summary+"   ·   "+filepath.Base(r.path))
 	default:
 	}
 }
@@ -402,7 +410,7 @@ func (v *View) afterFile() {
 			v.dialog = newDialog(openFile, path)
 			v.submit()
 		} else {
-			v.notice += ". Finish editing before opening another pattern."
+			v.alerts.post("Action", caution, v.alerts.text("Action")+". Finish editing before opening another pattern.")
 		}
 	}
 }

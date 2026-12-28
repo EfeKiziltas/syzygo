@@ -2,7 +2,6 @@ package ui
 
 import (
 	"fmt"
-	"time"
 
 	"gioui.org/io/event"
 	"gioui.org/io/key"
@@ -23,7 +22,7 @@ func (c canvas) saveInstrument(t document.Track) {
 		return
 	}
 	if c.shelfPath == "" {
-		c.problems["Instruments"] = "No storage folder available for my instruments."
+		c.alerts.post("Instruments", failure, "No storage folder available for my instruments.")
 		return
 	}
 	if c.shelfIssue != "" {
@@ -234,7 +233,7 @@ func (v *View) finishShelf(r fileResult, gtx layout.Context) {
 	if r.shelf != nil {
 		v.shelf = r.shelf
 		v.shelfIssue = ""
-		delete(v.problems, "Instruments")
+		delete(v.alerts, "Instruments")
 	}
 	if r.err != nil {
 		v.closePending = false
@@ -249,7 +248,7 @@ func (v *View) finishShelf(r fileResult, gtx layout.Context) {
 				d.saved = nil
 			}
 		} else {
-			v.problems["Instruments"] = text
+			v.alerts.post("Instruments", failure, text)
 		}
 		return
 	}
@@ -267,8 +266,7 @@ func (v *View) finishShelf(r fileResult, gtx layout.Context) {
 		}
 	}
 	v.chooser = nil
-	v.notice = r.summary
-	v.noticeUntil = gtx.Now.Add(30 * time.Second)
+	v.alerts.post("Action", information, r.summary)
 	gtx.Execute(key.FocusCmd{})
 	gtx.Execute(op.InvalidateCmd{})
 }

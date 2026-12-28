@@ -37,7 +37,7 @@ func trackTint(t document.Track) ink {
 
 func (c canvas) editResult(err error) bool {
 	if err != nil {
-		c.problems["Instruments"] = storage.Display(err.Error())
+		c.alerts.post("Instruments", failure, err.Error())
 	}
 	c.gtx.Execute(op.InvalidateCmd{})
 	return err == nil

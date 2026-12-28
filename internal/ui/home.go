@@ -17,7 +17,7 @@ import (
 // user's settings, session or recovery files.
 func (v *View) StartHome(dir string, err error) {
 	if err != nil {
-		v.problems["Session"] = "App data unavailable. " + storage.Display(err.Error())
+		v.alerts.post("Session", failure, "App data unavailable. "+err.Error())
 		return
 	}
 	v.home = app.StartHome(dir, v.session, v.invalidate)
@@ -25,7 +25,7 @@ func (v *View) StartHome(dir string, err error) {
 	v.shelf, err = storage.ReadShelf(v.shelfPath)
 	if err != nil {
 		v.shelfIssue = storage.Display(err.Error())
-		v.problems["Instruments"] = v.shelfIssue
+		v.alerts.post("Instruments", failure, v.shelfIssue)
 	}
 }
 
@@ -46,60 +46,4 @@ func (c canvas) recoveryDialog(height int) {
 		c.gtx.Execute(key.FocusCmd{})
 		c.gtx.Execute(op.InvalidateCmd{})
 	}
-}
-
-// Show file, sound and local storage problems independently. A completed
-// export cannot obscure the Retry button or retire an unrelated warning.
-func (c canvas) status(y int) int {
-	start := y
-	line := func(text string, col ink) {
-		c.fill(box{0, y, c.width, 30}, 0, panel)
-		c.label(box{18, y, c.width - 125, 30}, text, 13, col)
-	}
-	if c.outputError != nil {
-		text := storage.Display(c.outputError.Error())
-		line("Audio unavailable · "+text, warning)
-		if c.chip(box{c.width - 106, y + 2, 88, 26}, "retry", "Retry", "Retry audio output", false, mint) {
-			c.Retry = true
-		}
-		c.hint(box{c.width - 106, y + 2, 88, 26}, "retry", text)
-		y += 30
-	} else if !c.ready {
-		line("Preparing kit and audio output…", grey)
-		y += 30
-	}
-	for _, topic := range []string{"Session", "Recovery", "Copy", "Settings", "Samples", "Instruments"} {
-		if problem := c.problems[topic]; problem != "" {
-			line(topic+" · "+problem, warning)
-			if c.iconButton(box{c.width - 46, y, 30, 30}, "dismiss."+topic, "Dismiss "+topic+" warning", closeIcon, true) {
-				delete(c.problems, topic)
-			}
-			y += 30
-		}
-	}
-	if c.busy {
-		msg := [...]string{"Opening pattern…", "Saving pattern…", "Preparing audio…", "Exporting MIDI…", "Exporting overview…", "Loading WAV…", "Updating my instruments…"}[c.working]
-		if c.working == wavFile {
-			if n := c.percent.Load(); n > 0 {
-				msg = fmt.Sprintf("Exporting WAV · %d%%", n)
-			}
-		}
-		if c.closePending {
-			msg += "   ·   Waiting to close"
-		}
-		line(msg, grey)
-		y += 30
-	} else if c.notice != "" {
-		if c.gtx.Now.Before(c.noticeUntil) {
-			line(c.notice, mint)
-			if c.iconButton(box{c.width - 46, y, 30, 30}, "notice", "Dismiss file notice", closeIcon, true) {
-				c.notice = ""
-			}
-			c.gtx.Execute(op.InvalidateCmd{At: c.noticeUntil})
-			y += 30
-		} else {
-			c.notice = ""
-		}
-	}
-	return y - start
 }

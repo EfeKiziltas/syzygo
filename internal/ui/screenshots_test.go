@@ -119,4 +119,7 @@ func TestScreenshots(t *testing.T) {
 	w.session.Player.Render(make([]float32, 128))
 	w.router.Source().Execute(key.FocusCmd{Tag: &w.controls["1/step0"].Clickable})
 	snap("focus", w)
+	w = window(t, 820, 480)
+	w.manyNotices()
+	snap("notices", w)
 }
