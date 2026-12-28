@@ -1,8 +1,10 @@
 package app
 
 import (
+	"strings"
 	"testing"
 
+	"github.com/EfeKiziltas/syzygo/internal/audio"
 	"github.com/EfeKiziltas/syzygo/internal/document"
 	"github.com/EfeKiziltas/syzygo/internal/instrument"
 	"github.com/EfeKiziltas/syzygo/internal/music"
@@ -160,5 +162,54 @@ func TestUnselectedPedalAdvice(t *testing.T) {
 	expect(move)
 	if t2().Sound.ID != original {
 		t.Fatal("changed selected sound")
+	}
+}
+
+func TestUndoAndRedoWhilePlaying(t *testing.T) {
+	s := newSession(t)
+	s.Attach(new(Library))
+	s.Practice.Enabled = true
+	s.Practice.CountBars = 0
+	s.Practice.BeatsPerBar = 7
+	practice := s.Practice
+	s.WantPlay = true
+	var buf [256]float32
+	var before float64
+	expect := func(edited bool) {
+		t.Helper()
+		s.Flush()
+		s.Player.Render(buf[:])
+		state := s.Player.State()
+		p := s.Editor.Pattern()
+		if !state.Playing || state.Position.Beat <= before || s.Practice != practice || state.Plan.Click.BeatsPerBar != 7 {
+			t.Fatal("playing or practice interrupted")
+		}
+		before = state.Position.Beat
+		a := state.Plan
+		if a.BPM != p.BPM || a.Master != audio.NewStrip(p.Master.Gain(), p.Master.EQ) || a.Parts[0].Strip != audio.NewStrip(p.Tracks[0].Gain(), p.Tracks[0].EQ) {
+			t.Fatal("stale playback controls")
+		}
+		if s.Dirty() != edited || strings.Contains(s.WindowTitle(), "•") != edited || (len(s.Score.Conflicts) > 0) != edited {
+			t.Fatal("wrong mark or analysis")
+		}
+	}
+	expect(false)
+	s.Editor.Change(func(p *document.Pattern) {
+		p.BPM = 154
+		p.Master.Volume = 38
+		p.Tracks[0].EQ[1] = -5
+		p.Tracks[0].Volume = 46
+		p.Tracks[1].Select(s.Kit[instrument.HiHat][2])
+	})
+	expect(true)
+	for range 5 {
+		if !s.Editor.Undo() {
+			t.Fatal("undo")
+		}
+		expect(false)
+		if !s.Editor.Redo() {
+			t.Fatal("redo")
+		}
+		expect(true)
 	}
 }

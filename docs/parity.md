@@ -54,7 +54,7 @@ Syzygo belongs beside the individual check.
 - [ ] **KEY-04** A long popup scrolls independently of the track list. A newly opened or copied inspector scrolls into view, starting at its top if too tall.
 - [ ] **KEY-05** Give each step, track action, numeric field and choice an accessible name, value, state and action. Expose the correct track number after moving.
 - [ ] **KEY-06** VoiceOver can identify selection, change a value, invoke a command and read conflict details. Covered, clipped and disabled controls cannot act.
-- [ ] **KEY-07** Drag, type and nudge numeric controls by key. Honour the last digit or released drag before simultaneous Save, Play, Quit or assistive activation.
+- [x] **KEY-07** Drag, type and nudge numeric controls by key. Honour the last digit or released drag before simultaneous Save, Play, Quit or assistive activation. [Final input on commands](../internal/ui/input_test.go) · [Knob changes](../internal/ui/preview_test.go)
 - [ ] **KEY-08** A surviving control keeps focus through Undo, Redo, a rename or a move. Transfer focus nearby when it disappears. A held key cannot remove a second item.
 - [ ] **KEY-09** Discard stale presses across dialogs, dragging, preset replacement and reconnect. A fresh key or click still arrives exactly once.
 - [ ] **KEY-10** Cancel a question to restore focus. Keys typed behind it and queued menu events cannot change the underlying pattern.
@@ -79,25 +79,25 @@ Syzygo belongs beside the individual check.
 - [x] **EDIT-05** While notation is invalid, keep its text up to 256 characters and play the last valid cell. Repair it by typing or editing the grid. Clear stale diagnostics. [Draft repair](../internal/ui/edit_test.go) · [Playback check](../internal/app/files_test.go)
 - [x] **EDIT-06** Resize with the length controls. Add rests on the right, truncate from the end, and stop at 1 and 32. Keep notation synchronised. [Length limits](../internal/music/music_test.go) · [Resize controls](../internal/ui/edit_test.go)
 - [x] **EDIT-07** Show step widths in proportion to effective duration within display limits. Clamping a narrow or wide pad never changes timing. [Spacing and tuplet bounds](../internal/ui/edit_test.go) · [Exact time](../internal/music/music_test.go)
-- [ ] **EDIT-08** At the smallest width, rests remain visible and quieter than ghosts. Distinguish keyboard focus and the playing step even on the same rest.
-- [ ] **EDIT-09** Drag a handle to move a track, see the insertion line, scroll near the edge, drop in the indicated slot or cancel with Escape.
-- [ ] **EDIT-10** Move a focused handle one row per arrow press, keep it focused and visible, stop at each boundary and release it with Escape.
-- [ ] **EDIT-11** Reordering updates the overview, track numbers, saved order and exports. Keep sounds, independent clocks, open controls and pending actions with their original tracks.
-- [ ] **EDIT-12** Finish a simultaneous field edit before moving or deleting its target. A delayed result for a removed track cannot land on its replacement.
-- [ ] **EDIT-13** Hover over notation to see `X accent · x stroke · g ghost · . rest`. An unknown symbol stays visible with an error that names it and lists all four choices. Keep the key clear of the error at both window sizes.
+- [x] **EDIT-08** At the smallest width, rests remain visible and quieter than ghosts. Distinguish keyboard focus and the playing step even on the same rest. [Smallest pads](parity-checks.md#editor-input-and-focus)
+- [x] **EDIT-09** Drag a handle to move a track, see the insertion line, scroll near the edge, drop in the indicated slot or cancel with Escape. [Pointer and keyboard moves](../internal/ui/reorder_test.go)
+- [x] **EDIT-10** Move a focused handle one row per arrow press, keep it focused and visible, stop at each boundary and release it with Escape. [Pointer and keyboard moves](../internal/ui/reorder_test.go)
+- [x] **EDIT-11** Reordering updates the overview, track numbers, saved order and exports. Keep sounds, independent clocks, open controls and pending actions with their original tracks. [Clock and saved order](../internal/ui/reorder_test.go) · [MIDI order](../internal/export/midi_test.go) · [Pending samples](../internal/ui/sample_test.go)
+- [x] **EDIT-12** Finish a simultaneous field edit before moving or deleting its target. A delayed result for a removed track cannot land on its replacement. [Final edits](../internal/ui/reorder_test.go) · [Delayed results](../internal/ui/sample_test.go)
+- [x] **EDIT-13** Hover over notation to see `X accent · x stroke · g ghost · . rest`. An unknown symbol stays visible with an error that names it and lists all four choices. Keep the key clear of the error at both window sizes. [Tooltip and diagnostic bounds](../internal/ui/detail_test.go) · [Desktop sizes](parity-checks.md#editor-input-and-focus)
 - [x] **EDIT-14** Hover hints explain that M mutes this track and S plays only the soloed tracks. Keep track-specific accessible names. [Track hints](../internal/ui/tracks.go) · [Mute and solo](../internal/ui/edit_test.go)
-- [ ] **EDIT-15** Explain spacing on both tuplet numbers. Show “Repeats after 1 step” or the plural length beside − and +. Changing either number leaves the length intact. Resizing the cell preserves spacing.
+- [x] **EDIT-15** Explain spacing on both tuplet numbers. Show “Repeats after 1 step” or the plural length beside − and +. Changing either number leaves the length intact. Resizing the cell preserves spacing. [Spacing hints](../internal/ui/detail_test.go) · [Step and beat edits](../internal/ui/edit_test.go)
 
 ## History
 
 [Undo grouping][ref-document-history] · [Editor tests][ref-app-app-edit-tests]
 
-- [ ] **UNDO-01** Undo and redo up to 100 pattern changes, including timing, sound, linking, limb, mix, order, addition and removal. Disable unavailable actions.
-- [ ] **UNDO-02** One drag or held nudge is one step. Consecutive typing in the same field groups until focus changes or a one-second pause. A later click or drag is separate.
+- [x] **UNDO-01** Undo and redo up to 100 pattern changes, including timing, sound, linking, limb, mix, order, addition and removal. Disable unavailable actions. [100 edits in both directions](../internal/document/editor_test.go) · [Control availability](../internal/ui/transport.go)
+- [x] **UNDO-02** One drag or held nudge is one step. Consecutive typing in the same field groups until focus changes or a one-second pause. A later click or drag is separate. [Grouped edits and drags](../internal/ui/input_test.go)
 - [x] **UNDO-03** A gesture ending back at its starting value consumes no step and preserves Redo. A committed new edit drops the old redo branch. [History and no-op gesture](../internal/document/editor_test.go)
 - [ ] **UNDO-04** Text-field Undo takes priority while editing text. Handle rapid Undo, Redo and menu events in order, including a final character in the same frame.
-- [ ] **UNDO-05** Restore identities and selections even after swapping two identical rows or linking equal instruments. A removed row returns with its surviving UI state.
-- [ ] **UNDO-06** Continue playback through Undo and Redo with the restored mix and tempo. Refresh score, edited mark and recovery. Leave practice settings alone.
+- [x] **UNDO-05** Restore identities and selections even after swapping two identical rows or linking equal instruments. A removed row returns with its surviving UI state. [Equal rows](../internal/document/editor_test.go) · [Linked choices](../internal/document/instrument_test.go) · [Restored inspector](../internal/ui/reorder_test.go)
+- [x] **UNDO-06** Continue playback through Undo and Redo with the restored mix and tempo. Refresh score, edited mark and recovery. Leave practice settings alone. [Live Undo and Redo](../internal/app/session_test.go) · [Stale recovery removal](../internal/app/local_test.go)
 - [x] **UNDO-07** Save keeps history. Opening a document or restarting clears it. A failed or cancelled operation leaves the current history intact. [File and history checks](../internal/ui/files_test.go) · [Restarts](../internal/app/local_test.go)
 
 ## Musical time
@@ -192,7 +192,7 @@ Syzygo belongs beside the individual check.
 - [ ] **KIT-03** Offer bow, edge and bell rows with closed, half-open and open hats, plus Chick and Splash. Reach the whole grid by keyboard as well as pointer.
 - [x] **KIT-04** A ride can use bow, bell or edge independently of other rides. Keep three bow sounds, three bell sounds and Crash. Tom has low, mid and high centre and edge pairs. [Every preset](../internal/ui/edit_test.go) · [Catalogue](../internal/instrument/kit_test.go)
 - [x] **KIT-05** Switching instruments starts at the appropriate first sound, preserving a track WAV where applicable. Never reinterpret the previous instrument's slot as an unrelated stroke. [Switch and restore](../internal/storage/sound_test.go) · [Chosen sound](../internal/ui/sample_test.go)
-- [ ] **KIT-06** Display technique and sound together where needed. A WAV replacement still reveals the playing technique and MIDI note. Match score and MIDI part labels.
+- [x] **KIT-06** Display technique and sound together where needed. A WAV replacement still reveals the playing technique and MIDI note. Match score and MIDI part labels. [Recording details](../internal/ui/detail_test.go) · [Part labels](../internal/export/midi_test.go)
 - [ ] **KIT-07** Show an item once at its first applicable location. Distinguish built-in, supplied, saved and in-pattern instruments with identical names. Preserve selection through a move.
 
 ## Instrument editor
@@ -274,7 +274,7 @@ Syzygo belongs beside the individual check.
 [Voices][ref-audio-sequencer-voice-tests] · [Sound replacement][ref-audio-sequencer-swap-tests] · [Mixer][ref-audio-mixer]
 
 - [x] **MIX-01** Each track and the master expose 0–100% gain with a squared response. At 50% the gain is 0.25. Independent strips retain their settings. [Independent strips](../internal/ui/edit_test.go) · [Mute and solo](../internal/app/preview_test.go)
-- [ ] **MIX-02** Offer low, mid and high bands at ±12 dB in whole steps, nominally 200 Hz, 1 kHz and 5 kHz. Reset to flat. A folded strip shows when EQ is active.
+- [x] **MIX-02** Offer low, mid and high bands at ±12 dB in whole steps, nominally 200 Hz, 1 kHz and 5 kHz. Reset to flat. A folded strip shows when EQ is active. [Typed EQ and reset](../internal/ui/input_test.go) · [Band design](../internal/audio/strip.go) · [Track badge](../internal/ui/tracks.go)
 - [x] **MIX-03** A neutral strip passes samples unchanged. Smooth gain and EQ transitions over about 5 ms without a click. A new track starts at its chosen level. [Strip and voice transitions](../internal/audio/voices_test.go) · [Live and file comparison](../internal/app/files_test.go)
 - [x] **MIX-04** Mute silences its track. Any Solo excludes non-solo tracks. A muted solo stays silent and still excludes non-solo tracks. Unmute or clear Solo without losing volume or EQ. [Independent strips](../internal/ui/edit_test.go) · [Mute and solo](../internal/app/preview_test.go)
 - [x] **MIX-05** A silent track starts no new voices. Keep its time moving and resume at the correct step. Distinguish zero gain from mute in eligibility for MIDI and WAV. [Muted clocks](../internal/audio/hats_test.go) · [Zero gain exports](../internal/app/files_test.go)

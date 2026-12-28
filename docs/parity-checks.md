@@ -79,3 +79,22 @@ holds 256 mono frames at 48 kHz, giving 5,333 µs to finish it.
 These measurements isolate the mixer on a shared cloud host. The longest
 interruption used 83% of the budget. Device latency, competing work in a
 running application and listening on a Mac still need separate checks.
+
+## Editor input and focus
+
+The [Gio offscreen test](../internal/ui/screenshots_test.go) rendered the
+same controls and fonts as the desktop window. At 820 × 480, the focus
+fixture has a rest playing on the first step of a 32-to-1 tuplet. It shows
+a white playback outline, a smaller mint focus outline and a grey dot.
+The adjacent ghost has a coloured cross, border and tinted fill. The
+notation fixture shows the unknown symbol and all four allowed choices
+below the editor with the key above it. [Bounds checks](../internal/ui/detail_test.go)
+cover this placement at 820 × 480 and 1000 × 736.
+
+[Input tests](../internal/ui/input_test.go) simulate a final digit arriving
+with a pointer click on Save, a slider release arriving with a programmatic
+Save, and a final character on Play and Quit. They reopen the saved file
+and inspect the playing plan. [Reordering tests](../internal/ui/reorder_test.go)
+use real Gio input events and a fake clock to reach both ends of a
+16-track pattern. These checks cover Gio's input router and semantic tree.
+VoiceOver and native menu delivery require separate tests on macOS.

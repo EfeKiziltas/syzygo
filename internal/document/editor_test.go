@@ -1,6 +1,7 @@
 package document
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -161,5 +162,66 @@ func TestMasterCycleAndSolo(t *testing.T) {
 	p.Tracks = nil
 	if _, ok := p.Cycle(); ok {
 		t.Fatal("empty pattern has a cycle")
+	}
+}
+
+func TestFullHistory(t *testing.T) {
+	e, kit := starter(t)
+	history := []Pattern{e.Pattern()}
+	record := func() {
+		t.Helper()
+		p := e.Pattern()
+		if p.Equal(history[len(history)-1]) {
+			t.Fatal("missed edit", len(history))
+		}
+		history = append(history, p)
+	}
+	for i := range 90 {
+		e.Change(func(p *Pattern) { p.BPM = 101 + i })
+		record()
+	}
+	e.EditTrack(1, func(t *Track) { t.Pin = instrument.LeftHand })
+	record()
+	e.EditTrack(1, func(t *Track) { t.Volume = 33; t.EQ[0] = -8 })
+	record()
+	if err := e.Make(1, nil); err != nil {
+		t.Fatal(err)
+	}
+	record()
+	if err := e.AddSound(e.Target(e.Pattern().Tracks[0]), kit[instrument.Ride][3]); err != nil {
+		t.Fatal(err)
+	}
+	record()
+	e.EditTrack(2, func(t *Track) { t.Use(e.Pattern().Tracks[0].Made, 1) })
+	record()
+	e.EditTrack(2, func(t *Track) { *t = e.Pattern().Tracks[0]; t.ID = 2 })
+	record()
+	// The rows have equal written content, but move by runtime identity.
+	e.Move(1, 1)
+	record()
+	e.Add(kit)
+	record()
+	e.Remove(2)
+	record()
+	e.EditTrack(1, func(t *Track) { t.Grid = music.DefaultTuplet; t.OwnBPM = 230 })
+	record()
+	if len(history) != 101 || e.CanRedo() {
+		t.Fatal("history setup", len(history))
+	}
+	for i := 99; i >= 0; i-- {
+		if !e.Undo() || !e.Pattern().Equal(history[i]) || !slices.Equal(e.Pattern().Tracks, history[i].Tracks) {
+			t.Fatal("undo", i)
+		}
+	}
+	if e.Undo() || e.CanUndo() {
+		t.Fatal("past oldest")
+	}
+	for i := 1; i < len(history); i++ {
+		if !e.Redo() || !e.Pattern().Equal(history[i]) || !slices.Equal(e.Pattern().Tracks, history[i].Tracks) {
+			t.Fatal("redo", i)
+		}
+	}
+	if e.Redo() || e.CanRedo() {
+		t.Fatal("past newest")
 	}
 }
