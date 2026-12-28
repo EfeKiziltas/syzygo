@@ -211,6 +211,9 @@ func (c canvas) notation(b box, r *rowState, t document.Track, name string) {
 
 func (c canvas) editBox(b box, field *widget.Editor, name string, invalid bool) {
 	c.register(field, "", b, false)
+	if c.access != nil {
+		c.expose(field, b, AccessItem{Role: "editor", Label: name, Value: field.Text()})
+	}
 	col := edge
 	if c.gtx.Focused(field) {
 		col = mint
@@ -274,7 +277,7 @@ func (c canvas) equalizer(y int, id document.ID) int {
 				e.EditTrack(id, func(t *document.Track) { t.EQ[i] = n })
 			}
 		}}
-		c.slider(box{x + 36, y + 7, width - 102, 30}, key, label+" "+band, eq[i], -12, 12, tint, binding.set)
+		c.slider(box{x + 36, y + 7, width - 102, 30}, key, label+" "+band, binding, tint, "dB")
 		c.amount(box{x + width - 59, y + 7, 55, 30}, key+"/value", label+" "+band, decibels, binding)
 	}
 	if c.chip(box{c.width - 95, y + 8, 64, 28}, fmt.Sprintf("flat%d", id), "Reset", label+" flat EQ", false, mint) {

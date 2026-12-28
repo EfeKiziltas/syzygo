@@ -68,6 +68,7 @@ func (c canvas) closeDialog(height int) {
 		label = "Quit anyway"
 	}
 	c.paragraph(x, y+47, 650, message, 14, font.Normal, grey)
+	c.expose("question", box{x, y, 650, 95}, AccessItem{Role: "text", Label: "Save changes before closing? " + message})
 	discard := c.chip(box{x, y + 101, 133, 34}, "quit.discard", label, label+" and quit", false, warning)
 	cancel := c.chip(box{x + 367, y + 101, 116, 34}, "quit.cancel", "Cancel", "Keep editing", false, mint)
 	save := c.chip(box{x + 493, y + 101, 159, 34}, "quit.save", "Save", "Save before closing", true, mint)

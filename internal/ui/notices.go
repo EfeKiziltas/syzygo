@@ -212,6 +212,7 @@ func (c canvas) readNotice(height int) {
 	c.stroke(b, 12, edge)
 	x, y := b.x+24, b.y+12
 	c.text(box{x, y, b.w - 92, 40}, d.topic+" · "+d.level.String(), 18, font.Bold, d.level.tint(), layout.W)
+	c.expose("notice", box{x, y, b.w - 92, 40}, AccessItem{Role: "text", Label: d.topic + " " + d.text})
 	c.at(box{x, y + 55, b.w - 48, h - 95}, func(gtx layout.Context) {
 		d.list.Layout(gtx, 1, func(ctx layout.Context, _ int) layout.Dimensions {
 			inner := c

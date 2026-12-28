@@ -187,7 +187,7 @@ func (c canvas) transport(y int) int {
 	}
 	c.label(box{x, mid - 18, 54, 36}, "Master", 14, foreground)
 	master := integer{p.Master.Volume, 0, 100, func(n int) { e.Change(func(p *document.Pattern) { p.Master.Volume = n }) }}
-	c.slider(box{x + 56, mid - 15, right - x - 154, 30}, "master.gain", "Master volume", master.value, 0, 100, mint, master.set)
+	c.slider(box{x + 56, mid - 15, right - x - 154, 30}, "master.gain", "Master volume", master, mint, "%")
 	c.amount(box{right - 98, mid - 16, 52, 32}, "master.gain/value", "Master volume", percent, master)
 	return h
 }
@@ -256,7 +256,7 @@ func (c canvas) practice(y int) int {
 	if c.chip(box{496, y + 10, 125, 28}, "click.play", "While playing", "Click while playing", p.WhilePlaying || p.CountBars == 0, mint) && p.CountBars != 0 {
 		p.WhilePlaying = !p.WhilePlaying
 	}
-	c.slider(box{645, y + 9, c.width - 730, 30}, "click.vol", "Click volume", p.Volume, 0, 100, mint, func(n int) { p.Volume = n })
+	c.slider(box{645, y + 9, c.width - 730, 30}, "click.vol", "Click volume", integer{p.Volume, 0, 100, func(n int) { p.Volume = n }}, mint, "%")
 	c.amount(box{c.width - 80, y + 9, 50, 30}, "click.vol/value", "Click volume", percent, integer{p.Volume, 0, 100, func(n int) { p.Volume = n }})
 	c.line(0, y+47, c.width, y+47, border)
 	return 48

@@ -1,0 +1,229 @@
+package ui
+
+import (
+	"image"
+	"math"
+	"slices"
+	"strconv"
+
+	"gioui.org/io/event"
+	"gioui.org/io/key"
+	"gioui.org/io/semantic"
+	"gioui.org/op"
+	"gioui.org/widget"
+)
+
+// AccessItem is a visible part of the window, in window pixels. IDs belong
+// to the actual input targets and expire when they leave the active layer.
+type AccessItem struct {
+	ID                       uint64
+	Bounds                   image.Rectangle
+	Role, Label, Hint, Value string
+	Selected, Focused        bool
+	Min, Max, Number         float64
+}
+
+type AccessAction struct {
+	ID            uint64
+	Action, Value string
+}
+
+type accessTarget struct {
+	item   AccessItem
+	tag    event.Tag
+	row    int
+	area   box
+	number integer
+	scale  float64
+}
+
+type accessState struct {
+	serial          uint64
+	ids, next       map[event.Tag]uint64
+	targets         []accessTarget
+	items, previous []AccessItem
+	pending         []AccessAction
+	changed         bool
+}
+
+// EnableAccess enables a native accessibility tree on platforms where
+// Gio's own semantics are insufficient. No native object retains a Go tag.
+func (v *View) EnableAccess(enabled bool) {
+	if !enabled {
+		v.access = nil
+		return
+	}
+	if v.access == nil {
+		v.access = &accessState{ids: make(map[event.Tag]uint64), next: make(map[event.Tag]uint64)}
+	}
+}
+
+// TakeAccess returns the visible layer until the next layout. Republish
+// only after a real change, even while the playhead is moving.
+func (v *View) TakeAccess() ([]AccessItem, bool) {
+	a := v.access
+	if a == nil || !a.changed {
+		return nil, false
+	}
+	a.changed = false
+	return a.items, true
+}
+
+// QueueAccess is called on the window goroutine. Recheck the target after
+// input, clipping, scrolling and modal changes before delivering the action.
+func (v *View) QueueAccess(action AccessAction) {
+	if a := v.access; a != nil && !v.CloseApproved {
+		a.pending = append(a.pending, action)
+	}
+}
+
+func (a *accessState) reset() {
+	if a != nil {
+		clear(a.targets)
+		a.targets = a.targets[:0]
+	}
+}
+
+func (c canvas) expose(tag event.Tag, b box, item AccessItem) *accessTarget {
+	a := c.access
+	if a == nil || !c.gtx.Enabled() {
+		return nil
+	}
+	a.targets = append(a.targets, accessTarget{item: item, tag: tag, row: c.slot, area: b})
+	return &a.targets[len(a.targets)-1]
+}
+
+func (c canvas) exposeButton(w *control, id, name string, b box, role semantic.ClassOp, selected bool) {
+	if c.access == nil {
+		return
+	}
+	item := AccessItem{Label: name, Role: "button", Selected: selected}
+	switch role {
+	case semantic.CheckBox, semantic.Switch:
+		item.Role = "checkbox"
+	case semantic.RadioButton:
+		item.Role = "radio"
+	}
+	if id == "cycle" {
+		item.Role = "link"
+		item.Hint = "Show the overview"
+	}
+	c.expose(&w.Clickable, b, item)
+}
+
+// Replace the preceding press target when a field opens in its place.
+func (c canvas) hideButton(tag event.Tag) {
+	if a := c.access; a != nil && len(a.targets) > 0 && a.targets[len(a.targets)-1].tag == tag {
+		a.targets = a.targets[:len(a.targets)-1]
+	}
+}
+
+func (c canvas) exposeNumber(tag event.Tag, b box, name string, n integer, scale float64, unit, help string) {
+	if c.access == nil {
+		return
+	}
+	value := float64(n.value) / scale
+	text := strconv.FormatFloat(value, 'f', -1, 64)
+	if unit != "" {
+		text += " " + unit
+	}
+	item := AccessItem{Role: "slider", Label: name, Hint: help, Value: text, Number: value, Min: float64(n.low) / scale, Max: float64(n.high) / scale}
+	if t := c.expose(tag, b, item); t != nil {
+		t.number = n
+		t.scale = scale
+	}
+}
+
+func (c canvas) finishAccess(top int, heights []int) {
+	a := c.access
+	if a == nil {
+		return
+	}
+	defer a.reset()
+	a.items, a.previous = a.previous[:0], a.items
+	clear(a.next)
+	win := image.Rectangle{Max: c.gtx.Constraints.Max}
+	if c.CloseApproved || c.modalOpen() != c.nav.modal {
+		a.reset()
+	}
+	for i := range a.targets {
+		target := &a.targets[i]
+		item := target.item
+		r, clip := c.rect(target.area), win
+		if target.row > 0 {
+			r = r.Add(image.Pt(0, top+rowTop(c.list.Position, heights, target.row)))
+			clip.Min.Y = top
+		}
+		if r.Empty() || !r.In(clip) {
+			continue
+		}
+		item.Bounds = r
+		item.Focused = c.gtx.Focused(target.tag)
+		item.ID = a.ids[target.tag]
+		if item.ID == 0 {
+			a.serial++
+			item.ID = a.serial
+		}
+		a.next[target.tag] = item.ID
+		for _, cmd := range a.pending {
+			if cmd.ID == item.ID {
+				target.act(c, cmd)
+			}
+		}
+		a.items = append(a.items, item)
+	}
+	clear(a.pending)
+	a.pending = a.pending[:0]
+	a.ids, a.next = a.next, a.ids
+	a.changed = a.changed || !slices.Equal(a.items, a.previous)
+}
+
+func (a *accessTarget) act(c canvas, action AccessAction) {
+	if a.item.Role == "text" {
+		return
+	}
+	focus := func() {
+		c.gtx.Execute(key.FocusCmd{Tag: a.tag})
+		c.gtx.Execute(op.InvalidateCmd{})
+	}
+	switch action.Action {
+	case "focus":
+		focus()
+	case "press":
+		if b, ok := a.tag.(*widget.Clickable); ok {
+			focus()
+			b.Click()
+		} else if _, ok := a.tag.(*widget.Editor); ok {
+			focus()
+		}
+	case "set", "increment", "decrement":
+		if field, ok := a.tag.(*widget.Editor); ok && action.Action == "set" {
+			focus()
+			field.SetText(action.Value)
+			return
+		}
+		n := &a.number
+		if n.set == nil {
+			return
+		}
+		value := n.value
+		switch action.Action {
+		case "set":
+			v, err := strconv.ParseFloat(action.Value, 64)
+			if err != nil || math.IsNaN(v) || v < a.item.Min || v > a.item.Max {
+				return
+			}
+			value = int(math.Round(v * a.scale))
+		case "increment":
+			value++
+		case "decrement":
+			value--
+		}
+		focus()
+		if value >= n.low && value <= n.high && value != n.value {
+			c.endEdit()
+			n.set(value)
+			n.value = value
+		}
+	}
+}

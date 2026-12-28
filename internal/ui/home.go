@@ -36,6 +36,7 @@ func (c canvas) recoveryDialog(height int) {
 	c.fill(b, 12, panel)
 	c.stroke(b, 12, edge)
 	x, y := b.x+24, b.y+12
+	c.expose("recovery", box{x, y, 548, 109}, AccessItem{Role: "text", Label: fmt.Sprintf("Recover an unsaved pattern? %d BPM, %d tracks. Restore opens an edited Untitled pattern.", p.BPM, len(p.Tracks))})
 	c.text(box{x, y, 548, 42}, "Recover an unsaved pattern?", 20, font.Bold, foreground, layout.W)
 	c.label(box{x, y + 44, 546, 28}, fmt.Sprintf("%d BPM · %s · %s", p.BPM, countLabel(len(p.Tracks), "track"), p.ExportSpan().Label("beat")+" for export"), 14, mint)
 	c.label(box{x, y + 72, 546, 28}, "Restore opens an edited Untitled pattern. Your saved file stays intact.", 14, grey)

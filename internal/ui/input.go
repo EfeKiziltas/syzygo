@@ -169,6 +169,7 @@ func (c canvas) amount(b box, id, name string, style numberStyle, n integer) {
 	}
 	pressed, _ := c.hit(b, id, desc+" · Type or adjust with arrow keys", true)
 	w := c.controls[id]
+	c.hideButton(&w.Clickable)
 	c.nudge(&w.Clickable, n)
 	if (style == plain || style == spacing || style == tempo) && c.scrub(b, w, n) {
 		pressed = false
@@ -192,6 +193,8 @@ func (c canvas) amount(b box, id, name string, style numberStyle, n integer) {
 		c.editBox(b, e, name, false)
 		return
 	}
+	units := [...]string{"", "", "BPM", "%", "dB"}
+	c.exposeNumber(&w.Clickable, b, name, n, 1, units[style], "Press to type a value")
 	weight := font.Medium
 	if style == tempo {
 		weight = font.Bold

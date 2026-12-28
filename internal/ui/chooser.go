@@ -109,6 +109,7 @@ func (c canvas) choiceDialog(height int) {
 	c.stroke(b, 12, edge)
 	x, y := b.x+22, b.y+12
 	c.text(box{x, y, b.w - 88, 40}, title, 20, font.Bold, foreground, layout.W)
+	c.expose("chooser", box{x, y, b.w - 88, 40}, AccessItem{Role: "text", Label: title + " " + d.message})
 	back := c.iconButton(box{b.x + b.w - 54, y + 4, 32, 32}, "choice/close", "Cancel", closeIcon, true)
 	for {
 		e, ok := c.gtx.Event(key.Filter{Name: key.NameEscape})

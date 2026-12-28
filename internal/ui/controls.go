@@ -71,6 +71,7 @@ func (c canvas) target(b box, id, name string, enabled bool, role semantic.Class
 		return false, false
 	}
 	c.register(&w.Clickable, id, b, selected)
+	c.exposeButton(w, id, name, b, role, selected)
 	pressed = w.Clicked(gtx)
 	if pressed {
 		c.nav.pointer = w.pointerClick(gtx.Now)
@@ -223,7 +224,12 @@ type slider struct {
 
 // Read the release position, even when the OS combined the last motion
 // and release in the same event. Keep the press and all moves in one edit.
-func (c canvas) slider(b box, id, name string, value, low, high int, tint ink, change func(int)) {
+func (c canvas) slider(b box, id, name string, n integer, tint ink, unit string) {
+	c.adjust(b, id, name, n, tint, unit, "", 1)
+}
+
+func (c canvas) adjust(b box, id, name string, n integer, tint ink, unit, help string, scale float64) {
+	value, low, high, change := n.value, n.low, n.high, n.set
 	s := c.sliders[id]
 	if s == nil || s.enabled != c.gtx.Enabled() {
 		s = &slider{enabled: c.gtx.Enabled()}
@@ -236,6 +242,7 @@ func (c canvas) slider(b box, id, name string, value, low, high int, tint ink, c
 	}
 	value = c.trackDrag(c.gtx, &s.Drag, integer{value, low, high, change}, max(1, s.span))
 	c.register(&s.tag, id, b, false)
+	c.exposeNumber(&s.tag, b, name, integer{value, low, high, change}, scale, unit, help)
 	if c.gtx.Focused(&s.tag) {
 		c.focused = true
 		c.stroke(b, 4, mint)

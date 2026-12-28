@@ -1,0 +1,215 @@
+package ui
+
+import (
+	"image"
+	"strings"
+	"testing"
+
+	"gioui.org/io/key"
+
+	"github.com/EfeKiziltas/syzygo/internal/app"
+	"github.com/EfeKiziltas/syzygo/internal/document"
+	"github.com/EfeKiziltas/syzygo/internal/instrument"
+)
+
+func (w *testWindow) accessItem(t *testing.T, role, prefix string) AccessItem {
+	t.Helper()
+	var match AccessItem
+	for _, item := range w.access.items {
+		if item.Role == role && strings.HasPrefix(item.Label, prefix) {
+			if match.ID != 0 {
+				t.Fatal("more than one occurrence", match, item)
+			}
+			match = item
+		}
+	}
+	if match.ID == 0 {
+		t.Fatal("missing", role, prefix)
+	}
+	return match
+}
+
+func (w *testWindow) assisted(id uint64, action, value string) {
+	w.QueueAccess(AccessAction{ID: id, Action: action, Value: value})
+	for range 3 {
+		w.frame()
+	}
+}
+
+func TestAccessibleControls(t *testing.T) {
+	w := window(t, 820, 480)
+	w.EnableAccess(true)
+	w.frame()
+	if items, ok := w.TakeAccess(); !ok || len(items) == 0 {
+		t.Fatal("empty tree")
+	}
+	w.frame()
+	if _, changed := w.TakeAccess(); changed {
+		t.Fatal("republished unchanged controls")
+	}
+	step := w.accessItem(t, "button", "Track 1 step 1:")
+	if !step.Selected || !strings.Contains(step.Label, "accent") {
+		t.Fatal("step state", step)
+	}
+	w.assisted(step.ID, "press", "")
+	if got := w.session.Editor.Pattern().Tracks[0].Cell; got != "g.x.x.." {
+		t.Fatal("step command", got)
+	}
+	mute := w.accessItem(t, "checkbox", "Track 1 mute")
+	w.assisted(mute.ID, "press", "")
+	if !w.accessItem(t, "checkbox", "Track 1 mute").Selected {
+		t.Fatal("mute state")
+	}
+	tempo := w.accessItem(t, "slider", "Master tempo")
+	if tempo.Value != "100 BPM" || tempo.Min >= 100 || tempo.Max <= 100 {
+		t.Fatal(tempo)
+	}
+	w.assisted(tempo.ID, "increment", "")
+	if w.session.Editor.Pattern().BPM != 101 {
+		t.Fatal("increment")
+	}
+	w.assisted(tempo.ID, "set", "145")
+	w.assisted(tempo.ID, "decrement", "")
+	for _, s := range []string{"-10", "0", "NaN", "Inf", "99999", "x"} {
+		w.assisted(tempo.ID, "set", s)
+	}
+	if w.session.Editor.Pattern().BPM != 144 {
+		t.Fatal("incorrect value")
+	}
+	w.activate(t, "1/sound")
+	field := w.accessItem(t, "editor", "Track 1 notation")
+	w.assisted(field.ID, "set", "x?x")
+	if row := w.session.Editor.Pattern().Tracks[0]; row.Error == "" || row.Cell != "g.x.x.." || row.Notation() != "x?x" {
+		t.Fatal("lost draft", row)
+	}
+}
+
+func TestAccessRecheck(t *testing.T) {
+	w := window(t, 820, 480)
+	w.EnableAccess(true)
+	w.frame()
+	visible := w.accessItem(t, "button", "Track 1 step 1:")
+	play := w.accessItem(t, "button", "Play")
+	w.list.ScrollTo(1)
+	w.list.Position.Offset = 35
+	w.assisted(visible.ID, "press", "")
+	if w.session.Dirty() {
+		t.Fatal("activated clipped step")
+	}
+	w.list.ScrollTo(0)
+	w.frame()
+	if w.accessItem(t, "button", "Track 1 step 1:").ID == visible.ID {
+		t.Fatal("reused expired ID")
+	}
+	w.ask(openFile)
+	w.assisted(play.ID, "press", "")
+	if w.session.WantPlay {
+		t.Fatal("pressed through modal")
+	}
+	for _, item := range w.access.items {
+		if item.Label == "Play" || strings.HasPrefix(item.Label, "Track ") {
+			t.Fatal("background target", item)
+		}
+	}
+	w.shortcut(key.NameEscape, 0)
+	w.assisted(play.ID, "press", "")
+	if w.session.WantPlay {
+		t.Fatal("replayed blocked command")
+	}
+	w.activate(t, "1/sound")
+	w.activate(t, "1/ownSound")
+	w.size = image.Pt(1000, 900)
+	w.frame()
+	w.activate(t, "1/make/duplicate")
+	remove := w.accessItem(t, "button", "Track 1 remove ")
+	editor := w.session.Editor
+	row := editor.Pattern().Tracks[0]
+	if err := editor.AddSound(editor.Target(row), nil); err != nil {
+		t.Fatal(err)
+	}
+	w.assisted(remove.ID, "press", "")
+	if len(editor.Pattern().Tracks[0].Made.Sounds) != 3 {
+		t.Fatal("removed replacement")
+	}
+	w.activate(t, "1/mute")
+	for _, item := range w.access.items {
+		if strings.Contains(item.Label, "Listen") {
+			t.Fatal("muted listen exposed", item)
+		}
+	}
+}
+
+func TestAccessibleKnobs(t *testing.T) {
+	w := window(t, 1200, 1020)
+	w.EnableAccess(true)
+	w.activate(t, "1/sound")
+	w.activate(t, "1/ownSound")
+	s := w.session
+	item := w.accessItem(t, "slider", "Track 1 Bright Length")
+	if item.Min != .05 || item.Max < 1 || item.Hint == "" || !strings.HasSuffix(item.Value, " s") {
+		t.Fatal(item)
+	}
+	w.assisted(item.ID, "set", "1.25")
+	w.assisted(item.ID, "increment", "")
+	level := w.accessItem(t, "slider", "Track 1 Bright Level")
+	if level.Max != 100 || !strings.HasSuffix(level.Value, " %") {
+		t.Fatal(level)
+	}
+	w.assisted(level.ID, "set", "42")
+	knobs := s.Editor.Pattern().Tracks[0].Sound.Knobs
+	if knobs.Seconds != 1.26 || knobs.Level != .42 {
+		t.Fatal(knobs)
+	}
+	w.shortcut("Z", key.ModShortcut)
+	if s.Editor.Pattern().Tracks[0].Sound.Knobs.Level == .42 {
+		t.Fatal("Undo")
+	}
+}
+
+func TestAccessToOverview(t *testing.T) {
+	w := window(t, 820, 480)
+	s := w.session
+	s.Attach(new(app.Library))
+	w.EnableAccess(true)
+	w.folded = true
+	w.frame()
+	link := w.accessItem(t, "link", "Show the overview")
+	if link.Hint != "Show the overview" {
+		t.Fatal(link)
+	}
+	w.assisted(link.ID, "focus", "")
+	w.wantFocus(t, "cycle")
+	s.WantPlay = true
+	s.Flush()
+	w.QueueAccess(AccessAction{ID: link.ID, Action: "press"})
+	s.Player.Render(make([]float32, 256))
+	for range 4 {
+		w.frame()
+	}
+	if w.folded || !s.WantPlay || !s.Player.State().Playing {
+		t.Fatal("activation during playback")
+	}
+	w.wantFocus(t, "overview")
+	if !w.accessItem(t, "button", "Cycle overview").Focused {
+		t.Fatal("did not expose focus")
+	}
+	s.Editor.EditTrack(2, func(row *document.Track) { row.Select(s.Kit[instrument.HiHat][2]) })
+	w.frame()
+	w.frame()
+	note := w.accessItem(t, "text", s.Advice.Reason)
+	if s.Advice.Steps == "" || !strings.Contains(note.Label, s.Advice.Steps) || !strings.Contains(note.Label, s.Advice.Suggestion) {
+		t.Fatal(note)
+	}
+	for _, light := range []bool{false, true} {
+		w.SetLight(light)
+		s.Editor.EditTrack(1, func(t *document.Track) { t.OwnBPM = 103 })
+		w.frame()
+		w.frame()
+		link = w.accessItem(t, "link", "Show the overview")
+		w.assisted(link.ID, "press", "")
+		item := w.accessItem(t, "button", "Cycle overview")
+		if !item.Focused || s.Score.Hidden == "" || !strings.Contains(item.Label, s.Score.Hidden) {
+			t.Fatal(item)
+		}
+	}
+}

@@ -21,6 +21,7 @@ import (
 )
 
 type View struct {
+	access                            *accessState
 	nativePanels                      bool
 	panelSerial                       uint64
 	menuEvents                        []MenuAction
@@ -212,6 +213,7 @@ func (v *View) Layout(gtx layout.Context) layout.Dimensions {
 
 	if v.modalOpen() {
 		v.nav.scope(true)
+		v.access.reset()
 		v.shield(gtx)
 	}
 	if v.session.Offer != nil {
@@ -243,6 +245,9 @@ func (v *View) Layout(gtx layout.Context) layout.Dimensions {
 		c.shortcuts(gtx)
 	}
 	v.navigate(gtx, c.px(y), heights[:])
+	if v.access != nil {
+		canvas{View: v, gtx: gtx, width: c.width}.finishAccess(c.px(y), heights[:])
+	}
 	v.finishMove(gtx)
 	v.finishInputs(gtx)
 	if v.CloseApproved {

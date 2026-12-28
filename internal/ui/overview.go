@@ -239,6 +239,9 @@ func (c canvas) conflict(y, per int) int {
 	height += c.paragraph(29, y+height, c.width-60, s.Advice.Suggestion, 14, font.Normal, foreground) + 9
 	text := macro.Stop()
 	c.fill(box{16, y, c.width - 32, height}, 6, conflictSurface)
+	if c.access != nil {
+		c.expose("conflict", box{24, y, c.width - 220, height}, AccessItem{Role: "text", Label: s.Advice.Reason + " " + s.Advice.Steps + " " + s.Advice.Suggestion})
+	}
 	text.Add(c.gtx.Ops)
 	if n > 1 {
 		if c.iconButton(box{c.width - 184, y + 5, 28, 26}, "prevConflict", "Previous conflict", leftIcon, true) {

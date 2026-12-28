@@ -225,11 +225,16 @@ func (c canvas) knob(b box, t document.Track, k instrument.Knob, id, name string
 	}
 	c.text(button, text+" "+k.Unit, 13, font.Medium, tint, layout.E)
 	c.hint(button, key+"/value", k.Help+" · Click to type")
-	c.slider(box{b.x, b.y + 23, b.w, 24}, key, label, toInt(value), toInt(k.Min), toInt(k.Max), tint, func(n int) {
+	binding := integer{toInt(value), toInt(k.Min), toInt(k.Max), func(n int) {
 		if c.editResult(c.session.Editor.EditInstrument(target, func(_ *instrument.Made, s *instrument.Preset) error { return s.Set(k.ID, float64(n)/scale) })) {
 			c.queueKnob(t, key)
 		}
-	})
+	}}
+	stepScale := 1.0
+	if k.Unit == "s" {
+		stepScale = scale
+	}
+	c.adjust(box{b.x, b.y + 23, b.w, 24}, key, label, binding, tint, k.Unit, k.Help, stepScale)
 }
 
 func knobValue(k instrument.Knob, value float64) string {
