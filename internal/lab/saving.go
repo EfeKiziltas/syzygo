@@ -215,6 +215,18 @@ func (j *job) writeList(path string, list storage.Shelf, r *report, op Operation
 	return nil
 }
 
+// Wait is only for a forced window teardown. A normal close keeps the
+// event loop running and collects the result without blocking.
+func (s *Session) Wait() error {
+	if !s.Busy() {
+		return nil
+	}
+	r := <-s.writing.done
+	s.writing = nil
+	_, err, _ := s.accept(r)
+	return err
+}
+
 // Collect never waits for a check or write. A compatible change on disk
 // refreshes the comparison and draft, without silently approving a retry.
 func (s *Session) Collect() (string, error, bool) {
@@ -238,6 +250,7 @@ func (s *Session) accept(r report) (string, error, bool) {
 	}
 	if r.kit != nil {
 		s.Kit = r.kit
+		s.catalogue++
 		if s.Side.Slot >= len(s.Kit[s.Side.Family]) {
 			s.Side = Comparison{Family: s.Side.Family}
 		}

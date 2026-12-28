@@ -38,17 +38,18 @@ type Comparison struct {
 }
 
 type Session struct {
-	Dir      string
-	Kit      instrument.Kit
-	Supplied storage.Shelf
-	Current  *Draft
-	Parked   []*Draft
-	Side     Comparison
-	Groove   bool
-	last     document.Track
-	revision uint64
-	writing  *job
-	checks   checks
+	Dir       string
+	Kit       instrument.Kit
+	Supplied  storage.Shelf
+	Current   *Draft
+	Parked    []*Draft
+	Side      Comparison
+	Groove    bool
+	last      document.Track
+	revision  uint64
+	catalogue uint64
+	writing   *job
+	checks    checks
 }
 
 func Open(dir string) (*Session, error) {
@@ -163,6 +164,9 @@ func (s *Session) Observe() {
 		return
 	}
 	a, b := before.Sound, after.Sound
+	if a.ID != b.ID || len(before.Made.Sounds) != len(after.Made.Sounds) {
+		s.revision++
+	}
 	if a.ID != b.ID || a.Design != b.Design || a.Stroke != b.Stroke || len(before.Made.Sounds) != len(after.Made.Sounds) {
 		family := s.Side.Family
 		if s.Current.Family != "" {
