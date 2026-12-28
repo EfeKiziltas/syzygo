@@ -1,0 +1,126 @@
+// Package player bridges the window and an audio device. There is one
+// command producer and one render consumer. Neither waits for the other.
+package player
+
+import (
+	"math"
+	"sync/atomic"
+
+	"github.com/EfeKiziltas/syzygo/internal/audio"
+	"github.com/EfeKiziltas/syzygo/internal/music"
+)
+
+type request struct {
+	generation uint64
+	plan       *audio.Plan
+}
+
+// Player must not be copied after first use.
+type Player struct {
+	desired    atomic.Pointer[request]
+	generation uint64 // window only
+
+	active *request // renderer only
+	mixer  audio.Mixer
+	status report
+}
+
+// Play always rewinds, even if Stop and Play both arrived between buffers.
+func (p *Player) Play(plan *audio.Plan) {
+	p.generation++
+	p.desired.Store(&request{p.generation, plan})
+}
+
+// Update publishes the latest complete edit. It can never start playback.
+func (p *Player) Update(plan *audio.Plan) {
+	if old := p.desired.Load(); old != nil {
+		p.desired.Store(&request{old.generation, plan})
+	}
+}
+
+// Stop needs no free queue slot and cancels an unobserved Play.
+func (p *Player) Stop() { p.desired.Store(nil) }
+
+// Render is the only method called from the device callback.
+func (p *Player) Render(out []float32) {
+	req := p.desired.Load()
+	if req != p.active {
+		switch {
+		case req == nil:
+			p.mixer.Stop()
+		case p.active == nil || p.active.generation != req.generation:
+			p.mixer.Start(req.plan)
+		default:
+			p.mixer.Update(req.plan)
+		}
+		p.active = req
+	}
+	if req == nil {
+		clear(out)
+		if p.status.active.Load() != nil {
+			p.status.publish(nil, audio.Position{}, 0)
+		}
+		return
+	}
+	p.mixer.Render(out)
+	var peak float32
+	for _, x := range out {
+		peak = max(peak, x, -x)
+	}
+	p.status.publish(req, p.mixer.Position(), peak)
+}
+
+type State struct {
+	Requested, Playing bool
+	Plan               *audio.Plan
+	Position           audio.Position
+	Peak               float32
+}
+
+// An odd sequence means a report is in progress. Readers can retry, the
+// renderer can always publish without allocating or taking a lock.
+type report struct {
+	sequence    atomic.Uint64
+	active      atomic.Pointer[request]
+	beat        atomic.Uint64
+	count, peak atomic.Uint32
+	lanes       [music.MaxTracks]atomic.Uint64
+}
+
+func (s *report) publish(r *request, pos audio.Position, peak float32) {
+	s.sequence.Add(1)
+	s.active.Store(r)
+	s.beat.Store(math.Float64bits(pos.Beat))
+	s.count.Store(uint32(pos.CountLeft))
+	s.peak.Store(math.Float32bits(peak))
+	if r != nil {
+		for i := range r.plan.Parts {
+			s.lanes[i].Store(math.Float64bits(pos.Lanes[i]))
+		}
+	}
+	s.sequence.Add(1)
+}
+
+func (p *Player) State() State {
+	s := &p.status
+	for {
+		seq := s.sequence.Load()
+		if seq%2 != 0 {
+			continue
+		}
+		r := s.active.Load()
+		out := State{Requested: p.desired.Load() != nil, Playing: r != nil}
+		if r != nil {
+			out.Plan = r.plan
+			out.Position.Beat = math.Float64frombits(s.beat.Load())
+			out.Position.CountLeft = int(s.count.Load())
+			out.Peak = math.Float32frombits(s.peak.Load())
+			for i := range r.plan.Parts {
+				out.Position.Lanes[i] = math.Float64frombits(s.lanes[i].Load())
+			}
+		}
+		if seq == s.sequence.Load() {
+			return out
+		}
+	}
+}
