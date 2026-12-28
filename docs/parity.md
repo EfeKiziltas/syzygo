@@ -98,7 +98,7 @@ Syzygo belongs beside the individual check.
 - [ ] **UNDO-04** Text-field Undo takes priority while editing text. Handle rapid Undo, Redo and menu events in order, including a final character in the same frame.
 - [ ] **UNDO-05** Restore identities and selections even after swapping two identical rows or linking equal instruments. A removed row returns with its surviving UI state.
 - [ ] **UNDO-06** Continue playback through Undo and Redo with the restored mix and tempo. Refresh score, edited mark and recovery. Leave practice settings alone.
-- [ ] **UNDO-07** Save keeps history. Opening a document or restarting clears it. A failed or cancelled operation leaves the current history intact.
+- [x] **UNDO-07** Save keeps history. Opening a document or restarting clears it. A failed or cancelled operation leaves the current history intact. [File and history checks](../internal/ui/files_test.go) · [Restarts](../internal/app/local_test.go)
 
 ## Musical time
 
@@ -141,9 +141,9 @@ Syzygo belongs beside the individual check.
 - [ ] **MET-08** Enable whilst already playing to join at the next beat without a count. Changing Click while playing takes effect on a beat without resetting the groove.
 - [ ] **MET-09** With count-in enabled, allow counting only. With no count-in, always click during playback and retain the prior preference for later.
 - [ ] **MET-10** Let a ringing click finish or fade cleanly. Drop unheard previews on transport changes or device replacement. Do not lose or double a beat on volume changes.
-- [ ] **MET-11** Persist changed settings when the edit settles and on exit. Reopen legacy settings without `while_playing` as true. Keep practice choices out of Undo, patterns and all exports.
-- [ ] **MET-12** Warn on unreadable or newer settings and preserve the original. Report write failures, retry on a subsequent change or final save and avoid continuous idle writes.
-- [ ] **MET-13** Two windows keep independent live metronome choices. The last saved change becomes the next launch's setting. Closing an unchanged window cannot overwrite it.
+- [x] **MET-11** Persist changed settings when the edit settles and on exit. Reopen legacy settings without `while_playing` as true. Keep practice choices out of Undo, patterns and all exports. [Delayed writes and retry](../internal/app/local_test.go) · [Legacy settings](../internal/storage/local_test.go)
+- [x] **MET-12** Warn on unreadable or newer settings and preserve the original. Report write failures, retry on a subsequent change or final save and avoid continuous idle writes. [Delayed writes and retry](../internal/app/local_test.go) · [Legacy settings](../internal/storage/local_test.go)
+- [x] **MET-13** Two windows keep independent live metronome choices. The last saved change becomes the next launch's setting. Closing an unchanged window cannot overwrite it. [Two independent windows](../internal/app/local_test.go)
 - [ ] **MET-14** Hovering over the metronome switch explains that it offers a count-in, a click while playing or both, even when the settings are hidden.
 
 ## Limbs and hats
@@ -171,10 +171,10 @@ Syzygo belongs beside the individual check.
 
 [Overview][ref-engine-overview] · [Layout][ref-export-overview-layout-tests] · [Screen][ref-app-ui-overview] · [Navigation tests][ref-app-app-ui-tests]
 
-- [ ] **VIEW-01** Unroll the complete cycle in track order with instrument colours, lane labels, numbered beats, proportional durations and a distinct end marker.
-- [ ] **VIEW-02** Ring only simultaneous attacks. Join them with a green band across intervening rests. Include meetings at the first instant and each later meeting once.
+- [x] **VIEW-01** Unroll the complete cycle in track order with instrument colours, lane labels, numbered beats, proportional durations and a distinct end marker. [Shared layout](../internal/analysis/layout_test.go) · [Drawn score](../internal/export/svg_test.go)
+- [x] **VIEW-02** Ring only simultaneous attacks. Join them with a green band across intervening rests. Include meetings at the first instant and each later meeting once. [Shared layout](../internal/analysis/layout_test.go) · [Drawn score](../internal/export/svg_test.go)
 - [ ] **VIEW-03** Draw diamonds only on conflicting strokes and slashes on coincident looser hats. Hover reveals the same track and step numbers used in the conflict text.
-- [ ] **VIEW-04** Wrap long cycles on beats into equal-length lines. A split step has a rounded attack and a thin continuation. It never becomes two hits.
+- [x] **VIEW-04** Wrap long cycles on beats into equal-length lines. A split step has a rounded attack and a thin continuation. It never becomes two hits. [Shared layout](../internal/analysis/layout_test.go) · [Drawn score](../internal/export/svg_test.go)
 - [ ] **VIEW-05** Move the overview playhead in step with audible playback. Dim excluded lanes and their markings while preserving the written analysis.
 - [ ] **VIEW-06** Fold and reopen the overview without losing edits or playback. Keep it folded across edits. Undo refreshes the correct cycle, colours and marks.
 - [ ] **VIEW-07** For no tracks prompt to add one. Explain independent tempo, too many steps, excessive length and arithmetic limits. Make the same availability decision for SVG.
@@ -305,7 +305,7 @@ Syzygo belongs beside the individual check.
 [Reader and writer][ref-document-storage] · [Files][ref-document-files] · [Dialog tests][ref-app-app-document-tests]
 
 - [ ] **FILE-01** Open, Save and Save As use the right native dialogs. Start in the current folder and suggest the current stem or `pattern.json`. Save asks for a filename only when needed.
-- [ ] **FILE-02** Ask before replacing unsaved work. Save, Discard, Cancel and Escape honour the action that opened the question. Cancelling a dialog or failing to open or save preserves the current work.
+- [x] **FILE-02** Ask before replacing unsaved work. Save, Discard, Cancel and Escape honour the action that opened the question. Cancelling a dialog or failing to open or save preserves the current work. [Save, open and draft checks](../internal/ui/files_test.go)
 - [ ] **FILE-03** Save a readable ordered JSON pattern and reopen it in both applications. Test optional leading UTF-8 BOM, older missing fields, no tracks and the 16-track limit.
 - [ ] **FILE-04** Read versions 1–4. A v1-compatible document stays v1. Use v2 for the additional kit slots, instruments and basic made sounds in the [writer table](compatibility.md#writer-version-selection).
 - [ ] **FILE-05** Emit v3 for explicit limbs, later-slot WAV overrides or made sounds needing Body, an explicit technique, preset naming or per-sound note differences. A kit preset alone does not force v3.
@@ -313,29 +313,29 @@ Syzygo belongs beside the individual check.
 - [ ] **FILE-07** Migrate old `ride_bell` slots 0–2 to ride slots 3–5. Keep the chosen bell behind a WAV. Reject missing variants and invalid copy labels.
 - [ ] **FILE-08** Round-trip cells, steps, tuplets, master and own tempi, strips, true mute and solo flags, limbs, sound overrides and full embedded instruments. Exclude runtime IDs, practice settings and history.
 - [ ] **FILE-09** Reject future or malformed versions, invalid encodings, unknown fields, invalid ranges, incompatible limbs and bad designs. Name the affected track or setting and preserve the prior document.
-- [ ] **FILE-10** Save last playable cells during invalid typing. Name affected tracks, preserve their unfinished text and edited indicator, and clear the mark when corrected to what was saved.
+- [x] **FILE-10** Save last playable cells during invalid typing. Name affected tracks, preserve their unfinished text and edited indicator, and clear the mark when corrected to what was saved. [Save, open and draft checks](../internal/ui/files_test.go)
 - [ ] **FILE-11** Save local track and instrument WAVs relative to the real pattern folder. Move the folder and reopen. Keep external paths absolute. Reject relative traversal or a path that cannot be represented.
 - [ ] **FILE-12** Open, compare and save through an existing symbolic link using the target folder. Keep the link intact. Refuse a dangling destination link.
 - [ ] **FILE-13** Move a file so two prior paths become the same. Change tempo, save, reopen and edit one instrument. Preserve the original [sharing groups](compatibility.md#instrument-sharing).
 - [ ] **FILE-14** Ordinary Save detects external edits including a sharing-only change or incompatible replacement. Protect unreadable data, permit recreation of a missing ordinary file and support explicit Save As replacement.
 - [ ] **FILE-15** Bound reads to regular files, accept exact [size limits](compatibility.md#file-safety) and prevent oversize writes. Report a busy destination or disk failure without committing partial work.
-- [ ] **FILE-16** Use atomic sibling replacement. Simulate write, flush, sync timeout and rename failures. Keep old bytes intact and remove temporary output on normal failure or success.
-- [ ] **FILE-17** Preserve an existing file's permissions, reject read-only paths and support long names. Concurrent writes produce one complete file without mixing bytes.
+- [x] **FILE-16** Use atomic sibling replacement. Simulate write, flush, sync timeout and rename failures. Keep old bytes intact and remove temporary output on normal failure or success. [Replacement and failure tests](../internal/storage/atomic_test.go)
+- [x] **FILE-17** Preserve an existing file's permissions, reject read-only paths and support long names. Concurrent writes produce one complete file without mixing bytes. [Replacement and failure tests](../internal/storage/atomic_test.go)
 - [ ] **FILE-18** Display filenames safely on one line, replacing control and direction-control characters. Preserve the actual path used by dialogs, Open and Save.
 
 ## Session
 
 [Session format][ref-document-storage-session] · [Save points][ref-document-save-point] · [Restart tests][ref-app-app-edit-tests]
 
-- [ ] **SESSION-01** After Open or Save remember the named file. A clean restart opens its latest contents even after an outside edit. Start stopped with no undo or redo steps.
-- [ ] **SESSION-02** A missing or unreadable named file produces a warning and its last known snapshot as Untitled. A subsequent Save asks where to write.
-- [ ] **SESSION-03** Save changes on Quit proceeds only after saving successfully. If notation is unfinished, preserve the draft and explain why Open or Quit is waiting.
-- [ ] **SESSION-04** Discard on Open allows the switch. Discard on Quit leaves the original bytes intact and, when possible, resumes the complete draft as Untitled (edited).
-- [ ] **SESSION-05** Restore each unfinished string beside its last playable cell. Rebuild validation feedback. A resumed draft has no automatic Save destination.
-- [ ] **SESSION-06** An unchanged resumed draft can close without a second question or recovery copy. A new edit, including invalid text alone, prompts again. Open still asks before replacing it.
+- [x] **SESSION-01** After Open or Save remember the named file. A clean restart opens its latest contents even after an outside edit. Start stopped with no undo or redo steps. [Named and missing file restarts](../internal/app/local_test.go)
+- [x] **SESSION-02** A missing or unreadable named file produces a warning and its last known snapshot as Untitled. A subsequent Save asks where to write. [Named and missing file restarts](../internal/app/local_test.go)
+- [x] **SESSION-03** Save changes on Quit proceeds only after saving successfully. If notation is unfinished, preserve the draft and explain why Open or Quit is waiting. [Pending saves](../internal/ui/files_test.go) · [Quit decisions](../internal/ui/home_test.go)
+- [x] **SESSION-04** Discard on Open allows the switch. Discard on Quit leaves the original bytes intact and, when possible, resumes the complete draft as Untitled (edited). [Discard and reopen](../internal/ui/files_test.go) · [Draft restart](../internal/ui/home_test.go)
+- [x] **SESSION-05** Restore each unfinished string beside its last playable cell. Rebuild validation feedback. A resumed draft has no automatic Save destination. [Draft restart and prompts](../internal/ui/home_test.go) · [Playable snapshot](../internal/storage/local_test.go) · [Invalid edits](../internal/app/local_test.go)
+- [x] **SESSION-06** An unchanged resumed draft can close without a second question or recovery copy. A new edit, including invalid text alone, prompts again. Open still asks before replacing it. [Draft restart and prompts](../internal/ui/home_test.go) · [Playable snapshot](../internal/storage/local_test.go) · [Invalid edits](../internal/app/local_test.go)
 - [ ] **SESSION-07** A cancelled question preserves work. A delayed answer belongs only to its original question. Recheck storage availability on each new attempt.
-- [ ] **SESSION-08** Validate `session_version`, the embedded pattern and destination. Treat only absolute paths without drafts as candidates for automatic reopen.
-- [ ] **SESSION-09** Recheck before writing. Protect symbolic links, unrelated patterns, corrupt, unversioned, newer and oversized session data. Explain the problem on startup.
+- [x] **SESSION-08** Validate `session_version`, the embedded pattern and destination. Treat only absolute paths without drafts as candidates for automatic reopen. [Local file validation](../internal/storage/local_test.go) · [Blocked session](../internal/ui/home_test.go)
+- [x] **SESSION-09** Recheck before writing. Protect symbolic links, unrelated patterns, corrupt, unversioned, newer and oversized session data. Explain the problem on startup. [Local file validation](../internal/storage/local_test.go) · [Blocked session](../internal/ui/home_test.go)
 - [ ] **SESSION-10** If full resume is blocked, distinguish a current playable recovery copy from stale or missing data. Warn exactly which playable edits or unfinished text Discard will lose.
 - [ ] **SESSION-11** When a file dialog, held key, final digit or completed export coincides with closing, use the final edit. Start no new work after the close decision is final.
 
@@ -343,23 +343,23 @@ Syzygo belongs beside the individual check.
 
 [Recovery storage][ref-document-recovery] · [Recovery tests][ref-app-app-recovery-tests] · [Exit handling][ref-app-app-keeping]
 
-- [ ] **REC-01** Keep unsaved playable changes in a separate pattern about five seconds after the first outstanding edit. Further typing cannot postpone it indefinitely.
+- [x] **REC-01** Keep unsaved playable changes in a separate pattern about five seconds after the first outstanding edit. Further typing cannot postpone it indefinitely. [Clock and restart tests](../internal/app/local_test.go)
 - [ ] **REC-02** Write while idle, hidden or about to open a blocking dialog. A system quit attempts to keep the latest changes immediately. Invalid text alone needs no recovery update.
-- [ ] **REC-03** Saving, undoing back to the saved state or opening another pattern removes the obsolete copy. A successful ordinary Discard into a session leaves only that session.
-- [ ] **REC-04** Offer valid work on next launch. Restore it as edited Untitled even when identical to the starter. Update tempo and sounds. Prompt on Quit until safe and retain recoverable work.
-- [ ] **REC-05** Declining a crash copy returns to the prior named file or startup state. Closing with the offer unanswered preserves both the offer and the underlying session.
-- [ ] **REC-06** A second instance seeing a busy recovery lock warns, writes no competing copy and leaves the next launch to the owner. Check lock release and unavailable storage separately.
-- [ ] **REC-07** An actual write failure stays visible and retries about once a minute until resolved or no copy is needed. A stale copy on disk must not be promised as current.
-- [ ] **REC-08** Preserve unknown, corrupt and future recovery data under the next unused kept name. Never offer unusable data as a pattern or overwrite an earlier kept file.
-- [ ] **REC-09** If the primary cannot be moved, use the [fallback location](compatibility.md#local-data) when possible. If both are blocked preserve both. Adopt a waiting fallback only on a launch with the primary clear.
-- [ ] **REC-10** Opening the app's recovery copy as a pattern does not make it permanently saved. Save asks for a safe destination and housekeeping cannot destroy an unrelated pattern.
-- [ ] **REC-11** Refuse Save As over the active recovery file, fallback or lock, including case variants of those names in the same folder. Offer another destination.
+- [x] **REC-03** Saving, undoing back to the saved state or opening another pattern removes the obsolete copy. A successful ordinary Discard into a session leaves only that session. [Clock and restart tests](../internal/app/local_test.go)
+- [x] **REC-04** Offer valid work on next launch. Restore it as edited Untitled even when identical to the starter. Update tempo and sounds. Prompt on Quit until safe and retain recoverable work. [Recovery decision](../internal/app/local_test.go) · [Restored window](../internal/ui/home_test.go)
+- [x] **REC-05** Declining a crash copy returns to the prior named file or startup state. Closing with the offer unanswered preserves both the offer and the underlying session. [Clock and restart tests](../internal/app/local_test.go)
+- [x] **REC-06** A second instance seeing a busy recovery lock warns, writes no competing copy and leaves the next launch to the owner. Check lock release and unavailable storage separately. [Exclusive owner](../internal/storage/recovery_test.go) · [Second window](../internal/app/local_test.go)
+- [x] **REC-07** An actual write failure stays visible and retries about once a minute until resolved or no copy is needed. A stale copy on disk must not be promised as current. [Failure and retry](../internal/app/local_test.go) · [Discard warning](../internal/ui/home_test.go)
+- [x] **REC-08** Preserve unknown, corrupt and future recovery data under the next unused kept name. Never offer unusable data as a pattern or overwrite an earlier kept file. [Kept copies and fallback](../internal/storage/recovery_test.go)
+- [x] **REC-09** If the primary cannot be moved, use the [fallback location](compatibility.md#local-data) when possible. If both are blocked preserve both. Adopt a waiting fallback only on a launch with the primary clear. [Kept copies and fallback](../internal/storage/recovery_test.go)
+- [x] **REC-10** Opening the app's recovery copy as a pattern does not make it permanently saved. Save asks for a safe destination and housekeeping cannot destroy an unrelated pattern. [Explicit recovery open](../internal/app/local_test.go) · [Unrelated file protection](../internal/storage/recovery_test.go)
+- [x] **REC-11** Refuse Save As over the active recovery file, fallback or lock, including case variants of those names in the same folder. Offer another destination. [Protected destinations](../internal/storage/recovery_test.go) · [Save As retry](../internal/ui/home_test.go)
 
 ## Export jobs
 
 [Preparation][ref-document-exports] · [Background work][ref-app-app-exports] · [Close handling][ref-app-app-closing]
 
-- [ ] **OUT-01** Offer MIDI, WAV and Export overview. Suggest the pattern stem with `.mid`, `.wav` or `.svg`, falling back to `pattern.mid`, `pattern.wav` or `overview.svg`. Cancel cleanly.
+- [x] **OUT-01** Offer MIDI, WAV and Export overview. Suggest the pattern stem with `.mid`, `.wav` or `.svg`, falling back to `pattern.mid`, `pattern.wav` or `overview.svg`. Cancel cleanly. [Export dialog](../internal/ui/overview_test.go)
 - [ ] **OUT-02** MIDI and WAV use the full written cycle through 512 beats inclusive, otherwise 64 beats. Test an unrepresentable cycle and one lengthened by a muted track.
 - [ ] **OUT-03** Refuse MIDI and WAV with no tracks or every track excluded by mute or solo. Give the correct reason. Preserve an existing destination and do not confuse volume zero with mute.
 - [ ] **OUT-04** Use the last playable pattern, current selection and mix at request time. Later edits cannot leak into the export. Practice clicks and count-in never appear.
@@ -393,11 +393,11 @@ Syzygo belongs beside the individual check.
 
 [SVG tests][ref-export-overview-svg-tests] · [Shared layout][ref-export-overview-layout-tests]
 
-- [ ] **SVG-01** Export a static, light overview of the entire eligible cycle, with room for its title, tempo and realignment subtitle. Match the reference 1000-unit page width.
-- [ ] **SVG-02** Title the picture with the open pattern's filename stem or Untitled, even if the SVG is named differently. Preserve Unicode, escape external text and provide an accessible title, description and applicable legend.
-- [ ] **SVG-03** Compare lane order, instrument and technique labels, colours, beat numbers, dimmed tracks and rings, attacks, wrapped continuations and cycle boundary against the screen layout.
-- [ ] **SVG-04** Only participants get meeting rings, conflict diamonds and looser-hat slashes. Rests between attacks may be spanned by the band. Hide irrelevant legend entries.
-- [ ] **SVG-05** A folded panel can still export a valid score. For unavailable layouts explain why and preserve the destination. Losing SVG eligibility cannot redirect a pending MIDI or WAV action.
+- [x] **SVG-01** Export a static, light overview of the entire eligible cycle, with room for its title, tempo and realignment subtitle. Match the reference 1000-unit page width. [SVG structure and title](../internal/export/svg_test.go) · [Export naming](../internal/ui/overview_test.go)
+- [x] **SVG-02** Title the picture with the open pattern's filename stem or Untitled, even if the SVG is named differently. Preserve Unicode, escape external text and provide an accessible title, description and applicable legend. [SVG structure and title](../internal/export/svg_test.go) · [Export naming](../internal/ui/overview_test.go)
+- [x] **SVG-03** Compare lane order, instrument and technique labels, colours, beat numbers, dimmed tracks and rings, attacks, wrapped continuations and cycle boundary against the screen layout. [Drawn lanes and markings](../internal/export/svg_test.go) · [Shared geometry](../internal/analysis/layout_test.go)
+- [x] **SVG-04** Only participants get meeting rings, conflict diamonds and looser-hat slashes. Rests between attacks may be spanned by the band. Hide irrelevant legend entries. [Drawn lanes and markings](../internal/export/svg_test.go) · [Shared geometry](../internal/analysis/layout_test.go)
+- [x] **SVG-05** A folded panel can still export a valid score. For unavailable layouts explain why and preserve the destination. Losing SVG eligibility cannot redirect a pending MIDI or WAV action. [Folded and unavailable export](../internal/ui/overview_test.go) · [No partial output](../internal/export/svg_test.go)
 
 ## Sound Lab
 
