@@ -1,0 +1,526 @@
+# Feature parity checklist
+
+**Target** — [Syzygy at e565ffb][ref-baseline].
+Each box describes an observable outcome to reproduce in Syzygo. All start
+open. Use the [compatibility tables](compatibility.md) for precise values
+and the [test plan](../TESTING.md) for reproducible checks. Links under
+each heading point to the source of the expected behaviour. Evidence for
+Syzygo belongs beside the individual check.
+
+1. Choose a stable ID. Keep it when reordering. Add new IDs instead of
+   recycling old ones.
+2. Check a box only when the entire outcome is verified. Append a link to
+   the Syzygo test or a recorded result identifying the revision and setup.
+   Keep partial work open and list the remaining case.
+3. Reopen a check on regression. Document an agreed difference and its reason
+   separately. Leave the corresponding reference check open.
+
+## Find a feature
+
+| Area | Checks |
+| --- | --- |
+| Desktop | [Window and menus](#window-and-menus) · [Input and accessibility](#input-and-accessibility) · [Notices](#notices) |
+| Write and practise | [Track editor](#track-editor) · [History](#history) · [Time](#musical-time) · [Transport](#transport) · [Metronome](#metronome) |
+| Read the score | [Limbs and hats](#limbs-and-hats) · [Overview](#cycle-overview) |
+| Make sounds | [Kit](#kit) · [Instrument editor](#instrument-editor) · [Library](#instrument-library) · [Audition](#audition) · [Synthesis](#synthesis) · [WAV input](#wav-input) |
+| Hear it | [Mixer](#mixer) · [Device and delivery](#device-and-delivery) |
+| Keep work | [Patterns](#patterns) · [Session](#session) · [Recovery](#recovery) |
+| Share work | [Export jobs](#export-jobs) · [MIDI](#midi) · [WAV](#wav-output) · [SVG](#svg) |
+| Companion and release | [Sound Lab](#sound-lab) · [Performance](#performance) · [Distribution](#distribution) |
+
+## Window and menus
+
+[Window tests][ref-app-app-window-tests] · [Native menus][ref-app-native-menu] · [Mac window][ref-app-main]
+
+- [ ] **APP-01** A fresh home opens the [four-track starter](compatibility.md#starter-groove) stopped, untitled and clean, with empty Undo and Redo.
+- [ ] **APP-02** At 1000 × 736 points all four rows and Add track fit with the metronome off. At 820 × 480 all controls remain reachable.
+- [ ] **APP-03** Constrain opening and minimum sizes to the actual work area. Reflow long text, tuplets, controls and notices without hiding the track list.
+- [ ] **APP-04** Follow the system light or dark appearance. Retain instrument identity, focus, selection, playhead and contrast in each theme.
+- [ ] **APP-05** The native app menu provides About with version, Services, Hide, Hide Others, Show All and Quit. Window provides Minimise, Zoom and Bring All to Front.
+- [ ] **APP-06** Menus and buttons reach the same Open (⌘O), Save (⌘S), Save As (⇧⌘S), MIDI (⌘E), WAV (⇧⌘E) and overview export actions.
+- [ ] **APP-07** Edit exposes Undo (⌘Z), Redo (⇧⌘Z) and New Instrument with starting choices. Playback toggles Play and Stop. Help opens the project page.
+- [ ] **APP-08** Quit (⌘Q) and closing the window use the same pending-edit, export and unsaved-work checks, including when minimised.
+- [ ] **APP-09** While asking about unsaved work or recovery, only Quit and the project link remain active in the menus. Dismissing a question cannot replay a blocked request.
+- [ ] **APP-10** The window title reflects the current filename or Untitled and its edited state. An unchanged frame sends no redundant title update.
+
+## Input and accessibility
+
+[Keyboard][ref-app-app-keyboard-tests] · [Mixed input][ref-app-app-input-tests] · [Focus][ref-app-focus]
+
+- [ ] **KEY-01** Tab and reverse Tab reach every available control with a visible focus mark. Scroll the focused item into view at both target sizes.
+- [ ] **KEY-02** Space operates transport when free. It types in a field or activates a keyboard-focused control instead when appropriate. Escape releases focus.
+- [ ] **KEY-03** Navigate lists and preset grids with arrows, Enter and Escape. Return keyboard focus to the opener or chosen control. Mouse use leaves Space available where expected.
+- [ ] **KEY-04** A long popup scrolls independently of the track list. A newly opened or copied inspector scrolls into view, starting at its top if too tall.
+- [ ] **KEY-05** Give each step, track action, numeric field and choice an accessible name, value, state and action. Expose the correct track number after moving.
+- [ ] **KEY-06** VoiceOver can identify selection, change a value, invoke a command and read conflict details. Covered, clipped and disabled controls cannot act.
+- [ ] **KEY-07** Drag, type and nudge numeric controls by key. Honour the last digit or released drag before simultaneous Save, Play, Quit or assistive activation.
+- [ ] **KEY-08** A surviving control keeps focus through Undo, Redo, a rename or a move. Transfer focus nearby when it disappears. A held key cannot remove a second item.
+- [ ] **KEY-09** Discard stale presses across dialogs, dragging, preset replacement and reconnect. A fresh key or click still arrives exactly once.
+- [ ] **KEY-10** Cancel a question to restore focus. Keys typed behind it and queued menu events cannot change the underlying pattern.
+
+## Notices
+
+[Notice rules][ref-app-notice] · [Interaction tests][ref-app-app-notice-tests]
+
+- [ ] **MSG-01** Distinguish success or information, warning and error. Offer named dismissal. Expire information and warnings after 30 seconds. Errors persist.
+- [ ] **MSG-02** A result replaces the previous message on its topic only. Resolving a missing WAV warning cannot erase an independent export error.
+- [ ] **MSG-03** A dismissed persistent condition stays dismissed until relevant circumstances change. An explicit failed action explains the problem again.
+- [ ] **MSG-04** Show simultaneous startup, device, recovery and file problems without losing the underlying causes or access to the editor.
+
+## Track editor
+
+[Model][ref-document-model] · [Controls][ref-app-app-ui-tests] · [Reordering][ref-app-app-reorder-tests]
+
+- [ ] **EDIT-01** Add up to 16 tracks. Choose the first unused kit instrument in catalogue order, then Kick. Start at `X...` in sixteenths, following the master.
+- [ ] **EDIT-02** At capacity, disable every route to another track, including menu actions. Removal restores availability. Removing the last track leaves a usable empty editor.
+- [ ] **EDIT-03** Left click cycles rest → stroke → accent → ghost → rest. Right click clears. Pads and notation stay in agreement.
+- [ ] **EDIT-04** Type `.`, `g`, `x` and `X` in any order. Accept 1–32 steps including all rests. Identify invalid symbols, empty cells and excess length.
+- [ ] **EDIT-05** While notation is invalid, keep its text up to 256 characters and play the last valid cell. Repair it by typing or editing the grid. Clear stale diagnostics.
+- [ ] **EDIT-06** Resize with the length controls. Add rests on the right, truncate from the end, and stop at 1 and 32. Keep notation synchronised.
+- [ ] **EDIT-07** Show step widths in proportion to effective duration within display limits. Clamping a narrow or wide pad never changes timing.
+- [ ] **EDIT-08** At the smallest width, rests remain visible and quieter than ghosts. Distinguish keyboard focus and the playing step even on the same rest.
+- [ ] **EDIT-09** Drag a handle to move a track, see the insertion line, scroll near the edge, drop in the indicated slot or cancel with Escape.
+- [ ] **EDIT-10** Move a focused handle one row per arrow press, keep it focused and visible, stop at each boundary and release it with Escape.
+- [ ] **EDIT-11** Reordering updates the overview, track numbers, saved order and exports. Keep sounds, independent clocks, open controls and pending actions with their original tracks.
+- [ ] **EDIT-12** Finish a simultaneous field edit before moving or deleting its target. A delayed result for a removed track cannot land on its replacement.
+
+## History
+
+[Undo grouping][ref-document-history] · [Editor tests][ref-app-app-edit-tests]
+
+- [ ] **UNDO-01** Undo and redo up to 100 pattern changes, including timing, sound, linking, limb, mix, order, addition and removal. Disable unavailable actions.
+- [ ] **UNDO-02** One drag or held nudge is one step. Consecutive typing in the same field groups until focus changes or a one-second pause. A later click or drag is separate.
+- [ ] **UNDO-03** A gesture ending back at its starting value consumes no step and preserves Redo. A committed new edit drops the old redo branch.
+- [ ] **UNDO-04** Text-field Undo takes priority while editing text. Handle rapid Undo, Redo and menu events in order, including a final character in the same frame.
+- [ ] **UNDO-05** Restore identities and selections even after swapping two identical rows or linking equal instruments. A removed row returns with its surviving UI state.
+- [ ] **UNDO-06** Continue playback through Undo and Redo with the restored mix and tempo. Refresh score, edited mark and recovery. Leave practice settings alone.
+- [ ] **UNDO-07** Save keeps history. Opening a document or restarting clears it. A failed or cancelled operation leaves the current history intact.
+
+## Musical time
+
+[Pattern][ref-engine-pattern] · [Track][ref-engine-track] · [Clock tests][ref-audio-sequencer-timing-tests]
+
+- [ ] **TIME-01** Set master and individual tempos from 20 to 400 BPM. Bound UI input and reject invalid file values. A beat is one quarter note.
+- [ ] **TIME-02** Offer quarter, eighth, eighth triplet and sixteenth in order, plus Tuplet starting at 5 over 4. Support both tuplet numbers from 1 to 32.
+- [ ] **TIME-03** A five-step tuplet over four beats returns in four beats. Rests consume the same duration as hits. Fractional coincidences match exactly.
+- [ ] **TIME-04** Loop each cell independently. Consecutive time windows include their start and exclude their end. No repeated or missed boundary strokes over long runs.
+- [ ] **TIME-05** Compute the exact first common cycle including silent rows. Check 168 sixteenths, 42 beats and 10½ bars for the starter. Handle empty and unrepresentable cycles safely.
+- [ ] **TIME-06** Own tempo initially copies the master and remains independent even at equal BPM. Turning it off rejoins master time. Neither action resets unrelated clocks.
+- [ ] **TIME-07** Changing master tempo preserves the musical position of following tracks and the speed of independent tracks. Check changes between buffers and during a count-in.
+- [ ] **TIME-08** After a live tempo edit shifts relative phases, explain that the displayed alignment applies after the next Play. A pure reorder keeps alignment. Clear stale advice on restart or return to shared tempo.
+- [ ] **TIME-09** Different frame sizes, rounding boundaries, high-rate tuplets and very long positions give the same ordered strokes without accumulating drift.
+- [ ] **TIME-10** Display exact beats and bars, including common fraction glyphs, mixed numbers and singular units. Explain an unrepresentable cycle without displaying a misleading time.
+
+## Transport
+
+[Play requests][ref-app-transport] · [Playback tests][ref-app-app-playback-tests] · [Position][ref-document-model-position]
+
+- [ ] **PLAY-01** Button, menu and free Space start or stop one groove. Each fresh Play starts from the beginning with the current settings. Stop ends playback or count-in.
+- [ ] **PLAY-02** A second press cancels a pending Play, including one accepted before the first buffer. A repeated Stop cannot restart playback.
+- [ ] **PLAY-03** Keep editing during playback. Apply the last complete edit before a simultaneous Play. A simultaneous mute silences the very first hit, including on retry.
+- [ ] **PLAY-04** Show position and a separate playhead for each running track. Use reported output latency to follow what is heard. Remove playing indicators when stopped.
+- [ ] **PLAY-05** After a move, removal or addition, follow the order actually adopted by the audio output. Redraw when the new positions arrive even after a delayed update.
+- [ ] **PLAY-06** Honour the measurement option `--autoplay` at launch when possible. Normal launches and resumed sessions remain stopped.
+- [ ] **PLAY-07** A Stop preceding a file dialog reaches the output first. Cancelling a waiting Play cannot leave it queued behind a dialog.
+
+## Metronome
+
+[Practice settings][ref-document-metronome] · [Window][ref-app-app-metronome-tests] · [Audio][ref-audio-sequencer-metronome-tests]
+
+- [ ] **MET-01** Start off. Reveal settings only while enabled. Use [the reference defaults](compatibility.md#local-data), retaining the choices when switched off.
+- [ ] **MET-02** Select Click, Wood block or Beep. Changing the sound while stopped plays one preview. Prevent duplicate test clicks over a scheduled downbeat.
+- [ ] **MET-03** Click on each master quarter note. Accent the first beat of bars from 1 to 16. Use the chosen bar length in realignment text, reverting to 4/4 when off.
+- [ ] **MET-04** Adjust click volume independently. Route clicks through master volume and EQ only. Reuse prepared clicks for gain changes, rebuilding for a changed sound or rate.
+- [ ] **MET-05** Offer Off, 1 bar or 2 bars of count-in. Display the count with stationary track heads. Start all tracks together at its exact end, including own-tempo tracks.
+- [ ] **MET-06** Stop cancels a count. A subsequent Play begins a full fresh count. Turning off the entire metronome during a count starts the tracks immediately.
+- [ ] **MET-07** A new count length applies at the next Play. Preserve the current count position through tempo changes. A pattern edited during the count starts with those edits.
+- [ ] **MET-08** Enable whilst already playing to join at the next beat without a count. Changing Click while playing takes effect on a beat without resetting the groove.
+- [ ] **MET-09** With count-in enabled, allow counting only. With no count-in, always click during playback and retain the prior preference for later.
+- [ ] **MET-10** Let a ringing click finish or fade cleanly. Drop unheard previews on transport changes or device replacement. Do not lose or double a beat on volume changes.
+- [ ] **MET-11** Persist changed settings when the edit settles and on exit. Reopen legacy settings without `while_playing` as true. Keep practice choices out of Undo, patterns and all exports.
+- [ ] **MET-12** Warn on unreadable or newer settings and preserve the original. Report write failures, retry on a subsequent change or final save and avoid continuous idle writes.
+- [ ] **MET-13** Two windows keep independent live metronome choices. The last saved change becomes the next launch's setting. Closing an unchanged window cannot overwrite it.
+
+## Limbs and hats
+
+[Coordination][ref-engine-coordination] · [Limb examples][ref-document-model-overview-tests] · [Hat tests][ref-audio-sequencer-hat-tests]
+
+- [ ] **LIMB-01** Offer Either hand and fixed hands for stick strokes, automatic and fixed feet for pedals, and any limb for Other. Start kick on RF and hat pedal on LF.
+- [ ] **LIMB-02** Changing technique keeps a compatible pin and clears an incompatible one. Undo restores the previous choice. A limb-only change redraws analysis with no change to samples.
+- [ ] **LIMB-03** Allocate spare hands anew at each exact instant. Count a meeting once when at least two distinct limbs meet. Mere rests and two demands on the same lone fixed limb do not count.
+- [ ] **LIMB-04** Detect a double booking per fixed limb and too many simultaneous hand strokes. Report just the implicated tracks, steps, areas and beat, including fractional offsets.
+- [ ] **LIMB-05** Analyse the whole written pattern including muted tracks. Preserve playback, saving and exports despite conflicts. Distinguish an unavailable check from zero conflicts.
+- [ ] **LIMB-06** Starter gives 52 meetings and zero conflicts. Switching Chick to Bow · Open gives all [nine expected conflicts](compatibility.md#starter-groove).
+- [ ] **LIMB-07** Open the conflict count and move through conflicts by keyboard or pointer. If an edit removes the selected conflict, keep a valid position. Expose explanations without relying on colour.
+- [ ] **HAT-01** Stick and pedal strokes share the same pair across tracks, samples, previews and synthesised sounds. An unchanged timbre can still have a different hat action.
+- [ ] **HAT-02** Resolve coincident audible hits in closed, splash, half-open, open priority order independent of row order. Equal openings can sound together. Splash then rings open.
+- [ ] **HAT-03** A tighter hit fades looser ringing voices through their own strips. Muted, excluded or zero-gain closes cannot choke a wash. Unmuting restores their effect.
+- [ ] **HAT-04** Preserve a scheduled close under preview and voice pressure. An unheard removed or reassigned preview cannot choke the next beat. Compare at buffer boundaries.
+- [ ] **HAT-05** Keep written coincident strokes visible and mark looser ones. Send both audible MIDI notes. Match the acoustic closure in live output and WAV.
+
+## Cycle overview
+
+[Overview][ref-engine-overview] · [Layout][ref-export-overview-layout-tests] · [Screen][ref-app-ui-overview]
+
+- [ ] **VIEW-01** Unroll the complete cycle in track order with instrument colours, lane labels, numbered beats, proportional durations and a distinct end marker.
+- [ ] **VIEW-02** Ring only simultaneous attacks. Join them with a green band across intervening rests. Include meetings at the first instant and each later meeting once.
+- [ ] **VIEW-03** Draw diamonds only on conflicting strokes and slashes on coincident looser hats. Hover reveals the same track and step numbers used in the conflict text.
+- [ ] **VIEW-04** Wrap long cycles on beats into equal-length lines. A split step has a rounded attack and a thin continuation. It never becomes two hits.
+- [ ] **VIEW-05** Move the overview playhead in step with audible playback. Dim excluded lanes and their markings while preserving the written analysis.
+- [ ] **VIEW-06** Fold and reopen the overview without losing edits or playback. Keep it folded across edits. Undo refreshes the correct cycle, colours and marks.
+- [ ] **VIEW-07** For no tracks prompt to add one. Explain independent tempo, too many steps, excessive length and arithmetic limits. Make the same availability decision for SVG.
+- [ ] **VIEW-08** Accept exactly 20,000 total steps or 2,000 beats when all other limits pass. Decline above either limit without constructing an oversized layout.
+
+## Kit
+
+[Catalogue][ref-document-instrument-kit] · [Techniques][ref-engine-articulation] · [Pickers][ref-app-ui-pickers]
+
+- [ ] **KIT-01** Offer Kick, Snare, Hi-hat, Ride, Cowbell and Tom, in that order. Verify all [36 named presets and 27 techniques](compatibility.md#kit-and-techniques) against their released slots, labels and notes.
+- [ ] **KIT-02** Kick and Cowbell each offer three timbres. Snare offers two centre sounds, rim, rimshot, edge and cross-stick. Retain different techniques even where GM notes coincide.
+- [ ] **KIT-03** Offer bow, edge and bell rows with closed, half-open and open hats, plus Chick and Splash. Reach the whole grid by keyboard as well as pointer.
+- [ ] **KIT-04** A ride can use bow, bell or edge independently of other rides. Keep three bow sounds, three bell sounds and Crash. Tom has low, mid and high centre and edge pairs.
+- [ ] **KIT-05** Switching instruments starts at the appropriate first sound, preserving a track WAV where applicable. Never reinterpret the previous instrument's slot as an unrelated stroke.
+- [ ] **KIT-06** Display technique and sound together where needed. A WAV replacement still reveals the playing technique and MIDI note. Match score and MIDI part labels.
+- [ ] **KIT-07** Show an item once at its first applicable location. Distinguish built-in, supplied, saved and in-pattern instruments with identical names. Preserve selection through a move.
+
+## Instrument editor
+
+[Inspector][ref-app-maker] · [Instrument operations][ref-app-app-maker-tests] · [Sound lists][ref-document-instrument-sounds]
+
+- [ ] **MAKE-01** New instrument from either menu or button starts a track with the chosen kit sound, opens its inspector, selects that sound and scrolls it into view.
+- [ ] **MAKE-02** Make my own starts from the track's actual sound. Make a copy of an editable instrument preserves all its sounds and creates independent edit targets. Undo restores the previous link.
+- [ ] **MAKE-03** Open and close Edit instrument on individual tracks. Change a name and choose among six tints. Reflect changes in rows, pickers, overview and exported picture.
+- [ ] **MAKE-04** Apply [name rules](compatibility.md#editable-instruments), offer distinct default and numbered names, keep existing namesakes distinguishable, and abandon an invalid rename without losing the previous name.
+- [ ] **MAKE-05** Select among 1–16 sounds. Add from kit and Duplicate append a distinct sound and select it on the initiating track. Respect both limits in every action.
+- [ ] **MAKE-06** Remove the selected sound when another remains. Preserve others' selections by identity. A track losing its sound takes the successor or the new last sound.
+- [ ] **MAKE-07** Load preset replaces the selected design, technique and note. Preserve a personal name or update a preset-following name, including a numbered one. Reopening retains that distinction.
+- [ ] **MAKE-08** Mark a matching preset using design, technique and note. A changed knob clears the match. Reopening the browser returns to the appropriate family and selection.
+- [ ] **MAKE-09** Played as changes technique and standard note while retaining knobs. Other keeps the note and permits any hand or foot. Preserve a selected sample when changing technique.
+- [ ] **MAKE-10** MIDI export note offers GM percussion 35–81, with names. A note-only change affects MIDI but neither the timbre nor an automatic preview.
+- [ ] **MAKE-11** Drive knob labels, units, help, ranges and defaults from the design. Display shares as percentages. Support dragging, typing, keyboard and assisted input.
+- [ ] **MAKE-12** Shared tracks see one edit, even from two open inspectors. Merge simultaneous edits to different controls. Protect the current value when a gesture ends as another starts.
+- [ ] **MAKE-13** Preserve a surviving sound's focus, draft and selection as neighbours are removed. A new preset in the same slot retires old edits and queued actions.
+- [ ] **MAKE-14** In this pattern links to the indicated set of tracks. Linking equal copies still affects Undo and the edited mark. Temporarily equal settings never merge independent instruments.
+- [ ] **MAKE-15** Namesakes identify their first track and colour. Reorder, save, reopen, resume a draft and turn one knob. Only the intended group changes.
+
+## Instrument library
+
+[Shelf][ref-document-instrument-shelf] · [Actions][ref-app-maker-footer]
+
+- [ ] **LIB-01** Save to my instruments makes an independent definition available to another pattern on the next launch. Loading it cannot silently link an existing pattern copy.
+- [ ] **LIB-02** A name collision offers explicit replacement or a distinct Save As name. Cancel or fail the save without renaming the working instrument.
+- [ ] **LIB-03** Remove a saved definition without altering existing pattern copies. Replacing a definition also leaves existing patterns alone.
+- [ ] **LIB-04** Read and write shelf versions 1 and 2, using the oldest sufficient [local data format](compatibility.md#local-data). Check duplicate trimmed names, paths, count, ranges and size.
+- [ ] **LIB-05** Lock and reread the current shelf before changes. Keep unrelated concurrent edits. Reject stale deletion or replacement, including another window's new instrument with the same name.
+- [ ] **LIB-06** A busy lock, unreadable list, invalid file or failed write preserves the previous list and pattern. Explain disabled actions and permit a fresh, correctly targeted retry.
+- [ ] **LIB-07** A held edit on any linked track reaches the saved instrument. A stale click, Undo, deletion or switch cannot redirect a pending Save As or Replace.
+
+## Audition
+
+[Preview behaviour][ref-app-app-hearing-tests] · [Input timing][ref-app-app-input-tests]
+
+- [ ] **HEAR-01** With playback stopped, a changed sound or loaded WAV previews once on the selected track. A knob edit previews on release, after the last key settles or when leaving the control.
+- [ ] **HEAR-02** Listen plays one accent through the intended mix. Disable it for muted or excluded tracks. Explain unavailable output.
+- [ ] **HEAR-03** Suppress automatic previews for silent edits, unchanged values, an immediately undone change, Undo itself and file opening. While playing, only explicit Listen requests a hit.
+- [ ] **HEAR-04** A click ending a text edit and requesting Listen yields one hit. An edit followed by Play cannot double the first beat.
+- [ ] **HEAR-05** Retry a refused preview after the new sound is delivered. Follow its track through moves, recheck mute, reject an obsolete preset or WAV and preserve unrelated requests.
+- [ ] **HEAR-06** Stop or device replacement drops stale previews. Confirm a fresh request still works after a change of device.
+
+## Synthesis
+
+[Designs][ref-audio-synth-design] · [Strikes][ref-audio-synth-strike] · [Sound checks][ref-audio-synth-flaw]
+
+- [ ] **SYN-01** Render all shipped presets from the published design parameters. Check reproducible output for a fixed design, strength, attack variant and rate.
+- [ ] **SYN-02** Drum synthesis responds to pitch, length, pitch drop, overtones, click, snare wires, brightness, punch, body and level.
+- [ ] **SYN-03** Bell synthesis responds to pitch, length, clank, overtones, stick, brightness, body and level. Compare the ride bell with the cowbell.
+- [ ] **SYN-04** Cymbal synthesis responds to length, brightness, stick, ping, wash, ring, body and level. Verify the [released ranges](compatibility.md#editable-instruments) for all three kinds.
+- [ ] **SYN-05** Ghost, stroke and accent have distinct tone as well as loudness. Harder strikes brighten. Rests produce no voice. Check 0.2, 0.55 and 1.0 playback gains.
+- [ ] **SYN-06** Where contacts vary, cycle through three attacks per track and strength. Only the first 20 ms vary, joining a shared tail smoothly. Listen uses the first variant.
+- [ ] **SYN-07** A track move, tempo change or preview does not scramble scheduled attack rotation. Buffer splits inside contact and fade regions preserve the output.
+- [ ] **SYN-08** Validate shipped sounds at all [six reference rates](../TESTING.md#comparing-reference-results). Catch non-finite, too quiet, too loud, uneven, cut-off, late and dull results.
+- [ ] **SYN-09** Reuse prepared designs at the same rate across repeated edits and shared tracks. Retain needed alternatives, release abandoned ones and bound memory after many replacements.
+
+## WAV input
+
+[Decoder][ref-audio-decode] · [Cache][ref-document-sound-library] · [Selection][ref-document-model-model-tests]
+
+- [ ] **IN-01** Load WAV from the track menu. On a kit row replace the selected sound for that track only, keeping its technique, hat behaviour, note and fallback. Label the file.
+- [ ] **IN-02** On a made instrument add or select a sound named from the file. Re-selecting a WAV respects a deliberately duplicated slot, fallback, note and technique.
+- [ ] **IN-03** Make an instrument from a track with a WAV and retain its sound. Explain any track-level override. Use the knobs instead removes the sound's file and reveals its original design.
+- [ ] **IN-04** Accept the [supported PCM formats](compatibility.md#sample-files), average channels, resample linearly to the requested rate and apply 0.5 input gain. Dynamics scale volume alone.
+- [ ] **IN-05** Accept the 50 MiB limit, refuse larger files before decoding and bound reads regardless of the header. Keep the first ten seconds of a long file with a short fade.
+- [ ] **IN-06** Reject empty, truncated, unsupported or malformed input, zero channels or rate and source rates over 768 kHz. Report the offending file without breaking the pattern.
+- [ ] **IN-07** Cache by file and rate. Avoid repeated reads of a known failure on ordinary frames. Recheck on a detected change, a fresh choice, Play after failure, Open and WAV export.
+- [ ] **IN-08** Recognise replacement with matching length and modification time. Revalidate recently written files at the three-second boundary. Identical audio continues ringing.
+- [ ] **IN-09** Deduplicate warnings for a shared failed file. Use the live fallback where needed. Keep a working buffer available after a failed refresh. Never silently substitute in WAV export.
+- [ ] **IN-10** A restored file reaches the first hit of Play, even after queue refusal. A refresh during export also updates playback. Clear the resolved warning only.
+- [ ] **IN-11** Remove unused files and failures from the cache. An old file dialog result cannot overwrite another track, preset or undone selection.
+- [ ] **IN-12** Read recordings with extra metadata, odd padded or unpadded chunks, extended format sections and complete samples in an unfinished file. Distinguish a finished empty WAV from a truncated one.
+
+## Mixer
+
+[Voices][ref-audio-sequencer-voice-tests] · [Sound replacement][ref-audio-sequencer-swap-tests] · [Mixer][ref-audio-mixer]
+
+- [ ] **MIX-01** Each track and the master expose 0–100% gain with a squared response. At 50% the gain is 0.25. Independent strips retain their settings.
+- [ ] **MIX-02** Offer low, mid and high bands at ±12 dB in whole steps, nominally 200 Hz, 1 kHz and 5 kHz. Reset to flat. A folded strip shows when EQ is active.
+- [ ] **MIX-03** A neutral strip passes samples unchanged. Smooth gain and EQ transitions over about 5 ms without a click. A new track starts at its chosen level.
+- [ ] **MIX-04** Mute silences its track. Any Solo excludes non-solo tracks. A muted solo stays silent and still excludes non-solo tracks. Unmute or clear Solo without losing volume or EQ.
+- [ ] **MIX-05** A silent track starts no new voices. Keep its time moving and resume at the correct step. Distinguish zero gain from mute in eligibility for MIDI and WAV.
+- [ ] **MIX-06** Sum with headroom before the master. The single post-master limiter leaves magnitudes through 0.9 intact and bends louder peaks smoothly towards full scale.
+- [ ] **MIX-07** Support 64 ringing voices. Use a free voice first, then the oldest on the most populated track. On ties choose the oldest across tied tracks.
+- [ ] **MIX-08** A preview burst cannot displace a scheduled attack due now. Keep long, unrelated tails alive when busy tracks consume voices.
+- [ ] **MIX-09** Remove or replace a ringing sound with a three-millisecond fade through its strip. Test a second swap during the fade, moves, muting, Stop and different render block sizes.
+- [ ] **MIX-10** Identical sounds continue ringing across a pattern swap. Unaffected tracks retain clock, gain, filter state and active voices. Verify both live and offline mixes.
+
+## Device and delivery
+
+[Player][ref-player-player] · [Device][ref-player-device] · [Synchronisation][ref-app-audio-link]
+
+- [ ] **DEV-01** Start the default device silently at its supported sample rate. Request 256 frames within device limits and fall back to its default buffer if necessary.
+- [ ] **DEV-02** Fill all output channels from the mono mix, including irregular and oversized buffers. Preserve the sample clock across internal splits. Report unsupported formats or failed stream startup clearly.
+- [ ] **DEV-03** Once known, expose actual buffer duration, output latency, count-in and per-track positions. Do not invent a latency value before the first report.
+- [ ] **DEV-04** If no device opens, explain why. Keep editing and offline export usable. Attempt reconnection about once a second and wake promptly for a lost device.
+- [ ] **DEV-05** Distinguish a recoverable underrun from a fatal stream error. Count underruns, report fatal loss, stop showing false progress and release obsolete devices.
+- [ ] **DEV-06** On immediate or delayed replacement discard stale Play, Stop, held keys, delayed clicks and previews. Prepare current sounds at the new rate, resend settings and wait silently for fresh input.
+- [ ] **DEV-07** Send the full initial arrangement, tempo, master, strips and metronome. Subsequent unchanged frames send nothing. A strip edit alone needs no new arrangement.
+- [ ] **DEV-08** Mark only accepted updates as sent. A refused arrangement or partial settings change retries against current intent, preserving other accepted work. No stale preset or removed strip returns.
+- [ ] **DEV-09** Reattempt a refused transport command on the next frame and then at most once per 50 ms while still wanted. An accepted Play awaiting its report is never submitted twice.
+- [ ] **DEV-10** Reserve room for Stop when the queue is full. Stop precedes pending edits and survives repeated refusal. Resource retirement during a burst cannot strand an accepted Stop.
+- [ ] **DEV-11** Keep the UI awake while a command or first report is pending without busy-looping. A permanent device error is reported separately from a full queue.
+
+## Patterns
+
+[Reader and writer][ref-document-storage] · [Files][ref-document-files] · [Dialog tests][ref-app-app-document-tests]
+
+- [ ] **FILE-01** Open, Save and Save As use the right native dialogs. Start in the current folder and suggest the current stem or `pattern.json`. Save asks for a filename only when needed.
+- [ ] **FILE-02** Ask before replacing unsaved work. Save, Discard, Cancel and Escape honour the action that opened the question. Cancelling a dialog or failing to open or save preserves the current work.
+- [ ] **FILE-03** Save a readable ordered JSON pattern and reopen it in both applications. Test optional leading UTF-8 BOM, older missing fields, no tracks and the 16-track limit.
+- [ ] **FILE-04** Read versions 1–4. A v1-compatible document stays v1. Use v2 for the additional kit slots, instruments and basic made sounds in the [writer table](compatibility.md#writer-version-selection).
+- [ ] **FILE-05** Emit v3 for explicit limbs, later-slot WAV overrides or made sounds needing Body, an explicit technique, preset naming or per-sound note differences. A kit preset alone does not force v3.
+- [ ] **FILE-06** Emit v4 only when necessary to preserve independent identical instruments. Check local `instrument_copy` labels, original unlabelled groups, links and unrelated equal copies after another edit.
+- [ ] **FILE-07** Migrate old `ride_bell` slots 0–2 to ride slots 3–5. Keep the chosen bell behind a WAV. Reject missing variants and invalid copy labels.
+- [ ] **FILE-08** Round-trip cells, steps, tuplets, master and own tempi, strips, true mute and solo flags, limbs, sound overrides and full embedded instruments. Exclude runtime IDs, practice settings and history.
+- [ ] **FILE-09** Reject future or malformed versions, invalid encodings, unknown fields, invalid ranges, incompatible limbs and bad designs. Name the affected track or setting and preserve the prior document.
+- [ ] **FILE-10** Save last playable cells during invalid typing. Name affected tracks, preserve their unfinished text and edited indicator, and clear the mark when corrected to what was saved.
+- [ ] **FILE-11** Save local track and instrument WAVs relative to the real pattern folder. Move the folder and reopen. Keep external paths absolute. Reject relative traversal or a path that cannot be represented.
+- [ ] **FILE-12** Open, compare and save through an existing symbolic link using the target folder. Keep the link intact. Refuse a dangling destination link.
+- [ ] **FILE-13** Move a file so two prior paths become the same. Change tempo, save, reopen and edit one instrument. Preserve the original [sharing groups](compatibility.md#instrument-sharing).
+- [ ] **FILE-14** Ordinary Save detects external edits including a sharing-only change or incompatible replacement. Protect unreadable data, permit recreation of a missing ordinary file and support explicit Save As replacement.
+- [ ] **FILE-15** Bound reads to regular files, accept exact [size limits](compatibility.md#file-safety) and prevent oversize writes. Report a busy destination or disk failure without committing partial work.
+- [ ] **FILE-16** Use atomic sibling replacement. Simulate write, flush, sync timeout and rename failures. Keep old bytes intact and remove temporary output on normal failure or success.
+- [ ] **FILE-17** Preserve an existing file's permissions, reject read-only paths and support long names. Concurrent writes produce one complete file without mixing bytes.
+- [ ] **FILE-18** Display filenames safely on one line, replacing control and direction-control characters. Preserve the actual path used by dialogs, Open and Save.
+
+## Session
+
+[Session format][ref-document-storage-session] · [Save points][ref-document-save-point] · [Restart tests][ref-app-app-edit-tests]
+
+- [ ] **SESSION-01** After Open or Save remember the named file. A clean restart opens its latest contents even after an outside edit. Start stopped with no undo or redo steps.
+- [ ] **SESSION-02** A missing or unreadable named file produces a warning and its last known snapshot as Untitled. A subsequent Save asks where to write.
+- [ ] **SESSION-03** Save changes on Quit proceeds only after saving successfully. If notation is unfinished, preserve the draft and explain why Open or Quit is waiting.
+- [ ] **SESSION-04** Discard on Open allows the switch. Discard on Quit leaves the original bytes intact and, when possible, resumes the complete draft as Untitled (edited).
+- [ ] **SESSION-05** Restore each unfinished string beside its last playable cell. Rebuild validation feedback. A resumed draft has no automatic Save destination.
+- [ ] **SESSION-06** An unchanged resumed draft can close without a second question or recovery copy. A new edit, including invalid text alone, prompts again. Open still asks before replacing it.
+- [ ] **SESSION-07** A cancelled question preserves work. A delayed answer belongs only to its original question. Recheck storage availability on each new attempt.
+- [ ] **SESSION-08** Validate `session_version`, the embedded pattern and destination. Treat only absolute paths without drafts as candidates for automatic reopen.
+- [ ] **SESSION-09** Recheck before writing. Protect symbolic links, unrelated patterns, corrupt, unversioned, newer and oversized session data. Explain the problem on startup.
+- [ ] **SESSION-10** If full resume is blocked, distinguish a current playable recovery copy from stale or missing data. Warn exactly which playable edits or unfinished text Discard will lose.
+- [ ] **SESSION-11** When a file dialog, held key, final digit or completed export coincides with closing, use the final edit. Start no new work after the close decision is final.
+
+## Recovery
+
+[Recovery storage][ref-document-recovery] · [Recovery tests][ref-app-app-recovery-tests] · [Exit handling][ref-app-app-keeping]
+
+- [ ] **REC-01** Keep unsaved playable changes in a separate pattern about five seconds after the first outstanding edit. Further typing cannot postpone it indefinitely.
+- [ ] **REC-02** Write while idle, hidden or about to open a blocking dialog. A system quit attempts to keep the latest changes immediately. Invalid text alone needs no recovery update.
+- [ ] **REC-03** Saving, undoing back to the saved state or opening another pattern removes the obsolete copy. A successful ordinary Discard into a session leaves only that session.
+- [ ] **REC-04** Offer valid work on next launch. Restore it as edited Untitled even when identical to the starter. Update tempo and sounds. Prompt on Quit until safe and retain recoverable work.
+- [ ] **REC-05** Declining a crash copy returns to the prior named file or startup state. Closing with the offer unanswered preserves both the offer and the underlying session.
+- [ ] **REC-06** A second instance seeing a busy recovery lock warns, writes no competing copy and leaves the next launch to the owner. Check lock release and unavailable storage separately.
+- [ ] **REC-07** An actual write failure stays visible and retries about once a minute until resolved or no copy is needed. A stale copy on disk must not be promised as current.
+- [ ] **REC-08** Preserve unknown, corrupt and future recovery data under the next unused kept name. Never offer unusable data as a pattern or overwrite an earlier kept file.
+- [ ] **REC-09** If the primary cannot be moved, use the [fallback location](compatibility.md#local-data) when possible. If both are blocked preserve both. Adopt a waiting fallback only on a launch with the primary clear.
+- [ ] **REC-10** Opening the app's recovery copy as a pattern does not make it permanently saved. Save asks for a safe destination and housekeeping cannot destroy an unrelated pattern.
+- [ ] **REC-11** Refuse Save As over the active recovery file, fallback or lock, including case variants of those names in the same folder. Offer another destination.
+
+## Export jobs
+
+[Preparation][ref-document-exports] · [Background work][ref-app-app-exports] · [Close handling][ref-app-app-closing]
+
+- [ ] **OUT-01** Offer MIDI, WAV and Export overview. Suggest the pattern stem with `.mid`, `.wav` or `.svg`, falling back to `pattern.mid`, `pattern.wav` or `overview.svg`. Cancel cleanly.
+- [ ] **OUT-02** MIDI and WAV use the full written cycle through 512 beats inclusive, otherwise 64 beats. Test an unrepresentable cycle and one lengthened by a muted track.
+- [ ] **OUT-03** Refuse MIDI and WAV with no tracks or every track excluded by mute or solo. Give the correct reason. Preserve an existing destination and do not confuse volume zero with mute.
+- [ ] **OUT-04** Use the last playable pattern, current selection and mix at request time. Later edits cannot leak into the export. Practice clicks and count-in never appear.
+- [ ] **OUT-05** Write in the background. Show progress, block overlapping exports and keep editing and playback responsive. Report completion, worker loss or error and re-enable available actions.
+- [ ] **OUT-06** A refused or failed export leaves the destination and current playback intact. Replace only on success. A reopened device or sound warning cannot hide the error.
+- [ ] **OUT-07** Normal Quit or window close waits for the job. A failure keeps the app open. Recheck changes made while waiting, including in the completion frame, before closing.
+
+## MIDI
+
+[Standard MIDI File][ref-export-midi] · [Export examples][ref-document-exports-tests]
+
+- [ ] **MIDI-01** Write format 1 with a conductor track, rounded tempo in microseconds per quarter note and a 4/4 signature independent of practice settings.
+- [ ] **MIDI-02** Keep heard tracks in document order with descriptive names, including mixed-instrument techniques. Exclude muted and non-soloed rows under Solo. Use percussion channel 10.
+- [ ] **MIDI-03** Use each selected sound's note, including custom notes and WAV-backed techniques. Ghost, normal and accent produce velocities 30, 80 and 120. Rests send no note.
+- [ ] **MIDI-04** Keep exact tuplet and own-tempo timing when possible. Check the [resolution and rounding rule](compatibility.md#exports) at the 96-tick minimum, 15-bit limit and 30,240-tick fallback.
+- [ ] **MIDI-05** Put note-offs before note-ons at equal ticks. Clip duration to the next hit or end. Keep the first same-track hit per rounded tick, the final in-span hit and a common end for every track.
+- [ ] **MIDI-06** Bound work to one track's notes at a time. Reject more than one million strokes, excessive delta times or write errors without emitting a partial destination.
+
+## WAV output
+
+[WAV writer][ref-export-wav] · [Live equivalence][ref-document-exports-tests] · [Application tests][ref-app-app-export-tests]
+
+- [ ] **WAV-01** Stream 48 kHz mono signed 16-bit PCM in bounded chunks. Verify headers, rounded samples, silence on rests and the frame count at several tempos.
+- [ ] **WAV-02** Compare one live cycle and an export from a common start. Check the first hit, every strength, custom samples, repeated attacks, closed hats, gain, EQ and limiting.
+- [ ] **WAV-03** Keep a stroke strictly before the endpoint even if it rounds to the first tail frame. Reject a stroke exactly at the endpoint. Test a pedal and multiple steps rounding to that frame.
+- [ ] **WAV-04** Append the longest heard sound length clamped to 1–10 seconds. Report the ring-out duration. Muted or excluded tracks contribute neither missing-file errors nor extra tail.
+- [ ] **WAV-05** Refuse a missing or bad audible WAV even if a cached sound remains available for playback. Stop at the first required failure. Do not synthesise a substitute for export.
+- [ ] **WAV-06** Reject invalid rates and spans exceeding 30 minutes at the writer boundary. Exercise a failing writer and demonstrate bounded extra memory on a long render.
+
+## SVG
+
+[SVG tests][ref-export-overview-svg-tests] · [Shared layout][ref-export-overview-layout-tests]
+
+- [ ] **SVG-01** Export a static, light overview of the entire eligible cycle, with room for its title, tempo and realignment subtitle. Match the reference 1000-unit page width.
+- [ ] **SVG-02** Title the picture with the open pattern's filename stem or Untitled, even if the SVG is named differently. Preserve Unicode, escape external text and provide an accessible title, description and applicable legend.
+- [ ] **SVG-03** Compare lane order, instrument and technique labels, colours, beat numbers, dimmed tracks and rings, attacks, wrapped continuations and cycle boundary against the screen layout.
+- [ ] **SVG-04** Only participants get meeting rings, conflict diamonds and looser-hat slashes. Rests between attacks may be spanned by the band. Hide irrelevant legend entries.
+- [ ] **SVG-05** A folded panel can still export a valid score. For unavailable layouts explain why and preserve the destination. Losing SVG eligibility cannot redirect a pending MIDI or WAV action.
+
+## Sound Lab
+
+[Lab][ref-app-examples-sound-lab-main] · [Audition][ref-app-examples-sound-lab-audition] · [Window tests][ref-app-examples-sound-lab-window-tests] · [Saving][ref-app-examples-sound-lab-work]
+
+Sound Lab is a separate contributor tool. Exercise its writes against a disposable
+copy of **Syzygo** assets. Keep the original kit and personal library untouched.
+
+- [ ] **LAB-01** Start from a kit preset. Open an existing kit instrument, supplied instrument or draft. Reuse the main editor's sound controls, focus rules and preset browser.
+- [ ] **LAB-02** Park multiple drafts within the session. Switching away during a drag retains the value. Reopen the chosen draft on its selected sound with its own pending edits.
+- [ ] **LAB-03** Listen plays an accent. Alone plays `X.x.x.g.X.xgx.g.` through the three strengths. Play, Stop and Space retain their normal keyboard behaviour.
+- [ ] **LAB-04** In the groove uses the starter backing with the auditioned part substituted. Avoid doubling the instrument or requiring a third hand. Exercise both pedal and stick comparisons.
+- [ ] **LAB-05** Switch between This instrument and a kit sound on the same part with the same backing. The heard sample, technique, hat closure and note come from the selected slot. Keep backing tails ringing.
+- [ ] **LAB-06** Reuse the two recent comparison sounds when switching back. Release older comparisons. A MIDI-only edit leaves the current comparison and sound alone.
+- [ ] **LAB-07** A delayed Listen, Save or Discard cannot follow a change of side, preset, draft or selection. Disable sound controls on device loss and preserve editing.
+- [ ] **LAB-08** Existing kit slots keep their labels, order and techniques. Load knobs changes the design only. A new kit slot must have a valid matching technique.
+- [ ] **LAB-09** Save one instrument to the kit. Reject duplicate designs or ambiguous labels, incompatible techniques, note overrides and personal files. Preserve other instruments.
+- [ ] **LAB-10** Save to the app adds a supplied editable instrument. Support explicit replace, a numbered new name and removal. Exclude personal WAVs and keep existing patterns independent.
+- [ ] **LAB-11** Copy code puts a reusable representation of the selected design and all knob values on the clipboard, including for non-kit uses such as a metronome click.
+- [ ] **LAB-12** Validate shipped sounds at all six rates off the window thread. Reuse successful unchanged checks, recheck changed or failed designs and validate the final written values.
+- [ ] **LAB-13** Detect a competing writer, including while a draft is parked. Preserve compatible concurrent additions in their released order, follow the local selection and surface genuine conflicts.
+- [ ] **LAB-14** Keep Stop available while checking and saving. Show progress and errors. A failed or lost worker keeps the editor open with its changes available for retry.
+- [ ] **LAB-15** Wait for an outstanding write on close. Include final digits, held edits and parked drafts in the loss warning. Allow Keep editing or Discard and close. Avoid prompting after clean saves.
+
+## Performance
+
+[Render benchmark][ref-player-player] · [Redraw tests][ref-app-app-redraw-tests] · [Hardware tests][ref-app-app-hardware-tests] · [Output smoke test][ref-app-examples-smoke]
+
+Use the [measurement protocol](../TESTING.md#performance-and-device-tests).
+Identify physical devices and simulators separately.
+
+- [ ] **PERF-01** A settled idle window needs no continuous redraw. While playing, wake around visible changes and fresh buffer reports. Bound repaint frequency and honour pending timers.
+- [ ] **PERF-02** No new render allocations, blocking, locks, logging, file work or resource disposal on the callback. Exercise swaps, previews, maximum voices and large buffers.
+- [ ] **PERF-03** Reproduce the 16-track reference workload at 48 kHz. Warm 200 buffers and time 2,000. On a quiet machine keep the median below one quarter of the 256-frame deadline.
+- [ ] **PERF-04** Measure worst case, p99, underruns, CPU and retained memory against the reference during background work and repeated edits. Investigate missed deadlines and unbounded growth.
+- [ ] **PERF-05** Verify real playback and advancing position with the three-limb smoke pattern. Check measured output latency on a real wired or built-in Mac output against the 20 ms reference limit.
+- [ ] **PERF-06** Verify sample reuse, cheap unchanged frames, bounded repeated work after queue refusal and streamed long exports. Measure delivery correctness alongside cost.
+- [ ] **PERF-07** Listen to original and rewritten kit sounds singly and in the groove at several tempos. Record device, rate, any audible differences and the results of repeated strokes and chokes.
+
+## Distribution
+
+[Release process][ref-readme-md-releasing] · [Universal build][ref-scripts-build-macos-universal-sh] · [Release workflow][ref-github-workflows-release-yml]
+
+Match the release outcome with suitable Go tooling. The original Rust commands
+are reference material only.
+
+- [ ] **DIST-01** Document a clean source build, local launch, tests and a versioned downloadable macOS installation with clear troubleshooting for launch warnings and unavailable audio.
+- [ ] **DIST-02** Package a universal macOS app with icon, distinct identity, correct version, Apple silicon and Intel slices, required resources and a verified signature. Check for build-machine paths and unintended libraries.
+- [ ] **DIST-03** Exercise portable checks in CI. Verify native menus, work area, file dialogs, keyboard, VoiceOver and sound on a Mac. Label untested hardware explicitly.
+- [ ] **DIST-04** Provide a non-publishing trial build. Check version against tag and verify bundled dependencies and the final ZIP. Keep release publication separate from routine testing.
+- [ ] **DIST-05** Install the actual archive in a clean environment. Check provenance, checksum, version, launch, editing, export, resume and playback. Report which architectures were run.
+
+## Scope of the redesign
+
+[Go and Gio](decisions/0001-go-and-gio.md) and the [interface concept](images/syzygo-concept.png)
+set the design direction. Keep the tasks above about behaviour. A different
+layout, additional zoom controls or a different implementation of the editor
+does not by itself establish or invalidate parity. Track Linux desktop
+support, migration tooling and other additions separately from the macOS
+comparison. Record any deliberate divergence with its affected IDs, rationale
+and evidence in the [decision log](decisions/README.md).
+
+[ref-app-app-closing]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/app/src/app/closing.rs
+[ref-app-app-document-tests]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/app/src/app/document_tests.rs
+[ref-app-app-edit-tests]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/app/src/app/edit_tests.rs
+[ref-app-app-export-tests]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/app/src/app/export_tests.rs
+[ref-app-app-exports]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/app/src/app/exports.rs
+[ref-app-app-hardware-tests]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/app/src/app/hardware_tests.rs
+[ref-app-app-hearing-tests]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/app/src/app/hearing_tests.rs
+[ref-app-app-input-tests]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/app/src/app/input_tests.rs
+[ref-app-app-keeping]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/app/src/app/keeping.rs
+[ref-app-app-keyboard-tests]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/app/src/app/keyboard_tests.rs
+[ref-app-app-maker-tests]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/app/src/app/maker_tests.rs
+[ref-app-app-metronome-tests]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/app/src/app/metronome_tests.rs
+[ref-app-app-notice-tests]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/app/src/app/notice_tests.rs
+[ref-app-app-playback-tests]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/app/src/app/playback_tests.rs
+[ref-app-app-recovery-tests]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/app/src/app/recovery_tests.rs
+[ref-app-app-redraw-tests]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/app/src/app/redraw_tests.rs
+[ref-app-app-reorder-tests]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/app/src/app/reorder_tests.rs
+[ref-app-app-ui-tests]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/app/src/app/ui_tests.rs
+[ref-app-app-window-tests]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/app/src/app/window_tests.rs
+[ref-app-audio-link]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/app/src/audio_link.rs
+[ref-app-examples-smoke]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/app/examples/smoke.rs
+[ref-app-examples-sound-lab-audition]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/app/examples/sound_lab/audition.rs
+[ref-app-examples-sound-lab-main]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/app/examples/sound_lab/main.rs
+[ref-app-examples-sound-lab-window-tests]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/app/examples/sound_lab/window_tests.rs
+[ref-app-examples-sound-lab-work]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/app/examples/sound_lab/work.rs
+[ref-app-focus]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/app/src/focus.rs
+[ref-app-main]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/app/src/main.rs
+[ref-app-maker]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/app/src/maker.rs
+[ref-app-maker-footer]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/app/src/maker_footer.rs
+[ref-app-native-menu]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/app/src/native_menu.rs
+[ref-app-notice]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/app/src/notice.rs
+[ref-app-transport]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/app/src/transport.rs
+[ref-app-ui-overview]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/app/src/ui/overview.rs
+[ref-app-ui-pickers]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/app/src/ui/pickers.rs
+[ref-audio-decode]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/audio/src/decode.rs
+[ref-audio-mixer]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/audio/src/mixer.rs
+[ref-audio-sequencer-hat-tests]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/audio/src/sequencer/hat_tests.rs
+[ref-audio-sequencer-metronome-tests]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/audio/src/sequencer/metronome_tests.rs
+[ref-audio-sequencer-swap-tests]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/audio/src/sequencer/swap_tests.rs
+[ref-audio-sequencer-timing-tests]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/audio/src/sequencer/timing_tests.rs
+[ref-audio-sequencer-voice-tests]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/audio/src/sequencer/voice_tests.rs
+[ref-audio-synth-design]: https://github.com/EfeKiziltas/syzygy/tree/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/audio/src/synth/design
+[ref-audio-synth-flaw]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/audio/src/synth/flaw.rs
+[ref-audio-synth-strike]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/audio/src/synth/strike.rs
+[ref-document-exports]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/document/src/exports.rs
+[ref-document-exports-tests]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/document/src/exports/tests.rs
+[ref-document-files]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/document/src/files.rs
+[ref-document-history]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/document/src/history.rs
+[ref-document-instrument-kit]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/document/src/instrument/kit.rs
+[ref-document-instrument-shelf]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/document/src/instrument/shelf.rs
+[ref-document-instrument-sounds]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/document/src/instrument/sounds.rs
+[ref-document-metronome]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/document/src/metronome.rs
+[ref-document-model]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/document/src/model.rs
+[ref-document-model-model-tests]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/document/src/model/model_tests.rs
+[ref-document-model-overview-tests]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/document/src/model/overview_tests.rs
+[ref-document-model-position]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/document/src/model/position.rs
+[ref-document-recovery]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/document/src/recovery.rs
+[ref-document-save-point]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/document/src/save_point.rs
+[ref-document-sound-library]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/document/src/sound_library.rs
+[ref-document-storage]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/document/src/storage.rs
+[ref-document-storage-session]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/document/src/storage/session.rs
+[ref-engine-articulation]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/engine/src/articulation.rs
+[ref-engine-coordination]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/engine/src/coordination.rs
+[ref-engine-overview]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/engine/src/overview.rs
+[ref-engine-pattern]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/engine/src/pattern.rs
+[ref-engine-track]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/engine/src/track.rs
+[ref-export-midi]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/export/src/midi.rs
+[ref-export-overview-layout-tests]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/export/src/overview/layout_tests.rs
+[ref-export-overview-svg-tests]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/export/src/overview/svg_tests.rs
+[ref-export-wav]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/export/src/wav.rs
+[ref-github-workflows-release-yml]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/.github/workflows/release.yml
+[ref-baseline]: https://github.com/EfeKiziltas/syzygy/tree/e565ffb57a7461e34b1c827f2b699897fa130ea3
+[ref-player-device]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/player/src/device.rs
+[ref-player-player]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/player/src/player.rs
+[ref-readme-md-releasing]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/README.md#releasing
+[ref-scripts-build-macos-universal-sh]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/scripts/build-macos-universal.sh

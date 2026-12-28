@@ -1,0 +1,123 @@
+# Proposed architecture
+
+A drummer should be able to edit a loop without interrupting the groove.
+A contributor should be able to change that edit without understanding the
+device driver. These are design constraints for the Go implementation.
+
+[Decisions](docs/decisions/README.md) record the choices and open questions.
+[Compatibility](docs/compatibility.md) defines the results to preserve. The
+package names below are a starting map. Create a package when it has a job.
+
+## Who owns each rule
+
+Use one module. A small application entry point will connect Gio, files, the
+device adapter and the application. Keep implementation packages internal.
+Sound Lab should use the same editor and renderer as the main window.
+
+| Package | Owns | Needs from elsewhere |
+| --- | --- | --- |
+| `music` | Valid steps, cells, tempo, rational durations, cycle and stroke times | No UI, device, file or audio types |
+| `instrument` | Kit identities, presets, playing techniques, limbs, MIDI mapping and design parameters | Plain musical values |
+| `analysis` | Exact meetings, conflicts, hi-hat markers and one device-independent overview layout | Written parts, timing, limbs and display dimensions |
+| `document` | Ordered tracks, draft text, editable instruments, links, history, save state and mix decisions | Musical and instrument values |
+| `synth` | Drum, bell and cymbal rendering, strengths, attack variations and sample preparation | Design parameters, decoded input and sample rate |
+| `audio` | Sample clocks, sequencing, metronome, voices, track strips, master and limiter | Prepared sounds, timing, playing techniques and mix values |
+| `player` | Output device, bounded delivery, transport, timing reports, retries and reconnection | Audio renderer and prepared updates |
+| `storage` | Versioned readers and writers, path handling, atomic replacement, session and recovery files | Document snapshots, validation and file system |
+| `export` | Span rules, MIDI events, streamed WAV and SVG encoding | A fixed selection of tracks, shared renderer or shared overview layout |
+| `app` | Coordinates edits, playback preparation, sound cache, persistence, background work and notices | The packages above and small external capabilities |
+| `ui` | Gio widgets, focus, layout, themes, accessibility and native menu integration | Visible application state and operations |
+
+Read the table from the consumer towards its inputs. Keep imports acyclic.
+For example, the app turns a document into the values the renderer needs.
+The renderer never imports the app or the editor. The UI supplies a view
+width to the shared layout and draws its result. SVG asks for a print width.
+Neither renderer decides where an attack belongs.
+
+## One edit from pad to speaker
+
+Consider muting the ride at the same instant as pressing Play.
+
+1. Gio resolves focus and collects input. Menu, key and button requests refer
+   to the same application operations. Keep the action shown at the time of
+   the press. A delayed Stop must never become Play.
+2. The app resolves the stable track identity. The document applies the mute,
+   retaining the track's volume and EQ. Complete pending text edits and
+   recheck targets before moving or removing rows.
+3. Derive the new playable pattern, audible tracks and practice settings.
+   History sees one gesture. The save indicator and recovery use the relevant
+   document state. The overview keeps the written ride and dims it.
+4. Send changed mix values to the player. Deliver the current settings before
+   Play, including when a full queue later accepts the request. Stop takes
+   priority. The first buffer must contain no ride attack.
+5. The renderer reports position. Schedule a redraw for the next visible
+   change, accounting for output latency. Undo restores the previous document
+   through the same path without restarting the other tracks.
+
+Use direct calls and explicit results. Keep input ordering in one place. A
+widget has no reason to write files or notify every consumer of a mute.
+
+## What survives a change
+
+| State | Owner and lifetime | Example |
+| --- | --- | --- |
+| Editable document | Single writer on the application loop, history by gesture | Draft `Xxx?` beside the last playable `Xxx` |
+| Saved musical work | Storage projection of the playable document | Sound relationships, selected WAV, EQ and mute |
+| Practice settings | App, across launches, outside pattern history | Metronome and count-in |
+| Window | Gio, keyed by stable identity | Focus, open inspector, drag and scroll position |
+| Prepared playback | App prepares it, player accepts it | Timing, immutable samples and strip values |
+| Live audio | Renderer alone | Running phases, voices, filter memories and gain ramps |
+| File job | Worker until completion | The exact pattern and settings selected for an export |
+
+Keep the definition of “same” local to its use. Two independently editable
+instruments may share rendered samples. Linking them changes the saved document
+and Undo even when the audio is identical. Moving identical rows changes which
+row receives input. A limb correction affects conflicts without changing the
+sound. A changed WAV can require fresh audio without a document edit.
+
+Use stable references for tracks and editable instruments. A replaced sound
+gets a fresh identity so a pending preview cannot target its successor. Preserve
+surviving identities through reordering and undo. Keep transient identifiers
+out of the file format. See [sharing](docs/compatibility.md#instrument-sharing).
+
+## Audio and concurrency
+
+- Build the playback description from validated values. Prepare sounds and
+  buffers outside the callback. A volume edit reuses existing sounds. A
+  sample-rate change prepares matching ones. Retain only bounded, useful
+  cache entries and release old resources away from rendering.
+- Keep live playback and WAV on the same mixing path. Each run owns its own
+  clocks and voices. Live output may warn and substitute a missing sound. WAV
+  must refuse an audible missing source. Clicks belong only to practice.
+- Separate a refused request, an accepted command awaiting a report and a
+  reported transport state. Retry only still-relevant refusals. Discard old
+  commands and previews when replacing a device. Reapply the current pattern
+  and settings, then wait for a fresh Play.
+- Bound the work and storage at the callback boundary. Reserve a way to Stop.
+  Avoid allocation, disposal, locks, blocking channel operations, logging and
+  file access. Report counters to a non-audio reader. Measure delays under
+  garbage collection even when the renderer itself allocates nothing.
+- Bound worker count and queue size. Give each goroutine an owner and an exit
+  condition. Workers receive independent snapshots. Return tagged results to
+  the owner, check freshness and preserve unrelated errors. A later edit
+  cannot change an active export. A normal quit waits for its result.
+
+## Interface boundaries
+
+Keep musical and editing tests runnable with no window. Fake a clock, output
+or file dialog at the consuming boundary when a scenario needs precise control.
+Use temporary files for real encoding, replacement and locking behaviour.
+Keep platform code small enough to test the rest without a Mac.
+
+Reuse the instrument inspector in Sound Lab. Share semantic control labels,
+theme colours and focus rules across input methods. Keep an accessible
+representation of canvas-drawn steps. A new display density may affect hit
+areas and drawing, never the number or timing of strokes.
+
+## How to change the design
+
+Test ownership by tracing the [next likely change](CONTRIBUTING.md#where-a-change-belongs).
+If adding a knob needs edits to several manually synchronised lists, consolidate
+its definition. If a practice preference reaches a pattern file, fix the
+projection that let it through. Record a [decision](docs/decisions/README.md)
+when the cost or contract changes across packages.

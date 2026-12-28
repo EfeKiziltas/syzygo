@@ -1,0 +1,150 @@
+# Testing Syzygo
+
+A passing check should tell us what a drummer can rely on. Use the
+[parity checklist](docs/parity.md) to pick an outcome, the
+[compatibility guide](docs/compatibility.md) to get the numbers and the
+[pinned reference](docs/compatibility.md#reference) to investigate surprises.
+This is the verification plan. No Go tests or CI jobs exist yet.
+
+## Checks by change
+
+| Change | Evidence to collect |
+| --- | --- |
+| Documentation | Render Markdown, follow links and anchors, check unique parity IDs and verify facts against the pinned source |
+| Musical logic | Table-driven unit tests, boundary cases, exact rational examples, independent properties and fuzz regressions |
+| Editor or application | Scripted sequences with a fake clock, dialog responses, queue capacity and device reports |
+| Storage | Historical fixtures, round trips in both directions, failing writes, permission changes and a second writer in temporary directories |
+| Audio or synthesis | Golden scene, chunk independence, allocation checks, deadlines and listening notes |
+| UI | Input and focus tests, meaningful screenshots, real macOS controls and VoiceOver |
+| Release | Verify both architectures, install the packaged app in a clean environment and exercise real output |
+
+For document-only work, inspect new files as well as tracked diffs. A new task
+box starts unchecked. Verify each checked box has evidence and each link reaches
+the intended revision. No Go installation is needed for these steps.
+
+## Go checks once the module exists
+
+Run from the repository root in a configured development environment. The
+first group is the proposed baseline for implementation changes.
+
+| Command | Expectation |
+| --- | --- |
+| `gofmt -l .` | No project Go files listed |
+| `go vet ./...` | No unexplained diagnostics |
+| `go test ./...` | Portable tests pass without user files or an audio device |
+| `go test -race ./...` | Exercise concurrent paths on a supported host |
+| `go test -coverprofile=coverage.out ./...` | Review uncovered behaviours with `go tool cover -func=coverage.out` |
+| `staticcheck ./...` and `govulncheck ./...` | Review findings using pinned tool versions once the tools are installed |
+
+Use `go test -bench=. -benchmem -count=5` in the affected package. Use
+`go test -fuzz=FuzzName -fuzztime=30s` there with one actual target name.
+Seed fuzzers with old JSON, tuplets, extreme ratios and truncated WAV headers.
+Keep small, reproducible failing inputs. Separate long fuzz runs, profiling
+and native hardware checks from normal unit tests. Keep reports out of commits.
+
+Aim for high coverage of core behaviour. Go statement coverage and the
+[Rust line and function gate](https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/COVERAGE.md)
+measure different things. For a critical rule, break that rule in an isolated
+copy, check that the expected assertion fails, then discard the copy. A build
+failure gives no evidence about runtime behaviour.
+
+## Scenarios that cross boundaries
+
+Use a temporary application directory and known test samples. Give a simulated
+device separate controls for command acceptance, first buffer, loss and
+replacement. Advance a fake clock deliberately instead of sleeping.
+
+1. **Play the starter.** Check [the four rows](docs/compatibility.md#starter-groove).
+   Derive the cycle from the lengths independently. Assert the exact attack
+   times and the first hit of the next cycle. Replace the pedal with the open
+   bow and check all nine conflicts. Compare the screen and parsed SVG.
+2. **Edit whilst starting.** Mute the ride and press Play in one update. Refuse
+   the first submission. Retry after another edit. Confirm the latest mix
+   precedes exactly one accepted Play and the first hit respects it. Press
+   Stop after acceptance but before the first report. Repeat with device loss.
+3. **Reopen and turn a knob.** A and C share an instrument. B owns an equal
+   copy. Identify tracks by different cells. Move B above A, save, reopen and
+   edit A. Only A and C change. Undo, link B, undo again. Repeat via session
+   resume and with two formerly different paths resolving to the same WAV.
+   Enumerate all 256 assignments of four rows to four instrument labels.
+4. **Type, save and discard.** Change `X..` to `Xxx` then `Xxx?`. Save writes
+   `Xxx`. The editor keeps the draft and its warning. In a separate run discard
+   on quit without saving. Test a writable session, a blocked session with
+   current or stale recovery, and neither writable. Compare the warning with
+   what a fresh process restores and compare the original file bytes.
+5. **Replace a sound under a control.** Press Listen, replace its preset from
+   a linked track, then release. Ignore the stale request. A fresh press works
+   exactly once. An unrelated pending preview survives the edit. Repeat with
+   Undo and a focused button, followed by Space.
+6. **Lose and restore a WAV.** Reopen after removal. Live playback warns and
+   substitutes. Export over a known file must fail without modifying it.
+   Restore the WAV and press Play with a full queue. Check the first hit, the
+   cleared warning and the still-visible export error. Repeat with immediate
+   and delayed device replacement, which both require a fresh Play.
+7. **Finish a write.** Edit during export and request Quit. The export keeps
+   its original input. The close decision sees the latest edit. Force a write
+   failure and check the prior destination, error visibility and next retry.
+   Test Save separately with an external edit to only the sharing relationship.
+
+## Comparing reference results
+
+Record both revisions, fixture inputs, platform, sample rate, start position,
+buffer sizes, expected result and observed differences. Run any Rust build
+from a disposable copy. Keep the two applications' writable homes separate.
+Verify old files open in Syzygo and the Rust reader accepts compatible output.
+Compare stored meaning, including the next edit, across reopenings.
+
+- Compare exact stroke times and limb sets before rounding. Parse MIDI into
+  ordered events and SVG into labelled shapes. Compare WAV sample positions,
+  PCM conversion and tail separately. Include a stroke immediately before the
+  export boundary that rounds onto the first tail frame.
+- Recreate the [48 kHz reference scene](https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/audio/tests/golden.rs).
+  Preserve the dry and processed sample comparisons. The independent
+  double-precision EQ check uses a worst absolute difference below `0.0005`.
+  That threshold belongs to that check alone. Investigate any cross-language
+  discrepancy before accepting a new baseline. Compare single-block and
+  irregularly split renders.
+- Check every kit sound and strength at 44.1, 48, 88.2, 96, 176.4 and 192 kHz.
+  Compare attack, peak, decay, brightness, repeated strikes and hi-hat closure.
+  Listen to isolated hits, sixteenths at 140 BPM and eighths at 164 BPM.
+  Record what a person actually heard.
+- Use the [21 reference views](https://github.com/EfeKiziltas/syzygy/tree/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/app/tests/snapshots)
+  as scenarios for the new design. Review both themes at 1000 × 736, 820 × 480,
+  narrower available space and wide layouts. Include long names, count-in,
+  busy mixes, EQ, an inspector, focus, notices and wrapped overview lanes.
+  Record the Gio baselines separately. Check real menu shortcuts, file dialogs
+  and VoiceOver on macOS.
+
+## Performance and device tests
+
+Compare like-for-like release builds on the same machine and output. Record
+OS, CPU, build options, sample rate, actual buffer size, workload and run
+count. Keep race detection, coverage and profiling out of timing runs.
+
+- Match the [busy-buffer test](https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/player/src/player.rs).
+  Use 16 dense sixteenth-note rows at 300 BPM, alternating independent tempos,
+  one-second tails, active track and master EQ. Warm up 200 buffers and measure
+  2,000. At 48 kHz, 256 frames allow 5.33 ms. The reference requires a median
+  below a quarter of that deadline (about 1.33 ms) on a quiet machine. Shared
+  CI can exercise the work without asserting wall-clock timing.
+- Check zero steady-state callback allocations, including command delivery,
+  swaps and previews. Also report p99, worst time, missed deadlines and
+  underruns under background allocation pressure, slider drags and export.
+  A fast median can hide audible gaps.
+- Count file reads, sample builds and redraws on first use, idle, drag,
+  repeated replacement and refused delivery. Change each cache input alone.
+  Measure retained memory separately from cumulative allocations. Use CPU,
+  heap and execution profiles to explain regressions.
+- On a real Mac test default and changed output, the 256-frame request and
+  fallback, reconnect, Stop, accurate playheads and the
+  [20 ms reported latency target](https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/app/src/app/hardware_tests.rs)
+  on built-in or wired output. Identify Bluetooth separately. Test the actual
+  packaged app as well as the development build.
+
+## Reporting evidence
+
+For each completed ID link the test or a durable result recording the
+revision, setup, expected and actual outcome, and verification environment.
+Identify simulated output, cross-builds, native runs and human listening
+separately. Leave a box open when any part is unverified. Keep an unexpected
+failure visible while working on a different case.
