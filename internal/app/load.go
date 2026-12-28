@@ -51,7 +51,7 @@ func (l *sampleLoader) publish(p document.Pattern, batch recordings, repeat bool
 
 // Preparing the first hit happens before Play is sent. Stop is always
 // processed immediately. A currently running plan keeps sounding during IO.
-func (l *sampleLoader) prepare(p document.Pattern, playing bool) (ready, updated bool) {
+func (l *sampleLoader) prepare(p document.Pattern, playing bool, lib *Library) (ready, updated bool) {
 	if playing && !l.playing {
 		l.request = max(l.request, playAgain)
 	}
@@ -73,14 +73,15 @@ func (l *sampleLoader) prepare(p document.Pattern, playing bool) (ready, updated
 		return true, false
 	}
 	l.last, l.request = p, checkChanges
-	hasFiles := false
+	lib.retain(p)
+	work := false
 	for _, t := range p.Tracks {
-		if t.Recording() != "" {
-			hasFiles = true
+		if t.Recording() != "" || lib != nil && t.Made != nil && lib.presets[t.Sound.Design] == nil {
+			work = true
 			break
 		}
 	}
-	if !hasFiles {
+	if !work {
 		if len(l.batch) == 0 && len(l.cache.entries) == 0 {
 			return true, false
 		}
@@ -99,6 +100,13 @@ func (l *sampleLoader) prepare(p document.Pattern, playing bool) (ready, updated
 	wake := l.wake
 	go func() {
 		batch, _ := l.cache.collect(p, audio.Rate, why, false)
+		if lib != nil {
+			for _, t := range p.Tracks {
+				if t.Made != nil && batch[t.Recording()].sound == nil {
+					lib.sound(t.Sound)
+				}
+			}
+		}
 		done <- batch
 		wake()
 	}()

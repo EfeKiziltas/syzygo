@@ -53,7 +53,25 @@ func SameScore(a, b document.Pattern) bool {
 	}
 	for i, x := range a.Tracks {
 		y := b.Tracks[i]
-		if x.ID != y.ID || x.Cell != y.Cell || x.Grid != y.Grid || x.OwnBPM != y.OwnBPM || x.Pin != y.Pin || x.Sound != y.Sound {
+		if x.ID != y.ID || x.Cell != y.Cell || x.Grid != y.Grid || x.OwnBPM != y.OwnBPM || x.Pin != y.Pin || !samePart(x, y) {
+			return false
+		}
+	}
+	return true
+}
+
+// A knob edit leaves all written markings alone. Unselected pedal sounds
+// still matter because they can change the suggested cure for a conflict.
+func samePart(a, b document.Track) bool {
+	if a.Sound == b.Sound && a.Made == b.Made {
+		return true
+	}
+	if a.Made == nil || b.Made == nil || a.Made.Name != b.Made.Name || len(a.Made.Sounds) != len(b.Made.Sounds) || a.Sound.Stroke != b.Sound.Stroke {
+		return false
+	}
+	for i, x := range a.Made.Sounds {
+		y := b.Made.Sounds[i]
+		if x.Name != y.Name || x.Stroke != y.Stroke {
 			return false
 		}
 	}

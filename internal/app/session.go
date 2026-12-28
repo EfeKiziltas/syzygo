@@ -124,6 +124,7 @@ func (s *Session) SelectConflict(i int) {
 
 func (s *Session) Attach(lib *Library) {
 	s.library = lib
+	s.samples.last = document.Pattern{}
 	s.plan = nil
 }
 
@@ -145,7 +146,7 @@ func (s *Session) Flush() {
 	if s.library == nil && s.samples.wake == nil {
 		return
 	}
-	ready, loaded := s.samples.prepare(p, s.WantPlay)
+	ready, loaded := s.samples.prepare(p, s.WantPlay, s.library)
 	if !ready || s.library == nil {
 		return
 	}
@@ -170,9 +171,11 @@ func (s *Session) Flush() {
 // Warm prepares the small fixed catalogue before it is handed to the UI.
 // Every subsequent tab, pad and mixer edit only references these samples.
 func (l *Library) Warm(k instrument.Kit) {
+	l.fixed = make(map[instrument.Design]bool)
 	for _, f := range instrument.Families {
 		for _, p := range k[f] {
 			l.sound(p)
+			l.fixed[p.Design] = true
 		}
 	}
 }
