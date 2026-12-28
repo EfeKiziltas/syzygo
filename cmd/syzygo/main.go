@@ -13,14 +13,20 @@ import (
 	"gioui.org/op"
 
 	"github.com/EfeKiziltas/syzygo/internal/app"
+	"github.com/EfeKiziltas/syzygo/internal/buildinfo"
 	"github.com/EfeKiziltas/syzygo/internal/device"
 	"github.com/EfeKiziltas/syzygo/internal/instrument"
+	"github.com/EfeKiziltas/syzygo/internal/native"
 	"github.com/EfeKiziltas/syzygo/internal/player"
 	"github.com/EfeKiziltas/syzygo/internal/storage"
 	"github.com/EfeKiziltas/syzygo/internal/ui"
 )
 
 func main() {
+	if len(os.Args) == 2 && os.Args[1] == "--version" {
+		fmt.Println("Syzygo", buildinfo.Version())
+		return
+	}
 	go func() {
 		if err := run(os.Args[1:]); err != nil {
 			fmt.Fprintln(os.Stderr, err)
@@ -76,6 +82,7 @@ func run(args []string) error {
 	w := new(gio.Window)
 	view := ui.New(s, w.Invalidate)
 	view.StartHome(storage.DataDir())
+	platform := native.New(w, view, kit)
 	title := s.WindowTitle()
 	w.Option(gio.Title(title), gio.Size(1200, 820), gio.MinSize(820, 480))
 	monitor := device.NewMonitor(func(p *player.Player) (device.Stream, error) { return device.Open(p) }, w.Invalidate)
@@ -83,7 +90,9 @@ func run(args []string) error {
 	var ops op.Ops
 	minimised := false
 	for {
-		switch e := w.Event().(type) {
+		ev := w.Event()
+		platform.Event(ev)
+		switch e := ev.(type) {
 		case gio.DestroyEvent:
 			s.Player.Stop()
 			monitor.Close()
@@ -115,8 +124,10 @@ func run(args []string) error {
 			if !next.IsZero() {
 				gtx.Execute(op.InvalidateCmd{At: next})
 			}
+			platform.BeforeFrame()
 			view.Layout(gtx)
 			e.Frame(gtx.Ops)
+			platform.AfterFrame()
 			if next := s.WindowTitle(); next != title {
 				title = next
 				w.Option(gio.Title(title))

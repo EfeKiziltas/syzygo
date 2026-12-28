@@ -49,7 +49,7 @@ func (v *View) QueueMenu(action MenuAction) {
 		v.WindowClose()
 		return
 	}
-	if action.Version == v.menuVersion && !v.modalOpen() && !v.CloseApproved {
+	if action.Version == v.menuVersion && !v.windowClose && !v.modalOpen() && !v.CloseApproved {
 		v.menuEvents = append(v.menuEvents, action)
 	}
 }

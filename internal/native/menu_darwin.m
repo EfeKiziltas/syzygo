@@ -1,0 +1,267 @@
+//go:build darwin && cgo && !ios
+
+#import <AppKit/AppKit.h>
+#import "menu_darwin.h"
+#import "_cgo_export.h"
+
+// All AppKit objects below are owned by the main thread. Gio still owns
+// the application and window delegates' normal responsibilities.
+@interface SyzygoMenuController : NSObject <NSApplicationDelegate>
+@property (nonatomic, strong) id<NSApplicationDelegate> original;
+@property (nonatomic, weak) NSView *view;
+@property (nonatomic, copy) NSString *version;
+@property (nonatomic, strong) NSMenu *savedMenu;
+@property (nonatomic, strong) NSMenu *instruments;
+@property (nonatomic, strong) NSMutableDictionary<NSString *, NSMenuItem *> *items;
+@property (nonatomic, strong) NSMutableArray<NSMenuItem *> *standard;
+@property (nonatomic, strong) NSSavePanel *panel;
+@property (nonatomic) SyzygoMenu state;
+@end
+
+static SyzygoMenuController *owner;
+
+static NSString *textFrom(const char *s) {
+    return s ? [NSString stringWithUTF8String:s] : @"";
+}
+
+static NSMenu *submenu(NSMenu *parent, NSString *title) {
+    NSMenu *menu = [[NSMenu alloc] initWithTitle:title];
+    menu.autoenablesItems = NO;
+    NSMenuItem *item = [parent addItemWithTitle:title action:nil keyEquivalent:@""];
+    item.submenu = menu;
+    return menu;
+}
+
+static NSMenuItem *item(NSMenu *menu, NSString *title, SEL action, NSString *key,
+                        NSEventModifierFlags modifiers) {
+    NSMenuItem *entry = [menu addItemWithTitle:title action:action keyEquivalent:key];
+    entry.keyEquivalentModifierMask = modifiers;
+    return entry;
+}
+
+@implementation SyzygoMenuController
+
+// Keep Gio's URL handlers and lifecycle callbacks. A Dock Quit must
+// undergo exactly the same document check as the red close button.
+- (BOOL)respondsToSelector:(SEL)selector {
+    return [super respondsToSelector:selector] || [self.original respondsToSelector:selector];
+}
+- (id)forwardingTargetForSelector:(SEL)selector {
+    if ([self.original respondsToSelector:selector]) return self.original;
+    return [super forwardingTargetForSelector:selector];
+}
+
+- (void)requestQuit:(id)sender {
+    NSWindow *window = self.view.window;
+    [self.panel cancel:nil];
+    if (window.miniaturized) [window deminiaturize:nil];
+    [NSApp activateIgnoringOtherApps:YES];
+    [window makeKeyAndOrderFront:nil];
+    syzygoMenuCommand(self.state.version, "quit", NULL, 0);
+}
+
+- (NSApplicationTerminateReply)applicationShouldTerminate:(NSApplication *)sender {
+    [self requestQuit:sender];
+    return NSTerminateCancel;
+}
+
+- (void)showAbout:(id)sender {
+    [NSApp orderFrontStandardAboutPanelWithOptions:@{
+        @"ApplicationName": @"Syzygo",
+        @"ApplicationVersion": self.version,
+        @"Version": @""
+    }];
+}
+
+- (void)showProject:(id)sender {
+    NSURL *url = [NSURL URLWithString:@"https://github.com/EfeKiziltas/syzygo"];
+    [NSWorkspace.sharedWorkspace openURL:url];
+}
+
+// Menu equivalents are consumed before keyDown:. Send the same shortcut
+// to the Gio text editor as it would receive from the keyboard.
+- (void)textHistory:(BOOL)redo {
+    NSWindow *window = self.view.window;
+    NSEventModifierFlags flags = NSEventModifierFlagCommand;
+    if (redo) flags |= NSEventModifierFlagShift;
+    for (int down = 1; down >= 0; --down) {
+        NSEvent *event = [NSEvent keyEventWithType:down ? NSEventTypeKeyDown : NSEventTypeKeyUp
+            location:NSZeroPoint modifierFlags:flags timestamp:NSProcessInfo.processInfo.systemUptime
+            windowNumber:window.windowNumber context:nil characters:@"z"
+            charactersIgnoringModifiers:@"z" isARepeat:NO keyCode:6];
+        if (down) [self.view keyDown:event];
+        else [self.view keyUp:event];
+    }
+}
+
+- (void)command:(NSMenuItem *)sender {
+    if (!sender.enabled) return;
+    NSString *name = sender.representedObject;
+    if (self.state.text && ([name isEqualToString:@"undo"] || [name isEqualToString:@"redo"])) {
+        [self textHistory:[name isEqualToString:@"redo"]];
+        return;
+    }
+    if (!self.state.locked)
+        syzygoMenuCommand(self.state.version, (char *)name.UTF8String, NULL, 0);
+}
+
+- (void)newTrack:(NSMenuItem *)sender {
+    if (!self.state.create) return;
+    NSString *family = sender.representedObject;
+    syzygoMenuCommand(self.state.version, "new", (char *)family.UTF8String, (int)sender.tag);
+}
+
+- (void)add:(NSString *)action to:(NSMenu *)menu title:(NSString *)title key:(NSString *)key
+       mods:(NSEventModifierFlags)mods {
+    NSMenuItem *entry = item(menu, title, @selector(command:), key, mods);
+    entry.target = self;
+    entry.representedObject = action;
+    self.items[action] = entry;
+}
+
+- (void)install {
+    self.items = [NSMutableDictionary dictionary];
+    self.standard = [NSMutableArray array];
+    self.savedMenu = NSApp.mainMenu;
+    NSEventModifierFlags cmd = NSEventModifierFlagCommand;
+    NSEventModifierFlags shift = cmd | NSEventModifierFlagShift;
+    NSEventModifierFlags option = cmd | NSEventModifierFlagOption;
+    NSMenu *bar = [NSMenu new];
+    NSMenu *app = submenu(bar, @"Syzygo");
+    NSMenuItem *about = item(app, @"About Syzygo", @selector(showAbout:), @"", 0);
+    about.target = self;
+    [self.standard addObject:about];
+    [app addItem:NSMenuItem.separatorItem];
+    NSApp.servicesMenu = submenu(app, @"Services");
+    [self.standard addObject:app.itemArray.lastObject];
+    [app addItem:NSMenuItem.separatorItem];
+    [self.standard addObject:item(app, @"Hide Syzygo", @selector(hide:), @"h", cmd)];
+    [self.standard addObject:item(app, @"Hide Others", @selector(hideOtherApplications:), @"h", option)];
+    [self.standard addObject:item(app, @"Show All", @selector(unhideAllApplications:), @"", 0)];
+    [app addItem:NSMenuItem.separatorItem];
+    item(app, @"Quit Syzygo", @selector(requestQuit:), @"q", cmd).target = self;
+
+    NSMenu *file = submenu(bar, @"File");
+    [self add:@"open" to:file title:@"Open…" key:@"o" mods:cmd];
+    [self add:@"save" to:file title:@"Save" key:@"s" mods:cmd];
+    [self add:@"saveAs" to:file title:@"Save As…" key:@"s" mods:shift];
+    [file addItem:NSMenuItem.separatorItem];
+    [self add:@"midi" to:file title:@"Export MIDI…" key:@"e" mods:cmd];
+    [self add:@"wav" to:file title:@"Export WAV…" key:@"e" mods:shift];
+    [self add:@"svg" to:file title:@"Export Overview…" key:@"e" mods:option];
+    [file addItem:NSMenuItem.separatorItem];
+    [self.standard addObject:item(file, @"Close Window", @selector(performClose:), @"w", cmd)];
+
+    NSMenu *edit = submenu(bar, @"Edit");
+    [self add:@"undo" to:edit title:@"Undo" key:@"z" mods:cmd];
+    [self add:@"redo" to:edit title:@"Redo" key:@"z" mods:shift];
+    [edit addItem:NSMenuItem.separatorItem];
+    self.instruments = submenu(edit, @"New Instrument");
+    self.items[@"new"] = edit.itemArray.lastObject;
+
+    NSMenu *playback = submenu(bar, @"Playback");
+    [self add:@"play" to:playback title:@"Play" key:@"" mods:0];
+    NSMenu *window = submenu(bar, @"Window");
+    [self.standard addObject:item(window, @"Minimise", @selector(performMiniaturize:), @"m", cmd)];
+    [self.standard addObject:item(window, @"Zoom", @selector(performZoom:), @"", 0)];
+    [window addItem:NSMenuItem.separatorItem];
+    [self.standard addObject:item(window, @"Bring All to Front", @selector(arrangeInFront:), @"", 0)];
+
+    NSMenu *help = submenu(bar, @"Help");
+    item(help, @"Syzygo Project Page", @selector(showProject:), @"", 0).target = self;
+    NSApp.mainMenu = bar;
+    self.original = NSApp.delegate;
+    NSApp.delegate = self;
+}
+@end
+
+void syzygoInstall(uintptr_t view, const char *version) {
+    @autoreleasepool {
+        owner = [SyzygoMenuController new];
+        owner.view = (__bridge NSView *)(void *)view;
+        owner.version = textFrom(version);
+        [owner install];
+    }
+}
+
+void syzygoPreset(const char *family, const char *title, const char *label, int slot) {
+    @autoreleasepool {
+        NSMenu *list = [owner.instruments itemWithTitle:textFrom(title)].submenu;
+        if (!list) list = submenu(owner.instruments, textFrom(title));
+        NSMenuItem *sound = item(list, textFrom(label), @selector(newTrack:), @"", 0);
+        sound.tag = slot;
+        sound.representedObject = textFrom(family);
+        sound.target = owner;
+    }
+}
+
+void syzygoUpdateMenu(SyzygoMenu state) {
+    @autoreleasepool {
+        owner.state = state;
+        for (NSMenuItem *entry in owner.standard) entry.enabled = !state.locked;
+        for (NSString *key in @[@"open", @"save", @"saveAs", @"midi", @"wav", @"svg"])
+            owner.items[key].enabled = state.files;
+        owner.items[@"undo"].enabled = state.undo;
+        owner.items[@"redo"].enabled = state.redo;
+        owner.items[@"new"].enabled = state.create;
+        owner.items[@"play"].enabled = state.playback;
+        owner.items[@"play"].title = state.playing ? @"Stop" : @"Play";
+    }
+}
+
+void syzygoUninstall(void) {
+    @autoreleasepool {
+        if (!owner) return;
+        NSApp.delegate = owner.original;
+        NSApp.mainMenu = owner.savedMenu;
+        [owner.panel cancel:nil];
+        owner = nil;
+    }
+}
+
+void syzygoPanel(uint64_t request, int open, const char *title, const char *folder,
+                 const char *name, const char *extension) {
+    @autoreleasepool {
+        NSSavePanel *picker;
+        if (open) {
+            NSOpenPanel *input = [NSOpenPanel openPanel];
+            input.canChooseDirectories = NO;
+            input.canChooseFiles = YES;
+            input.allowsMultipleSelection = NO;
+            picker = input;
+        } else {
+            picker = [NSSavePanel savePanel];
+            picker.nameFieldStringValue = textFrom(name);
+            picker.canCreateDirectories = YES;
+            if ([textFrom(title) hasPrefix:@"Export"]) picker.prompt = @"Export";
+        }
+        picker.title = textFrom(title);
+        picker.directoryURL = [NSURL fileURLWithPath:textFrom(folder) isDirectory:YES];
+        NSString *ext = textFrom(extension);
+        picker.allowedFileTypes = [ext isEqualToString:@"mid"] ? @[@"mid", @"midi"] : @[ext];
+        picker.allowsOtherFileTypes = NO;
+        picker.extensionHidden = NO;
+        SyzygoMenuController *source = owner;
+        source.panel = picker;
+        // A sheet may generate layout or focus events synchronously. Let
+        // Gio finish its current frame before entering AppKit's sheet code.
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (source != owner || source.panel != picker) return;
+            NSWindow *window = source.view.window;
+            if (!window) {
+                source.panel = nil;
+                syzygoPanelAnswer(request, NULL, 0);
+                return;
+            }
+            [picker beginSheetModalForWindow:window completionHandler:^(NSModalResponse result) {
+                if (source != owner || source.panel != picker) return;
+                source.panel = nil;
+                NSURL *chosen = result == NSModalResponseOK ? picker.URL : nil;
+                // NSSavePanel already asked whether to replace an existing file.
+                BOOL replace = !open && chosen &&
+                    [NSFileManager.defaultManager fileExistsAtPath:chosen.path];
+                syzygoPanelAnswer(request, (char *)chosen.fileSystemRepresentation, replace);
+            }];
+        });
+    }
+}
