@@ -6,6 +6,7 @@ import (
 	"sync"
 
 	"gioui.org/app"
+	"gioui.org/io/event"
 
 	"github.com/EfeKiziltas/syzygo/internal/instrument"
 	"github.com/EfeKiziltas/syzygo/internal/ui"
@@ -55,6 +56,20 @@ func (w *Window) enqueue(m message) {
 
 func New(w *app.Window, view *ui.View, kit instrument.Kit) *Window {
 	return &Window{window: w, editor: view, kit: kit}
+}
+
+// NextEvent owns the lifetime of the single editor window. AppKit can
+// keep the native view alive after the window has closed. Its detachment
+// ends an approved close even if the final deallocation happens later.
+// A transient detachment during normal use must leave the editor running.
+func (w *Window) NextEvent() event.Event {
+	e := w.window.Event()
+	attached := w.active
+	w.handle(e)
+	if attached && !w.active && w.closing {
+		return app.DestroyEvent{}
+	}
+	return e
 }
 
 // BeforeFrame delivers actions in native event order. Gio drains final

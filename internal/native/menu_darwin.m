@@ -272,6 +272,10 @@ void syzygoCloseApproved(void) {
         NSWindow *window = source.view.window;
         syzygoAccessHost(0);
         [window close];
+        // AppKit may retain a closed window (and its view) after a sheet.
+        // Detach explicitly so Gio can stop the display link and release
+        // its graphics resources without waiting for deallocation.
+        window.contentView = nil;
     });
 }
 

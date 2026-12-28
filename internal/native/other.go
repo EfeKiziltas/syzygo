@@ -11,7 +11,7 @@ import (
 )
 
 // Other platforms use the in-window file chooser and keyboard commands.
-func (w *Window) Event(ev event.Event) {
+func (w *Window) handle(ev event.Event) {
 	if _, done := ev.(app.DestroyEvent); done {
 		if w.stopAppearance != nil {
 			w.stopAppearance()

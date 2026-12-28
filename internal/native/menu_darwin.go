@@ -30,7 +30,7 @@ func (w *Window) closeApproved() {
 	w.window.Run(func() { C.syzygoCloseApproved() })
 }
 
-func (w *Window) Event(e event.Event) {
+func (w *Window) handle(e event.Event) {
 	if _, changed := e.(app.ConfigEvent); changed && w.active {
 		// Gio can reapply its minimum after a title or mode change.
 		w.window.Run(func() { C.syzygoMinimum() })

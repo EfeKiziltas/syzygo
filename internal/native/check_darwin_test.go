@@ -56,9 +56,7 @@ func TestAppKitWindow(t *testing.T) {
 	}
 	deadline := time.Now().Add(25 * time.Second)
 	for {
-		event := w.Event()
-		adapter.Event(event)
-		switch e := event.(type) {
+		switch e := adapter.NextEvent().(type) {
 		case gio.AppKitViewEvent:
 			view = e.View
 		case *gio.ClosingEvent:
@@ -67,6 +65,9 @@ func TestAppKitWindow(t *testing.T) {
 				e.Abort()
 			}
 		case gio.DestroyEvent:
+			if adapter.active || current.Load() != nil {
+				t.Fatal("AppKit retained the native bridge after closing")
+			}
 			if e.Err != nil || len(steps) > 0 || !v.CloseApproved {
 				t.Fatalf("early close, %v remaining, %v", steps, e.Err)
 			}

@@ -89,9 +89,7 @@ func run(args []string) error {
 	var ops op.Ops
 	minimised := false
 	for {
-		ev := w.Event()
-		platform.Event(ev)
-		switch e := ev.(type) {
+		switch e := platform.NextEvent().(type) {
 		case gio.DestroyEvent:
 			s.Player.Stop()
 			monitor.Close()
