@@ -34,12 +34,20 @@ type FileJob struct {
 	Kit          instrument.Kit
 	Check        *document.Pattern
 	Replace      bool
+	Progress     func(int)
 }
 
 func (j FileJob) Run() (string, error) {
 	path, source, p, kit := j.Path, j.Source, j.Pattern, j.Kit
 	if storage.Reserved(j.LocalDir, path) {
 		return "", fmt.Errorf("this file is reserved for recovery. Choose another destination")
+	}
+	format := strings.ToLower(filepath.Ext(path))
+	switch format {
+	case ".mid", ".midi", ".wav":
+		if err := export.CheckTracks(p); err != nil {
+			return "", err
+		}
 	}
 	target, err := storage.Destination(path, j.Replace || j.Check != nil)
 	if err != nil {
@@ -52,7 +60,7 @@ func (j FileJob) Run() (string, error) {
 	}
 	var summary string
 	err = target.Write(func(w io.Writer) error {
-		switch strings.ToLower(filepath.Ext(path)) {
+		switch format {
 		case ".json":
 			summary = "Saved pattern"
 			var drafts []string
@@ -69,7 +77,7 @@ func (j FileJob) Run() (string, error) {
 			summary = "Exported overview"
 			return export.SVG(w, p, storage.Display(storage.Stem(source)))
 		case ".mid", ".midi":
-			summary = fmt.Sprintf("Exported %s beats of MIDI", p.ExportSpan())
+			summary = fmt.Sprintf("Exported %s of MIDI", p.ExportSpan().Label("beat"))
 			return export.MIDI(w, p)
 		case ".wav":
 			var library Library
@@ -78,9 +86,17 @@ func (j FileJob) Run() (string, error) {
 			if err != nil {
 				return err
 			}
-			plan := library.plan(p, DefaultPractice(), batch)
-			tail, err := export.WAV(w, plan, p.ExportSpan())
-			summary = fmt.Sprintf("Exported %s beats of audio plus %.2f s decay", p.ExportSpan(), float64(tail)/audio.Rate)
+			heard := p
+			heard.Tracks = nil
+			for i, t := range p.Tracks {
+				if p.Audible(i) {
+					heard.Tracks = append(heard.Tracks, t)
+				}
+			}
+			plan := library.plan(heard, DefaultPractice(), batch)
+			span := p.ExportSpan()
+			tail, err := export.WAVWithProgress(w, plan, span, j.Progress)
+			summary = fmt.Sprintf("Exported %s of audio plus %.2f s decay", span.Label("beat"), float64(tail)/audio.Rate)
 			return err
 		default:
 			return fmt.Errorf("choose a .wav, .mid, .svg or .json destination")

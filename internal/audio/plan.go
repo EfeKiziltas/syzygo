@@ -61,8 +61,7 @@ func (p Plan) ForExport(span music.Beat) (Plan, int) {
 			continue
 		}
 		d := part.Grid.Time(1, p.BPM, part.OwnBPM)
-		n, den := span.Num*d.Den, span.Den*d.Num
-		part.StepLimit = (n + den - 1) / den
+		part.StepLimit = span.StepsBefore(d)
 		tail = max(tail, len(part.Sound.Accent.Samples), len(part.Sound.Stroke.Samples), len(part.Sound.Ghost.Samples))
 		export.Parts = append(export.Parts, part)
 	}

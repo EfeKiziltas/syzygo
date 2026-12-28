@@ -12,6 +12,7 @@ import (
 	"github.com/EfeKiziltas/syzygo/internal/document"
 	"github.com/EfeKiziltas/syzygo/internal/export"
 	"github.com/EfeKiziltas/syzygo/internal/instrument"
+	"github.com/EfeKiziltas/syzygo/internal/music"
 )
 
 // The device and the WAV encoder ask for different block sizes. Compare a
@@ -106,5 +107,83 @@ func TestWriteFile(t *testing.T) {
 		if _, err := os.Stat(path); !os.IsNotExist(err) {
 			t.Fatal("failed export left a file")
 		}
+	}
+}
+
+func TestRefusedExportKeepsDestination(t *testing.T) {
+	s := newSession(t)
+	for _, ext := range []string{"mid", "wav"} {
+		path := filepath.Join(t.TempDir(), "existing."+ext)
+		if err := os.WriteFile(path, []byte("existing"), 0600); err != nil {
+			t.Fatal(err)
+		}
+		job := FileJob{Path: path, Kit: s.Kit, Pattern: s.Editor.Pattern().Clone(), Replace: true}
+		job.Pattern.Tracks[0].Muted = true
+		job.Pattern.Tracks[0].Solo = true
+		if _, err := job.Run(); !errors.Is(err, export.ErrSilent) {
+			t.Fatal("muted", err)
+		}
+		job.Pattern.Tracks = nil
+		if _, err := job.Run(); !errors.Is(err, export.ErrEmpty) {
+			t.Fatal("empty", err)
+		}
+		if b, err := os.ReadFile(path); err != nil || string(b) != "existing" {
+			t.Fatal("overwritten", err)
+		}
+		job.Pattern = s.Editor.Pattern().Clone()
+		job.Pattern.Tracks = job.Pattern.Tracks[3:]
+		job.Pattern.Tracks[0].Volume = 0
+		if _, err := job.Run(); err != nil {
+			t.Fatal("zero gain excluded", err)
+		}
+	}
+}
+
+func TestRenderedMixMatchesLive(t *testing.T) {
+	s := newSession(t)
+	p := s.Editor.Pattern().Clone()
+	dir := t.TempDir()
+	file := filepath.Join(dir, "own.wav")
+	writeRecording(t, file, 255)
+	p.BPM = 153
+	for i := range p.Tracks {
+		tr := &p.Tracks[i]
+		tr.Cell = "XxgXX.gx"
+		tr.Grid = music.Sixteenth
+		tr.EQ = [3]int{-2, i, 4}
+	}
+	p.Tracks[0].Switch(s.Kit[instrument.HiHat][2])
+	p.Tracks[0].Volume = 57
+	p.Tracks[1].Cell = ".X..Xg.."
+	p.Tracks[2].File = file
+	p.Master.EQ = [3]int{4, -4, 9}
+	p.Master.Volume = 96
+	s.Attach(new(Library))
+	s.Open(p, "")
+	s.WantPlay = true
+	s.Flush()
+	path := filepath.Join(dir, "mix.wav")
+	if _, err := WriteFile(path, p, s.Kit); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	frames := int(p.ExportSpan().Frames(p.BPM, 48000))
+	buf := make([]float32, frames)
+	s.Player.Render(buf)
+	limited := false
+	for i, x := range buf {
+		if math.Abs(float64(x)) > .9 {
+			limited = true
+		}
+		got := int16(binary.LittleEndian.Uint16(data[44+2*i:]))
+		if want := int16(math.Round(float64(x * 32767))); got != want {
+			t.Fatal("mix at frame", i, got, want)
+		}
+	}
+	if !limited {
+		t.Fatal("test did not drive limiter")
 	}
 }

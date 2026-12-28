@@ -93,6 +93,15 @@ func CommonCycle(lengths []Beat) (Beat, bool) {
 
 func (b Beat) Float64() float64 { return float64(b.Num) / float64(b.Den) }
 
+// StepsBefore counts the starts at 0, step, 2*step, … strictly before the
+// end of a bounded export. A start can round to the same tick as the end.
+func (b Beat) StepsBefore(step Beat) uint64 {
+	if b.Num == 0 {
+		return 0
+	}
+	return (b.Num*step.Den-1)/(b.Den*step.Num) + 1
+}
+
 // Bars keeps the written cycle exact even when the last bar is a fraction.
 func (b Beat) Bars(beatsPerBar int) Beat {
 	if beatsPerBar < 1 || b.Den == 0 {

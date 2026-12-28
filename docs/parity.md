@@ -265,7 +265,7 @@ Syzygo belongs beside the individual check.
 - [x] **IN-07** Cache by file and rate. Avoid repeated reads of a known failure on ordinary frames. Recheck on a detected change, a fresh choice, Play after failure, Open and WAV export. [Cache, fallback and export checks](../internal/app/samples_test.go)
 - [x] **IN-08** Recognise replacement with matching length and modification time. Revalidate recently written files at the three-second boundary. Identical audio continues ringing. [Cache, fallback and export checks](../internal/app/samples_test.go)
 - [x] **IN-09** Deduplicate warnings for a shared failed file. Use the live fallback where needed. Keep a working buffer available after a failed refresh. Never silently substitute in WAV export. [Cache, fallback and export checks](../internal/app/samples_test.go)
-- [ ] **IN-10** A restored file reaches the first hit of Play, even after queue refusal. A refresh during export also updates playback. Clear the resolved warning only.
+- [x] **IN-10** A restored file reaches the first hit of Play, even after queue refusal. A refresh during export also updates playback. Clear the resolved warning only. [First hit after repair](../internal/app/samples_test.go) · [Live refresh after export](../internal/ui/files_test.go)
 - [x] **IN-11** Remove unused files and failures from the cache. An old file dialog result cannot overwrite another track, preset or undone selection. [Cache cleanup](../internal/app/samples_test.go) · [Late dialog answers](../internal/ui/sample_test.go)
 - [x] **IN-12** Read recordings with extra metadata, odd padded or unpadded chunks, extended format sections and complete samples in an unfinished file. Distinguish a finished empty WAV from a truncated one. [PCM, padding and unfinished recordings](../internal/synth/wav_test.go)
 
@@ -360,33 +360,33 @@ Syzygo belongs beside the individual check.
 [Preparation][ref-document-exports] · [Background work][ref-app-app-exports] · [Close handling][ref-app-app-closing]
 
 - [x] **OUT-01** Offer MIDI, WAV and Export overview. Suggest the pattern stem with `.mid`, `.wav` or `.svg`, falling back to `pattern.mid`, `pattern.wav` or `overview.svg`. Cancel cleanly. [Export dialog](../internal/ui/overview_test.go)
-- [ ] **OUT-02** MIDI and WAV use the full written cycle through 512 beats inclusive, otherwise 64 beats. Test an unrepresentable cycle and one lengthened by a muted track.
-- [ ] **OUT-03** Refuse MIDI and WAV with no tracks or every track excluded by mute or solo. Give the correct reason. Preserve an existing destination and do not confuse volume zero with mute.
-- [ ] **OUT-04** Use the last playable pattern, current selection and mix at request time. Later edits cannot leak into the export. Practice clicks and count-in never appear.
-- [ ] **OUT-05** Write in the background. Show progress, block overlapping exports and keep editing and playback responsive. Report completion, worker loss or error and re-enable available actions.
-- [ ] **OUT-06** A refused or failed export leaves the destination and current playback intact. Replace only on success. A reopened device or sound warning cannot hide the error.
-- [ ] **OUT-07** Normal Quit or window close waits for the job. A failure keeps the app open. Recheck changes made while waiting, including in the completion frame, before closing.
+- [x] **OUT-02** MIDI and WAV use the full written cycle through 512 beats inclusive, otherwise 64 beats. Test an unrepresentable cycle and one lengthened by a muted track. [Shared export endpoints](../internal/export/midi_test.go)
+- [x] **OUT-03** Refuse MIDI and WAV with no tracks or every track excluded by mute or solo. Give the correct reason. Preserve an existing destination and do not confuse volume zero with mute. [Empty, muted and zero gain](../internal/app/files_test.go)
+- [x] **OUT-04** Use the last playable pattern, current selection and mix at request time. Later edits cannot leak into the export. Practice clicks and count-in never appear. [Frozen job and final-frame edits](../internal/ui/files_test.go) · [Practice-free WAV](../internal/export/export_test.go)
+- [x] **OUT-05** Write in the background. Show progress, block overlapping exports and keep editing and playback responsive. Report completion, worker loss or error and re-enable available actions. [Worker loss and retry](../internal/ui/files_test.go) · [WAV progress](../internal/export/wav_test.go)
+- [x] **OUT-06** A refused or failed export leaves the destination and current playback intact. Replace only on success. A reopened device or sound warning cannot hide the error. [Failed replacement](../internal/app/samples_test.go) · [Output and worker failures](../internal/ui/files_test.go)
+- [x] **OUT-07** Normal Quit or window close waits for the job. A failure keeps the app open. Recheck changes made while waiting, including in the completion frame, before closing. [Frozen job and final-frame edits](../internal/ui/files_test.go) · [Practice-free WAV](../internal/export/export_test.go)
 
 ## MIDI
 
 [Standard MIDI File][ref-export-midi] · [Export examples][ref-document-exports-tests]
 
-- [ ] **MIDI-01** Write format 1 with a conductor track, rounded tempo in microseconds per quarter note and a 4/4 signature independent of practice settings.
-- [ ] **MIDI-02** Keep heard tracks in document order with descriptive names, including mixed-instrument techniques. Exclude muted and non-soloed rows under Solo. Use percussion channel 10.
-- [ ] **MIDI-03** Use each selected sound's note, including custom notes and WAV-backed techniques. Ghost, normal and accent produce velocities 30, 80 and 120. Rests send no note.
-- [ ] **MIDI-04** Keep exact tuplet and own-tempo timing when possible. Check the [resolution and rounding rule](compatibility.md#exports) at the 96-tick minimum, 15-bit limit and 30,240-tick fallback.
-- [ ] **MIDI-05** Put note-offs before note-ons at equal ticks. Clip duration to the next hit or end. Keep the first same-track hit per rounded tick, the final in-span hit and a common end for every track.
-- [ ] **MIDI-06** Bound work to one track's notes at a time. Reject more than one million strokes, excessive delta times or write errors without emitting a partial destination.
+- [x] **MIDI-01** Write format 1 with a conductor track, rounded tempo in microseconds per quarter note and a 4/4 signature independent of practice settings. [Decoded MIDI events](../internal/export/midi_test.go) · [Custom notes](../internal/export/export_test.go)
+- [x] **MIDI-02** Keep heard tracks in document order with descriptive names, including mixed-instrument techniques. Exclude muted and non-soloed rows under Solo. Use percussion channel 10. [Decoded MIDI events](../internal/export/midi_test.go) · [Custom notes](../internal/export/export_test.go)
+- [x] **MIDI-03** Use each selected sound's note, including custom notes and WAV-backed techniques. Ghost, normal and accent produce velocities 30, 80 and 120. Rests send no note. [Decoded MIDI events](../internal/export/midi_test.go) · [Custom notes](../internal/export/export_test.go)
+- [x] **MIDI-04** Keep exact tuplet and own-tempo timing when possible. Check the [resolution and rounding rule](compatibility.md#exports) at the 96-tick minimum, 15-bit limit and 30,240-tick fallback. [Resolution, collision and file limits](../internal/export/midi_test.go) · [One track at a time](../internal/export/midi.go)
+- [x] **MIDI-05** Put note-offs before note-ons at equal ticks. Clip duration to the next hit or end. Keep the first same-track hit per rounded tick, the final in-span hit and a common end for every track. [Resolution, collision and file limits](../internal/export/midi_test.go) · [One track at a time](../internal/export/midi.go)
+- [x] **MIDI-06** Bound work to one track's notes at a time. Reject more than one million strokes, excessive delta times or write errors without emitting a partial destination. [Resolution, collision and file limits](../internal/export/midi_test.go) · [One track at a time](../internal/export/midi.go)
 
 ## WAV output
 
 [WAV writer][ref-export-wav] · [Live equivalence][ref-document-exports-tests] · [Application tests][ref-app-app-export-tests]
 
-- [ ] **WAV-01** Stream 48 kHz mono signed 16-bit PCM in bounded chunks. Verify headers, rounded samples, silence on rests and the frame count at several tempos.
-- [ ] **WAV-02** Compare one live cycle and an export from a common start. Check the first hit, every strength, custom samples, repeated attacks, closed hats, gain, EQ and limiting.
-- [ ] **WAV-03** Keep a stroke strictly before the endpoint even if it rounds to the first tail frame. Reject a stroke exactly at the endpoint. Test a pedal and multiple steps rounding to that frame.
-- [ ] **WAV-04** Append the longest heard sound length clamped to 1–10 seconds. Report the ring-out duration. Muted or excluded tracks contribute neither missing-file errors nor extra tail.
-- [ ] **WAV-05** Refuse a missing or bad audible WAV even if a cached sound remains available for playback. Stop at the first required failure. Do not synthesise a substitute for export.
+- [x] **WAV-01** Stream 48 kHz mono signed 16-bit PCM in bounded chunks. Verify headers, rounded samples, silence on rests and the frame count at several tempos. [PCM and timing](../internal/export/wav_test.go) · [Independent reference](../internal/export/export_test.go)
+- [x] **WAV-02** Compare one live cycle and an export from a common start. Check the first hit, every strength, custom samples, repeated attacks, closed hats, gain, EQ and limiting. [Two live mixes versus exported PCM](../internal/app/files_test.go)
+- [x] **WAV-03** Keep a stroke strictly before the endpoint even if it rounds to the first tail frame. Reject a stroke exactly at the endpoint. Test a pedal and multiple steps rounding to that frame. [Pedal at the first tail frame](../internal/export/wav_test.go) · [Exact cut-off](../internal/audio/mixer_test.go)
+- [x] **WAV-04** Append the longest heard sound length clamped to 1–10 seconds. Report the ring-out duration. Muted or excluded tracks contribute neither missing-file errors nor extra tail. [Tail limits](../internal/export/wav_test.go) · [Reported duration](../internal/app/files_test.go) · [Excluded WAVs](../internal/app/samples_test.go)
+- [x] **WAV-05** Refuse a missing or bad audible WAV even if a cached sound remains available for playback. Stop at the first required failure. Do not synthesise a substitute for export. [Audible files and prior playback](../internal/app/samples_test.go)
 - [ ] **WAV-06** Reject invalid rates and spans exceeding 30 minutes at the writer boundary. Exercise a failing writer and demonstrate bounded extra memory on a long render.
 
 ## SVG
