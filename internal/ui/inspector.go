@@ -89,21 +89,21 @@ func (c canvas) inspect(y int, t document.Track, w *rowState, id, name string) i
 		})
 	}
 	if t.OwnBPM != 0 {
-		n := c.stepper(box{590, yy, 110, 28}, id+"bpm", name+"tempo", t.OwnBPM, music.MinBPM, music.MaxBPM)
-		if n != t.OwnBPM {
+		c.stepper(box{590, yy, 110, 28}, id+"bpm", name+"tempo", integer{t.OwnBPM, music.MinBPM, music.MaxBPM, func(n int) {
 			change(func(t *document.Track) { t.OwnBPM = n })
-		}
+		}})
 		c.label(box{711, yy, 45, 28}, "BPM", 13, grey)
 	}
 	yy += 38
 	if t.Grid.Tuplet {
-		steps := c.stepper(box{116, yy, 96, 28}, id+"tsteps", name+"tuplet steps", t.Grid.Steps, 1, 32)
+		c.stepper(box{116, yy, 96, 28}, id+"tsteps", name+"tuplet steps", integer{t.Grid.Steps, 1, 32, func(n int) {
+			change(func(t *document.Track) { t.Grid.Steps = n })
+		}})
 		c.label(box{224, yy, 83, 28}, "steps over", 13, grey)
-		beats := c.stepper(box{308, yy, 96, 28}, id+"tbeats", name+"tuplet beats", t.Grid.Beats, 1, 32)
+		c.stepper(box{308, yy, 96, 28}, id+"tbeats", name+"tuplet beats", integer{t.Grid.Beats, 1, 32, func(n int) {
+			change(func(t *document.Track) { t.Grid.Beats = n })
+		}})
 		c.label(box{414, yy, 366, 28}, "beats   ·   Spacing only. Set the repeat length above.", 13, grey)
-		if steps != t.Grid.Steps || beats != t.Grid.Beats {
-			change(func(t *document.Track) { t.Grid.Steps = steps; t.Grid.Beats = beats })
-		}
 		yy += 40
 	}
 	c.label(box{31, yy, 82, 30}, "Notation", 13, grey)
@@ -152,9 +152,8 @@ func (c canvas) inspect(y int, t document.Track, w *rowState, id, name string) i
 }
 
 func (c canvas) endTyping(r *rowState) {
-	if r.typing {
-		c.session.Editor.End()
-		r.typing = false
+	if c.gtx.Focused(&r.notation) {
+		c.endEdit()
 		c.gtx.Execute(key.FocusCmd{})
 	}
 }
@@ -166,18 +165,6 @@ func (c canvas) notation(b box, r *rowState, t document.Track, name string) {
 		field.SetText(r.last)
 	}
 	c.editBox(b, field, name+"notation", t.Error != "")
-	if !c.gtx.Focused(field) && r.typing {
-		r.typing = false
-		c.session.Editor.End()
-	}
-	if value := field.Text(); value != r.last {
-		if !r.typing {
-			r.typing = true
-			c.session.Editor.Begin()
-		}
-		r.last = value
-		c.session.Editor.EditTrack(t.ID, func(t *document.Track) { t.Type(value) })
-	}
 }
 
 func (c canvas) editBox(b box, field *widget.Editor, name string, invalid bool) {
@@ -191,7 +178,8 @@ func (c canvas) editBox(b box, field *widget.Editor, name string, invalid bool) 
 	}
 	c.fill(b, 5, rgb(0x101113))
 	c.stroke(b, 5, col)
-	c.at(box{b.x + 8, b.y, b.w - 16, b.h}, func(gtx layout.Context) {
+	padding := min(8, max(2, (b.w-28)/2))
+	c.at(box{b.x + padding, b.y, b.w - 2*padding, b.h}, func(gtx layout.Context) {
 		semantic.Editor.Add(gtx.Ops)
 		semantic.LabelOp(name).Add(gtx.Ops)
 		style := material.Editor(c.theme, field, "")
@@ -232,11 +220,16 @@ func (c canvas) equalizer(y int, id document.ID) int {
 	for i, band := range []string{"Low", "Mid", "High"} {
 		x := 116 + i*width
 		c.label(box{x, y, 35, 44}, band, 13, grey)
-		c.slider(box{x + 36, y + 7, width - 102, 30}, fmt.Sprintf("%d.eq%d", id, i), label+" "+band, eq[i], -12, 12, tint, func(n int) {
-			eq[i] = n
-			apply(eq)
-		})
-		c.label(box{x + width - 59, y, 55, 44}, fmt.Sprintf("%+d dB", eq[i]), 12, white)
+		key := fmt.Sprintf("%d.eq%d", id, i)
+		binding := integer{eq[i], -12, 12, func(n int) {
+			if id == 0 {
+				e.Change(func(p *document.Pattern) { p.Master.EQ[i] = n })
+			} else {
+				e.EditTrack(id, func(t *document.Track) { t.EQ[i] = n })
+			}
+		}}
+		c.slider(box{x + 36, y + 7, width - 102, 30}, key, label+" "+band, eq[i], -12, 12, tint, binding.set)
+		c.amount(box{x + width - 59, y + 7, 55, 30}, key+"/value", label+" "+band, decibels, binding)
 	}
 	if c.chip(box{c.width - 95, y + 8, 64, 28}, fmt.Sprintf("flat%d", id), "Reset", label+" flat EQ", false, mint) {
 		apply([3]int{})

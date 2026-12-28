@@ -1,0 +1,248 @@
+package ui
+
+import (
+	"path/filepath"
+	"testing"
+	"time"
+
+	"gioui.org/f32"
+	"gioui.org/io/key"
+	"gioui.org/io/pointer"
+	"gioui.org/widget"
+
+	"github.com/EfeKiziltas/syzygo/internal/app"
+	"github.com/EfeKiziltas/syzygo/internal/storage"
+)
+
+func (w *testWindow) numberText(t *testing.T, id, text string) {
+	t.Helper()
+	w.activate(t, id)
+	if w.number == nil || w.number.id != id {
+		t.Fatal("numeric field did not open", id)
+	}
+	w.typeText(t, &w.number.field, text)
+	w.shortcut(key.NameReturn, 0)
+	if w.number != nil {
+		t.Fatal("numeric field still open", id)
+	}
+}
+
+func TestNumberFields(t *testing.T) {
+	w := window(t, 820, 1120)
+	s := w.session
+	w.activate(t, "1/sound")
+	w.activate(t, "1/own")
+	w.activate(t, "1/Tuplet")
+	w.activate(t, "master.eq")
+	for _, test := range []struct{ id, value string }{
+		{"1/bpm/value", "207"}, {"1/tsteps/value", "11"}, {"1/tbeats/value", "7"},
+		{"1/length/value", "15"}, {"1/volume/value", "64"}, {"master.gain/value", "81"},
+		{"1.eq0/value", "-12"}, {"1.eq1/value", "5"}, {"1.eq2/value", "12"},
+		{"0.eq0/value", "-8"}, {"0.eq2/value", "3"},
+		{"1/tsteps/value", "33"}, {"1.eq2/value", "-13"}, {"1/length/value", "0"}, {"1/volume/value", "101"},
+	} {
+		w.numberText(t, test.id, test.value)
+	}
+	p := s.Editor.Pattern()
+	row := p.Tracks[0]
+	if row.OwnBPM != 207 || row.Grid.Steps != 11 || row.Grid.Beats != 7 || len(row.Cell) != 15 || row.Volume != 64 || p.Master.Volume != 81 || row.EQ != [3]int{-12, 5, 12} || p.Master.EQ != [3]int{-8, 0, 3} {
+		t.Fatal("numeric edit", row, p.Master)
+	}
+	w.activate(t, "1/close")
+	w.activate(t, "master.eq")
+	w.activate(t, "metro")
+	w.numberText(t, "click.bar/value", "11")
+	w.numberText(t, "click.vol/value", "26")
+	w.shortcut("Z", key.ModShortcut)
+	if s.Practice.BeatsPerBar != 11 || s.Practice.Volume != 26 || s.Editor.Pattern().Master.EQ != [3]int{-8, 0, 0} {
+		t.Fatal("practice changed pattern history")
+	}
+	w.activate(t, "1/sound")
+	w.activate(t, "flat1")
+	w.activate(t, "master.eq")
+	w.activate(t, "flat0")
+	p = s.Editor.Pattern()
+	if p.Tracks[0].EQ != [3]int{} || p.Master.EQ != [3]int{} {
+		t.Fatal("EQ reset")
+	}
+}
+
+func TestGroupedTyping(t *testing.T) {
+	for _, id := range []string{"tempo", "notation"} {
+		t.Run(id, func(t *testing.T) {
+			w := window(t, 1200, 820)
+			e := w.session.Editor
+			var field *widget.Editor
+			var first, second, third string
+			if id == "tempo" {
+				w.activate(t, "tempo")
+				field = &w.number.field
+				first, second, third = "82", "83", "92"
+			} else {
+				w.activate(t, "1/sound")
+				field = &w.rows[1].notation
+				w.router.Source().Execute(key.FocusCmd{Tag: field})
+				w.frame()
+				first, second, third = "x", "xX", "xxg"
+			}
+			w.typeText(t, field, first)
+			w.now = w.now.Add(800 * time.Millisecond)
+			w.typeText(t, field, second)
+			p := e.Pattern()
+			w.now = w.now.Add(time.Second)
+			w.typeText(t, field, third)
+			w.shortcut(key.NameEscape, 0)
+			w.activate(t, "1/mute")
+			w.shortcut("Z", key.ModShortcut)
+			if e.Pattern().Tracks[0].Muted || e.Pattern().Equal(p) {
+				t.Fatal("click was grouped with typing")
+			}
+			w.shortcut("Z", key.ModShortcut)
+			if !e.Pattern().Equal(p) {
+				t.Fatal("pause did not split typing", e.Pattern())
+			}
+			w.shortcut("Z", key.ModShortcut)
+			if w.session.Dirty() || e.CanUndo() {
+				t.Fatal("continuous typing split")
+			}
+		})
+	}
+}
+
+func TestHeldNudge(t *testing.T) {
+	w := window(t, 1200, 820)
+	e := w.session.Editor
+	for _, tag := range []any{&w.sliders["1/volume"].tag, &w.controls["1/volume/value"].Clickable} {
+		w.router.Source().Execute(key.FocusCmd{Tag: tag})
+		w.frame()
+		for range 4 {
+			w.router.Queue(key.Event{Name: key.NameDownArrow, State: key.Press})
+			w.frame()
+		}
+		w.router.Queue(key.Event{Name: key.NameDownArrow, State: key.Release})
+		w.frame()
+		if e.Pattern().Tracks[0].Volume != 76 {
+			t.Fatal("held nudge", e.Pattern().Tracks[0].Volume)
+		}
+		w.shortcut(key.NameUpArrow, 0)
+		w.shortcut("Z", key.ModShortcut)
+		if e.Pattern().Tracks[0].Volume != 76 {
+			t.Fatal("separate key merged")
+		}
+		w.shortcut("Z", key.ModShortcut)
+		if w.session.Dirty() || e.CanUndo() {
+			t.Fatal("held nudge split")
+		}
+	}
+}
+
+func TestLastEditBeforeAction(t *testing.T) {
+	w := window(t, 1200, 820)
+	s := w.session
+	s.Attach(new(app.Library))
+	s.Path = filepath.Join(t.TempDir(), "groove.json")
+	if _, err := app.WriteFile(s.Path, s.Editor.Pattern(), s.Kit); err != nil {
+		t.Fatal(err)
+	}
+	w.activate(t, "tempo")
+	w.router.Queue(key.EditEvent{Range: key.Range{End: 3}, Text: "137"})
+	w.click(990, 24, pointer.ButtonPrimary)
+	w.finishFile(t)
+	checkFile := func(gain int) {
+		p, err := storage.Load(s.Path, s.Kit)
+		if err != nil || p.BPM != 137 || p.Tracks[0].Volume != gain || s.Dirty() {
+			t.Fatal("saved the wrong snapshot", p.BPM, p.Tracks[0].Volume, "want", gain, "dirty", s.Dirty(), err)
+		}
+	}
+	checkFile(80)
+	w.activate(t, "notice")
+	w.router.Queue(pointer.Event{Source: pointer.Mouse, Kind: pointer.Press, Buttons: pointer.ButtonPrimary, Position: f32.Pt(1060, 203)})
+	w.frame()
+	if !w.sliders["1/volume"].Dragging() {
+		t.Fatal("missed slider")
+	}
+	w.router.Queue(pointer.Event{Source: pointer.Mouse, Kind: pointer.Release, Position: f32.Pt(1043, 203)})
+	w.activate(t, "save")
+	w.finishFile(t)
+	checkFile(50)
+	if !s.Editor.Undo() || s.Editor.Pattern().Tracks[0].Volume != 80 {
+		t.Fatal("slider gesture split")
+	}
+	w.activate(t, "1/sound")
+	field := &w.rows[1].notation
+	w.router.Source().Execute(key.FocusCmd{Tag: field})
+	w.frame()
+	w.router.Queue(key.EditEvent{Range: key.Range{End: field.Len()}, Text: "xx.gg"})
+	w.activate(t, "play")
+	s.Player.Render(make([]float32, 256))
+	if s.Player.State().Plan.Parts[0].Cell != "xx.gg" {
+		t.Fatal("lost the final stroke")
+	}
+	w.router.Queue(key.EditEvent{Range: key.Range{End: field.Len()}, Text: "x.g"})
+	w.shortcut("Q", key.ModShortcut)
+	if !w.confirmClose || s.Editor.Pattern().Tracks[0].Cell != "x.g" {
+		t.Fatal("lost edit before Quit")
+	}
+}
+
+func TestNumericDragAndUndo(t *testing.T) {
+	w := window(t, 1200, 820)
+	e := w.session.Editor
+	drag := func(start, end float32) {
+		t.Helper()
+		w.router.Queue(pointer.Event{Source: pointer.Mouse, Kind: pointer.Press, Position: f32.Pt(start, 85), Buttons: pointer.ButtonPrimary})
+		w.frame()
+		w.router.Queue(pointer.Event{Source: pointer.Mouse, Kind: pointer.Move, Position: f32.Pt((start+end)/2, 85), Buttons: pointer.ButtonPrimary})
+		w.frame()
+		w.router.Queue(pointer.Event{Source: pointer.Mouse, Kind: pointer.Release, Position: f32.Pt(end, 85)})
+		w.frame()
+		w.frame()
+	}
+	drag(225, 300)
+	if e.Pattern().BPM != 115 || w.number != nil || w.edit.owner != nil {
+		t.Fatal("drag opened field or lost release", e.Pattern().BPM, w.number)
+	}
+	drag(225, 195)
+	if e.Pattern().BPM != 109 || w.number != nil {
+		t.Fatal("second drag", e.Pattern().BPM)
+	}
+	w.shortcut("Z", key.ModShortcut)
+	if e.Pattern().BPM != 115 {
+		t.Fatal("merged drags")
+	}
+	w.shortcut("Z", key.ModShortcut)
+	if e.CanUndo() || w.session.Dirty() {
+		t.Fatal("drag split")
+	}
+	w.click(225, 85, pointer.ButtonPrimary)
+	if w.number == nil {
+		t.Fatal("fresh click did not select tempo")
+	}
+}
+
+func TestTextUndoTakesPriority(t *testing.T) {
+	w := window(t, 1200, 820)
+	e := w.session.Editor
+	w.activate(t, "2/mute")
+	w.activate(t, "1/sound")
+	field := &w.rows[1].notation
+	w.router.Source().Execute(key.FocusCmd{Tag: field})
+	w.frame()
+	w.typeText(t, field, ".x")
+	w.router.Queue(key.EditEvent{Range: key.Range{Start: 2, End: 2}, Text: "g"})
+	w.shortcut("Z", key.ModShortcut)
+	if field.Text() != ".x" || e.Pattern().Tracks[0].Cell != ".x" || !e.Pattern().Tracks[1].Muted {
+		t.Fatal("local undo", field.Text())
+	}
+	w.shortcut("Z", key.ModShortcut|key.ModShift)
+	if field.Text() != ".xg" || e.Pattern().Tracks[0].Cell != ".xg" {
+		t.Fatal("local redo", field.Text())
+	}
+	w.shortcut(key.NameEscape, 0)
+	w.router.Queue(key.Event{Name: "Z", Modifiers: key.ModShortcut, State: key.Press}, key.Event{Name: "Z", Modifiers: key.ModShortcut, State: key.Release}, key.Event{Name: "Z", Modifiers: key.ModShortcut, State: key.Press}, key.Event{Name: "Z", Modifiers: key.ModShortcut, State: key.Release})
+	w.frame()
+	w.frame()
+	if w.session.Dirty() || e.CanUndo() {
+		t.Fatal("missed rapid undo", e.Pattern())
+	}
+}

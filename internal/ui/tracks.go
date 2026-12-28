@@ -45,7 +45,6 @@ func (c canvas) columns(g geometry) int {
 
 type rowState struct {
 	notation widget.Editor
-	typing   bool
 	last     string
 	drag     gesture.Drag
 	offset   float32
@@ -117,10 +116,9 @@ func (c canvas) track(g geometry, p document.Pattern, i int) int {
 	editor := c.session.Editor
 	change := func(fn func(*document.Track)) { editor.EditTrack(t.ID, fn) }
 	lenBox := box{g.length, mid - 15, g.rate - g.length - 14, 30}
-	n := c.stepper(lenBox, id+"length", name+"length", len(t.Cell), 1, music.MaxSteps)
-	if n != len(t.Cell) {
+	c.stepper(lenBox, id+"length", name+"length", integer{len(t.Cell), 1, music.MaxSteps, func(n int) {
 		change(func(t *document.Track) { t.SetCell(t.Cell.Resize(n)) })
-	}
+	}})
 	rateBox := box{g.rate, mid - 15, g.mix - g.rate - 14, 30}
 	rate, _ := c.hit(rateBox, id+"rate", name+"step duration "+t.Grid.String(), true)
 	c.fill(rateBox, 5, rgb(0x202124))
@@ -146,10 +144,9 @@ func (c canvas) track(g geometry, p document.Pattern, i int) int {
 	if c.width < 1000 {
 		volumeEnd += 10
 	}
-	c.slider(box{x, mid - 15, volumeEnd - x, 30}, id+"volume", name+"volume", t.Volume, 0, 100, tint, func(n int) {
-		change(func(t *document.Track) { t.Volume = n })
-	})
-	c.text(box{volumeEnd + 1, mid - 17, c.width - volumeEnd - 40, 34}, fmt.Sprintf("%d%%", t.Volume), 14, font.Medium, white, layout.E)
+	volume := integer{t.Volume, 0, 100, func(n int) { change(func(t *document.Track) { t.Volume = n }) }}
+	c.slider(box{x, mid - 15, volumeEnd - x, 30}, id+"volume", name+"volume", t.Volume, 0, 100, tint, volume.set)
+	c.amount(box{volumeEnd + 1, mid - 16, c.width - volumeEnd - 40, 32}, id+"volume/value", name+"volume", percent, volume)
 	more := c.iconButton(box{c.width - 36, mid - 16, 28, 32}, id+"edit", name+"settings", moreIcon, true)
 	if t.EQ != [3]int{} {
 		c.centreLabel(box{c.width - 39, mid + 11, 34, 19}, "EQ", 11, tint)

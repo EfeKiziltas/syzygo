@@ -43,13 +43,13 @@ func TestTempoField(t *testing.T) {
 	}{
 		{"1", 100}, {"12", 100}, {"121", 121}, {"401", 121}, {"400", 400}, {"20", 20}, {"19", 20}, {"97", 97},
 	} {
-		w.typeText(t, w.tempo, step.text)
+		w.typeText(t, &w.number.field, step.text)
 		if got := w.session.Editor.Pattern().BPM; got != step.expected {
 			t.Fatalf("after %s got %d", step.text, got)
 		}
 	}
 	w.shortcut(key.NameReturn, 0)
-	if w.tempo != nil {
+	if w.number != nil {
 		t.Fatal("field still open")
 	}
 	w.shortcut("Z", key.ModShortcut)

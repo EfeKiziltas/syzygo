@@ -6,6 +6,7 @@ import (
 	"math"
 	"time"
 
+	"gioui.org/gesture"
 	"gioui.org/io/event"
 	"gioui.org/io/key"
 	"gioui.org/io/pointer"
@@ -21,6 +22,7 @@ type control struct {
 	widget.Clickable
 	secondary struct{ tag byte }
 	since     time.Time
+	drag      gesture.Drag
 }
 
 // Only a pointer activation ends a physical press in this frame. Keyboard
@@ -55,7 +57,8 @@ func (c canvas) hit(b box, id, name string, enabled bool) (pressed, secondary bo
 		gtx = gtx.Disabled()
 	}
 	pressed = w.Clicked(gtx)
-	if pressed {
+	if pressed && gtx.Enabled() {
+		c.endEdit()
 		gtx.Execute(op.InvalidateCmd{})
 	}
 	for {
@@ -66,7 +69,7 @@ func (c canvas) hit(b box, id, name string, enabled bool) (pressed, secondary bo
 		if e, ok := ev.(pointer.Event); ok && e.Kind == pointer.Press {
 			// A mouse action ends a text edit and frees Space for transport.
 			gtx.Execute(key.FocusCmd{})
-			c.session.Editor.End()
+			c.endEdit()
 			secondary = e.Buttons.Contain(pointer.ButtonSecondary)
 		}
 	}
@@ -156,8 +159,9 @@ func (c canvas) chip(b box, id, label, name string, on bool, tint ink) bool {
 	return click
 }
 
-func (c canvas) stepper(b box, id, name string, value, low, high int) int {
-	side := min(b.h, b.w/3)
+func (c canvas) stepper(b box, id, name string, n integer) {
+	value, low, high := n.value, n.low, n.high
+	side := min(b.h, (b.w-28)/2)
 	c.gradient(b, 5, button, rgb(0x202123))
 	c.stroke(b, 5, edge)
 	left, right := box{b.x, b.y, side, b.h}, box{b.x + b.w - side, b.y, side, b.h}
@@ -175,76 +179,54 @@ func (c canvas) stepper(b box, id, name string, value, low, high int) int {
 	}
 	c.icon(left, minusIcon, 16, minus)
 	c.icon(right, addIcon, 16, plus)
-	c.centreLabel(box{b.x + side, b.y, b.w - 2*side, b.h}, fmt.Sprint(value), 14, white)
+	c.amount(box{b.x + side, b.y, b.w - 2*side, b.h}, id+"/value", name, plain, n)
 	if lower {
-		return max(low, value-1)
+		n.set(max(low, value-1))
 	}
 	if raise {
-		return min(high, value+1)
+		n.set(min(high, value+1))
 	}
-	return value
 }
 
 type slider struct {
-	widget.Float
-	tag struct{ id byte }
+	gesture.Drag
+	tag  struct{ id byte }
+	span int
 }
 
-// slider edits percentages or dB. The caller records a complete drag as one
-// undo step. Dragging uses the rail's extent, leaving room for the thumb.
+// Read the release position, even when the OS combined the last motion
+// and release in the same event. Keep the press and all moves in one edit.
 func (c canvas) slider(b box, id, name string, value, low, high int, tint ink, change func(int)) {
 	s := c.sliders[id]
 	if s == nil {
 		s = &slider{}
 		c.sliders[id] = s
 	}
-	left := b.x + 7
-	span := b.w - 14
+	left, span := b.x+7, b.w-14
 	if span <= 0 {
 		return
 	}
-	was := s.Dragging()
-	if !was {
-		s.Value = float32(value-low) / float32(high-low)
-	}
-	updated := s.Update(c.gtx)
-	if !was && (s.Dragging() || updated) {
-		c.gtx.Execute(key.FocusCmd{})
-		c.session.Editor.Begin()
-	}
-	if updated {
-		change(low + int(math.Round(float64(s.Value)*float64(high-low))))
-		c.gtx.Execute(op.InvalidateCmd{})
-	}
-	if !s.Dragging() && (was || updated) {
-		c.session.Editor.End()
-	}
+	value = c.trackDrag(c.gtx, &s.Drag, integer{value, low, high, change}, max(1, s.span))
 	if c.gtx.Focused(&s.tag) {
 		c.focused = true
 		c.stroke(b, 4, mint)
 	}
 	for {
-		ev, ok := c.gtx.Event(key.FocusFilter{Target: &s.tag}, key.Filter{Focus: &s.tag, Name: key.NameLeftArrow}, key.Filter{Focus: &s.tag, Name: key.NameRightArrow})
-		if !ok {
+		if _, ok := c.gtx.Event(key.FocusFilter{Target: &s.tag}); !ok {
 			break
 		}
-		if e, ok := ev.(key.Event); ok && e.State == key.Press {
-			n := 1
-			if e.Name == key.NameLeftArrow {
-				n = -1
-			}
-			value = min(high, max(low, value+n))
-			change(value)
-			c.gtx.Execute(op.InvalidateCmd{})
-		}
 	}
+	c.nudge(&s.tag, integer{value, low, high, change})
 	c.at(box{left, b.y, span, b.h}, func(gtx layout.Context) {
-		defer clip.Rect(image.Rectangle{Max: gtx.Constraints.Min}).Push(gtx.Ops).Pop()
+		s.span = gtx.Constraints.Min.X
+		margin := c.px(6)
+		defer clip.Rect(image.Rect(-margin, 0, s.span+margin, gtx.Constraints.Min.Y)).Push(gtx.Ops).Pop()
 		semantic.LabelOp(fmt.Sprintf("%s %d", name, value)).Add(gtx.Ops)
+		semantic.DescriptionOp(fmt.Sprintf("Adjust from %d to %d with the arrow keys", low, high)).Add(gtx.Ops)
 		event.Op(gtx.Ops, &s.tag)
-		s.Layout(gtx, layout.Horizontal, 6)
+		s.Add(gtx.Ops)
 	})
-	width := int(float32(span)*s.Value + .5)
+	width := int(math.Round(float64(span) * float64(value-low) / float64(high-low)))
 	c.fill(box{left, b.mid() - 3, span, 6}, 3, rgb(0x404246))
 	c.fill(box{left, b.mid() - 3, width, 6}, 3, tint)
 	c.dot(left+width, b.mid()+1, 8, alpha(dark, 110))

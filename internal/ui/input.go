@@ -1,0 +1,299 @@
+package ui
+
+import (
+	"fmt"
+	"math"
+	"strconv"
+	"time"
+
+	"gioui.org/font"
+	"gioui.org/gesture"
+	"gioui.org/io/event"
+	"gioui.org/io/key"
+	"gioui.org/io/pointer"
+	"gioui.org/layout"
+	"gioui.org/op"
+	"gioui.org/op/clip"
+	"gioui.org/widget"
+
+	"github.com/EfeKiziltas/syzygo/internal/document"
+)
+
+// The window owns the gesture boundary. The editor owns the snapshots.
+// Only one control can group edits at a time.
+type editGesture struct {
+	owner event.Tag
+	last  time.Time
+}
+
+func (v *View) beginEdit(owner event.Tag, typedAt time.Time) {
+	if v.edit.owner != owner {
+		v.endEdit()
+		v.session.Editor.Begin()
+	} else if !typedAt.IsZero() && typedAt.Sub(v.edit.last) >= time.Second {
+		v.session.Editor.Begin()
+	}
+	v.edit = editGesture{owner, typedAt}
+}
+
+func (v *View) endEdit() {
+	if v.edit.owner != nil {
+		v.session.Editor.End()
+		v.edit = editGesture{}
+		v.drag = nil
+	}
+}
+
+// A number stays local to the field until it is in range. A binding refers
+// to the document and a stable row identity, never to a displayed index.
+type integer struct {
+	value, low, high int
+	set              func(int)
+}
+
+type numberEdit struct {
+	integer
+	id          string
+	field       widget.Editor
+	last        string
+	valid, seen bool
+}
+
+// Process the focused editors before button actions. A pointer press may
+// clear keyboard focus during the frame containing the final digit.
+func (v *View) readInputs(gtx layout.Context) {
+	v.released = nil
+	if d := v.drag; d != nil {
+		v.trackDrag(gtx, d.tag, d.integer, d.span)
+	}
+	if n := v.number; n != nil {
+		n.seen = false
+		done := !gtx.Focused(&n.field)
+		for {
+			ev, ok := n.field.Update(gtx)
+			if !ok {
+				break
+			}
+			if _, ok := ev.(widget.SubmitEvent); ok {
+				done = true
+			}
+		}
+		if s := n.field.Text(); s != n.last {
+			n.last = s
+			i, err := strconv.Atoi(s)
+			n.valid = err == nil && i >= n.low && i <= n.high
+			if n.valid && i != n.value {
+				v.beginEdit(&n.field, gtx.Now)
+				n.set(i)
+				n.value = i
+			}
+			gtx.Execute(op.InvalidateCmd{})
+		}
+		if done {
+			if gtx.Focused(&n.field) {
+				gtx.Execute(key.FocusCmd{})
+			}
+			v.number = nil
+			v.endEdit()
+			gtx.Execute(op.InvalidateCmd{})
+		}
+	}
+	r := v.rows[v.inspector]
+	if r == nil || !gtx.Focused(&r.notation) {
+		return
+	}
+	for {
+		if _, ok := r.notation.Update(gtx); !ok {
+			break
+		}
+	}
+	if value := r.notation.Text(); value != r.last {
+		v.beginEdit(&r.notation, gtx.Now)
+		r.last = value
+		v.session.Editor.EditTrack(v.inspector, func(row *document.Track) { row.Type(value) })
+		gtx.Execute(op.InvalidateCmd{})
+	}
+}
+
+func (v *View) finishInputs(gtx layout.Context) {
+	if n := v.number; n != nil && (!n.seen || !gtx.Focused(&n.field)) {
+		v.number = nil
+		gtx.Execute(op.InvalidateCmd{})
+	}
+	if owner := v.edit.owner; owner != nil && !gtx.Focused(owner) {
+		if _, dragging := owner.(*gesture.Drag); !dragging {
+			v.endEdit()
+		}
+	}
+}
+
+type numberStyle int
+
+const (
+	plain numberStyle = iota
+	tempo
+	percent
+	decibels
+)
+
+func (c canvas) amount(b box, id, name string, style numberStyle, n integer) {
+	if edit := c.number; edit != nil && edit.id == id {
+		edit.seen = true
+		edit.integer = n
+		if b.h > 34 {
+			b.y += (b.h - 34) / 2
+			b.h = 34
+		}
+		c.editBox(b, &edit.field, name, !edit.valid)
+		return
+	}
+	label := strconv.Itoa(n.value)
+	desc := name + " " + label
+	size := 14
+	align := layout.Center
+	switch style {
+	case tempo:
+		size = 27
+		desc += " BPM"
+	case percent:
+		label += "%"
+		desc += " percent"
+		align = layout.E
+	case decibels:
+		label = fmt.Sprintf("%+d dB", n.value)
+		desc += " dB"
+		size = 12
+	}
+	pressed, _ := c.hit(b, id, desc+" · Type or adjust with arrow keys", true)
+	w := c.controls[id]
+	c.nudge(&w.Clickable, n)
+	if (style == plain || style == tempo) && c.scrub(b, w, n) {
+		pressed = false
+	}
+	if pressed {
+		text := strconv.Itoa(n.value)
+		edit := &numberEdit{integer: n, id: id, seen: true, last: text, valid: true}
+		e := &edit.field
+		e.SingleLine, e.Submit = true, true
+		e.Filter = "0123456789"
+		if n.low < 0 {
+			e.Filter += "-+"
+		}
+		e.MaxLen = max(len(strconv.Itoa(n.high)), len(strconv.Itoa(n.low)))
+		e.SetText(text)
+		e.SetCaret(0, len(text))
+		c.number = edit
+		c.gtx.Execute(key.FocusCmd{Tag: e})
+		c.editBox(b, e, name, false)
+		return
+	}
+	weight := font.Medium
+	if style == tempo {
+		weight = font.Bold
+	}
+	if w.Hovered() {
+		c.fill(b.inset(1), 4, alpha(white, 15))
+	}
+	c.text(b, label, size, weight, white, align)
+	c.hint(b, id, fmt.Sprintf("Type a value from %d to %d or use the arrow keys", n.low, n.high))
+}
+
+// Arrow repeat is a single history entry, even across many frames.
+func (c canvas) nudge(tag event.Tag, n integer) {
+	if !c.gtx.Focused(tag) {
+		return
+	}
+	for {
+		ev, ok := c.gtx.Event(key.Filter{Focus: tag, Name: key.NameLeftArrow}, key.Filter{Focus: tag, Name: key.NameRightArrow},
+			key.Filter{Focus: tag, Name: key.NameUpArrow}, key.Filter{Focus: tag, Name: key.NameDownArrow},
+			key.Filter{Focus: tag, Name: key.NameHome}, key.Filter{Focus: tag, Name: key.NameEnd})
+		if !ok {
+			return
+		}
+		k, ok := ev.(key.Event)
+		if !ok {
+			continue
+		}
+		if k.State == key.Release {
+			if c.edit.owner == tag {
+				c.endEdit()
+			}
+			continue
+		}
+		switch k.Name {
+		case key.NameLeftArrow, key.NameDownArrow:
+			n.value--
+		case key.NameRightArrow, key.NameUpArrow:
+			n.value++
+		case key.NameHome:
+			n.value = n.low
+		case key.NameEnd:
+			n.value = n.high
+		}
+		n.value = min(n.high, max(n.low, n.value))
+		c.beginEdit(tag, time.Time{})
+		n.set(n.value)
+		c.gtx.Execute(op.InvalidateCmd{})
+	}
+}
+
+// Dragging a tempo or step count adjusts it relative to the initial value.
+// A short click still selects the complete number for typing.
+func (c canvas) scrub(b box, w *control, n integer) bool {
+	c.trackDrag(c.gtx, &w.drag, n, 0)
+	defer clip.Rect(c.rect(b)).Push(c.gtx.Ops).Pop()
+	defer pointer.PassOp{}.Push(c.gtx.Ops).Pop()
+	w.drag.Add(c.gtx.Ops)
+	return c.released == &w.drag
+}
+
+// A zero span means a relative drag on a number. Sliders map the position
+// to their full range. The binding lives only until release or cancellation.
+type dragEdit struct {
+	integer
+	tag           *gesture.Drag
+	span, initial int
+	start         float32
+	moved         bool
+}
+
+func (v *View) trackDrag(gtx layout.Context, tag *gesture.Drag, n integer, span int) int {
+	for {
+		e, ok := tag.Update(gtx.Metric, gtx.Source, gesture.Horizontal)
+		if !ok {
+			return n.value
+		}
+		if e.Kind == pointer.Press {
+			gtx.Execute(key.FocusCmd{})
+			v.beginEdit(tag, time.Time{})
+			v.drag = &dragEdit{integer: n, tag: tag, span: span, initial: n.value, start: e.Position.X}
+		}
+		d := v.drag
+		if d == nil || d.tag != tag {
+			continue
+		}
+		if e.Kind == pointer.Cancel {
+			v.endEdit()
+			continue
+		}
+		next := d.initial
+		if d.span == 0 {
+			next += int(gtx.Metric.PxToDp(int(e.Position.X-d.start))) / 5
+		} else {
+			ratio := float64(e.Position.X) / float64(d.span)
+			next = d.low + int(math.Round(ratio*float64(d.high-d.low)))
+		}
+		next = min(d.high, max(d.low, next))
+		if next != d.value {
+			d.value, n.value, d.moved = next, next, true
+			d.set(next)
+			gtx.Execute(op.InvalidateCmd{})
+		}
+		if e.Kind == pointer.Release {
+			if d.moved {
+				v.released = tag
+			}
+			v.endEdit()
+		}
+	}
+}

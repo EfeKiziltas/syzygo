@@ -2,14 +2,11 @@ package ui
 
 import (
 	"fmt"
-	"strconv"
 	"strings"
 
 	"gioui.org/font"
-	"gioui.org/io/key"
 	"gioui.org/layout"
 	"gioui.org/op"
-	"gioui.org/widget"
 	"golang.org/x/exp/shiny/materialdesign/icons"
 
 	"github.com/EfeKiziltas/syzygo/internal/document"
@@ -112,7 +109,8 @@ func (c canvas) transport(y int) int {
 	x := 16 + playWidth + gap
 	divider(x)
 	x += gap
-	c.tempoField(box{x, mid - 21, 58, 42}, p.BPM)
+	e := s.Editor
+	c.amount(box{x, mid - 21, 58, 42}, "tempo", "Master tempo", tempo, integer{p.BPM, music.MinBPM, music.MaxBPM, func(n int) { e.Change(func(p *document.Pattern) { p.BPM = n }) }})
 	c.centreLabel(box{x + 58, mid - 20, 35, 40}, "BPM", 13, grey)
 	x += 101
 	for i, op := range []int{-1, 1} {
@@ -184,60 +182,10 @@ func (c canvas) transport(y int) int {
 		c.masterEQ = !c.masterEQ
 	}
 	c.label(box{x, mid - 18, 54, 36}, "Master", 14, white)
-	c.slider(box{x + 56, mid - 15, right - x - 154, 30}, "master.gain", "Master volume", p.Master.Volume, 0, 100, mint, func(n int) {
-		s.Editor.Change(func(p *document.Pattern) { p.Master.Volume = n })
-	})
-	c.text(box{right - 98, mid - 17, 52, 34}, fmt.Sprintf("%d%%", p.Master.Volume), 14, font.Medium, white, layout.E)
+	master := integer{p.Master.Volume, 0, 100, func(n int) { e.Change(func(p *document.Pattern) { p.Master.Volume = n }) }}
+	c.slider(box{x + 56, mid - 15, right - x - 154, 30}, "master.gain", "Master volume", master.value, 0, 100, mint, master.set)
+	c.amount(box{right - 98, mid - 16, 52, 32}, "master.gain/value", "Master volume", percent, master)
 	return h
-}
-
-// A tempo can be typed during playback. Incomplete values stay local to
-// the field, and all valid digits in one edit form a single Undo step.
-func (c canvas) tempoField(b box, bpm int) {
-	s := c.session
-	opened := c.tempo == nil
-	if opened {
-		label := strconv.Itoa(bpm)
-		clicked, _ := c.hit(b, "tempo", "Master tempo "+label+" BPM", true)
-		if !clicked {
-			c.text(b, label, 27, font.Bold, white, layout.Center)
-			c.hint(b, "tempo", "Type a tempo from 20 to 400 BPM")
-			return
-		}
-		c.tempo = &widget.Editor{SingleLine: true, Submit: true, Filter: "0123456789", MaxLen: 3}
-		c.tempo.SetText(label)
-		c.tempo.SetCaret(0, len(label))
-		s.Editor.Begin()
-		c.gtx.Execute(key.FocusCmd{Tag: c.tempo})
-	}
-	field := c.tempo
-	finished := !opened && !c.gtx.Focused(field)
-	for {
-		e, ok := field.Update(c.gtx)
-		if !ok {
-			break
-		}
-		if _, ok := e.(widget.SubmitEvent); ok {
-			finished = true
-		}
-	}
-	n, err := strconv.Atoi(field.Text())
-	valid := err == nil && n >= music.MinBPM && n <= music.MaxBPM
-	if !finished && valid && n != bpm {
-		s.Editor.Change(func(p *document.Pattern) { p.BPM = n })
-	}
-	if finished {
-		if c.gtx.Focused(field) {
-			if valid && n != bpm {
-				s.Editor.Change(func(p *document.Pattern) { p.BPM = n })
-			}
-			c.gtx.Execute(key.FocusCmd{})
-		}
-		c.tempo = nil
-		s.Editor.End()
-		c.gtx.Execute(op.InvalidateCmd{})
-	}
-	c.editBox(box{b.x, b.y + 4, b.w, b.h - 8}, field, "Master tempo in BPM", !valid)
 }
 
 func (c canvas) beats(b box) {
@@ -296,7 +244,7 @@ func (c canvas) practice(y int) int {
 		}
 	}
 	c.label(box{188, y, 60, 48}, "Beats/bar", 12, grey)
-	p.BeatsPerBar = c.stepper(box{250, y + 10, 82, 28}, "click.bar", "beats per bar", p.BeatsPerBar, 1, 16)
+	c.stepper(box{250, y + 10, 82, 28}, "click.bar", "beats per bar", integer{p.BeatsPerBar, 1, 16, func(n int) { p.BeatsPerBar = n }})
 	c.label(box{350, y, 62, 48}, "Count-in", 13, grey)
 	if c.chip(box{415, y + 10, 65, 28}, "click.count", [3]string{"Off", "1 bar", "2 bars"}[p.CountBars], "Count-in length", false, mint) {
 		p.CountBars = (p.CountBars + 1) % 3
@@ -305,7 +253,7 @@ func (c canvas) practice(y int) int {
 		p.WhilePlaying = !p.WhilePlaying
 	}
 	c.slider(box{645, y + 9, c.width - 730, 30}, "click.vol", "Click volume", p.Volume, 0, 100, mint, func(n int) { p.Volume = n })
-	c.centreLabel(box{c.width - 80, y, 60, 48}, fmt.Sprintf("%d%%", p.Volume), 13, white)
+	c.amount(box{c.width - 80, y + 9, 50, 30}, "click.vol/value", "Click volume", percent, integer{p.Volume, 0, 100, func(n int) { p.Volume = n }})
 	c.line(0, y+47, c.width, y+47, border)
 	return 48
 }

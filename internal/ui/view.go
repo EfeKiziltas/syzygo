@@ -7,11 +7,11 @@ import (
 	"time"
 
 	"gioui.org/font/gofont"
+	"gioui.org/gesture"
 	"gioui.org/io/key"
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/text"
-	"gioui.org/widget"
 	"gioui.org/widget/material"
 
 	"github.com/EfeKiziltas/syzygo/internal/app"
@@ -33,7 +33,10 @@ type View struct {
 	state                             player.State
 	inspector                         document.ID
 	reveal                            document.ID
-	tempo                             *widget.Editor
+	number                            *numberEdit
+	edit                              editGesture
+	drag                              *dragEdit
+	released                          *gesture.Drag
 	masterEQ, folded, focused, typing bool
 	page                              int
 	mark                              hoverArea
@@ -121,6 +124,8 @@ func (v *View) Layout(gtx layout.Context) layout.Dimensions {
 	c := canvas{View: v, gtx: gtx, width: max(820, int(gtx.Metric.PxToDp(size.X)))}
 	if v.dialog != nil || v.chooser != nil || v.confirmClose || v.session.Offer != nil {
 		c.gtx = gtx.Disabled()
+	} else {
+		v.readInputs(gtx)
 	}
 	c.fill(box{0, 0, c.width + 1, c.dp(size.Y) + 1}, 0, background)
 
@@ -188,6 +193,7 @@ func (v *View) Layout(gtx layout.Context) layout.Dimensions {
 	} else {
 		v.shortcuts(gtx)
 	}
+	v.finishInputs(gtx)
 	if v.saveRequested {
 		v.saveRequested = false
 		v.save()
