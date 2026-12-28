@@ -88,15 +88,21 @@ func run(args []string) error {
 	monitor := device.NewMonitor(func(p *player.Player) (device.Stream, error) { return device.Open(p) }, w.Invalidate)
 	autoplay := options.autoplay && s.Offer == nil
 	var ops op.Ops
+	minimised := false
 	for {
 		switch e := w.Event().(type) {
 		case gio.DestroyEvent:
 			s.Player.Stop()
 			monitor.Close()
 			return errors.Join(e.Err, view.Close())
+		case gio.ConfigEvent:
+			minimised = e.Config.Mode == gio.Minimized
 		case *gio.ClosingEvent:
-			if !view.RequestClose() {
+			if !view.WindowClose() {
 				e.Abort()
+				if minimised {
+					w.Option(gio.Windowed.Option())
+				}
 			}
 		case gio.FrameEvent:
 			gtx := gio.NewContext(&ops, e)

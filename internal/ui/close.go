@@ -10,11 +10,17 @@ import (
 // RequestClose runs on the window goroutine. Recheck the latest document
 // once any outstanding file operation has completed.
 func (v *View) RequestClose() bool {
+	if v.CloseApproved {
+		return true
+	}
+	if v.confirmClose {
+		return false
+	}
 	if v.busy {
 		v.closePending = true
 		return false
 	}
-	if v.CloseApproved || v.session.Offer != nil || !v.session.AskOnQuit() {
+	if v.session.Offer != nil || !v.session.AskOnQuit() {
 		v.CloseApproved = true
 		return true
 	}
@@ -25,7 +31,13 @@ func (v *View) RequestClose() bool {
 	v.dialog = nil
 	v.openAfterSave = ""
 	v.confirmClose = true
-	v.discardRisk = ""
+	v.question++
+	v.discardRisk, v.discardHint = "", ""
+	if v.home != nil {
+		if risk := v.home.ReviewQuit(v.session); risk != nil {
+			v.discardHint = risk.Error()
+		}
+	}
 	v.invalidate()
 	return false
 }
@@ -47,12 +59,15 @@ func (c canvas) closeDialog(height int) {
 			break
 		}
 	}
+	if c.discardHint != "" {
+		message = c.discardHint
+	}
 	label := "Discard"
 	if c.discardRisk != "" {
 		message = c.discardRisk
 		label = "Quit anyway"
 	}
-	c.label(box{x, y + 46, 653, 28}, message, 13, grey)
+	c.paragraph(x, y+47, 650, message, 14, font.Normal, grey)
 	discard := c.chip(box{x, y + 101, 133, 34}, "quit.discard", label, label+" and quit", false, warning)
 	cancel := c.chip(box{x + 367, y + 101, 116, 34}, "quit.cancel", "Cancel", "Keep editing", false, mint)
 	save := c.chip(box{x + 493, y + 101, 159, 34}, "quit.save", "Save", "Save before closing", true, mint)
@@ -65,9 +80,13 @@ func (c canvas) closeDialog(height int) {
 			cancel = true
 		}
 	}
+	if cancel {
+		discard, save = false, false
+	}
 	if discard && c.home != nil {
 		if err := c.home.Discard(c.session); err != nil && c.discardRisk != err.Error() {
 			c.discardRisk = err.Error()
+			c.question++
 			c.gtx.Execute(op.InvalidateCmd{})
 			return
 		}
@@ -82,4 +101,39 @@ func (c canvas) closeDialog(height int) {
 			c.save()
 		}
 	}
+}
+
+// WindowClose defers a native close to the next frame so the text and
+// pointer events already in Gio's queue are included in the decision.
+func (v *View) WindowClose() bool {
+	if v.CloseApproved {
+		return true
+	}
+	v.windowClose = true
+	v.invalidate()
+	return false
+}
+
+func (v *View) closeInput(gtx layout.Context) {
+	requested := v.windowClose
+	v.windowClose = false
+	for {
+		ev, ok := gtx.Event(key.Filter{Name: "Q", Required: key.ModShortcut})
+		if !ok {
+			break
+		}
+		if k, ok := ev.(key.Event); ok {
+			if k.State == key.Press && !v.quitHeld {
+				requested = true
+			}
+			v.quitHeld = k.State == key.Press
+		}
+	}
+	if !requested {
+		return
+	}
+	v.endEdit()
+	v.pendingKnob = nil
+	v.order.cancel()
+	v.RequestClose()
 }

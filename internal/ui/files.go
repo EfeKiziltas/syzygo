@@ -36,6 +36,7 @@ func (a fileAction) ext() string {
 }
 
 type dialog struct {
+	protected   bool
 	action      fileAction
 	path        widget.Editor
 	lastPath    string
@@ -92,6 +93,10 @@ func newDialog(a fileAction, path string) *dialog {
 
 func (c canvas) fileDialog(height int) {
 	d := c.dialog
+	if !d.protected && c.home != nil {
+		c.home.Protect(c.session)
+		d.protected = true
+	}
 	c.fill(box{0, 0, c.width + 1, height + 1}, 0, alpha(rgb(0x020304), 184))
 	b := box{(c.width - 592) / 2, (height - 222) / 2, 592, 222}
 	c.fill(b, 12, panel)

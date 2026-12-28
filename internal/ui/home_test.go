@@ -103,3 +103,80 @@ func TestBlockedSessionOnQuit(t *testing.T) {
 		t.Fatal("accepted protected name")
 	}
 }
+
+func TestQuitGenerations(t *testing.T) {
+	dir := t.TempDir()
+	w := window(t, 820, 480)
+	w.StartHome(dir, nil)
+	defer w.Close()
+	w.activate(t, "1/mute")
+	file := filepath.Join(dir, "last-session.json")
+	if err := os.Mkdir(file, 0700); err != nil {
+		t.Fatal(err)
+	}
+	w.shortcut("Q", key.ModShortcut)
+	old := w.controls["quit.discard"]
+	if old == nil || w.discardHint == "" {
+		t.Fatal("missing initial warning")
+	}
+	w.shortcut(key.NameEscape, 0)
+	if err := os.Remove(file); err != nil {
+		t.Fatal(err)
+	}
+	old.Click()
+	w.shortcut("Q", key.ModShortcut)
+	if w.CloseApproved || !w.confirmClose || w.discardHint != "" || !w.session.Dirty() {
+		t.Fatal("stale answer or warning")
+	}
+	w.shortcut(key.NameEscape, 0)
+	if _, err := os.Stat(file); !os.IsNotExist(err) {
+		t.Fatal("cancel wrote session", err)
+	}
+}
+
+func TestWindowCloseInput(t *testing.T) {
+	w := window(t, 1000, 736)
+	w.activate(t, "tempo")
+	w.router.Queue(key.EditEvent{Range: key.Range{End: 3}, Text: "146"})
+	if w.WindowClose() {
+		t.Fatal("did not wait for final digit")
+	}
+	w.frame()
+	if !w.confirmClose || w.session.Editor.Pattern().BPM != 146 || w.CloseApproved {
+		t.Fatal("digit lost", w.session.Editor.Pattern().BPM)
+	}
+	w.shortcut(key.NameEscape, 0)
+	w.ask(openFile)
+	w.frame()
+	w.WindowClose()
+	w.frame()
+	if !w.confirmClose || w.dialog != nil || w.CloseApproved {
+		t.Fatal("quit did not take over Open")
+	}
+	w.activate(t, "quit.discard")
+	w.controls["play"].Click()
+	w.shortcut("O", key.ModShortcut)
+	if !w.WindowClose() || w.session.WantPlay || w.busy || w.dialog != nil {
+		t.Fatal("action after approval")
+	}
+}
+
+func TestDialogForcesCopy(t *testing.T) {
+	dir := t.TempDir()
+	w := window(t, 820, 480)
+	w.StartHome(dir, nil)
+	defer w.Close()
+	w.session.Editor.EditTrack(1, func(row *document.Track) { row.Type("?") })
+	w.shortcut("O", key.ModShortcut)
+	path := filepath.Join(dir, "recovery.json")
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Fatal("invalid text alone triggered a copy")
+	}
+	w.shortcut(key.NameEscape, 0)
+	w.activate(t, "1/mute")
+	w.shortcut("E", key.ModShortcut)
+	p, err := storage.Load(path, w.session.Kit)
+	if err != nil || !p.Tracks[0].Muted || p.Tracks[0].Draft != "" {
+		t.Fatal("copy before chooser", err)
+	}
+}

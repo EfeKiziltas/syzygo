@@ -27,6 +27,9 @@ type View struct {
 	noticePage                        int
 	details                           *noticeDetails
 	discardRisk                       string
+	discardHint                       string
+	question                          uint64
+	windowClose, quitHeld             bool
 	theme                             *material.Theme
 	controls                          map[string]*control
 	sliders                           map[string]*slider
@@ -145,6 +148,13 @@ func (v *View) Layout(gtx layout.Context) layout.Dimensions {
 	} else {
 		v.readInputs(gtx)
 	}
+	v.closeInput(gtx)
+	if v.CloseApproved {
+		return layout.Dimensions{Size: size}
+	}
+	if v.modalOpen() {
+		c.gtx = gtx.Disabled()
+	}
 	c.fill(box{0, 0, c.width + 1, c.dp(size.Y) + 1}, 0, background)
 
 	y := c.header()
@@ -205,26 +215,30 @@ func (v *View) Layout(gtx layout.Context) layout.Dimensions {
 	} else if v.confirmClose {
 		modal := c
 		modal.gtx = gtx
-		modal.closeDialog(c.dp(size.Y))
+		modal.bound(v.question).closeDialog(c.dp(size.Y))
 	} else if v.chooser != nil {
 		modal := c
 		modal.gtx = gtx
 		if v.busy {
 			modal.gtx = gtx.Disabled()
 		}
-		modal.choiceDialog(c.dp(size.Y))
+		modal.bound(v.chooser).choiceDialog(c.dp(size.Y))
 	} else if v.dialog != nil {
 		modal := c
 		if !v.busy {
 			modal.gtx = gtx
 		}
-		modal.fileDialog(c.dp(size.Y))
+		modal.bound(v.dialog).fileDialog(c.dp(size.Y))
 	} else {
 		v.shortcuts(gtx)
 	}
 	v.navigate(gtx, c.px(y), heights[:])
 	v.finishMove(gtx)
 	v.finishInputs(gtx)
+	if v.CloseApproved {
+		v.session.Stop()
+		return layout.Dimensions{Size: size}
+	}
 	if v.saveRequested {
 		v.saveRequested = false
 		v.save()
@@ -265,7 +279,6 @@ func (v *View) shortcuts(gtx layout.Context) {
 			key.Filter{Name: "Z", Required: key.ModShortcut, Optional: key.ModShift},
 			key.Filter{Name: "S", Required: key.ModShortcut, Optional: key.ModShift},
 			key.Filter{Name: "O", Required: key.ModShortcut},
-			key.Filter{Name: "Q", Required: key.ModShortcut},
 			key.Filter{Name: "E", Required: key.ModShortcut, Optional: key.ModShift},
 			key.Filter{Name: "E", Required: key.ModShortcut | key.ModAlt},
 		)
@@ -311,8 +324,6 @@ func (v *View) shortcuts(gtx layout.Context) {
 			}
 		case "O":
 			v.ask(openFile)
-		case "Q":
-			v.CloseApproved = v.RequestClose()
 		case "S":
 			if k.Modifiers.Contain(key.ModShift) {
 				v.ask(saveFile)
