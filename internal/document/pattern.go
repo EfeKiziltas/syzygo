@@ -141,3 +141,21 @@ func (p Pattern) ExportSpan() music.Beat {
 	}
 	return music.Beats(64, 1)
 }
+
+// SameNotes compares saved musical work in editor snapshots. Unfinished
+// typing and runtime row identities never go into a playable crash copy.
+func (p Pattern) SameNotes(q Pattern) bool {
+	if p.BPM != q.BPM || p.Master != q.Master || len(p.Tracks) != len(q.Tracks) {
+		return false
+	}
+	for i, a := range p.Tracks {
+		b := q.Tracks[i]
+		a.ID, b.ID = 0, 0
+		a.SetCell(a.Cell)
+		b.SetCell(b.Cell)
+		if a != b {
+			return false
+		}
+	}
+	return true
+}
