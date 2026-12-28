@@ -92,7 +92,7 @@ func TestMadeVersions(t *testing.T) {
 
 func TestCollidingSamplePaths(t *testing.T) {
 	k := recoveryKit(t)
-	dir := t.TempDir()
+	dir := realTempDir(t)
 	path := filepath.Join(dir, "pattern.json")
 	both := filepath.Join(dir, "samples", "bell.wav")
 	original := strings.Replace(oldShaker, `"kind"`, `"file":"samples/bell.wav","kind"`, 1)
@@ -108,7 +108,7 @@ func TestCollidingSamplePaths(t *testing.T) {
 		for i, first := range []int{0, 1, 1, 0} {
 			r := p.Tracks[i]
 			if p.FirstUse(i) != first || r.Recording() != both || !r.Made.Equal(p.Tracks[0].Made) {
-				t.Fatalf("track %d links to %d (want %d)", i, p.FirstUse(i), first)
+				t.Fatalf("track %d links to %d (want %d), recording %q (want %q)", i, p.FirstUse(i), first, r.Recording(), both)
 			}
 		}
 	}

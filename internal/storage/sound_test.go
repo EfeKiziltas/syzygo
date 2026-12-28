@@ -14,17 +14,33 @@ import (
 	"github.com/EfeKiziltas/syzygo/internal/instrument"
 )
 
+// macOS often puts TempDir under /var, an alias of /private/var.
+// Relative samples are based on the resolved pattern folder. Absolute
+// samples keep their original spelling, even through a directory alias.
+func realTempDir(t *testing.T) string {
+	t.Helper()
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return root
+}
+
 func TestSampleLocations(t *testing.T) {
 	k := recoveryKit(t)
-	root := t.TempDir()
+	root := realTempDir(t)
 	dir := filepath.Join(root, "real")
 	if err := os.Mkdir(dir, 0700); err != nil {
 		t.Fatal(err)
 	}
-	external := filepath.Join(root, "shared.wav")
+	via := filepath.Join(root, "via")
+	if err := os.Symlink(root, via); err != nil {
+		t.Fatal(err)
+	}
+	external := filepath.Join(via, "shared.wav")
 	local := filepath.Join(dir, "drums", "Çin.wav")
 	song := filepath.Join(dir, "song.json")
-	alias := filepath.Join(root, "linked.json")
+	alias := filepath.Join(via, "linked.json")
 	p := document.Starter(k)
 	p.Tracks[0].File = local
 	p.Tracks[1].File = external
