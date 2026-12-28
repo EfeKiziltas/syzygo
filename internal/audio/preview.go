@@ -2,8 +2,6 @@ package audio
 
 import (
 	"math/bits"
-
-	"github.com/EfeKiziltas/syzygo/internal/instrument"
 )
 
 // Preview schedules one accent in each selected lane at the next sample.
@@ -26,8 +24,8 @@ func (m *Mixer) Preview(lanes uint16, click bool) {
 	}
 	c := m.plan.Click
 	if click && c.On {
-		m.click = hitVoice(&c.Sounds[0], 0, c.Gain, instrument.NoHat, 0)
-		m.ring = max(m.ring, len(m.click.samples)+Rate/4)
+		m.click.start(&c.Sounds[0], c.Gain)
+		m.ring = max(m.ring, m.click.remaining()+Rate/4)
 	}
 }
 

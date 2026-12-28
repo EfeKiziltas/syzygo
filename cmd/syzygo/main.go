@@ -14,6 +14,7 @@ import (
 	"github.com/EfeKiziltas/syzygo/internal/app"
 	"github.com/EfeKiziltas/syzygo/internal/device"
 	"github.com/EfeKiziltas/syzygo/internal/instrument"
+	"github.com/EfeKiziltas/syzygo/internal/player"
 	"github.com/EfeKiziltas/syzygo/internal/storage"
 	"github.com/EfeKiziltas/syzygo/internal/ui"
 )
@@ -64,6 +65,8 @@ func run(args []string) error {
 	var pending chan output
 	var active *device.Device
 	connect := func(warm bool) {
+		s.Player = new(player.Player)
+		outputPlayer := s.Player
 		ch := make(chan output, 1)
 		pending = ch
 		go func() {
@@ -72,7 +75,7 @@ func run(args []string) error {
 				library = new(app.Library)
 				library.Warm(kit)
 			}
-			d, err := device.Open(s.Player)
+			d, err := device.Open(outputPlayer)
 			ch <- output{library, d, err}
 			w.Invalidate()
 		}()

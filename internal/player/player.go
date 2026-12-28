@@ -67,7 +67,7 @@ func (p *Player) Render(out []float32) {
 		p.active = req
 	}
 	if req == nil {
-		clear(out)
+		p.mixer.Render(out)
 		if p.status.active.Load() != nil {
 			p.status.publish(nil, audio.Position{}, 0)
 		}

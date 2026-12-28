@@ -14,14 +14,15 @@ type Mixer struct {
 	lanes                  [music.MaxTracks]lane
 	master                 channel
 	voices                 voices
-	click                  voice
+	click                  clickVoice
 	preview                uint16
 	ring                   int
 	ticks, nextBeat, count uint64
 }
 
 func (m *Mixer) Start(p *Plan) {
-	*m = Mixer{plan: p}
+	m.click.finish()
+	*m = Mixer{plan: p, click: m.click}
 	if p.Click.On {
 		m.count = uint64(p.Click.CountBars * p.Click.BeatsPerBar)
 	}
@@ -32,7 +33,19 @@ func (m *Mixer) Start(p *Plan) {
 	m.master.snap(p.Master)
 }
 
-func (m *Mixer) Stop() { *m = Mixer{} }
+func (m *Mixer) Stop() {
+	if m.plan == nil {
+		return
+	}
+	if n := m.click.remaining(); n > 0 && (m.click.active.pos != 0 || m.click.left > 0) {
+		if m.click.active.pos == 0 {
+			m.click.active = voice{}
+		}
+		*m = Mixer{click: m.click, master: m.master, ring: n + Rate/4}
+		return
+	}
+	*m = Mixer{}
+}
 
 // Update adopts a complete edit at the start of a buffer. Reordered tracks
 // keep clocks, filter memories and attack rotation by identity.
@@ -42,6 +55,9 @@ func (m *Mixer) Update(p *Plan) {
 	}
 	old := m.plan
 	m.plan = p
+	if !p.Click.On || old.Click.Sounds != p.Click.Sounds {
+		m.click.finish()
+	}
 	if m.count > 0 && !p.Click.On {
 		m.ticks, m.nextBeat, m.count = 0, 0, 0
 	}
@@ -171,7 +187,7 @@ const blockFrames = 128
 
 func (m *Mixer) Render(out []float32) {
 	if m.plan == nil {
-		clear(out)
+		m.renderStopped(out)
 		return
 	}
 	m.renderDry(out)
@@ -234,7 +250,7 @@ func (m *Mixer) beat() {
 			pick = 1
 			gain *= music.Stroke.Gain()
 		}
-		m.click = hitVoice(&c.Sounds[pick], 0, gain, instrument.NoHat, 0)
+		m.click.start(&c.Sounds[pick], gain)
 	}
 	m.nextBeat++
 }
@@ -347,9 +363,7 @@ func (m *Mixer) mix(out []float32) {
 			out[j] += strip.tick(sample)
 		}
 	}
-	if m.click.pos < len(m.click.samples) {
-		m.click.addTo(out)
-	}
+	m.click.addTo(out)
 	if tailFrames > 0 {
 		v.tails.addTo(out[:tailFrames], music.MaxTracks)
 		v.tails.left -= tailFrames

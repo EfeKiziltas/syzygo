@@ -84,3 +84,26 @@ func TestScoreFollowsTheWrittenPattern(t *testing.T) {
 		t.Fatal("stale conflict after applying advice")
 	}
 }
+
+func TestPracticeClickPreparation(t *testing.T) {
+	s := newSession(t)
+	s.Attach(new(Library))
+	s.Practice.Enabled = true
+	s.Flush()
+	a := s.plan.Click
+	s.Practice.Volume = 50
+	s.Flush()
+	b := s.plan.Click
+	if a.Sounds == nil || a.Sounds != b.Sounds || b.Gain != .25 || a.Gain == b.Gain {
+		t.Fatal("volume did not reuse click pair")
+	}
+	for _, i := range []int{1, 2, 0} {
+		s.Practice.Sound = i
+		s.Flush()
+		c := s.plan.Click
+		if c.Sounds == b.Sounds || (c.Sounds == a.Sounds) != (i == 0) {
+			t.Fatal("wrong click choice", i)
+		}
+		b = c
+	}
+}
