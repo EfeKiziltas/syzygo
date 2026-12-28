@@ -33,18 +33,19 @@ const (
 )
 
 type chooser struct {
-	mode    choiceMode
-	target  document.SoundTarget
-	row     document.Track
-	family  instrument.Family
-	knob    instrument.Knob
-	message string
-	field   widget.Editor
-	focus   bool
-	page    int
-	scroll  float32
-	saved   *instrument.Made
-	offered *instrument.Made
+	instruments []document.InstrumentChoice
+	mode        choiceMode
+	target      document.SoundTarget
+	row         document.Track
+	family      instrument.Family
+	knob        instrument.Knob
+	message     string
+	field       widget.Editor
+	focus       bool
+	page        int
+	scroll      float32
+	saved       *instrument.Made
+	offered     *instrument.Made
 }
 
 func (c canvas) browse(mode choiceMode, t document.Track) {
@@ -56,6 +57,9 @@ func (c canvas) browse(mode choiceMode, t document.Track) {
 		family = t.Sound.Family
 	}
 	c.chooser = &chooser{mode: mode, target: c.session.Editor.Target(t), row: t, family: family}
+	if mode == linkInstrument {
+		c.chooser.instruments = c.session.Editor.Pattern().Choices(c.shelf, c.supplied)
+	}
 	c.gtx.Execute(key.FocusCmd{})
 	c.gtx.Execute(op.InvalidateCmd{})
 }
@@ -90,7 +94,7 @@ func (c canvas) editKnob(t document.Track, k instrument.Knob, text string) {
 func (c canvas) choiceDialog(height int) {
 	d := c.chooser
 	title := [...]string{"New instrument", "Add from kit", "Load preset", "Played as", "MIDI export note",
-		"In this pattern", "Instrument name", "Sound name", "Edit knob", "My instruments", "Save to my instruments", "Remove saved instrument"}[d.mode]
+		"In this pattern and more", "Instrument name", "Sound name", "Edit knob", "My instruments", "Save to my instruments", "Remove saved instrument"}[d.mode]
 	width, h := 734, 326
 	switch d.mode {
 	case chooseNote:
@@ -99,6 +103,10 @@ func (c canvas) choiceDialog(height int) {
 		h = 428
 	case renameInstrument, renameSound, setKnob, saveToShelf, removeSaved:
 		width, h = 570, 232
+	default:
+		if len(c.session.Kit[d.family]) > 12 {
+			h = 406
+		}
 	}
 	if d.mode == setKnob {
 		title = d.knob.Label
@@ -153,16 +161,16 @@ func (c canvas) presets(b box, d *chooser) {
 	}
 	c.line(x, y+43, b.x+b.w-22, y+43, border)
 	n := 0
-	previous := ""
+	seen := map[string]bool{}
 	for i, p := range c.session.Kit[d.family] {
 		tag := fmt.Sprintf("choice/%s/%d", p.Family, i)
 		label := p.Label
 		selected := d.row.Sound != nil && d.row.Sound.Matches(p)
 		if d.mode == chooseStroke {
-			if p.Stroke == previous {
+			if seen[p.Stroke] {
 				continue
 			}
-			previous = p.Stroke
+			seen[p.Stroke] = true
 			label = p.Area
 			if label == "" {
 				label = p.Family.Name()

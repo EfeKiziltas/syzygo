@@ -66,6 +66,7 @@ type View struct {
 	dialog                            *dialog
 	chooser                           *chooser
 	shelf                             storage.Shelf
+	supplied                          storage.Shelf
 	shelfPath                         string
 	shelfIssue                        string
 	jobs                              chan fileResult
@@ -88,6 +89,11 @@ func New(s *app.Session, invalidate func()) *View {
 		rows: make(map[document.ID]*rowState), list: layout.List{Axis: layout.Vertical},
 		jobs: make(chan fileResult, 1), invalidate: invalidate}
 	v.SetLight(false)
+	if list, err := storage.Supplied(); err != nil {
+		v.alerts.post("Supplied instruments", failure, err.Error())
+	} else {
+		v.supplied = list
+	}
 	return v
 }
 

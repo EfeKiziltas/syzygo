@@ -1,5 +1,7 @@
 /syzygo
 /render
+/soundlab
+/internal/instrument/*.json.lock
 /bin/
 /coverage.out
 /screenshots/

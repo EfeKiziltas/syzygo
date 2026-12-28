@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"slices"
 
 	"gioui.org/io/event"
 	"gioui.org/io/key"
@@ -15,7 +16,9 @@ import (
 	"github.com/EfeKiziltas/syzygo/internal/storage"
 )
 
-func (v *View) nameTaken(name string) bool { return v.shelf.Named(name) != nil }
+func (v *View) nameTaken(name string) bool {
+	return v.shelf.Named(name) != nil || v.supplied.Named(name) != nil
+}
 
 func (c canvas) saveInstrument(t document.Track) {
 	if c.busy {
@@ -37,19 +40,16 @@ func (c canvas) saveInstrument(t document.Track) {
 }
 
 func (c canvas) instrumentList(b box, d *chooser) {
-	p := c.session.Editor.Pattern()
 	e := c.session.Editor
 	x, y := b.x+22, b.y+56
 	list := c.shelf
 	detail := "Each saved instrument opens as an independent copy."
 	if d.mode == linkInstrument {
-		list = nil
-		for i, t := range p.Tracks {
-			if t.Made != nil && p.FirstUse(i) == i {
-				list = append(list, t.Made)
-			}
+		list = make(storage.Shelf, len(d.instruments))
+		for i, choice := range d.instruments {
+			list[i] = choice.Made
 		}
-		detail = "Link to an existing instrument. Changes will be heard on every linked track."
+		detail = "Track entries link edits. Saved and App entries start an independent copy."
 	} else {
 		if c.shelfIssue != "" {
 			detail = "The saved list could not be opened. Check the file, then Reload."
@@ -78,7 +78,7 @@ func (c canvas) instrumentList(b box, d *chooser) {
 		btn := box{x + 348*(i/5), y + 46 + (i%5)*53, 291, 39}
 		label := m.Name
 		if d.mode == linkInstrument {
-			label += " · " + sharedLabelForPicker(p, m)
+			label += " · " + d.instruments[start+i].Source
 			btn.w = 337
 		}
 		col := tintColour(m.Tint)
@@ -89,8 +89,11 @@ func (c canvas) instrumentList(b box, d *chooser) {
 				c.choiceResult(d, err)
 				return
 			}
-			if d.mode == useSaved {
+			if d.mode == useSaved || !d.instruments[start+i].Linked {
 				m = m.Independent()
+			} else if !slices.ContainsFunc(e.Pattern().Tracks, func(t document.Track) bool { return t.Made == m }) {
+				d.message = "This instrument changed. Open the list again."
+				return
 			}
 			if row.Made != m {
 				e.EditTrack(row.ID, func(t *document.Track) { t.Use(m, 0) })
@@ -117,15 +120,6 @@ func (c canvas) instrumentList(b box, d *chooser) {
 			d.page++
 		}
 	}
-}
-
-func sharedLabelForPicker(p document.Pattern, m *instrument.Made) string {
-	for i, t := range p.Tracks {
-		if t.Made == m {
-			return fmt.Sprintf("Track %d · %s", i+1, m.Tint)
-		}
-	}
-	return ""
 }
 
 // Keep wheel gestures inside the chooser. Accumulating touchpad deltas

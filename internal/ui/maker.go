@@ -46,7 +46,7 @@ func (c canvas) instrumentControls(y int, t document.Track, w *rowState, id, nam
 			c.reveal = t.ID
 		}
 	}
-	if c.chip(box{268, y, 137, 28}, id+"link", "In this pattern", name+"link to an instrument in this pattern", false, tint) {
+	if c.chip(box{268, y, 137, 28}, id+"link", "More instruments", name+"choose from this pattern, saved or supplied instruments", false, tint) {
 		c.browse(linkInstrument, t)
 	}
 	if c.chip(box{414, y, 152, 28}, id+"library", "My instruments", name+"my instruments", false, tint) {
