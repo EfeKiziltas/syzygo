@@ -45,6 +45,13 @@ preference on Linux. Without a preference it uses the dark theme. The
 compact layout fits 820 × 480 points. A smaller work area scales the controls
 and text together.
 
+### Choosing instruments
+
+Open track settings and choose **More instruments**. A track number
+links the part to an instrument in the pattern. **Saved** and **App**
+start independent copies from the personal library or the collection
+supplied with this build. **My instruments** manages personal copies.
+
 ### Try the starter
 
 A first launch opens the starter. To return to it later, create a fresh
