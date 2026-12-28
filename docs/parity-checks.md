@@ -98,3 +98,23 @@ and inspect the playing plan. [Reordering tests](../internal/ui/reorder_test.go)
 use real Gio input events and a fake clock to reach both ends of a
 16-track pattern. These checks cover Gio's input router and semantic tree.
 VoiceOver and native menu delivery require separate tests on macOS.
+
+## Keyboard, notices and native title
+
+[Router tests](../internal/ui/navigation_test.go) traverse an eight-track
+window in both directions at 820 × 480 and 1000 × 736. They select each
+of the eleven hi-hat techniques, change MIDI notes and verify focus after
+a cancelled question. The [hat screenshot](../internal/ui/screenshots_test.go)
+at the smaller size shows all four rows with Edge half-open focused and
+Pedal Chick selected. The notices fixture leaves the first track usable
+with nine notices and both optional panels open.
+
+The Linux desktop run at Syzygo revision `bdeb018` used an isolated
+configuration folder, Xvfb and an ALSA null device. With a disposable copy
+of the reference pattern open, an X11 observer counted changes to
+`_NET_WM_NAME` for 2.6 seconds during playback, one pad edit, Undo and Stop.
+It saw exactly two changes. The name went from `Test.json — Syzygo` to
+`Test.json • — Syzygo` and back. The actual window exported MIDI and WAV
+byte for byte equal to the independent reference files. Its SVG matched
+the standalone Go renderer for the same named input. The window then
+handled normal Quit and wrote the session without changing the source file.

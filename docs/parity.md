@@ -42,31 +42,31 @@ Syzygo belongs beside the individual check.
 - [ ] **APP-07** Edit exposes Undo (⌘Z), Redo (⇧⌘Z) and New Instrument with starting choices. Playback toggles Play and Stop. Help opens the project page.
 - [ ] **APP-08** Quit (⌘Q) and closing the window use the same pending-edit, export and unsaved-work checks, including when minimised.
 - [ ] **APP-09** While asking about unsaved work or recovery, only Quit and the project link remain active in the menus. Dismissing a question cannot replay a blocked request.
-- [ ] **APP-10** The window title reflects the current filename or Untitled and its edited state. An unchanged frame sends no redundant title update.
+- [x] **APP-10** The window title reflects the current filename or Untitled and its edited state. An unchanged frame sends no redundant title update. [Desktop title events](parity-checks.md#keyboard-notices-and-native-title) · [Untitled and edited state](../internal/app/session_test.go)
 
 ## Input and accessibility
 
 [Keyboard][ref-app-app-keyboard-tests] · [Mixed input][ref-app-app-input-tests] · [Focus][ref-app-focus]
 
-- [ ] **KEY-01** Tab and reverse Tab reach every available control with a visible focus mark. Scroll the focused item into view at both target sizes.
-- [ ] **KEY-02** Space operates transport when free. It types in a field or activates a keyboard-focused control instead when appropriate. Escape releases focus.
-- [ ] **KEY-03** Navigate lists and preset grids with arrows, Enter and Escape. Return keyboard focus to the opener or chosen control. Mouse use leaves Space available where expected.
+- [x] **KEY-01** Tab and reverse Tab reach every available control with a visible focus mark. Scroll the focused item into view at both target sizes. [Keyboard routes](../internal/ui/navigation_test.go) · [Window checks](parity-checks.md#keyboard-notices-and-native-title)
+- [x] **KEY-02** Space operates transport when free. It types in a field or activates a keyboard-focused control instead when appropriate. Escape releases focus. [Keyboard routes](../internal/ui/navigation_test.go) · [Window checks](parity-checks.md#keyboard-notices-and-native-title)
+- [x] **KEY-03** Navigate lists and preset grids with arrows, Enter and Escape. Return keyboard focus to the opener or chosen control. Mouse use leaves Space available where expected. [Keyboard routes](../internal/ui/navigation_test.go) · [Window checks](parity-checks.md#keyboard-notices-and-native-title)
 - [ ] **KEY-04** A long popup scrolls independently of the track list. A newly opened or copied inspector scrolls into view, starting at its top if too tall.
-- [ ] **KEY-05** Give each step, track action, numeric field and choice an accessible name, value, state and action. Expose the correct track number after moving.
+- [x] **KEY-05** Give each step, track action, numeric field and choice an accessible name, value, state and action. Expose the correct track number after moving. [Semantic descriptions](../internal/ui/detail_test.go) · [Choice and slider navigation](../internal/ui/navigation_test.go) · [Numeric fields](../internal/ui/input_test.go)
 - [ ] **KEY-06** VoiceOver can identify selection, change a value, invoke a command and read conflict details. Covered, clipped and disabled controls cannot act.
 - [x] **KEY-07** Drag, type and nudge numeric controls by key. Honour the last digit or released drag before simultaneous Save, Play, Quit or assistive activation. [Final input on commands](../internal/ui/input_test.go) · [Knob changes](../internal/ui/preview_test.go)
 - [ ] **KEY-08** A surviving control keeps focus through Undo, Redo, a rename or a move. Transfer focus nearby when it disappears. A held key cannot remove a second item.
-- [ ] **KEY-09** Discard stale presses across dialogs, dragging, preset replacement and reconnect. A fresh key or click still arrives exactly once.
+- [x] **KEY-09** Discard stale presses across dialogs, dragging, preset replacement and reconnect. A fresh key or click still arrives exactly once. [Dialog and preset clicks](../internal/ui/navigation_test.go) · [Drag and release](../internal/ui/reorder_test.go) · [Reconnection](../internal/ui/view_test.go)
 - [ ] **KEY-10** Cancel a question to restore focus. Keys typed behind it and queued menu events cannot change the underlying pattern.
 
 ## Notices
 
 [Notice rules][ref-app-notice] · [Interaction tests][ref-app-app-notice-tests]
 
-- [ ] **MSG-01** Distinguish success or information, warning and error. Offer named dismissal. Expire information and warnings after 30 seconds. Errors persist.
-- [ ] **MSG-02** A result replaces the previous message on its topic only. Resolving a missing WAV warning cannot erase an independent export error.
-- [ ] **MSG-03** A dismissed persistent condition stays dismissed until relevant circumstances change. An explicit failed action explains the problem again.
-- [ ] **MSG-04** Show simultaneous startup, device, recovery and file problems without losing the underlying causes or access to the editor.
+- [x] **MSG-01** Distinguish success or information, warning and error. Offer named dismissal. Expire information and warnings after 30 seconds. Errors persist. [Independent notices and expiry](../internal/ui/notices_test.go)
+- [x] **MSG-02** A result replaces the previous message on its topic only. Resolving a missing WAV warning cannot erase an independent export error. [Independent notices and expiry](../internal/ui/notices_test.go)
+- [x] **MSG-03** A dismissed persistent condition stays dismissed until relevant circumstances change. An explicit failed action explains the problem again. [Independent notices and expiry](../internal/ui/notices_test.go)
+- [x] **MSG-04** Show simultaneous startup, device, recovery and file problems without losing the underlying causes or access to the editor. [Independent notices and expiry](../internal/ui/notices_test.go)
 
 ## Track editor
 
@@ -189,7 +189,7 @@ Syzygo belongs beside the individual check.
 
 - [x] **KIT-01** Offer Kick, Snare, Hi-hat, Ride, Cowbell and Tom, in that order. Verify all [36 named presets and 27 techniques](compatibility.md#kit-and-techniques) against their released slots, labels and notes. [Order, labels and notes](../internal/instrument/kit_test.go) · [Preset selection](../internal/ui/edit_test.go)
 - [x] **KIT-02** Kick and Cowbell each offer three timbres. Snare offers two centre sounds, rim, rimshot, edge and cross-stick. Retain different techniques even where GM notes coincide. [Playing areas and notes](../internal/instrument/kit_test.go) · [Preset selection](../internal/ui/edit_test.go)
-- [ ] **KIT-03** Offer bow, edge and bell rows with closed, half-open and open hats, plus Chick and Splash. Reach the whole grid by keyboard as well as pointer.
+- [x] **KIT-03** Offer bow, edge and bell rows with closed, half-open and open hats, plus Chick and Splash. Reach the whole grid by keyboard as well as pointer. [Hat grid and keyboard](../internal/ui/navigation_test.go) · [Every preset](../internal/ui/edit_test.go)
 - [x] **KIT-04** A ride can use bow, bell or edge independently of other rides. Keep three bow sounds, three bell sounds and Crash. Tom has low, mid and high centre and edge pairs. [Every preset](../internal/ui/edit_test.go) · [Catalogue](../internal/instrument/kit_test.go)
 - [x] **KIT-05** Switching instruments starts at the appropriate first sound, preserving a track WAV where applicable. Never reinterpret the previous instrument's slot as an unrelated stroke. [Switch and restore](../internal/storage/sound_test.go) · [Chosen sound](../internal/ui/sample_test.go)
 - [x] **KIT-06** Display technique and sound together where needed. A WAV replacement still reveals the playing technique and MIDI note. Match score and MIDI part labels. [Recording details](../internal/ui/detail_test.go) · [Part labels](../internal/export/midi_test.go)
@@ -211,7 +211,7 @@ Syzygo belongs beside the individual check.
 - [x] **MAKE-10** MIDI export note offers GM percussion 35–81, with names. A note-only change affects MIDI but neither the timbre nor an automatic preview. [GM notes](../internal/ui/maker_test.go) · [Silent edits](../internal/ui/preview_test.go) · [MIDI override](../internal/export/export_test.go)
 - [ ] **MAKE-11** Drive knob labels, units, help, ranges and defaults from the design. Display shares as percentages. Support dragging, typing, keyboard and assisted input.
 - [x] **MAKE-12** Shared tracks see one edit, even from two open inspectors. Merge simultaneous edits to different controls. Protect the current value when a gesture ends as another starts. [Simultaneous changes](../internal/document/instrument_test.go) · [Linked inspectors](../internal/ui/maker_test.go)
-- [ ] **MAKE-13** Preserve a surviving sound's focus, draft and selection as neighbours are removed. A new preset in the same slot retires old edits and queued actions.
+- [x] **MAKE-13** Preserve a surviving sound's focus, draft and selection as neighbours are removed. A new preset in the same slot retires old edits and queued actions. [Surviving and replaced sounds](../internal/ui/navigation_test.go)
 - [x] **MAKE-14** In this pattern links to the indicated set of tracks. Linking equal copies still affects Undo and the edited mark. Temporarily equal settings never merge independent instruments. [Sound identities and links](../internal/document/instrument_test.go) · [Two editors](../internal/ui/maker_test.go)
 - [x] **MAKE-15** Namesakes identify their first track and colour. Reorder, save, reopen, resume a draft and turn one knob. Only the intended group changes. [Namesakes after a move and restart](../internal/storage/instrument_test.go) · [Picker labels](../internal/ui/shelf.go)
 
@@ -321,7 +321,7 @@ Syzygo belongs beside the individual check.
 - [x] **FILE-15** Bound reads to regular files, accept exact [size limits](compatibility.md#file-safety) and prevent oversize writes. Report a busy destination or disk failure without committing partial work. [Bounded reads and failed writes](../internal/storage/atomic_test.go) · [Oversized output](../internal/storage/sound_test.go)
 - [x] **FILE-16** Use atomic sibling replacement. Simulate write, flush, sync timeout and rename failures. Keep old bytes intact and remove temporary output on normal failure or success. [Replacement and failure tests](../internal/storage/atomic_test.go)
 - [x] **FILE-17** Preserve an existing file's permissions, reject read-only paths and support long names. Concurrent writes produce one complete file without mixing bytes. [Replacement and failure tests](../internal/storage/atomic_test.go)
-- [ ] **FILE-18** Display filenames safely on one line, replacing control and direction-control characters. Preserve the actual path used by dialogs, Open and Save.
+- [x] **FILE-18** Display filenames safely on one line, replacing control and direction-control characters. Preserve the actual path used by dialogs, Open and Save. [Display and actual paths](../internal/ui/notices_test.go)
 
 ## Session
 
