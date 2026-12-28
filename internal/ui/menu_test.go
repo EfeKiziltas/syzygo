@@ -1,0 +1,240 @@
+package ui
+
+import (
+	"errors"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"gioui.org/io/key"
+
+	"github.com/EfeKiziltas/syzygo/internal/app"
+	"github.com/EfeKiziltas/syzygo/internal/document"
+	"github.com/EfeKiziltas/syzygo/internal/instrument"
+	"github.com/EfeKiziltas/syzygo/internal/storage"
+)
+
+func (w *testWindow) menu(names ...string) {
+	for _, name := range names {
+		w.QueueMenu(MenuAction{Version: w.Menu().Version, Name: name})
+	}
+	w.frame()
+	w.frame()
+}
+
+func TestMenuHistory(t *testing.T) {
+	w := window(t, 1000, 736)
+	e := w.session.Editor
+	w.activate(t, "2/mute")
+	w.activate(t, "2/solo")
+	if !w.Menu().Undo || w.Menu().Redo {
+		t.Fatal(w.Menu())
+	}
+	w.menu("undo", "undo", "redo", "redo", "undo")
+	row := e.Pattern().Tracks[1]
+	if !row.Muted || row.Solo || !w.Menu().Redo {
+		t.Fatal("menu delivery out of order")
+	}
+	w.activate(t, "tempo")
+	w.router.Queue(key.EditEvent{Range: key.Range{End: 3}, Text: "147"})
+	w.menu("save")
+	if e.Pattern().BPM != 147 || w.dialog == nil {
+		t.Fatal("final digit arrived after Save")
+	}
+	w.shortcut(key.NameEscape, 0)
+	w.menu("undo")
+	if e.Pattern().BPM == 147 {
+		t.Fatal("editing history not closed")
+	}
+}
+
+func TestMenuQuestion(t *testing.T) {
+	w := window(t, 1000, 736)
+	w.focusButton(t, "2/mute")
+	w.shortcut(key.NameSpace, 0)
+	prev := w.Menu().Version
+	w.menu("quit")
+	m := w.Menu()
+	if !m.Locked || m.New || m.Undo || m.Redo || m.Playback || m.Files || m.Text {
+		t.Fatal(m)
+	}
+	w.menu("undo", "play", "open", "new")
+	w.shortcut(key.NameEscape, 0)
+	if w.nav.last.id != "2/mute" {
+		t.Fatal("cancel lost keyboard focus", w.nav.last)
+	}
+	for _, v := range []uint64{prev, m.Version} {
+		w.QueueMenu(MenuAction{Version: v, Name: "undo"})
+		w.QueueMenu(MenuAction{Version: v, Name: "save"})
+	}
+	w.frame()
+	if !w.session.Dirty() || w.session.WantPlay || w.modalOpen() {
+		t.Fatal("an ignored menu item replayed")
+	}
+	w.menu("open", "undo", "play")
+	if w.dialog == nil || w.session.WantPlay || !w.session.Dirty() {
+		t.Fatal("events escaped the new dialog")
+	}
+	w.shortcut(key.NameEscape, 0)
+	work := w.session.Editor.Pattern()
+	w.session.Offer = &work
+	w.frame()
+	w.menu("play", "undo")
+	if !w.Menu().Locked || !w.session.Dirty() || w.session.WantPlay {
+		t.Fatal("commands leaked through recovery")
+	}
+}
+
+func TestMenuPlaybackAndLoss(t *testing.T) {
+	w := window(t, 820, 480)
+	s := w.session
+	s.Attach(new(app.Library))
+	w.menu("play")
+	var buf [248]float32
+	s.Player.Render(buf[:])
+	first := s.Player.State()
+	if !w.Menu().Playing || !first.Playing {
+		t.Fatal("no menu Play")
+	}
+	w.menu("play")
+	s.Player.Render(buf[:])
+	if w.Menu().Playing || s.Player.State().Playing {
+		t.Fatal("no menu Stop")
+	}
+	s.Editor.Change(func(p *document.Pattern) { p.BPM = 121 })
+	w.menu("play")
+	s.Player.Render(buf[:])
+	if got := s.Player.State(); got.Plan.BPM != 121 || got.Position.Beat != 248*121.0/(60*48000) {
+		t.Fatal("failed to rewind", got)
+	}
+	stale := MenuAction{Name: "play", Version: w.Menu().Version}
+	w.QueueMenu(stale)
+	w.Output(errors.New("disconnected"))
+	w.Output(nil)
+	w.frame()
+	w.QueueMenu(stale)
+	w.frame()
+	if s.WantPlay {
+		t.Fatal("old Play reached replacement")
+	}
+}
+
+func TestMenuInstrumentCapacity(t *testing.T) {
+	w := window(t, 820, 480)
+	e := w.session.Editor
+	add := func(slot int) {
+		w.QueueMenu(MenuAction{Name: "new", Family: instrument.HiHat, Slot: slot, Version: w.Menu().Version})
+		w.frame()
+		w.frame()
+	}
+	add(222)
+	if len(e.Pattern().Tracks) != 4 {
+		t.Fatal("accepted out-of-date slot")
+	}
+	add(9)
+	row := e.Pattern().Tracks[4]
+	if row.Made == nil || row.Sound.Stroke != "hat_pedal" || row.Sound.Slot != 0 || !w.row(row.ID).making || w.list.Position.First < 4 {
+		t.Fatal("new maker did not reveal the selected sound", w.list.Position)
+	}
+	for e.Add(w.session.Kit) {
+	}
+	add(3)
+	if w.Menu().New || len(e.Pattern().Tracks) != 16 || e.Add(w.session.Kit) {
+		t.Fatal("capacity")
+	}
+	e.Remove(row.ID)
+	if !w.Menu().New {
+		t.Fatal("menu remained disabled")
+	}
+	for len(e.Pattern().Tracks) > 0 {
+		e.Remove(e.Pattern().Tracks[0].ID)
+	}
+	w.frame()
+	w.frame()
+	if w.controls["add"] == nil || !w.Menu().New {
+		t.Fatal("empty editor cannot add")
+	}
+	add(10)
+	if len(e.Pattern().Tracks) != 1 || e.Pattern().Tracks[0].Sound.Stroke != "hat_splash" {
+		t.Fatal("could not restart in an empty editor")
+	}
+}
+
+func TestPanelPathsAndStaleAnswers(t *testing.T) {
+	w := window(t, 1000, 736)
+	w.NativePanels(true)
+	w.menu("save")
+	first, ok := w.TakePanel()
+	if !ok || first.Open || first.Filename != "pattern.json" {
+		t.Fatal(first)
+	}
+	if _, ok := w.TakePanel(); ok {
+		t.Fatal("sheet opened twice")
+	}
+	dir := t.TempDir()
+	file := filepath.Join(dir, "My groove.json")
+	w.AnswerPanel(first.ID, file, false)
+	w.finishFile(t)
+	if w.session.Path != file {
+		t.Fatal("new pattern not named")
+	}
+	w.activate(t, "2/mute")
+	w.menu("save")
+	if _, ok := w.TakePanel(); ok {
+		t.Fatal("Save asked again for the name")
+	}
+	w.finishFile(t)
+	saved, err := storage.Load(file, w.session.Kit)
+	if err != nil || !saved.Tracks[1].Muted {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name, ext string
+		open      bool
+	}{{"open", "json", true}, {"saveAs", "json", false}, {"wav", "wav", false}, {"midi", "mid", false}, {"svg", "svg", false}} {
+		w.menu(tc.name)
+		sheet, ok := w.TakePanel()
+		if !ok || sheet.Open != tc.open || sheet.Folder != dir || sheet.Extension != tc.ext || !tc.open && sheet.Filename != "My groove."+tc.ext {
+			t.Fatal(tc, sheet)
+		}
+		w.AnswerPanel(first.ID, "", false)
+		if w.dialog == nil {
+			t.Fatal("late cancellation affected a new panel")
+		}
+		w.AnswerPanel(sheet.ID, "", false)
+		w.frame()
+		if w.modalOpen() || w.busy {
+			t.Fatal("Cancel")
+		}
+	}
+	w.activate(t, "export")
+	if _, ok := w.TakePanel(); ok {
+		t.Fatal("Export skipped format choice")
+	}
+	w.activate(t, "file.SVG")
+	req, ok := w.TakePanel()
+	if !ok || req.Extension != "svg" {
+		t.Fatal(req)
+	}
+	svg := filepath.Join(dir, req.Filename)
+	if err := os.WriteFile(svg, []byte("existing"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	w.AnswerPanel(req.ID, svg, true)
+	w.finishFile(t)
+	if b, err := os.ReadFile(svg); err != nil || len(b) < 200 {
+		t.Fatal("explicit replacement", err)
+	}
+	w.activate(t, "1/mute")
+	w.menu("open")
+	req, _ = w.TakePanel()
+	w.AnswerPanel(req.ID, file, false)
+	w.frame()
+	if w.dialog == nil || w.busy || !w.session.Dirty() || w.Menu().Undo {
+		t.Fatal("opening discarded changes or enabled commands")
+	}
+	w.activate(t, "file.cancel")
+	if !w.session.Dirty() {
+		t.Fatal("cancelled Open lost edits")
+	}
+}

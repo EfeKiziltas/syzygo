@@ -58,6 +58,9 @@ func (c canvas) header() int {
 	c.icon(box{w - 43, 9, 22, 30}, downIcon, 18, white)
 	if click {
 		c.ask(wavFile)
+		if c.dialog != nil && c.nativePanels {
+			c.dialog.formats = true
+		}
 	}
 	c.line(0, h-1, w, h, edge)
 	return h

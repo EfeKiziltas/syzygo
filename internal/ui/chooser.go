@@ -183,17 +183,7 @@ func (c canvas) choosePreset(d *chooser, p *instrument.Preset) {
 	var err error
 	switch d.mode {
 	case newInstrument:
-		var id document.ID
-		id, err = e.NewInstrument(p, c.nameTaken)
-		if err == nil {
-			c.inspector = 0
-			c.row(id).making = true
-			c.reveal = id
-			if c.ready && !c.session.WantPlay {
-				p := e.Pattern()
-				c.session.Listen(p.Tracks[p.Index(id)])
-			}
-		}
+		err = c.makeTrack(p)
 	case addPreset:
 		err = e.AddSound(d.target, p)
 	case replacePreset:

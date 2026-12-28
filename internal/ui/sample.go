@@ -53,6 +53,7 @@ func (c canvas) chooseSample(t document.Track) {
 	c.ask(loadSample)
 	if t.Recording() != "" {
 		c.dialog = newDialog(loadSample, t.Recording())
+		c.dialog.native = c.nativePanels
 	}
 	c.dialog.target = c.session.Editor.Target(t)
 }

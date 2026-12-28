@@ -21,6 +21,11 @@ import (
 )
 
 type View struct {
+	nativePanels                      bool
+	panelSerial                       uint64
+	menuEvents                        []MenuAction
+	menuVersion                       uint64
+	menuBlocked                       bool
 	session                           *app.Session
 	home                              *app.Home
 	alerts                            notices
@@ -95,6 +100,7 @@ func (v *View) Output(err error) {
 			}
 		}
 		v.changedOutput = true
+		v.menuVersion++
 	}
 	v.ready = err == nil
 	v.outputError = err
@@ -114,6 +120,8 @@ func (v *View) Layout(gtx layout.Context) layout.Dimensions {
 	if v.CloseApproved {
 		return layout.Dimensions{Size: gtx.Constraints.Max}
 	}
+	v.syncMenu()
+	defer v.syncMenu()
 	v.finishJob(gtx)
 	if v.home != nil {
 		for topic, text := range v.home.Changes() {
@@ -148,6 +156,7 @@ func (v *View) Layout(gtx layout.Context) layout.Dimensions {
 	} else {
 		v.readInputs(gtx)
 	}
+	c.menuInput()
 	v.closeInput(gtx)
 	if v.CloseApproved {
 		return layout.Dimensions{Size: size}
@@ -230,7 +239,7 @@ func (v *View) Layout(gtx layout.Context) layout.Dimensions {
 		}
 		modal.bound(v.dialog).fileDialog(c.dp(size.Y))
 	} else {
-		v.shortcuts(gtx)
+		c.shortcuts(gtx)
 	}
 	v.navigate(gtx, c.px(y), heights[:])
 	v.finishMove(gtx)
@@ -271,7 +280,8 @@ func (v *View) Layout(gtx layout.Context) layout.Dimensions {
 	return layout.Dimensions{Size: size}
 }
 
-func (v *View) shortcuts(gtx layout.Context) {
+func (c canvas) shortcuts(gtx layout.Context) {
+	v := c.View
 	for {
 		ev, ok := gtx.Event(
 			key.Filter{Name: key.NameSpace},
@@ -312,32 +322,32 @@ func (v *View) shortcuts(gtx layout.Context) {
 			}
 		case key.NameSpace:
 			if !v.focused && !v.typing {
-				v.togglePlay()
+				c.command(MenuAction{Name: "play"})
 			}
 		case "Z":
 			if !v.typing {
+				action := "undo"
 				if k.Modifiers.Contain(key.ModShift) {
-					v.session.Editor.Redo()
-				} else {
-					v.session.Editor.Undo()
+					action = "redo"
 				}
+				c.command(MenuAction{Name: action})
 			}
 		case "O":
-			v.ask(openFile)
+			c.command(MenuAction{Name: "open"})
 		case "S":
+			action := "save"
 			if k.Modifiers.Contain(key.ModShift) {
-				v.ask(saveFile)
-			} else {
-				v.save()
+				action = "saveAs"
 			}
+			c.command(MenuAction{Name: action})
 		case "E":
+			action := "midi"
 			if k.Modifiers.Contain(key.ModAlt) {
-				v.ask(svgFile)
+				action = "svg"
 			} else if k.Modifiers.Contain(key.ModShift) {
-				v.ask(wavFile)
-			} else {
-				v.ask(midiFile)
+				action = "wav"
 			}
+			c.command(MenuAction{Name: action})
 		}
 		gtx.Execute(op.InvalidateCmd{})
 	}

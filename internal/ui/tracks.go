@@ -238,7 +238,7 @@ func (c canvas) addTrack() int {
 	c.text(box{b.x + 30, 0, 98, h}, "Add track", 15, font.Medium, col, layout.W)
 	newBox := box{153, 7, 155, 35}
 	if clicked, _ := c.hit(newBox, "newInstrument", "New instrument", allowed); clicked {
-		c.browse(newInstrument, document.Track{})
+		c.command(MenuAction{Name: "new"})
 	}
 	c.icon(box{newBox.x, 0, 23, h}, addIcon, 21, col)
 	c.text(box{newBox.x + 30, 0, 128, h}, "New instrument", 15, font.Medium, col, layout.W)

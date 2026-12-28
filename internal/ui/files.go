@@ -36,15 +36,17 @@ func (a fileAction) ext() string {
 }
 
 type dialog struct {
-	protected   bool
-	action      fileAction
-	path        widget.Editor
-	lastPath    string
-	message     string
-	focus       bool
-	original    string
-	replacePath string
-	target      document.SoundTarget
+	native, formats bool
+	panelID         uint64
+	protected       bool
+	action          fileAction
+	path            widget.Editor
+	lastPath        string
+	message         string
+	focus           bool
+	original        string
+	replacePath     string
+	target          document.SoundTarget
 }
 
 type fileResult struct {
@@ -69,15 +71,16 @@ func (v *View) ask(a fileAction) {
 	}
 	if v.session.Path != "" {
 		dir, stem = filepath.Dir(v.session.Path), storage.Stem(v.session.Path)
-		if a == saveFile {
+		if a == saveFile && !v.nativePanels {
 			stem += " copy"
 		}
 	}
 	path := filepath.Join(dir, stem+a.ext())
-	if a == openFile || a == loadSample {
+	if isRead(a) {
 		path = dir + string(filepath.Separator)
 	}
 	v.dialog = newDialog(a, path)
+	v.dialog.native = v.nativePanels
 }
 
 func newDialog(a fileAction, path string) *dialog {
@@ -93,9 +96,13 @@ func newDialog(a fileAction, path string) *dialog {
 
 func (c canvas) fileDialog(height int) {
 	d := c.dialog
-	if !d.protected && c.home != nil {
-		c.home.Protect(c.session)
-		d.protected = true
+	c.protectDialog()
+	if d.formats {
+		c.exportFormats(height)
+		return
+	}
+	if d.native {
+		return
 	}
 	c.fill(box{0, 0, c.width + 1, height + 1}, 0, alpha(rgb(0x020304), 184))
 	b := box{(c.width - 592) / 2, (height - 222) / 2, 592, 222}
@@ -204,9 +211,7 @@ func (c canvas) fileDialog(height int) {
 		return
 	}
 	if cancel {
-		c.dialog = nil
-		c.closePending = false
-		c.openAfterSave = ""
+		c.cancelDialog()
 		c.gtx.Execute(key.FocusCmd{})
 		c.gtx.Execute(op.InvalidateCmd{})
 	} else if saveFirst {
