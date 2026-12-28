@@ -1,0 +1,139 @@
+package app
+
+import (
+	"path/filepath"
+	"strings"
+
+	"github.com/EfeKiziltas/syzygo/internal/analysis"
+	"github.com/EfeKiziltas/syzygo/internal/audio"
+	"github.com/EfeKiziltas/syzygo/internal/document"
+	"github.com/EfeKiziltas/syzygo/internal/instrument"
+	"github.com/EfeKiziltas/syzygo/internal/player"
+)
+
+// Session lives on the window goroutine. Controls request playback, then
+// Flush submits the complete pattern once all edits for a frame have landed.
+type Session struct {
+	Kit      instrument.Kit
+	Editor   *document.Editor
+	Practice Practice
+	Score    analysis.Score
+	Player   *player.Player
+	WantPlay bool
+	Path     string
+	Conflict int
+	Advice   analysis.Advice
+
+	saved, analysed, sent document.Pattern
+	prepared              Practice
+	library               *Library
+	plan                  *audio.Plan
+}
+
+func New(kit instrument.Kit) *Session {
+	s := &Session{Kit: kit, Player: new(player.Player), Practice: DefaultPractice()}
+	s.Open(document.Starter(kit), "")
+	return s
+}
+
+func (s *Session) Open(pattern document.Pattern, path string) {
+	s.WantPlay = false
+	s.Player.Stop()
+	s.Editor = document.New(pattern)
+	s.saved = pattern
+	s.Path = path
+	s.Conflict = 0
+	s.analysed = document.Pattern{}
+	s.Flush()
+}
+
+func (s *Session) Title() string {
+	if s.Path == "" {
+		return "Starter groove"
+	}
+	file := filepath.Base(s.Path)
+	return strings.TrimSuffix(file, filepath.Ext(file))
+}
+
+func (s *Session) WindowTitle() string {
+	name := "Untitled"
+	if s.Path != "" {
+		name = filepath.Base(s.Path)
+	}
+	if s.Dirty() {
+		name += " •"
+	}
+	return name + " — Syzygo"
+}
+
+func (s *Session) Dirty() bool { return !s.Editor.Pattern().Equal(s.saved) }
+
+// Saved records the playable snapshot actually written, even if the user
+// continued editing while the file was being encoded.
+func (s *Session) Saved(p document.Pattern, path string) {
+	s.saved = p.Clone()
+	for i := range s.saved.Tracks {
+		t := &s.saved.Tracks[i]
+		t.SetCell(t.Cell)
+	}
+	s.Path = path
+}
+
+func (s *Session) SelectConflict(i int) {
+	n := len(s.Score.Conflicts)
+	if n == 0 {
+		s.Advice = analysis.Advice{}
+		s.Conflict = 0
+		return
+	}
+	s.Conflict = (i%n + n) % n
+	s.Advice = s.Score.Advice(s.Editor.Pattern(), s.Kit, s.Conflict)
+}
+
+func (s *Session) Attach(lib *Library) {
+	s.library = lib
+	s.plan = nil
+}
+
+func (s *Session) RefreshScore() {
+	p := s.Editor.Pattern()
+	if !analysis.SameScore(p, s.analysed) {
+		s.Score = analysis.Build(p)
+		s.analysed = p
+		s.SelectConflict(min(s.Conflict, len(s.Score.Conflicts)-1))
+	}
+}
+
+func (s *Session) Flush() {
+	p := s.Editor.Pattern()
+	s.RefreshScore()
+	if !s.WantPlay {
+		s.Player.Stop()
+	}
+	if s.library == nil {
+		return
+	}
+	update := s.plan == nil || !p.Equal(s.sent) || s.prepared != s.Practice
+	if update {
+		s.plan = s.library.Prepare(p, s.Practice)
+		s.sent = p
+		s.prepared = s.Practice
+	}
+	if s.WantPlay {
+		if !s.Player.State().Requested {
+			s.Player.Play(s.plan)
+		} else if update {
+			s.Player.Update(s.plan)
+		}
+	}
+}
+
+// Warm prepares the small fixed catalogue before it is handed to the UI.
+// Every subsequent tab, pad and mixer edit only references these samples.
+func (l *Library) Warm(k instrument.Kit) {
+	for _, f := range instrument.Families {
+		for _, p := range k[f] {
+			l.sound(p)
+		}
+	}
+}

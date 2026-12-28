@@ -4,14 +4,10 @@ package main
 import (
 	"flag"
 	"fmt"
-	"io"
 	"os"
-	"path/filepath"
-	"strings"
 
 	"github.com/EfeKiziltas/syzygo/internal/app"
 	"github.com/EfeKiziltas/syzygo/internal/document"
-	"github.com/EfeKiziltas/syzygo/internal/export"
 	"github.com/EfeKiziltas/syzygo/internal/instrument"
 	"github.com/EfeKiziltas/syzygo/internal/storage"
 )
@@ -42,19 +38,6 @@ func render(input, path string) error {
 			return err
 		}
 	}
-	return storage.WriteNew(path, func(w io.Writer) error {
-		switch strings.ToLower(filepath.Ext(path)) {
-		case ".json":
-			return storage.Write(w, p, kit)
-		case ".mid", ".midi":
-			return export.MIDI(w, p)
-		case ".wav":
-			var library app.Library
-			plan := library.Prepare(p, app.DefaultPractice())
-			_, err := export.WAV(w, plan, p.ExportSpan())
-			return err
-		default:
-			return fmt.Errorf("choose a .wav, .mid or .json destination")
-		}
-	})
+	_, err = app.WriteFile(path, p, kit)
+	return err
 }

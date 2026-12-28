@@ -41,6 +41,21 @@ type Score struct {
 	Conflicts    []Conflict
 }
 
+// SameScore compares just the inputs to Build and Advice. Gain, EQ, mute,
+// solo and unfinished text must not rebuild a large cycle on every drag.
+func SameScore(a, b document.Pattern) bool {
+	if a.BPM != b.BPM || len(a.Tracks) != len(b.Tracks) {
+		return false
+	}
+	for i, x := range a.Tracks {
+		y := b.Tracks[i]
+		if x.ID != y.ID || x.Cell != y.Cell || x.Grid != y.Grid || x.OwnBPM != y.OwnBPM || x.Pin != y.Pin || x.Sound != y.Sound {
+			return false
+		}
+	}
+	return true
+}
+
 func Build(p document.Pattern) Score {
 	cycle, ok := p.Cycle()
 	s := Score{Cycle: cycle}

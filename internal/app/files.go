@@ -1,0 +1,48 @@
+package app
+
+import (
+	"fmt"
+	"io"
+	"path/filepath"
+	"strings"
+
+	"github.com/EfeKiziltas/syzygo/internal/audio"
+	"github.com/EfeKiziltas/syzygo/internal/document"
+	"github.com/EfeKiziltas/syzygo/internal/export"
+	"github.com/EfeKiziltas/syzygo/internal/instrument"
+	"github.com/EfeKiziltas/syzygo/internal/storage"
+)
+
+// WriteFile renders an immutable snapshot. The caller can keep editing and
+// playing the session while this runs. Practice clicks never enter an export.
+func WriteFile(path string, p document.Pattern, kit instrument.Kit) (string, error) {
+	var summary string
+	err := storage.WriteNew(path, func(w io.Writer) error {
+		switch strings.ToLower(filepath.Ext(path)) {
+		case ".json":
+			summary = "Saved pattern"
+			for _, t := range p.Tracks {
+				if t.Error != "" {
+					summary = "Saved playable pattern only. Unfinished text is still in the editor"
+					break
+				}
+			}
+			return storage.Write(w, p, kit)
+		case ".mid", ".midi":
+			summary = fmt.Sprintf("Exported %s beats of MIDI", p.ExportSpan())
+			return export.MIDI(w, p)
+		case ".wav":
+			var library Library
+			plan := library.Prepare(p, DefaultPractice())
+			tail, err := export.WAV(w, plan, p.ExportSpan())
+			summary = fmt.Sprintf("Exported %s beats of audio plus %.2f s decay", p.ExportSpan(), float64(tail)/audio.Rate)
+			return err
+		default:
+			return fmt.Errorf("choose a .wav, .mid or .json destination")
+		}
+	})
+	if err != nil {
+		return "", err
+	}
+	return summary, nil
+}

@@ -1,10 +1,11 @@
 package player
 
 import (
+	"testing"
+
 	"github.com/EfeKiziltas/syzygo/internal/audio"
 	"github.com/EfeKiziltas/syzygo/internal/music"
 	"github.com/EfeKiziltas/syzygo/internal/synth"
-	"testing"
 )
 
 func plan() *audio.Plan {

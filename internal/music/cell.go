@@ -72,7 +72,7 @@ func ParseCell(text string) (Cell, error) {
 	}
 	for _, r := range text {
 		if r > 127 || Step(r).index() < 0 {
-			return "", fmt.Errorf("'%c' is not a step. Use %s.", r, key(", ", " or "))
+			return "", fmt.Errorf("'%c' is not a step. Use %s", r, key(", ", " or "))
 		}
 	}
 	if len(text) > MaxSteps {

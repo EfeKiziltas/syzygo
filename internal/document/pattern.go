@@ -72,7 +72,7 @@ func (t *Track) Type(text string) {
 	}
 	c, err := music.ParseCell(text)
 	if err != nil {
-		t.Draft, t.Error = text, err.Error()
+		t.Draft, t.Error = text, err.Error()+"."
 		return
 	}
 	t.SetCell(c)
