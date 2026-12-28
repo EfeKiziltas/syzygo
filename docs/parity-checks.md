@@ -177,3 +177,18 @@ The window checks for completion and receives a wake from the worker.
 A refused command and the reference's timed retry are therefore separate
 from the simulated delay above. The corresponding queue-specific checks
 remain open.
+
+## Device negotiation
+
+At `7eba3d6` the Linux adapter requested 256 frames, two channels and
+48 kHz. A null ALSA output granted that request. The device test reported
+a 5.333 ms period, advanced the beat on Play and stopped on request. The
+race-enabled device suite exercised five recovered underruns, an
+interruption and a failed recovery. Simulated format and buffer tests
+also exercise mono, six channels, a 512-frame lower bound, a 64-frame
+upper bound, rejected formats and fallback to a default period.
+
+The Core Audio adapter asks macOS for its default device, rate, output
+channels, buffer range and current period. The above results are from
+Linux and simulations. Mac route changes, audible output, underruns and
+end-to-end latency still require a physical device.
