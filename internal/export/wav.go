@@ -44,20 +44,26 @@ func WAVWithProgress(w io.Writer, live *audio.Plan, span music.Beat, progress fu
 	if live == nil || len(live.Parts) == 0 {
 		return 0, ErrEmpty
 	}
+	if !audio.ValidRate(live.Rate) {
+		return 0, errors.New("invalid WAV sample rate")
+	}
+	rate := uint64(live.Rate)
 	if span.Den == 0 || span.Num == 0 || live.BPM < music.MinBPM || live.BPM > music.MaxBPM || music.Beats(1800*uint64(live.BPM)/60, 1).Less(span) {
 		return 0, errors.New("invalid or excessive WAV duration")
 	}
-	if len(live.Parts) > music.MaxTracks || span.Den > math.MaxUint64/uint64(live.BPM) || span.Num > (math.MaxUint64-span.Den*uint64(live.BPM)/2)/(60*audio.Rate) {
+	if len(live.Parts) > music.MaxTracks || span.Den > math.MaxUint64/uint64(live.BPM) || span.Num > (math.MaxUint64-span.Den*uint64(live.BPM)/2)/(60*rate) {
 		return 0, errors.New("WAV arrangement too large")
 	}
 	for _, part := range live.Parts {
 		if !part.Audible {
 			continue
 		}
-		if part.Sound == nil || len(part.Cell) == 0 || !part.Grid.Valid() || part.OwnBPM != 0 && (part.OwnBPM < music.MinBPM || part.OwnBPM > music.MaxBPM) {
+		cell, err := music.ParseCell(string(part.Cell))
+		if part.Sound == nil || err != nil || cell != part.Cell || !part.Grid.Valid() || part.OwnBPM != 0 && (part.OwnBPM < music.MinBPM || part.OwnBPM > music.MaxBPM) {
 			return 0, errors.New("invalid sound or timing in WAV arrangement")
 		}
-		if span.Den > math.MaxUint64/part.Grid.Time(1, live.BPM, part.OwnBPM).Num {
+		step := part.Grid.Time(1, live.BPM, part.OwnBPM)
+		if span.Den > math.MaxUint64/step.Num || span.Num > math.MaxUint64/step.Den {
 			return 0, errors.New("WAV timing is out of range")
 		}
 	}
@@ -65,7 +71,7 @@ func WAVWithProgress(w io.Writer, live *audio.Plan, span music.Beat, progress fu
 	if len(p.Parts) == 0 {
 		return 0, ErrSilent
 	}
-	frames := span.Frames(p.BPM, audio.Rate) + uint64(tail)
+	frames := span.Frames(p.BPM, p.Rate) + uint64(tail)
 	head := make([]byte, 44)
 	copy(head, "RIFF")
 	copy(head[8:], "WAVEfmt ")
@@ -75,8 +81,8 @@ func WAVWithProgress(w io.Writer, live *audio.Plan, span music.Beat, progress fu
 	le.PutUint32(head[16:], 16)
 	le.PutUint16(head[20:], 1)
 	le.PutUint16(head[22:], 1)
-	le.PutUint32(head[24:], audio.Rate)
-	le.PutUint32(head[28:], audio.Rate*2)
+	le.PutUint32(head[24:], uint32(rate))
+	le.PutUint32(head[28:], uint32(rate)*2)
 	le.PutUint16(head[32:], 2)
 	le.PutUint16(head[34:], 16)
 	le.PutUint32(head[40:], uint32(frames)*2)

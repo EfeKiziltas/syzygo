@@ -6,6 +6,8 @@ import (
 	"errors"
 	"io"
 	"math"
+	"os"
+	"runtime"
 	"slices"
 	"testing"
 
@@ -21,7 +23,7 @@ func samplePart(id uint64, samples ...float32) audio.Part {
 }
 
 func samplePlan(parts ...audio.Part) *audio.Plan {
-	return &audio.Plan{BPM: 120, Parts: parts, Master: audio.NewStrip(1, [3]int{})}
+	return &audio.Plan{Rate: audio.Rate, BPM: 120, Parts: parts, Master: audio.NewStrip(1, [3]int{})}
 }
 
 func TestWAVEncoding(t *testing.T) {
@@ -162,5 +164,44 @@ func TestWAVBounds(t *testing.T) {
 	}
 	if short, long := allocs(1), allocs(64); long > short+1 {
 		t.Fatalf("allocations grew with span from %g to %g", short, long)
+	}
+}
+
+func TestWAVRate(t *testing.T) {
+	p := samplePlan(samplePart(1, .4))
+	span := music.Beats(1, 2)
+	for _, rate := range []int{-1, 0, 1, 999, audio.MaxRate + 1, math.MaxInt} {
+		p.Rate = rate
+		var count chunkCounter
+		if _, err := WAV(&count, p, span); err == nil || count.bytes != 0 {
+			t.Errorf("%d Hz accepted or wrote data", rate)
+		}
+	}
+	for _, rate := range synth.ReferenceRates() {
+		p.Rate = rate
+		var buf bytes.Buffer
+		n, err := WAV(&buf, p, span)
+		if err != nil || n != rate || int(binary.LittleEndian.Uint32(buf.Bytes()[24:])) != rate || buf.Len() != 44+2*(rate+rate/4) {
+			t.Errorf("%d Hz: %d tail, %d bytes, %v", rate, n, buf.Len(), err)
+		}
+	}
+}
+
+func TestThirtyMinuteWAV(t *testing.T) {
+	if os.Getenv("SYZYGO_LONG_WAV") == "" {
+		t.Skip("set SYZYGO_LONG_WAV=1 for the 30-minute streaming check")
+	}
+	p := samplePlan(samplePart(1, .4, .3, .2, .1))
+	want := 44 + 2*(1800+1)*audio.Rate
+	var sink chunkCounter
+	var before, after runtime.MemStats
+	runtime.GC()
+	runtime.ReadMemStats(&before)
+	n, err := WAV(&sink, p, music.Beats(3600, 1))
+	runtime.ReadMemStats(&after)
+	growth := after.TotalAlloc - before.TotalAlloc
+	t.Logf("%d bytes, %d writes up to %d bytes, %d bytes allocated during the render", sink.bytes, sink.calls, sink.largest, growth)
+	if err != nil || n != p.Rate || sink.bytes != want || sink.largest > 8192 || growth > 1<<20 {
+		t.Fatal(n, err, sink, growth)
 	}
 }
