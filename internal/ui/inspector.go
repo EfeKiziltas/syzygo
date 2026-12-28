@@ -1,0 +1,229 @@
+package ui
+
+import (
+	"fmt"
+
+	"gioui.org/font"
+	"gioui.org/io/key"
+	"gioui.org/io/semantic"
+	"gioui.org/layout"
+	"gioui.org/unit"
+	"gioui.org/widget"
+	"gioui.org/widget/material"
+
+	"github.com/EfeKiziltas/syzygo/internal/document"
+	"github.com/EfeKiziltas/syzygo/internal/instrument"
+	"github.com/EfeKiziltas/syzygo/internal/music"
+)
+
+func (c canvas) inspect(y int, t document.Track, w *rowState, id, name string) int {
+	editor := c.session.Editor
+	change := func(edit func(*document.Track)) { editor.EditTrack(t.ID, edit) }
+	f := t.Sound.Family
+	tint := colour(f)
+	sounds := c.session.Kit[f]
+	per := min(len(sounds), max(1, (c.width-136)/135))
+	lines := (len(sounds) + per - 1) / per
+	height := 202 + lines*35
+	if t.Grid.Tuplet {
+		height += 40
+	}
+	c.fill(box{14, y, c.width - 28, height - 8}, 8, panel)
+	c.fill(box{14, y + 5, 3, height - 18}, 1, tint)
+	c.label(box{31, y + 8, 78, 32}, "Instrument", 13, grey)
+	x := 116
+	for _, family := range instrument.Families {
+		b := box{x, y + 10, 80, 28}
+		if c.chip(b, id+string(family), family.Name(), name+family.Name(), f == family, colour(family)) && f != family {
+			change(func(t *document.Track) { t.Select(c.session.Kit[family][0]) })
+		}
+		x += 87
+	}
+	if c.iconButton(box{c.width - 99, y + 8, 32, 32}, id+"remove", name+"remove", trashIcon, true) {
+		c.endTyping(w)
+		editor.Remove(t.ID)
+		c.inspector = 0
+		return height
+	}
+	if c.iconButton(box{c.width - 57, y + 8, 32, 32}, id+"close", "Close track settings", closeIcon, true) {
+		c.endTyping(w)
+		c.inspector = 0
+	}
+
+	yy := y + 46
+	c.label(box{31, yy, 75, 29}, "Sound", 13, grey)
+	choiceWidth := min(180, (c.width-144)/per)
+	for i, p := range sounds {
+		b := box{116 + i%per*choiceWidth, yy + i/per*35, choiceWidth - 7, 28}
+		if c.chip(b, fmt.Sprintf("%spreset%d", id, i), p.Label, name+p.Label, t.Sound == p, tint) {
+			change(func(t *document.Track) { t.Select(p) })
+		}
+	}
+
+	yy += lines*35 + 4
+	c.label(box{31, yy, 75, 29}, "Rate", 13, grey)
+	for i, g := range []music.Grid{music.Quarter, music.Eighth, music.Triplet, music.Sixteenth, music.DefaultTuplet} {
+		label := g.String()
+		if g.Tuplet {
+			label = "Tuplet"
+		}
+		b := box{116 + i*68, yy, 61, 28}
+		if c.chip(b, id+label, label, name+label, t.Grid == g || t.Grid.Tuplet && g.Tuplet, tint) {
+			change(func(t *document.Track) {
+				if !t.Grid.Tuplet || !g.Tuplet {
+					t.Grid = g
+				}
+			})
+		}
+	}
+	if c.chip(box{476, yy, 105, 28}, id+"own", "Own tempo", name+"own tempo", t.OwnBPM != 0, tint) {
+		bpm := editor.Pattern().BPM
+		change(func(t *document.Track) {
+			if t.OwnBPM == 0 {
+				t.OwnBPM = bpm
+			} else {
+				t.OwnBPM = 0
+			}
+		})
+	}
+	if t.OwnBPM != 0 {
+		n := c.stepper(box{590, yy, 110, 28}, id+"bpm", name+"tempo", t.OwnBPM, music.MinBPM, music.MaxBPM)
+		if n != t.OwnBPM {
+			change(func(t *document.Track) { t.OwnBPM = n })
+		}
+		c.label(box{711, yy, 45, 28}, "BPM", 13, grey)
+	}
+	yy += 38
+	if t.Grid.Tuplet {
+		steps := c.stepper(box{116, yy, 96, 28}, id+"tsteps", name+"tuplet steps", t.Grid.Steps, 1, 32)
+		c.label(box{224, yy, 83, 28}, "steps over", 13, grey)
+		beats := c.stepper(box{308, yy, 96, 28}, id+"tbeats", name+"tuplet beats", t.Grid.Beats, 1, 32)
+		c.label(box{414, yy, 366, 28}, "beats   ·   Spacing only. Set the repeat length above.", 13, grey)
+		if steps != t.Grid.Steps || beats != t.Grid.Beats {
+			change(func(t *document.Track) { t.Grid.Steps = steps; t.Grid.Beats = beats })
+		}
+		yy += 40
+	}
+	c.label(box{31, yy, 82, 30}, "Notation", 13, grey)
+	c.notation(box{116, yy, 273, 30}, w, t, name)
+	c.label(box{416, yy, 50, 30}, "Limb", 13, grey)
+	for i := range 3 {
+		which := instrument.Limb(i)
+		if i != 0 && !t.Sound.Limb.Hand() {
+			which += 2
+		}
+		label := which.String()
+		if i == 0 && !t.Sound.Limb.Hand() {
+			label = "Auto"
+		}
+		if c.chip(box{466 + i*102, yy, 95, 28}, id+"limb"+label, label, name+label, t.Pin == which, tint) {
+			change(func(t *document.Track) { t.Pin = which })
+		}
+	}
+	yy += 31
+	info, col := music.NotationKey, grey
+	if t.Error != "" {
+		info, col = t.Error, warning
+	}
+	c.label(box{116, yy, c.width - 303, 21}, info, 12, col)
+	unit := "steps"
+	if len(t.Cell) == 1 {
+		unit = "step"
+	}
+	c.label(box{c.width - 190, yy, 166, 21}, fmt.Sprintf("Repeats after %d %s", len(t.Cell), unit), 12, grey)
+	c.equalizer(yy+25, t.ID)
+	return height
+}
+
+func (c canvas) endTyping(r *rowState) {
+	if r.typing {
+		c.session.Editor.End()
+		r.typing = false
+		c.gtx.Execute(key.FocusCmd{})
+	}
+}
+
+func (c canvas) notation(b box, r *rowState, t document.Track, name string) {
+	field := &r.notation
+	if t.Notation() != r.last {
+		r.last = t.Notation()
+		field.SetText(r.last)
+	}
+	c.editBox(b, field, name+"notation", t.Error != "")
+	if !c.gtx.Focused(field) && r.typing {
+		r.typing = false
+		c.session.Editor.End()
+	}
+	if value := field.Text(); value != r.last {
+		if !r.typing {
+			r.typing = true
+			c.session.Editor.Begin()
+		}
+		r.last = value
+		c.session.Editor.EditTrack(t.ID, func(t *document.Track) { t.Type(value) })
+	}
+}
+
+func (c canvas) editBox(b box, field *widget.Editor, name string, invalid bool) {
+	col := edge
+	if c.gtx.Focused(field) {
+		col = mint
+		c.typing = true
+	}
+	if invalid {
+		col = warning
+	}
+	c.fill(b, 5, rgb(0x101113))
+	c.stroke(b, 5, col)
+	c.at(box{b.x + 8, b.y, b.w - 16, b.h}, func(gtx layout.Context) {
+		semantic.Editor.Add(gtx.Ops)
+		semantic.LabelOp(name).Add(gtx.Ops)
+		style := material.Editor(c.theme, field, "")
+		style.TextSize = unit.Sp(14)
+		style.Font.Weight = font.Medium
+		layout.W.Layout(gtx, func(ctx layout.Context) layout.Dimensions {
+			ctx.Constraints.Min.Y = 0
+			return style.Layout(ctx)
+		})
+	})
+}
+
+func (c canvas) equalizer(y int, id document.ID) int {
+	e := c.session.Editor
+	p := e.Pattern()
+	eq := p.Master.EQ
+	tint := mint
+	label := "Master"
+	if id != 0 {
+		i := p.Index(id)
+		if i < 0 {
+			return 0
+		}
+		t := p.Tracks[i]
+		tint, eq, label = colour(t.Sound.Family), t.EQ, fmt.Sprintf("Track %d", i+1)
+	} else {
+		c.fill(box{0, y, c.width, 48}, 0, panel)
+	}
+	apply := func(v [3]int) {
+		if id == 0 {
+			e.Change(func(p *document.Pattern) { p.Master.EQ = v })
+		} else {
+			e.EditTrack(id, func(t *document.Track) { t.EQ = v })
+		}
+	}
+	c.label(box{31, y, 70, 44}, "EQ", 13, grey)
+	width := (c.width - 225) / 3
+	for i, band := range []string{"Low", "Mid", "High"} {
+		x := 116 + i*width
+		c.label(box{x, y, 35, 44}, band, 13, grey)
+		c.slider(box{x + 36, y + 7, width - 102, 30}, fmt.Sprintf("%d.eq%d", id, i), label+" "+band, eq[i], -12, 12, tint, func(n int) {
+			eq[i] = n
+			apply(eq)
+		})
+		c.label(box{x + width - 59, y, 55, 44}, fmt.Sprintf("%+d dB", eq[i]), 12, white)
+	}
+	if c.chip(box{c.width - 95, y + 8, 64, 28}, fmt.Sprintf("flat%d", id), "Reset", label+" flat EQ", false, mint) {
+		apply([3]int{})
+	}
+	return 48
+}

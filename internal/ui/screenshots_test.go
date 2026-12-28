@@ -1,0 +1,87 @@
+package ui
+
+import (
+	"image"
+	"image/png"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"gioui.org/gpu/headless"
+
+	"github.com/EfeKiziltas/syzygo/internal/app"
+	"github.com/EfeKiziltas/syzygo/internal/document"
+	"github.com/EfeKiziltas/syzygo/internal/instrument"
+	"github.com/EfeKiziltas/syzygo/internal/music"
+)
+
+// TestScreenshots is opt-in. It sends the actual window operations to Gio's
+// offscreen GPU backend, including the same fonts and layout as the app.
+func TestScreenshots(t *testing.T) {
+	dir := os.Getenv("SYZYGO_SCREENSHOTS")
+	if dir == "" {
+		t.Skip("set SYZYGO_SCREENSHOTS to an output directory")
+	}
+	if err := os.MkdirAll(dir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	snap := func(name string, w *testWindow) {
+		t.Helper()
+		w.frame()
+		w.frame()
+		gpu, err := headless.NewWindow(w.size.X, w.size.Y)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer gpu.Release()
+		if err := gpu.Frame(&w.ops); err != nil {
+			t.Fatal(err)
+		}
+		img := image.NewRGBA(image.Rectangle{Max: w.size})
+		if err := gpu.Screenshot(img); err != nil {
+			t.Fatal(err)
+		}
+		file, err := os.Create(filepath.Join(dir, name+".png"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := png.Encode(file, img); err != nil {
+			file.Close()
+			t.Fatal(err)
+		}
+		if err := file.Close(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	w := window(t, 1200, 820)
+	snap("starter", w)
+	w.session.Attach(new(app.Library))
+	w.session.WantPlay = true
+	w.session.Flush()
+	w.session.Player.Render(make([]float32, 42000))
+	snap("playing", w)
+	w.size = image.Pt(1000, 736)
+	snap("standard", w)
+	w.size = image.Pt(820, 480)
+	snap("narrow", w)
+	w.session.WantPlay = false
+	w.size = image.Pt(1440, 900)
+	snap("wide", w)
+	w.inspector = 2
+	snap("inspector", w)
+	w.inspector = 0
+	w.session.Editor.EditTrack(2, func(row *document.Track) { row.Select(w.session.Kit[instrument.HiHat][2]) })
+	snap("conflicts", w)
+	w.session.Editor.EditTrack(1, func(row *document.Track) {
+		row.SetCell(row.Cell.Resize(32))
+		row.Grid = music.DefaultTuplet
+		row.OwnBPM = 87
+	})
+	w.inspector = 1
+	w.masterEQ = true
+	w.session.Practice.Enabled = true
+	w.size = image.Pt(820, 980)
+	snap("expanded", w)
+	w.ask(wavFile)
+	snap("export", w)
+}

@@ -1,0 +1,170 @@
+package ui
+
+import (
+	"errors"
+	"image"
+	"testing"
+	"time"
+
+	"gioui.org/f32"
+	"gioui.org/io/input"
+	"gioui.org/io/key"
+	"gioui.org/io/pointer"
+	"gioui.org/layout"
+	"gioui.org/op"
+	"gioui.org/unit"
+
+	"github.com/EfeKiziltas/syzygo/internal/app"
+	"github.com/EfeKiziltas/syzygo/internal/document"
+	"github.com/EfeKiziltas/syzygo/internal/instrument"
+	"github.com/EfeKiziltas/syzygo/internal/music"
+)
+
+// Exercise Gio's event router, including clipping and focus, without a
+// display or audio device. Each frame advances a deterministic clock.
+type testWindow struct {
+	*View
+	router input.Router
+	ops    op.Ops
+	size   image.Point
+	now    time.Time
+	wake   chan struct{}
+}
+
+func window(t *testing.T, width, height int) *testWindow {
+	t.Helper()
+	kit, err := instrument.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := &testWindow{size: image.Pt(width, height), now: time.Unix(1, 0), wake: make(chan struct{}, 1)}
+	w.View = New(app.New(kit), func() {
+		select {
+		case w.wake <- struct{}{}:
+		default:
+		}
+	})
+	w.Output(nil)
+	w.frame()
+	w.frame()
+	return w
+}
+
+func (w *testWindow) frame() {
+	w.ops.Reset()
+	w.now = w.now.Add(time.Second / 60)
+	w.Layout(layout.Context{Ops: &w.ops, Metric: unit.Metric{PxPerDp: 1, PxPerSp: 1}, Constraints: layout.Exact(w.size), Now: w.now, Source: w.router.Source()})
+	w.router.Frame(&w.ops)
+}
+
+func (w *testWindow) click(x, y int, buttons pointer.Buttons) {
+	pos := f32.Pt(float32(x), float32(y))
+	w.router.Queue(
+		pointer.Event{Source: pointer.Mouse, Kind: pointer.Move, Position: pos},
+		pointer.Event{Source: pointer.Mouse, Kind: pointer.Press, Position: pos, Buttons: buttons},
+		pointer.Event{Source: pointer.Mouse, Kind: pointer.Release, Position: pos})
+	w.frame()
+	w.frame()
+}
+
+func (w *testWindow) shortcut(k key.Name, mods key.Modifiers) {
+	w.router.Queue(key.Event{Name: k, Modifiers: mods, State: key.Press}, key.Event{Name: k, Modifiers: mods, State: key.Release})
+	w.frame()
+	w.frame()
+}
+
+func TestPlayEditUndo(t *testing.T) {
+	w := window(t, 1200, 820)
+	s := w.session
+	s.Attach(new(app.Library))
+	w.click(78, 87, pointer.ButtonPrimary)
+	out := make([]float32, 256)
+	s.Player.Render(out)
+	start := s.Player.State()
+	if !start.Playing {
+		t.Fatal("Play did not start the audio")
+	}
+	w.click(279, 203, pointer.ButtonPrimary)
+	s.Player.Render(out)
+	if s.Editor.Pattern().Tracks[0].Cell != "g.x.x.." || s.Player.State().Plan.Parts[0].Cell != "g.x.x.." {
+		t.Fatal("pad edit never reached the renderer", s.Editor.Pattern().Tracks[0].Cell)
+	}
+	w.click(1032, 24, pointer.ButtonPrimary)
+	s.Player.Render(out)
+	if s.Dirty() || s.Player.State().Plan.Parts[0].Cell != "X.x.x.." || s.Player.State().Position.Beat <= start.Position.Beat {
+		t.Fatal("Undo failed to restore the pattern during playback")
+	}
+	w.click(279, 203, pointer.ButtonSecondary)
+	if s.Editor.Pattern().Tracks[0].Cell != "..x.x.." {
+		t.Fatal("secondary click did not clear the step")
+	}
+	w.click(78, 87, pointer.ButtonPrimary)
+	s.Player.Render(out)
+	if s.Player.State().Playing {
+		t.Fatal("Stop had no effect")
+	}
+	for _, sample := range out {
+		if sample != 0 {
+			t.Fatal("audio after stop")
+		}
+	}
+}
+
+func TestWindowSizesAndRecovery(t *testing.T) {
+	w := window(t, 820, 480)
+	for _, size := range []image.Point{{820, 480}, {1000, 736}, {1600, 970}} {
+		w.size = size
+		w.frame()
+		w.frame()
+		if w.controls["1/step0"] == nil || w.controls["play"] == nil {
+			t.Fatal("missing controls", size)
+		}
+	}
+	w.session.Editor.EditTrack(1, func(t *document.Track) {
+		t.SetCell(t.Cell.Resize(music.MaxSteps))
+		t.Grid = music.DefaultTuplet
+		t.OwnBPM = 79
+	})
+	w.inspector = 1
+	w.masterEQ = true
+	w.session.Practice.Enabled = true
+	w.size = image.Pt(820, 480)
+	w.frame()
+	if w.controls["1/step31"] == nil || w.session.Score.Hidden == "" {
+		t.Fatal("extended tuplet or independent tempo missing")
+	}
+	w.session.WantPlay = true
+	w.Output(errors.New("disconnected"))
+	w.frame()
+	if w.ready || w.session.WantPlay || w.controls["retry"] == nil {
+		t.Fatal("no recovery action")
+	}
+	w.Output(nil)
+	if w.session.WantPlay || !w.ready {
+		t.Fatal("device replacement should be ready and silent")
+	}
+}
+
+func TestShortcutsAndFocus(t *testing.T) {
+	w := window(t, 1200, 820)
+	w.shortcut(key.NameSpace, 0)
+	if !w.session.WantPlay {
+		t.Fatal("Space did not request Play")
+	}
+	w.click(120, 203, pointer.ButtonPrimary)
+	if w.inspector != 1 {
+		t.Fatal("track inspector did not open")
+	}
+	w.shortcut("O", key.ModShortcut)
+	if w.dialog == nil || w.dialog.action != openFile {
+		t.Fatal("Open shortcut failed")
+	}
+	w.shortcut(key.NameSpace, 0)
+	if !w.session.WantPlay {
+		t.Fatal("file dialog activated transport")
+	}
+	w.shortcut(key.NameEscape, 0)
+	if w.dialog != nil {
+		t.Fatal("Escape did not dismiss dialog")
+	}
+}
