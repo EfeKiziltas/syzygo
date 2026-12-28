@@ -3,6 +3,7 @@ package ui
 import (
 	"fmt"
 	"strconv"
+	"strings"
 
 	"gioui.org/font"
 	"gioui.org/io/key"
@@ -262,13 +263,24 @@ func (c canvas) beats(b box) {
 	}
 	title, detail := c.session.Realignment()
 	link := box{b.x, b.y + 23, b.w, 21}
-	c.label(link, title, 12, grey)
+	if len([]rune(title))*6 > b.w {
+		if beats, bars, ok := strings.Cut(title, " · "); ok {
+			link.y -= 2
+			link.h = 32
+			c.underlined(box{link.x, link.y, link.w, 16}, beats)
+			c.underlined(box{link.x, link.y + 16, link.w, 16}, bars)
+		} else {
+			c.underlined(link, title)
+		}
+	} else {
+		c.underlined(link, title)
+	}
 	if clicked, _ := c.hit(link, "cycle", "Show the overview · "+detail, true); clicked {
 		c.folded = false
+		c.focusOverview = !c.controls["cycle"].pointerClick(c.gtx.Now)
 		c.list.ScrollTo(len(c.session.Editor.Pattern().Tracks) + 2)
 		c.gtx.Execute(op.InvalidateCmd{})
 	}
-	c.line(link.x, link.y+18, link.x+min(b.w, len([]rune(title))*7), link.y+18, soft)
 	c.hint(link, "cycle", "Show the overview · "+detail)
 }
 

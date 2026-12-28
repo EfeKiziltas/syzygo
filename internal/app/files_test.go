@@ -6,6 +6,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -185,5 +186,40 @@ func TestRenderedMixMatchesLive(t *testing.T) {
 	}
 	if !limited {
 		t.Fatal("test did not drive limiter")
+	}
+}
+
+func TestMutedConflictStillPlaysAndExports(t *testing.T) {
+	s := newSession(t)
+	p := s.Editor.Pattern().Clone()
+	p.Tracks = p.Tracks[:2]
+	p.Tracks[1].Select(s.Kit[instrument.Snare][0])
+	for i := range p.Tracks {
+		p.Tracks[i].SetCell("X")
+		p.Tracks[i].Pin = instrument.RightHand
+	}
+	p.Tracks[0].Muted = true
+	s.Attach(new(Library))
+	s.Open(p, "")
+	s.WantPlay = true
+	s.Flush()
+	output := make([]float32, 512)
+	s.Player.Render(output)
+	if !s.Player.State().Playing || slices.Max(output) == 0 || len(s.Score.Conflicts) != 1 || !s.Score.Lanes[0][0].Conflict {
+		t.Fatal("muted conflict not analysed or blocked playback", s.Score)
+	}
+	dir := t.TempDir()
+	for _, ext := range []string{".json", ".svg", ".mid", ".wav"} {
+		path := filepath.Join(dir, "conflict"+ext)
+		if _, err := WriteFile(path, p, s.Kit); err != nil {
+			t.Fatal(ext, err)
+		}
+		data, err := os.ReadFile(path)
+		if err != nil || len(data) == 0 {
+			t.Fatal(ext, err)
+		}
+		if ext == ".svg" && (strings.Count(string(data), `class="conflict"`) != 2 || !strings.Contains(string(data), `opacity=".5"`)) {
+			t.Fatal("missing dimmed and audible conflict marks")
+		}
 	}
 }

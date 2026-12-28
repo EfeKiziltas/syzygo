@@ -21,6 +21,21 @@ type hoverArea struct {
 	inside bool
 }
 
+func (c canvas) underlined(b box, s string) {
+	c.at(b, func(gtx layout.Context) {
+		label := material.Label(c.theme, unit.Sp(12), s)
+		label.Color = grey
+		label.MaxLines = 1
+		layout.W.Layout(gtx, func(ctx layout.Context) layout.Dimensions {
+			ctx.Constraints.Min.Y = 0
+			d := label.Layout(ctx)
+			y := max(1, c.dp(d.Size.Y-d.Baseline)+2)
+			c.line(0, y, c.dp(d.Size.X), y, grey)
+			return d
+		})
+	})
+}
+
 func (c canvas) trackHover(b box, h *hoverArea) {
 	for {
 		ev, ok := c.gtx.Event(pointer.Filter{Target: h, Kinds: pointer.Enter | pointer.Move | pointer.Leave | pointer.Cancel})

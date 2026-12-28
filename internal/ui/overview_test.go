@@ -162,3 +162,102 @@ func TestLimbControls(t *testing.T) {
 		t.Fatal("automatic foot")
 	}
 }
+
+func TestCycleLink(t *testing.T) {
+	w := window(t, 820, 480)
+	s := w.session
+	s.Attach(new(app.Library))
+	w.folded = true
+	w.click(491, 97, pointer.ButtonPrimary)
+	focused := func(id string) bool {
+		btn := w.controls[id]
+		return btn != nil && w.router.Source().Focused(&btn.Clickable)
+	}
+	if w.folded || w.list.Position.First == 0 || focused("cycle") || focused("overview") {
+		t.Fatal("pointer should reveal without focusing", w.list.Position)
+	}
+	w.shortcut(key.NameSpace, 0)
+	if !s.WantPlay {
+		t.Fatal("pointer swallowed Space")
+	}
+	s.Editor.EditTrack(1, func(row *document.Track) { row.OwnBPM = 103 })
+	w.folded = true
+	w.list.ScrollTo(0)
+	w.frame()
+	button := &w.controls["cycle"].Clickable
+	w.router.Source().Execute(key.FocusCmd{Tag: button})
+	w.frame()
+	w.router.Queue(key.Event{Name: key.NameSpace, State: key.Press})
+	w.frame()
+	s.Player.Render(make([]float32, 256))
+	w.frame()
+	if !focused("cycle") || !w.folded || !s.Player.State().Playing {
+		t.Fatal("focus or playback lost as the first beat arrived")
+	}
+	w.router.Queue(key.Event{Name: key.NameSpace, State: key.Release})
+	w.frame()
+	w.frame()
+	if w.folded || !focused("overview") || s.Score.Hidden == "" || !s.WantPlay {
+		t.Fatal("Space should focus explanation", w.folded, focused("overview"), s.Score.Hidden, s.WantPlay)
+	}
+	s.Editor.Undo()
+	w.list.ScrollTo(0)
+	w.frame()
+	w.router.Source().Execute(key.FocusCmd{Tag: button})
+	w.frame()
+	w.shortcut(key.NameReturn, 0)
+	if !focused("overview") || !s.WantPlay || w.list.Position.First == 0 || s.Score.Hidden != "" {
+		t.Fatal("Return should focus score", w.list.Position)
+	}
+	for len(s.Editor.Pattern().Tracks) > 0 {
+		s.Editor.Remove(s.Editor.Pattern().Tracks[0].ID)
+	}
+	w.frame()
+	if title, _ := s.Realignment(); title != "Overview needs a track" {
+		t.Fatal(title)
+	}
+	w.folded = true
+	w.router.Source().Execute(key.FocusCmd{})
+	w.frame()
+	w.activate(t, "cycle")
+	if w.folded || !focused("overview") || !strings.Contains(s.Score.Hidden, "Add a track") {
+		t.Fatal("activation should focus the empty score", w.folded, focused("overview"), s.Score.Hidden)
+	}
+}
+
+func TestPageFollowsAudibleBeat(t *testing.T) {
+	w := window(t, 1200, 820)
+	s := w.session
+	s.Attach(new(app.Library))
+	w.activate(t, "play")
+	s.Player.ReportOutput(256, 512)
+	s.Player.Render(make([]float32, 14*28800+128))
+	w.frame()
+	if s.Player.State().Position.Beat <= 14 || w.state.Position.Beat >= 14 || w.page != 0 {
+		t.Fatal("advanced before audio reached the speaker", w.page, w.state.Position)
+	}
+	s.Player.Render(make([]float32, 512))
+	w.frame()
+	if w.page != 1 || !w.follow {
+		t.Fatal("did not follow output")
+	}
+	w.activate(t, "prevPage")
+	if w.follow || w.page != 0 {
+		t.Fatal("manual page was lost")
+	}
+	w.activate(t, "follow")
+	if !w.follow || w.page != 1 {
+		t.Fatal("follow did not resume")
+	}
+	w.activate(t, "overview")
+	s.Editor.EditTrack(1, func(t *document.Track) { t.Muted = true })
+	s.Player.Render(make([]float32, 1024))
+	w.frame()
+	if !w.folded || !s.Player.State().Playing || s.Editor.Pattern().Audible(0) || len(s.Score.Meetings) != 52 {
+		t.Fatal("folding or muting altered written analysis or playback")
+	}
+	w.activate(t, "overview")
+	if w.folded || !s.Player.State().Playing || w.page != 1 {
+		t.Fatal("reopening lost page or playback")
+	}
+}

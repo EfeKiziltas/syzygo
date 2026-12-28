@@ -25,8 +25,16 @@ func (c canvas) overview(p document.Pattern) int {
 	h := 53
 	c.fill(box{0, 0, c.width, h}, 0, rgb(0x191a1c))
 	b := box{15, 8, 189, 37}
-	if clicked, _ := c.hit(b, "overview", "Cycle overview", true); clicked {
+	heading := "Cycle overview"
+	if score.Hidden != "" {
+		heading += " · " + score.Hidden
+	}
+	if clicked, _ := c.hit(b, "overview", heading, true); clicked {
 		c.folded = !c.folded
+	}
+	if c.focusOverview && c.gtx.Enabled() {
+		c.gtx.Execute(key.FocusCmd{Tag: &c.controls["overview"].Clickable})
+		c.focusOverview = false
 	}
 	ic := downIcon
 	if c.folded {
@@ -133,10 +141,12 @@ func (c canvas) overview(p document.Pattern) int {
 	for i, lane := range score.Lanes {
 		col := trackTint(p.Tracks[i])
 		label, ring := white, alpha(white, 173)
+		diamond, slash := warning, dark
 		if !p.Audible(i) {
 			col = alpha(col, 110)
 			label = soft
 			ring = alpha(white, 73)
+			diamond, slash = alpha(warning, 110), alpha(dark, 140)
 		}
 		centre := top + i*rowH + rowH/2
 		c.text(box{16, centre - rowH/2, left - 23, rowH}, score.Labels[i], 12, font.Medium, label, layout.W)
@@ -161,12 +171,13 @@ func (c canvas) overview(p document.Pattern) int {
 				c.stroke(pad, 2, ring)
 			}
 			if piece.Choked {
-				c.centreLabel(pad, "/", 14, dark)
+				d := c.drawing(box{pad.centre() - 10, centre - 6, 20, 12}, slash)
+				d.path(8, 31, 51, 53, 1)
 			}
 			if piece.Conflict {
 				for k := -4; k <= 4; k++ {
 					w := 4 - max(k, -k)
-					c.fill(box{pad.centre() - w, pad.y + k, 2*w + 1, 1}, 0, warning)
+					c.fill(box{pad.centre() - w, pad.y + k, 2*w + 1, 1}, 0, diamond)
 				}
 			}
 			if piece.Conflict || piece.Choked {

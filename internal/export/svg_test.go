@@ -128,3 +128,36 @@ func TestSVGCustomInstrument(t *testing.T) {
 		t.Fatal("missing instrument identity")
 	}
 }
+
+func TestUnavailableOverview(t *testing.T) {
+	check := func(p document.Pattern, reason string) {
+		t.Helper()
+		score := analysis.Build(p)
+		var b bytes.Buffer
+		if err := export.SVG(&b, p, ""); err == nil || err.Error() != score.Hidden || !strings.Contains(score.Hidden, reason) || b.Len() != 0 || score.ConflictLabel != "" {
+			t.Fatal("score and export", score.Hidden, score.ConflictLabel, err, reason)
+		}
+	}
+	p := starter(t)
+	check(document.Pattern{}, "Add a track")
+	p.Tracks[0].OwnBPM = p.BPM
+	check(p, "own tempo")
+	p.Tracks[0].OwnBPM = 0
+	for i, n := range []int{32, 25, 1, 1} {
+		p.Tracks[i].SetCell(music.Cell(strings.Repeat("X", n)))
+		p.Tracks[i].Grid = music.Quarter
+	}
+	p.Tracks[2].Grid = music.Grid{Steps: 23, Beats: 1, Tuplet: true}
+	check(p, "20,000 steps")
+	p.Tracks[1].Grid = music.Grid{Steps: 1, Beats: 3, Tuplet: true}
+	check(p, "too long")
+	row := p.Tracks[0]
+	p.Tracks = nil
+	for i, n := range []int{32, 27, 25, 7, 11, 13, 17, 19, 23, 29, 31} {
+		row.ID = document.ID(i + 1)
+		row.SetCell(music.Cell(strings.Repeat("X", n)))
+		row.Grid = music.Grid{Steps: 1, Beats: n, Tuplet: true}
+		p.Tracks = append(p.Tracks, row)
+	}
+	check(p, "calculate exactly")
+}

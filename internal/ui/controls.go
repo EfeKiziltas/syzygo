@@ -23,6 +23,13 @@ type control struct {
 	since     time.Time
 }
 
+// Only a pointer activation ends a physical press in this frame. Keyboard
+// and assistive actions follow the same focus path as a requested Click.
+func (w *control) pointerClick(now time.Time) bool {
+	h := w.History()
+	return len(h) > 0 && h[len(h)-1].End.Equal(now) && !h[len(h)-1].Cancelled
+}
+
 var (
 	addIcon   = newIcon(icons.ContentAdd)
 	minusIcon = newIcon(icons.ContentRemove)

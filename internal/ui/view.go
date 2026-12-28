@@ -38,6 +38,7 @@ type View struct {
 	page                              int
 	mark                              hoverArea
 	markText                          string
+	focusOverview                     bool
 	follow                            bool
 	peak                              float32
 	pendingKnob                       *knobEdit
