@@ -207,3 +207,25 @@ exercise Gio's own Undo history for the focused editor.
 The Linux run covers the Gio side of this boundary. Native window behaviour,
 including forwarding a text command, menu placement, a minimised window,
 and confirmation of file replacements by macOS, needs its own check.
+
+## Appearance and small windows
+
+At `3b2b84e` the [window tests](../internal/ui/viewport_test.go) measure
+each starter row and Add track inside 1000 × 736 points. The
+[Tab traversal](../internal/ui/navigation_test.go) at 820 × 480 reaches
+the eighth track, Add track and the score, then returns in reverse.
+The same input router exercises Play, Stop, metronome, equaliser and
+track settings with as little as 640 points of width or 396 points of
+height. A wrapped or copied panel starts at its top when too tall.
+After a sound changes, a new control receives keyboard focus without
+inheriting a pending press or release.
+
+The [colour checks](../internal/ui/theme_test.go) measure a contrast ratio
+of at least 4.5 to 1 for the tested text and selected instrument colours.
+The same pad keeps focus when the theme changes during playback. The
+[Gio screenshots](../internal/ui/screenshots_test.go) include both themes.
+A [private Linux desktop portal](../internal/native/appearance_linux_test.go)
+supplied a light preference and then switched to dark and back.
+The [AppKit adapter](../internal/native/menu_darwin.m) observes changes
+to the effective appearance and fits the window to the visible screen.
+Check actual menu bar, Dock, display and theme changes on a Mac.

@@ -34,7 +34,7 @@ Syzygo belongs beside the individual check.
 [Window tests][ref-app-app-window-tests] · [Native menus][ref-app-native-menu] · [Mac window][ref-app-main]
 
 - [x] **APP-01** A fresh home opens the [four-track starter](compatibility.md#starter-groove) stopped, untitled and clean, with empty Undo and Redo. [Session](../internal/app/session_test.go) · [Desktop run](first-milestone.md#where-it-ran)
-- [ ] **APP-02** At 1000 × 736 points all four rows and Add track fit with the metronome off. At 820 × 480 all controls remain reachable.
+- [x] **APP-02** At 1000 × 736 points all four rows and Add track fit with the metronome off. At 820 × 480 all controls remain reachable. [Visible starter and compact controls](../internal/ui/viewport_test.go) · [Forward and reverse Tab](../internal/ui/navigation_test.go)
 - [ ] **APP-03** Constrain opening and minimum sizes to the actual work area. Reflow long text, tuplets, controls and notices without hiding the track list.
 - [ ] **APP-04** Follow the system light or dark appearance. Retain instrument identity, focus, selection, playhead and contrast in each theme.
 - [ ] **APP-05** The native app menu provides About with version, Services, Hide, Hide Others, Show All and Quit. Window provides Minimise, Zoom and Bring All to Front.
@@ -51,11 +51,11 @@ Syzygo belongs beside the individual check.
 - [x] **KEY-01** Tab and reverse Tab reach every available control with a visible focus mark. Scroll the focused item into view at both target sizes. [Keyboard routes](../internal/ui/navigation_test.go) · [Window checks](parity-checks.md#keyboard-notices-and-native-title)
 - [x] **KEY-02** Space operates transport when free. It types in a field or activates a keyboard-focused control instead when appropriate. Escape releases focus. [Keyboard routes](../internal/ui/navigation_test.go) · [Window checks](parity-checks.md#keyboard-notices-and-native-title)
 - [x] **KEY-03** Navigate lists and preset grids with arrows, Enter and Escape. Return keyboard focus to the opener or chosen control. Mouse use leaves Space available where expected. [Keyboard routes](../internal/ui/navigation_test.go) · [Window checks](parity-checks.md#keyboard-notices-and-native-title)
-- [ ] **KEY-04** A long popup scrolls independently of the track list. A newly opened or copied inspector scrolls into view, starting at its top if too tall.
+- [x] **KEY-04** A long popup scrolls independently of the track list. A newly opened or copied inspector scrolls into view, starting at its top if too tall. [Measured rows](../internal/ui/viewport_test.go) · [Independent shelf scrolling](../internal/ui/navigation_test.go)
 - [x] **KEY-05** Give each step, track action, numeric field and choice an accessible name, value, state and action. Expose the correct track number after moving. [Semantic descriptions](../internal/ui/detail_test.go) · [Choice and slider navigation](../internal/ui/navigation_test.go) · [Numeric fields](../internal/ui/input_test.go)
 - [ ] **KEY-06** VoiceOver can identify selection, change a value, invoke a command and read conflict details. Covered, clipped and disabled controls cannot act.
 - [x] **KEY-07** Drag, type and nudge numeric controls by key. Honour the last digit or released drag before simultaneous Save, Play, Quit or assistive activation. [Final input on commands](../internal/ui/input_test.go) · [Knob changes](../internal/ui/preview_test.go)
-- [ ] **KEY-08** A surviving control keeps focus through Undo, Redo, a rename or a move. Transfer focus nearby when it disappears. A held key cannot remove a second item.
+- [x] **KEY-08** A surviving control keeps focus through Undo, Redo, a rename or a move. Transfer focus nearby when it disappears. A held key cannot remove a second item. [Focus, held keys and removal](../internal/ui/navigation_test.go) · [Reordering](../internal/ui/reorder_test.go)
 - [x] **KEY-09** Discard stale presses across dialogs, dragging, preset replacement and reconnect. A fresh key or click still arrives exactly once. [Dialog and preset clicks](../internal/ui/navigation_test.go) · [Drag and release](../internal/ui/reorder_test.go) · [Reconnection](../internal/ui/view_test.go)
 - [x] **KEY-10** Cancel a question to restore focus. Keys typed behind it and queued menu events cannot change the underlying pattern. [Cancel and blocked commands](../internal/ui/menu_test.go) · [Focus and keys](../internal/ui/navigation_test.go)
 

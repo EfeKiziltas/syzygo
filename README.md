@@ -39,6 +39,11 @@ Use `go build ./cmd/syzygo` to make a local executable. If the output device
 is unavailable, you can still edit, save and export. Retry the output when
 it is ready, then press Play. Run `go run ./cmd/syzygo --version` to identify the build.
 
+The window follows the system appearance on macOS and the desktop colour
+preference on Linux. Without a preference it uses the dark theme. The
+compact layout fits 820 × 480 points. A smaller work area scales the controls
+and text together.
+
 ### Try the starter
 
 A first launch opens the starter. To return to it later, create a fresh

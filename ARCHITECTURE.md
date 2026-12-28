@@ -151,6 +151,12 @@ or file dialog at the consuming boundary when a scenario needs precise control.
 Use temporary files for real encoding, replacement and locking behaviour.
 Keep platform code small enough to test the rest without a Mac.
 
+The native adapter queues appearance changes, menu actions and file sheet
+answers for the window goroutine. Each view holds its own theme. Choose
+both light and dark colours where a drawing style is defined. The Linux
+adapter uses the same D-Bus library as Gio for the desktop settings portal.
+Without a session bus the editor remains usable offline.
+
 Reuse the instrument inspector in Sound Lab. Share semantic control labels,
 theme colours and focus rules across input methods. Keep an accessible
 representation of canvas-drawn steps. Derive the notation key, error messages,
