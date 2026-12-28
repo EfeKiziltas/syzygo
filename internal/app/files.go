@@ -29,6 +29,7 @@ func WriteFrom(source, path string, p document.Pattern, kit instrument.Kit) (str
 // separate operation and must be confirmed by the window first.
 type FileJob struct {
 	Source, Path string
+	LocalDir     string
 	Pattern      document.Pattern
 	Kit          instrument.Kit
 	Check        *document.Pattern
@@ -37,6 +38,9 @@ type FileJob struct {
 
 func (j FileJob) Run() (string, error) {
 	path, source, p, kit := j.Path, j.Source, j.Pattern, j.Kit
+	if storage.Reserved(j.LocalDir, path) {
+		return "", fmt.Errorf("this file is reserved for recovery. Choose another destination")
+	}
 	target, err := storage.Destination(path, j.Replace || j.Check != nil)
 	if err != nil {
 		return "", err

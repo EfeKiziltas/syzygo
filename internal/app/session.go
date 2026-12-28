@@ -23,11 +23,14 @@ type Session struct {
 	Path     string
 	Conflict int
 	Advice   analysis.Advice
+	LocalDir string
+	Offer    *document.Pattern
 
 	saved, analysed, sent document.Pattern
 	prepared              Practice
 	library               *Library
 	plan                  *audio.Plan
+	detached, resumed     bool
 }
 
 func New(kit instrument.Kit) *Session {
@@ -41,6 +44,7 @@ func (s *Session) Open(pattern document.Pattern, path string) {
 	s.Player.Stop()
 	s.Editor = document.New(pattern)
 	s.saved = pattern
+	s.detached, s.resumed = false, false
 	s.Path = path
 	s.Conflict = 0
 	s.analysed = document.Pattern{}
@@ -49,6 +53,9 @@ func (s *Session) Open(pattern document.Pattern, path string) {
 
 func (s *Session) Title() string {
 	if s.Path == "" {
+		if s.detached {
+			return "Untitled"
+		}
 		return "Starter groove"
 	}
 	return storage.Display(storage.Stem(s.Path))
@@ -67,11 +74,33 @@ func (s *Session) WindowTitle() string {
 
 func (s *Session) SavePoint() document.Pattern { return s.saved }
 
-func (s *Session) Dirty() bool { return !s.Editor.Pattern().Equal(s.saved) }
+func (s *Session) Dirty() bool { return s.detached || !s.Editor.Pattern().Equal(s.saved) }
+
+// An unchanged draft restored after an explicit Discard has already been
+// acknowledged. A crash copy always requires a fresh decision.
+func (s *Session) AskOnQuit() bool {
+	return s.Dirty() && !(s.resumed && s.Editor.Pattern().Equal(s.saved))
+}
+
+func (s *Session) Restore(pattern document.Pattern, resumed bool) {
+	s.Open(pattern, "")
+	s.detached, s.resumed = true, resumed
+}
+
+func (s *Session) AnswerRecovery(restore bool) {
+	if s.Offer == nil {
+		return
+	}
+	if restore {
+		s.Restore(*s.Offer, false)
+	}
+	s.Offer = nil
+}
 
 // Saved records the playable snapshot actually written, even if the user
 // continued editing while the file was being encoded.
 func (s *Session) Saved(p document.Pattern, path string) {
+	s.detached, s.resumed = false, false
 	s.saved = p.Clone()
 	for i := range s.saved.Tracks {
 		t := &s.saved.Tracks[i]
