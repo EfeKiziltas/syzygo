@@ -177,19 +177,40 @@ func (h *localWriter) remember(c checkpoint) error {
 	return nil
 }
 
-// discard tries the full session first. If that fails, make a playable
-// copy immediately and tell the drummer exactly what is still at risk.
+// Keep the warning specific to the current pattern. Invalid text has no
+// representation in a playable recovery file.
+func discardWarning(c checkpoint, protected bool) error {
+	draft := false
+	for _, row := range c.pattern.Tracks {
+		draft = draft || row.Error != ""
+	}
+	switch {
+	case !c.needCopy && draft:
+		return errors.New("The session is unavailable. Unfinished text will be lost. There are no new playable changes.")
+	case protected && draft:
+		return errors.New("Only playable changes can be recovered. Unfinished text will be lost.")
+	case protected:
+		return errors.New("The session is unavailable. The playable changes can be recovered on launch.")
+	case draft:
+		return errors.New("There is no current recovery copy. Unsaved playable changes and unfinished text will be lost.")
+	default:
+		return errors.New("There is no current recovery copy. Unsaved playable changes will be lost.")
+	}
+}
+
+func (h *localWriter) review(c checkpoint) error {
+	if h.recovery.Owner() && storage.SessionWritable(h.session, h.kit) {
+		return nil
+	}
+	return discardWarning(c, h.recovery.CanKeep(c.pattern))
+}
+
+// Recheck on Discard. If full resume is unavailable, try to make a
+// playable copy now, then verify any read-only copy already on disk.
 func (h *localWriter) discard(c checkpoint) error {
 	if err := h.remember(c); err == nil {
 		return nil
 	}
-	if h.recovery.Available() && h.keep(&c.pattern) == nil {
-		for _, row := range c.pattern.Tracks {
-			if row.Error != "" {
-				return errors.New("playable notes are protected. Unfinished text will be lost")
-			}
-		}
-		return errors.New("the session cannot be saved. Playable notes can be recovered on launch")
-	}
-	return errors.New("no current copy could be kept. Unsaved notes and unfinished text will be lost")
+	protected := h.recovery.Available() && (h.keep(&c.pattern) == nil || h.recovery.Current(c.pattern))
+	return discardWarning(c, protected)
 }

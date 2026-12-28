@@ -205,3 +205,33 @@ func (r *Recovery) Keep(p *document.Pattern) error {
 	r.held = &copy
 	return nil
 }
+
+// Current checks the actual bytes, including a copy which has become
+// read-only since it was written. A cached match alone is insufficient.
+func (r *Recovery) Current(p document.Pattern) bool {
+	if !r.Available() || r.held == nil || !r.held.SameNotes(p) {
+		return false
+	}
+	info, err := os.Lstat(r.path)
+	if err != nil || !info.Mode().IsRegular() {
+		return false
+	}
+	loaded, err := Load(r.path, r.kit)
+	return err == nil && loaded.SameNotes(p)
+}
+
+// CanKeep checks the same ownership and content rules as Keep without
+// changing either file. A newly arrived file is never ours to replace.
+func (r *Recovery) CanKeep(p document.Pattern) bool {
+	if !r.Available() {
+		return false
+	}
+	if r.Current(p) {
+		return true
+	}
+	target, err := Destination(r.path, true)
+	if err != nil || !writableFolder(r.dir) {
+		return false
+	}
+	return !target.Exists() || r.held != nil && r.Current(*r.held)
+}

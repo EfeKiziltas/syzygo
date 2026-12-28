@@ -125,3 +125,47 @@ func TestRecoveryPreservationAndFallback(t *testing.T) {
 		t.Fatal("write to blocked location")
 	}
 }
+
+func TestRecoveryCoverageOnDisk(t *testing.T) {
+	dir := t.TempDir()
+	k := recoveryKit(t)
+	r, _, err := ClaimRecovery(dir, k)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Close()
+	p := document.Starter(k)
+	if r.Current(p) || !r.CanKeep(p) {
+		t.Fatal("empty destination")
+	}
+	if err := r.Keep(&p); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(r.path, 0400); err != nil {
+		t.Fatal(err)
+	}
+	if !r.Current(p) || !r.CanKeep(p) {
+		t.Fatal("should offer current read-only copy")
+	}
+	newer := p
+	newer.BPM++
+	if r.Current(newer) || r.CanKeep(newer) {
+		t.Fatal("promised stale read-only copy")
+	}
+	if err := os.Chmod(r.path, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if !r.CanKeep(newer) {
+		t.Fatal("failed to recheck recovered access")
+	}
+	if err := os.WriteFile(r.path, []byte("external file"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if r.Current(p) || r.CanKeep(p) || r.Keep(&p) == nil {
+		t.Fatal("trusted stale cached contents")
+	}
+	b, err := os.ReadFile(r.path)
+	if err != nil || string(b) != "external file" {
+		t.Fatal("changed outside file", err)
+	}
+}

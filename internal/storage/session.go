@@ -105,3 +105,17 @@ func SaveSession(path string, s Snapshot, kit instrument.Kit) error {
 	}
 	return replaceLocal(path, append(b, '\n'), maxPatternBytes, func() error { _, err := ReadSession(path, kit); return err })
 }
+
+// SessionWritable is a preflight for the quit question. The actual save
+// repeats all destination and document checks after the user responds.
+func SessionWritable(path string, kit instrument.Kit) bool {
+	target, err := Destination(path, true)
+	if err != nil || !writableFolder(filepath.Dir(path)) {
+		return false
+	}
+	if !target.Exists() {
+		return true
+	}
+	_, err = ReadSession(path, kit)
+	return err == nil
+}

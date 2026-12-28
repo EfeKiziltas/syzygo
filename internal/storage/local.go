@@ -59,3 +59,8 @@ func replaceLocal(path string, b []byte, limit int, validate func() error) error
 	}
 	return target.Write(func(w io.Writer) error { _, err := io.Copy(w, bytes.NewReader(b)); return err })
 }
+
+func writableFolder(dir string) bool {
+	info, err := os.Stat(dir)
+	return err == nil && info.IsDir() && info.Mode().Perm()&0222 != 0
+}

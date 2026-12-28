@@ -304,3 +304,91 @@ func TestExplicitRecoveryOpen(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestReviewQuitRechecksStorage(t *testing.T) {
+	dir := t.TempDir()
+	s := newSession(t)
+	h := StartHome(dir, s, func() {})
+	defer h.Close(s, false)
+	setTempo(s, 67)
+	h.Protect(s)
+	session := filepath.Join(dir, "last-session.json")
+	recovery := filepath.Join(dir, "recovery.json")
+	if err := os.Mkdir(session, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(recovery, 0400); err != nil {
+		t.Fatal(err)
+	}
+	check := func(want string) {
+		t.Helper()
+		for _, action := range []func(*Session) error{h.ReviewQuit, h.Discard} {
+			err := action(s)
+			if err == nil || !strings.Contains(err.Error(), want) {
+				t.Fatalf("want %q got %v", want, err)
+			}
+		}
+	}
+	check("playable changes can be recovered")
+	s.Editor.EditTrack(1, func(t *document.Track) { t.Type("?") })
+	check("Unfinished text will be lost")
+	setTempo(s, 68)
+	check("Unsaved playable changes and unfinished text will be lost")
+	p, err := storage.Load(recovery, s.Kit)
+	if err != nil || p.BPM != 67 {
+		t.Fatal("lost original", err)
+	}
+	if err := os.Remove(session); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.ReviewQuit(s); err != nil {
+		t.Fatal("storage now available", err)
+	}
+	if _, err := os.Stat(session); !errors.Is(err, os.ErrNotExist) {
+		t.Fatal("a question wrote the session")
+	}
+	if err := os.Chmod(recovery, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.Discard(s); err != nil {
+		t.Fatal(err)
+	}
+	snap, err := storage.ReadSession(session, s.Kit)
+	if err != nil || snap.Pattern.BPM != 68 || snap.Pattern.Tracks[0].Draft != "?" {
+		t.Fatal("lost draft after storage returned", err)
+	}
+}
+
+func TestRecoveryWhileWindowIdle(t *testing.T) {
+	if testing.Short() {
+		t.Skip("real five-second timer")
+	}
+	dir := t.TempDir()
+	s := newSession(t)
+	wake := make(chan struct{}, 1)
+	h := StartHome(dir, s, func() {
+		select {
+		case wake <- struct{}{}:
+		default:
+		}
+	})
+	setTempo(s, 123)
+	h.Update(s)
+	path := filepath.Join(dir, "recovery.json")
+	// No further calls from a UI frame. The worker must wake independently.
+	select {
+	case <-wake:
+	case <-time.After(12 * time.Second):
+		t.Fatal("no recovery while idle")
+	}
+	if p, err := storage.Load(path, s.Kit); err != nil || p.BPM != 123 {
+		t.Fatal("idle copy", err)
+	}
+	setTempo(s, 130)
+	if err := h.Close(s, false); err != nil {
+		t.Fatal(err)
+	}
+	if p, err := storage.Load(path, s.Kit); err != nil || p.BPM != 130 {
+		t.Fatal("system quit copy", err)
+	}
+}

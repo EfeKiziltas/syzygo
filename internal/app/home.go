@@ -18,10 +18,20 @@ type Home struct {
 	changes    map[string]string
 }
 
+type localAction uint8
+
+const (
+	reviewQuit localAction = iota
+	discardDraft
+	forceCopy
+	stopHome
+)
+
 type localCommand struct {
-	state                   checkpoint
-	discard, stop, approved bool
-	result                  chan error
+	state    checkpoint
+	action   localAction
+	approved bool
+	result   chan error
 }
 
 func StartHome(dir string, s *Session, invalidate func()) *Home {
@@ -78,12 +88,22 @@ func (h *Home) command(cmd localCommand) error {
 	return <-cmd.result
 }
 
+// ReviewQuit is advisory. A cancelled question never writes the session.
+func (h *Home) ReviewQuit(s *Session) error {
+	return h.command(localCommand{state: s.checkpoint(), action: reviewQuit})
+}
+
+// Protect runs before a native dialog can block the window loop.
+func (h *Home) Protect(s *Session) {
+	_ = h.command(localCommand{state: s.checkpoint(), action: forceCopy})
+}
+
 func (h *Home) Discard(s *Session) error {
-	return h.command(localCommand{state: s.checkpoint(), discard: true})
+	return h.command(localCommand{state: s.checkpoint(), action: discardDraft})
 }
 
 func (h *Home) Close(s *Session, approved bool) error {
-	return h.command(localCommand{state: s.checkpoint(), stop: true, approved: approved})
+	return h.command(localCommand{state: s.checkpoint(), action: stopHome, approved: approved})
 }
 
 func (h *Home) run(w *localWriter) {
@@ -113,11 +133,15 @@ func (h *Home) run(w *localWriter) {
 			}
 			now := time.Now()
 			w.update(cmd.state, now)
-			if cmd.discard {
+			switch cmd.action {
+			case reviewQuit:
+				cmd.result <- w.review(cmd.state)
+			case discardDraft:
 				cmd.result <- w.discard(cmd.state)
-				continue
-			}
-			if cmd.stop {
+			case forceCopy:
+				w.advance(now, true)
+				cmd.result <- nil
+			case stopHome:
 				if timer != nil {
 					timer.Stop()
 				}
