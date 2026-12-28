@@ -37,7 +37,7 @@ From the repository root, run `go run ./cmd/syzygo` to resume the last session o
 `go run ./cmd/syzygo /path/to/groove.json` to open a specific pattern. Add `--autoplay` to request playback at launch.
 Use `go build ./cmd/syzygo` to make a local executable. If the output device
 is unavailable, you can still edit, save and export. Retry the output when
-it is ready, then press Play.
+it is ready, then press Play. Run `go run ./cmd/syzygo --version` to identify the build.
 
 ### Try the starter
 
@@ -54,8 +54,8 @@ copy with `go run ./cmd/render starter.json` and open that file.
    **⌘Z** on macOS or **Ctrl+Z** on Linux. Add Shift to redo.
 4. Press **⌘O** to open, **⌘S** to save, **⇧⌘S** for Save As,
    **⌘E** to export MIDI, **⇧⌘E** for WAV or **⌥⌘E** for the score.
-   Use Ctrl in place of Command on Linux. Enter a path and press Return.
-   Escape cancels.
+   On macOS, use the File menu or the system file sheet. Linux uses Ctrl
+   in place of Command and accepts a typed or pasted path. Escape cancels.
 5. In a track's sound controls, try **Listen**, load a WAV or make an
    instrument. A shared instrument changes on every track that uses it.
    Use an independent copy to edit a single track. Save a design to the

@@ -192,3 +192,18 @@ The Core Audio adapter asks macOS for its default device, rate, output
 channels, buffer range and current period. The above results are from
 Linux and simulations. Mac route changes, audible output, underruns and
 end-to-end latency still require a physical device.
+
+## Menu actions and file sheets
+
+The [Gio tests](../internal/ui/menu_test.go) at `f4bb9b3` drive the same
+menu requests and path replies used by [AppKit](../internal/native/menu_darwin.m).
+They cover consecutive history commands, final input on Save, cancellation
+and a stale reply during a second sheet. New Instrument checks its preset
+and track limit again at delivery. A new menu generation protects question
+boundaries. Held transport controls and an old menu command cannot act on
+a replacement output. The [text editing tests](../internal/ui/input_test.go)
+exercise Gio's own Undo history for the focused editor.
+
+The Linux run covers the Gio side of this boundary. Native window behaviour,
+including forwarding a text command, menu placement, a minimised window,
+and confirmation of file replacements by macOS, needs its own check.

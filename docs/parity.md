@@ -57,7 +57,7 @@ Syzygo belongs beside the individual check.
 - [x] **KEY-07** Drag, type and nudge numeric controls by key. Honour the last digit or released drag before simultaneous Save, Play, Quit or assistive activation. [Final input on commands](../internal/ui/input_test.go) · [Knob changes](../internal/ui/preview_test.go)
 - [ ] **KEY-08** A surviving control keeps focus through Undo, Redo, a rename or a move. Transfer focus nearby when it disappears. A held key cannot remove a second item.
 - [x] **KEY-09** Discard stale presses across dialogs, dragging, preset replacement and reconnect. A fresh key or click still arrives exactly once. [Dialog and preset clicks](../internal/ui/navigation_test.go) · [Drag and release](../internal/ui/reorder_test.go) · [Reconnection](../internal/ui/view_test.go)
-- [ ] **KEY-10** Cancel a question to restore focus. Keys typed behind it and queued menu events cannot change the underlying pattern.
+- [x] **KEY-10** Cancel a question to restore focus. Keys typed behind it and queued menu events cannot change the underlying pattern. [Cancel and blocked commands](../internal/ui/menu_test.go) · [Focus and keys](../internal/ui/navigation_test.go)
 
 ## Notices
 
@@ -73,7 +73,7 @@ Syzygo belongs beside the individual check.
 [Model][ref-document-model] · [Step symbols][ref-engine-step] · [Controls][ref-app-app-ui-tests] · [Reordering][ref-app-app-reorder-tests]
 
 - [x] **EDIT-01** Add up to 16 tracks. Choose the first unused kit instrument in catalogue order, then Kick. Start at `X...` in sixteenths, following the master. [Track defaults and limit](../internal/document/editor_test.go)
-- [ ] **EDIT-02** At capacity, disable every route to another track, including menu actions. Removal restores availability. Removing the last track leaves a usable empty editor.
+- [x] **EDIT-02** At capacity, disable every route to another track, including menu actions. Removal restores availability. Removing the last track leaves a usable empty editor. [Track and menu limits](../internal/ui/menu_test.go) · [Controls](../internal/ui/edit_test.go) · [Document checks](../internal/document/instrument_test.go)
 - [x] **EDIT-03** Left click cycles rest → stroke → accent → ghost → rest. Right click clears. Pads and notation stay in agreement. [Pad and notation input](../internal/ui/edit_test.go)
 - [x] **EDIT-04** Type `.`, `g`, `x` and `X` in any order. Accept 1–32 steps including all rests. Identify invalid symbols, empty cells and excess length. [Parser and fuzz cases](../internal/music/music_test.go) · [Field input](../internal/ui/edit_test.go)
 - [x] **EDIT-05** While notation is invalid, keep its text up to 256 characters and play the last valid cell. Repair it by typing or editing the grid. Clear stale diagnostics. [Draft repair](../internal/ui/edit_test.go) · [Playback check](../internal/app/files_test.go)
@@ -95,7 +95,7 @@ Syzygo belongs beside the individual check.
 - [x] **UNDO-01** Undo and redo up to 100 pattern changes, including timing, sound, linking, limb, mix, order, addition and removal. Disable unavailable actions. [100 edits in both directions](../internal/document/editor_test.go) · [Control availability](../internal/ui/transport.go)
 - [x] **UNDO-02** One drag or held nudge is one step. Consecutive typing in the same field groups until focus changes or a one-second pause. A later click or drag is separate. [Grouped edits and drags](../internal/ui/input_test.go)
 - [x] **UNDO-03** A gesture ending back at its starting value consumes no step and preserves Redo. A committed new edit drops the old redo branch. [History and no-op gesture](../internal/document/editor_test.go)
-- [ ] **UNDO-04** Text-field Undo takes priority while editing text. Handle rapid Undo, Redo and menu events in order, including a final character in the same frame.
+- [x] **UNDO-04** Text-field Undo takes priority while editing text. Handle rapid Undo, Redo and menu events in order, including a final character in the same frame. [Text and rapid shortcuts](../internal/ui/input_test.go) · [Ordered menu actions](../internal/ui/menu_test.go)
 - [x] **UNDO-05** Restore identities and selections even after swapping two identical rows or linking equal instruments. A removed row returns with its surviving UI state. [Equal rows](../internal/document/editor_test.go) · [Linked choices](../internal/document/instrument_test.go) · [Restored inspector](../internal/ui/reorder_test.go)
 - [x] **UNDO-06** Continue playback through Undo and Redo with the restored mix and tempo. Refresh score, edited mark and recovery. Leave practice settings alone. [Live Undo and Redo](../internal/app/session_test.go) · [Stale recovery removal](../internal/app/local_test.go)
 - [x] **UNDO-07** Save keeps history. Opening a document or restarting clears it. A failed or cancelled operation leaves the current history intact. [File and history checks](../internal/ui/files_test.go) · [Restarts](../internal/app/local_test.go)
@@ -119,7 +119,7 @@ Syzygo belongs beside the individual check.
 
 [Play requests][ref-app-transport] · [Playback tests][ref-app-app-playback-tests] · [Position][ref-document-model-position]
 
-- [ ] **PLAY-01** Button, menu and free Space start or stop one groove. Each fresh Play starts from the beginning with the current settings. Stop ends playback or count-in.
+- [x] **PLAY-01** Button, menu and free Space start or stop one groove. Each fresh Play starts from the beginning with the current settings. Stop ends playback or count-in. [Menu and reconnect](../internal/ui/menu_test.go) · [Space and button](../internal/ui/view_test.go) · [First buffer](../internal/player/player_test.go)
 - [x] **PLAY-02** A second press cancels a pending Play, including one accepted before the first buffer. A repeated Stop cannot restart playback. [Pending Play and repeated Stop](../internal/player/player_test.go)
 - [x] **PLAY-03** Keep editing during playback. Apply the last complete edit before a simultaneous Play. A simultaneous mute silences the very first hit, including on retry. [Same-frame controls and pending Play](../internal/ui/view_test.go) · [Stop during preparation](../internal/app/samples_test.go)
 - [x] **PLAY-04** Show position and a separate playhead for each running track. Use reported output latency to follow what is heard. Remove playing indicators when stopped. [Reported and audible clocks](../internal/player/output_test.go) · [Track heads](../internal/ui/tracks.go)
@@ -199,7 +199,7 @@ Syzygo belongs beside the individual check.
 
 [Inspector][ref-app-maker] · [Instrument operations][ref-app-app-maker-tests] · [Sound lists][ref-document-instrument-sounds]
 
-- [ ] **MAKE-01** New instrument from either menu or button starts a track with the chosen kit sound, opens its inspector, selects that sound and scrolls it into view.
+- [x] **MAKE-01** New instrument from either menu or button starts a track with the chosen kit sound, opens its inspector, selects that sound and scrolls it into view. [Menu choice](../internal/ui/menu_test.go) · [Button choice](../internal/ui/maker_test.go) · [New track](../internal/document/instrument_test.go)
 - [x] **MAKE-02** Make my own starts from the track's actual sound. Make a copy of an editable instrument preserves all its sounds and creates independent edit targets. Undo restores the previous link. [Sound identities and links](../internal/document/instrument_test.go) · [Two editors](../internal/ui/maker_test.go)
 - [x] **MAKE-03** Open and close Edit instrument on individual tracks. Change a name and choose among six tints. Reflect changes in rows, pickers, overview and exported picture. [Colour and name](../internal/ui/maker_test.go) · [Printed score](../internal/export/svg_test.go)
 - [x] **MAKE-04** Apply [name rules](compatibility.md#editable-instruments), offer distinct default and numbered names, keep existing namesakes distinguishable, and abandon an invalid rename without losing the previous name. [Names](../internal/instrument/made_test.go) · [Cancel and retry](../internal/ui/maker_test.go)

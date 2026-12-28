@@ -61,7 +61,8 @@ should use the same editor and renderer as the main window.
 | `storage` | Versioned readers and writers, path handling, atomic replacement, session and recovery files | Document snapshots, validation and file system |
 | `export` | Span rules, MIDI events, streamed WAV and SVG encoding | A fixed selection of tracks, shared renderer or shared overview layout |
 | `app` | Coordinates edits, playback preparation, sound cache, save state and file operations | Musical values, snapshots, player, storage and export |
-| `ui` | Gio widgets, focus, layout, themes, accessibility and native menu integration | Visible application state and operations |
+| `native` | AppKit menus, platform events and file sheets | Gio window, UI commands and kit labels |
+| `ui` | Gio widgets, focus, layout, themes, accessibility and command routing | Visible application state and operations |
 
 Read the table from the consumer towards its inputs. Keep imports acyclic.
 For example, the app turns a document into the values the renderer needs.
