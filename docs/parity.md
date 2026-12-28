@@ -150,22 +150,22 @@ Syzygo belongs beside the individual check.
 
 [Coordination][ref-engine-coordination] · [Limb examples][ref-document-model-overview-tests] · [Hat tests][ref-audio-sequencer-hat-tests]
 
-- [ ] **LIMB-01** Offer Either hand and fixed hands for stick strokes, automatic and fixed feet for pedals, and any limb for Other. Start kick on RF and hat pedal on LF.
-- [ ] **LIMB-02** Changing technique keeps a compatible pin and clears an incompatible one. Undo restores the previous choice. A limb-only change redraws analysis with no change to samples.
-- [ ] **LIMB-03** Allocate spare hands anew at each exact instant. Count a meeting once when at least two distinct limbs meet. Mere rests and two demands on the same lone fixed limb do not count.
-- [ ] **LIMB-04** Detect a double booking per fixed limb and too many simultaneous hand strokes. Report just the implicated tracks, steps, areas and beat, including fractional offsets.
-- [ ] **LIMB-05** Analyse the whole written pattern including muted tracks. Preserve playback, saving and exports despite conflicts. Distinguish an unavailable check from zero conflicts.
+- [x] **LIMB-01** Offer Either hand and fixed hands for stick strokes, automatic and fixed feet for pedals, and any limb for Other. Start kick on RF and hat pedal on LF. [Limb controls](../internal/ui/overview_test.go) · [Other technique](../internal/ui/maker_test.go)
+- [x] **LIMB-02** Changing technique keeps a compatible pin and clears an incompatible one. Undo restores the previous choice. A limb-only change redraws analysis with no change to samples. [Limb controls](../internal/ui/overview_test.go) · [Other technique](../internal/ui/maker_test.go)
+- [x] **LIMB-03** Allocate spare hands anew at each exact instant. Count a meeting once when at least two distinct limbs meet. Mere rests and two demands on the same lone fixed limb do not count. [Fractional conflicts and alternatives](../internal/analysis/score_test.go)
+- [x] **LIMB-04** Detect a double booking per fixed limb and too many simultaneous hand strokes. Report just the implicated tracks, steps, areas and beat, including fractional offsets. [Fractional conflicts and alternatives](../internal/analysis/score_test.go)
+- [x] **LIMB-05** Analyse the whole written pattern including muted tracks. Preserve playback, saving and exports despite conflicts. Distinguish an unavailable check from zero conflicts. [Muted conflict](../internal/app/files_test.go) · [Unavailable checks](../internal/export/svg_test.go)
 - [x] **LIMB-06** Starter gives 52 meetings and zero conflicts. Switching Chick to Bow · Open gives all [nine expected conflicts](compatibility.md#starter-groove). [Starter conflict positions](../internal/analysis/score_test.go)
-- [ ] **LIMB-07** Open the conflict count and move through conflicts by keyboard or pointer. If an edit removes the selected conflict, keep a valid position. Expose explanations without relying on colour.
-- [ ] **LIMB-08** For a double booking, name the first track where Either hand or the other foot works [throughout the cycle](compatibility.md#limb-advice). Reject a choice that creates a new conflict, including one at the same beat.
+- [x] **LIMB-07** Open the conflict count and move through conflicts by keyboard or pointer. If an edit removes the selected conflict, keep a valid position. Expose explanations without relying on colour. [Conflict navigation](../internal/ui/overview_test.go) · [Selection after edits](../internal/app/session_test.go)
+- [x] **LIMB-08** For a double booking, name the first track where Either hand or the other foot works [throughout the cycle](compatibility.md#limb-advice). Reject a choice that creates a new conflict, including one at the same beat. [Fractional conflicts and alternatives](../internal/analysis/score_test.go)
 - [x] **LIMB-09** For too many hands, name a safe pedal sound available on the affected track. Switching the starter back to Pedal · Chick on track 2 clears all nine conflicts. [Advice](../internal/analysis/score_test.go) · [Sound change](../internal/ui/edit_test.go)
-- [ ] **LIMB-10** If no safe menu choice exists, suggest moving a hit. Check a foot occupied only on a later repeat and a made instrument with no pedal sound. An unrelated existing conflict need not block a safe choice.
-- [ ] **LIMB-11** Renaming, removing or changing the technique of an unselected pedal sound updates the advice even when the playing sound and score stay the same.
-- [ ] **HAT-01** Stick and pedal strokes share the same pair across tracks, samples, previews and synthesised sounds. An unchanged timbre can still have a different hat action.
-- [ ] **HAT-02** Resolve coincident audible hits in closed, splash, half-open, open priority order independent of row order. Equal openings can sound together. Splash then rings open.
-- [ ] **HAT-03** A tighter hit fades looser ringing voices through their own strips. Muted, excluded or zero-gain closes cannot choke a wash. Unmuting restores their effect.
-- [ ] **HAT-04** Preserve a scheduled close under preview and voice pressure. An unheard removed or reassigned preview cannot choke the next beat. Compare at buffer boundaries.
-- [ ] **HAT-05** Keep written coincident strokes visible and mark looser ones. Send both audible MIDI notes. Match the acoustic closure in live output and WAV.
+- [x] **LIMB-10** If no safe menu choice exists, suggest moving a hit. Check a foot occupied only on a later repeat and a made instrument with no pedal sound. An unrelated existing conflict need not block a safe choice. [Whole-cycle suggestions](../internal/analysis/score_test.go) · [Unavailable pedals](../internal/app/session_test.go)
+- [x] **LIMB-11** Renaming, removing or changing the technique of an unselected pedal sound updates the advice even when the playing sound and score stay the same. [Unselected sounds](../internal/app/session_test.go)
+- [x] **HAT-01** Stick and pedal strokes share the same pair across tracks, samples, previews and synthesised sounds. An unchanged timbre can still have a different hat action. [Changed hat action](../internal/player/preview_test.go) · [Recorded and synthesised mix](../internal/app/files_test.go)
+- [x] **HAT-02** Resolve coincident audible hits in closed, splash, half-open, open priority order independent of row order. Equal openings can sound together. Splash then rings open. [Pair priority and silent closes](../internal/audio/hats_test.go) · [Tail fades](../internal/audio/voices_test.go)
+- [x] **HAT-03** A tighter hit fades looser ringing voices through their own strips. Muted, excluded or zero-gain closes cannot choke a wash. Unmuting restores their effect. [Pair priority and silent closes](../internal/audio/hats_test.go) · [Tail fades](../internal/audio/voices_test.go)
+- [x] **HAT-04** Preserve a scheduled close under preview and voice pressure. An unheard removed or reassigned preview cannot choke the next beat. Compare at buffer boundaries. [Voice pressure](../internal/audio/hats_test.go) · [Cancelled previews](../internal/player/preview_test.go)
+- [x] **HAT-05** Keep written coincident strokes visible and mark looser ones. Send both audible MIDI notes. Match the acoustic closure in live output and WAV. [Written marks](../internal/analysis/score_test.go) · [Coincident notes](../internal/export/midi_test.go) · [Live and file comparison](../internal/app/files_test.go)
 
 ## Cycle overview
 
@@ -173,14 +173,14 @@ Syzygo belongs beside the individual check.
 
 - [x] **VIEW-01** Unroll the complete cycle in track order with instrument colours, lane labels, numbered beats, proportional durations and a distinct end marker. [Shared layout](../internal/analysis/layout_test.go) · [Drawn score](../internal/export/svg_test.go)
 - [x] **VIEW-02** Ring only simultaneous attacks. Join them with a green band across intervening rests. Include meetings at the first instant and each later meeting once. [Shared layout](../internal/analysis/layout_test.go) · [Drawn score](../internal/export/svg_test.go)
-- [ ] **VIEW-03** Draw diamonds only on conflicting strokes and slashes on coincident looser hats. Hover reveals the same track and step numbers used in the conflict text.
+- [x] **VIEW-03** Draw diamonds only on conflicting strokes and slashes on coincident looser hats. Hover reveals the same track and step numbers used in the conflict text. [Overview interactions](../internal/ui/overview_test.go) · [Written marks](../internal/analysis/score_test.go)
 - [x] **VIEW-04** Wrap long cycles on beats into equal-length lines. A split step has a rounded attack and a thin continuation. It never becomes two hits. [Shared layout](../internal/analysis/layout_test.go) · [Drawn score](../internal/export/svg_test.go)
-- [ ] **VIEW-05** Move the overview playhead in step with audible playback. Dim excluded lanes and their markings while preserving the written analysis.
-- [ ] **VIEW-06** Fold and reopen the overview without losing edits or playback. Keep it folded across edits. Undo refreshes the correct cycle, colours and marks.
-- [ ] **VIEW-07** For no tracks prompt to add one. Explain independent tempo, too many steps, excessive length and arithmetic limits. Make the same availability decision for SVG.
+- [x] **VIEW-05** Move the overview playhead in step with audible playback. Dim excluded lanes and their markings while preserving the written analysis. [Page changes](../internal/ui/overview_test.go) · [Audible position](../internal/player/output_test.go) · [Lane and mark colours](../internal/ui/overview.go)
+- [x] **VIEW-06** Fold and reopen the overview without losing edits or playback. Keep it folded across edits. Undo refreshes the correct cycle, colours and marks. [Overview interactions](../internal/ui/overview_test.go) · [Written marks](../internal/analysis/score_test.go)
+- [x] **VIEW-07** For no tracks prompt to add one. Explain independent tempo, too many steps, excessive length and arithmetic limits. Make the same availability decision for SVG. [Shared availability](../internal/export/svg_test.go) · [Empty editor](../internal/ui/overview_test.go)
 - [x] **VIEW-08** Accept exactly 20,000 total steps or 2,000 beats when all other limits pass. Decline above either limit without constructing an oversized layout. [Cycle and slot limits](../internal/analysis/score_test.go)
 - [ ] **VIEW-09** The realignment time is an underlined link in both themes before hover. Expose its link role and “Show the overview” hint. Keep one Tab stop when it wraps, clear of the metronome.
-- [ ] **VIEW-10** Clicking the link opens and scrolls to the overview or its explanation without taking keyboard focus. With no tracks, the link reads “Overview needs a track”.
+- [x] **VIEW-10** Clicking the link opens and scrolls to the overview or its explanation without taking keyboard focus. With no tracks, the link reads “Overview needs a track”. [Pointer and keyboard activation](../internal/ui/overview_test.go)
 - [ ] **VIEW-11** Enter, focused Space and screen reader activation move focus to the heading or explanation. Preserve focus and pending activation as the first beat appears. Playback continues.
 
 ## Kit
@@ -275,14 +275,14 @@ Syzygo belongs beside the individual check.
 
 - [x] **MIX-01** Each track and the master expose 0–100% gain with a squared response. At 50% the gain is 0.25. Independent strips retain their settings. [Independent strips](../internal/ui/edit_test.go) · [Mute and solo](../internal/app/preview_test.go)
 - [ ] **MIX-02** Offer low, mid and high bands at ±12 dB in whole steps, nominally 200 Hz, 1 kHz and 5 kHz. Reset to flat. A folded strip shows when EQ is active.
-- [ ] **MIX-03** A neutral strip passes samples unchanged. Smooth gain and EQ transitions over about 5 ms without a click. A new track starts at its chosen level.
+- [x] **MIX-03** A neutral strip passes samples unchanged. Smooth gain and EQ transitions over about 5 ms without a click. A new track starts at its chosen level. [Strip and voice transitions](../internal/audio/voices_test.go) · [Live and file comparison](../internal/app/files_test.go)
 - [x] **MIX-04** Mute silences its track. Any Solo excludes non-solo tracks. A muted solo stays silent and still excludes non-solo tracks. Unmute or clear Solo without losing volume or EQ. [Independent strips](../internal/ui/edit_test.go) · [Mute and solo](../internal/app/preview_test.go)
-- [ ] **MIX-05** A silent track starts no new voices. Keep its time moving and resume at the correct step. Distinguish zero gain from mute in eligibility for MIDI and WAV.
+- [x] **MIX-05** A silent track starts no new voices. Keep its time moving and resume at the correct step. Distinguish zero gain from mute in eligibility for MIDI and WAV. [Muted clocks](../internal/audio/hats_test.go) · [Zero gain exports](../internal/app/files_test.go)
 - [x] **MIX-06** Sum with headroom before the master. The single post-master limiter leaves magnitudes through 0.9 intact and bends louder peaks smoothly towards full scale. [Headroom and limiter](../internal/audio/voices_test.go)
 - [x] **MIX-07** Support 64 ringing voices. Use a free voice first, then the oldest on the most populated track. On ties choose the oldest across tied tracks. [Voice allocation and stealing](../internal/audio/voices_test.go)
-- [ ] **MIX-08** A preview burst cannot displace a scheduled attack due now. Keep long, unrelated tails alive when busy tracks consume voices.
-- [ ] **MIX-09** Remove or replace a ringing sound with a three-millisecond fade through its strip. Test a second swap during the fade, moves, muting, Stop and different render block sizes.
-- [ ] **MIX-10** Identical sounds continue ringing across a pattern swap. Unaffected tracks retain clock, gain, filter state and active voices. Verify both live and offline mixes.
+- [x] **MIX-08** A preview burst cannot displace a scheduled attack due now. Keep long, unrelated tails alive when busy tracks consume voices. [Preview pressure](../internal/audio/hats_test.go) · [Voice stealing](../internal/audio/voices_test.go)
+- [x] **MIX-09** Remove or replace a ringing sound with a three-millisecond fade through its strip. Test a second swap during the fade, moves, muting, Stop and different render block sizes. [Strip and voice transitions](../internal/audio/voices_test.go) · [Live and file comparison](../internal/app/files_test.go)
+- [x] **MIX-10** Identical sounds continue ringing across a pattern swap. Unaffected tracks retain clock, gain, filter state and active voices. Verify both live and offline mixes. [Strip and voice transitions](../internal/audio/voices_test.go) · [Live and file comparison](../internal/app/files_test.go)
 
 ## Device and delivery
 
@@ -430,13 +430,13 @@ Use the [measurement protocol](../TESTING.md#performance-and-device-tests).
 Identify physical devices and simulators separately.
 
 - [x] **PERF-01** A settled idle window needs no continuous redraw. While playing, wake around visible changes and fresh buffer reports. Bound repaint frequency and honour pending timers. [Idle and playback timers](../internal/ui/view_test.go) · [Wake on failure](../internal/device/monitor_test.go)
-- [ ] **PERF-02** No new render allocations, blocking, locks, logging, file work or resource disposal on the callback. Exercise swaps, previews, maximum voices and large buffers.
-- [ ] **PERF-03** Reproduce the 16-track reference workload at 48 kHz. Warm 200 buffers and time 2,000. On a quiet machine keep the median below one quarter of the 256-frame deadline.
+- [x] **PERF-02** No new render allocations, blocking, locks, logging, file work or resource disposal on the callback. Exercise swaps, previews, maximum voices and large buffers. [Mixer allocations](../internal/audio/mixer_test.go) · [Full voice pool](../internal/audio/hats_test.go) · [Device buffers](../internal/player/output_test.go)
+- [x] **PERF-03** Reproduce the 16-track reference workload at 48 kHz. Warm 200 buffers and time 2,000. On a quiet machine keep the median below one quarter of the 256-frame deadline. [Three measured runs](parity-checks.md#mixer-timing) · [Workload](../internal/audio/mixer_test.go)
 - [ ] **PERF-04** Measure worst case, p99, underruns, CPU and retained memory against the reference during background work and repeated edits. Investigate missed deadlines and unbounded growth.
 - [ ] **PERF-05** Verify real playback and advancing position with the three-limb smoke pattern. Check measured output latency on a real wired or built-in Mac output against the 20 ms reference limit.
 - [ ] **PERF-06** Verify sample reuse, cheap unchanged frames, bounded repeated work after queue refusal and streamed long exports. Measure delivery correctness alongside cost.
 - [ ] **PERF-07** Listen to original and rewritten kit sounds singly and in the groove at several tempos. Record device, rate, any audible differences and the results of repeated strokes and chokes.
-- [ ] **PERF-08** After the first calculation, [check for changes and read the same conflict][ref-app-app-ui-tests] without new allocations. Include the step labels, suggestion and overview summary.
+- [x] **PERF-08** After the first calculation, [check for changes and read the same conflict][ref-app-app-ui-tests] without new allocations. Include the step labels, suggestion and overview summary. [Cached conflict reads](../internal/app/session_test.go)
 
 ## Distribution
 
