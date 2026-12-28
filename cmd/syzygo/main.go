@@ -56,10 +56,10 @@ func run(args []string) error {
 		s.Open(p, path)
 	}
 	w := new(gio.Window)
+	view := ui.New(s, w.Invalidate)
+	view.StartHome(storage.DataDir())
 	title := s.WindowTitle()
 	w.Option(gio.Title(title), gio.Size(1200, 820), gio.MinSize(820, 480))
-	view := ui.New(s, w.Invalidate)
-
 	// One opening at a time. Never attach a second output to the same player.
 	var pending chan output
 	var active *device.Device

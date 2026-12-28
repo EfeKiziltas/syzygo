@@ -1,11 +1,12 @@
 package ui
 
 import (
-	"gioui.org/io/key"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"gioui.org/io/key"
 
 	"github.com/EfeKiziltas/syzygo/internal/document"
 )

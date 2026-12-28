@@ -235,3 +235,72 @@ func TestPracticeSettles(t *testing.T) {
 		t.Fatal("overwrote incompatible settings")
 	}
 }
+
+func TestPracticeWriteRetry(t *testing.T) {
+	dir := t.TempDir()
+	s := newSession(t)
+	var errorsSeen int
+	h := loadLocal(dir, s, func(topic string, err error) {
+		if topic == "Settings" && err != nil {
+			errorsSeen++
+		}
+	})
+	defer h.recovery.Close()
+	now := time.Unix(1, 0)
+	for _, final := range []bool{false, true} {
+		if err := os.Mkdir(h.settings, 0700); err != nil {
+			t.Fatal(err)
+		}
+		before := errorsSeen
+		s.Practice.Volume = 22
+		h.update(s.checkpoint(), now)
+		h.advance(now.Add(time.Second), false)
+		h.advance(now.Add(time.Hour), false)
+		if errorsSeen != before+1 || !h.next().IsZero() {
+			t.Fatal("expected one warning, no polling", errorsSeen)
+		}
+		if err := os.Remove(h.settings); err != nil {
+			t.Fatal(err)
+		}
+		if !final {
+			s.Practice.Volume = 30
+			h.update(s.checkpoint(), now)
+		}
+		h.advance(now.Add(time.Second), final)
+		if got, err := storage.ReadSettings(h.settings); err != nil || got != s.Practice {
+			t.Fatal("retry", got, err)
+		}
+		if err := os.Remove(h.settings); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func TestExplicitRecoveryOpen(t *testing.T) {
+	dir := t.TempDir()
+	s := newSession(t)
+	path := filepath.Join(dir, "recovery.json")
+	if _, err := WriteFile(path, s.Editor.Pattern(), s.Kit); err != nil {
+		t.Fatal(err)
+	}
+	s.Open(s.Editor.Pattern(), path)
+	h := StartHome(dir, s, func() {})
+	if s.Path != "" || s.Offer != nil || !s.AskOnQuit() || !s.Dirty() {
+		t.Fatal("explicit recovery file was treated as saved")
+	}
+	if err := h.Close(s, false); err != nil {
+		t.Fatal(err)
+	}
+	s = newSession(t)
+	h = StartHome(dir, s, func() {})
+	if s.Offer == nil {
+		t.Fatal("lost offer identical to starter")
+	}
+	s.AnswerRecovery(true)
+	if !s.AskOnQuit() || !s.Dirty() {
+		t.Fatal("lost edit mark")
+	}
+	if err := h.Close(s, true); err != nil {
+		t.Fatal(err)
+	}
+}

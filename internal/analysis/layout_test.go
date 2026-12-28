@@ -1,10 +1,11 @@
 package analysis
 
 import (
-	"github.com/EfeKiziltas/syzygo/internal/instrument"
-	"github.com/EfeKiziltas/syzygo/internal/music"
 	"slices"
 	"testing"
+
+	"github.com/EfeKiziltas/syzygo/internal/instrument"
+	"github.com/EfeKiziltas/syzygo/internal/music"
 )
 
 func TestLines(t *testing.T) {

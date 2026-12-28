@@ -62,6 +62,10 @@ func loadLocal(dir string, s *Session, report func(string, error)) *localWriter 
 	if s.Path != "" {
 		if storage.Reserved(dir, s.Path) {
 			s.Restore(s.Editor.Pattern(), false)
+			if h.held != nil && h.held.SameNotes(s.Editor.Pattern()) {
+				// An explicit Open already accepted this copy.
+				s.Offer = nil
+			}
 		}
 	} else if h.recovery.Owner() {
 		snap, err := storage.ReadSession(h.session, h.kit)

@@ -53,7 +53,7 @@ type fileResult struct {
 }
 
 func (v *View) ask(a fileAction) {
-	if v.busy || v.dialog != nil {
+	if v.busy || v.dialog != nil || v.CloseApproved {
 		return
 	}
 	home, _ := os.UserHomeDir()
@@ -273,7 +273,7 @@ func (v *View) startFile(action fileAction, path string, last *document.Pattern,
 		v.dialog.message = "Opening pattern…"
 	}
 	kit := v.session.Kit
-	job := app.FileJob{Source: v.session.Path, Path: path, Pattern: result.p, Kit: kit, Check: last, Replace: replace}
+	job := app.FileJob{LocalDir: v.session.LocalDir, Source: v.session.Path, Path: path, Pattern: result.p, Kit: kit, Check: last, Replace: replace}
 	go func() {
 		if result.action == openFile {
 			result.p, result.err = storage.Load(path, kit)
@@ -302,7 +302,11 @@ func (v *View) finishJob(gtx layout.Context) {
 		}
 		if r.action == openFile {
 			v.dialog = nil
-			v.session.Open(r.p, r.path)
+			if storage.Reserved(v.session.LocalDir, r.path) {
+				v.session.Restore(r.p, false)
+			} else {
+				v.session.Open(r.p, r.path)
+			}
 			v.inspector, v.page = 0, 0
 			v.tempo = nil
 			v.list.Position = layout.Position{}
@@ -345,8 +349,18 @@ func (v *View) afterFile() {
 
 // Close lets a started write finish before the process exits.
 func (v *View) Close() error {
+	var err error
 	if v.busy {
-		return (<-v.jobs).err
+		r := <-v.jobs
+		v.busy = false
+		err = r.err
+		if err == nil && r.action == saveFile {
+			v.session.Saved(r.p, r.path)
+		}
 	}
-	return nil
+	if v.home != nil {
+		err = errors.Join(err, v.home.Close(v.session, v.CloseApproved))
+		v.home = nil
+	}
+	return err
 }

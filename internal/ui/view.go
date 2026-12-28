@@ -19,6 +19,9 @@ import (
 
 type View struct {
 	session                           *app.Session
+	home                              *app.Home
+	problems                          map[string]string
+	discardRisk                       string
 	theme                             *material.Theme
 	controls                          map[string]*control
 	sliders                           map[string]*slider
@@ -51,7 +54,7 @@ func New(s *app.Session, invalidate func()) *View {
 	th := material.NewTheme()
 	th.Shaper = text.NewShaper(text.WithCollection(gofont.Collection()))
 	th.Fg, th.Bg, th.ContrastBg, th.ContrastFg = white, background, mint, dark
-	return &View{session: s, theme: th, follow: true,
+	return &View{session: s, problems: make(map[string]string), theme: th, follow: true,
 		controls: make(map[string]*control), sliders: make(map[string]*slider),
 		rows: make(map[document.ID]*rowState), list: layout.List{Axis: layout.Vertical},
 		jobs: make(chan fileResult, 1), invalidate: invalidate}
@@ -71,6 +74,11 @@ func (v *View) Layout(gtx layout.Context) layout.Dimensions {
 		return layout.Dimensions{Size: gtx.Constraints.Max}
 	}
 	v.finishJob(gtx)
+	if v.home != nil {
+		for topic, text := range v.home.Changes() {
+			v.problems[topic] = text
+		}
+	}
 	before := v.session.Editor.Pattern()
 	size := gtx.Constraints.Max
 	v.focused, v.typing = false, false
@@ -81,7 +89,7 @@ func (v *View) Layout(gtx layout.Context) layout.Dimensions {
 		v.peak = 0
 	}
 	c := canvas{View: v, gtx: gtx, width: max(820, int(gtx.Metric.PxToDp(size.X)))}
-	if v.dialog != nil || v.confirmClose {
+	if v.dialog != nil || v.confirmClose || v.session.Offer != nil {
 		c.gtx = gtx.Disabled()
 	}
 	c.fill(box{0, 0, c.width + 1, c.dp(size.Y) + 1}, 0, background)
@@ -126,7 +134,11 @@ func (v *View) Layout(gtx layout.Context) layout.Dimensions {
 	})
 	pos.Pop()
 
-	if v.confirmClose {
+	if v.session.Offer != nil {
+		modal := c
+		modal.gtx = gtx
+		modal.recoveryDialog(c.dp(size.Y))
+	} else if v.confirmClose {
 		modal := c
 		modal.gtx = gtx
 		modal.closeDialog(c.dp(size.Y))
@@ -145,6 +157,9 @@ func (v *View) Layout(gtx layout.Context) layout.Dimensions {
 	}
 	v.afterFile()
 	v.session.Flush()
+	if v.home != nil && !v.CloseApproved {
+		v.home.Update(v.session)
+	}
 	if !v.session.Editor.Pattern().Equal(before) {
 		gtx.Execute(op.InvalidateCmd{})
 	}
@@ -214,49 +229,4 @@ func (v *View) shortcuts(gtx layout.Context) {
 		}
 		gtx.Execute(op.InvalidateCmd{})
 	}
-}
-
-func (c canvas) status(y int) int {
-	line := ""
-	col := grey
-	switch {
-	case c.busy:
-		line = "Working on the selected file…"
-	case c.notice != "":
-		if c.gtx.Now.Before(c.noticeUntil) {
-			line = c.notice
-			c.gtx.Execute(op.InvalidateCmd{At: c.noticeUntil})
-		} else {
-			c.notice = ""
-		}
-	case c.outputError != nil:
-		line = "Audio unavailable. Editing and exports are still available."
-		col = warning
-	case !c.ready:
-		line = "Preparing kit and audio output…"
-	}
-	if line == "" {
-		return 0
-	}
-	c.fill(box{0, y, c.width, 34}, 0, panel)
-	c.label(box{18, y, c.width - 130, 34}, line, 13, col)
-	if c.notice != "" {
-		if c.iconButton(box{c.width - 46, y + 2, 30, 30}, "notice", "Dismiss", closeIcon, true) {
-			c.notice = ""
-		}
-	} else if c.outputError != nil && !c.busy {
-		if c.chip(box{c.width - 106, y + 4, 88, 26}, "retry", "Retry", "Retry audio output", false, mint) {
-			c.Retry = true
-			c.outputError = nil
-		}
-		c.hint(box{c.width - 106, y + 4, 88, 26}, "retry", c.outputErrorText())
-	}
-	return 34
-}
-
-func (v *View) outputErrorText() string {
-	if v.outputError != nil {
-		return v.outputError.Error()
-	}
-	return ""
 }
