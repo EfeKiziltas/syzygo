@@ -1,5 +1,10 @@
 package instrument
 
+import (
+	"fmt"
+	"strings"
+)
+
 type Limb uint8
 
 const (
@@ -44,6 +49,52 @@ type Technique struct {
 	Note uint8
 	Limb Limb
 	Hat  Hat
+}
+
+// SetStroke keeps a hand-picked note when choosing Other or selecting
+// the same stroke again. A new named technique starts on its GM note.
+func (p *Preset) SetStroke(stroke string) error {
+	style, ok := techniques[stroke]
+	if !ok && stroke != "" {
+		return fmt.Errorf("unknown technique %q", stroke)
+	}
+	if p.Stroke == stroke || stroke == "" {
+		style.Note = p.Note
+	}
+	head, _, _ := strings.Cut(stroke, "_")
+	p.Family = Family(head)
+	if head == "hat" {
+		p.Family = HiHat
+	}
+	p.Stroke, p.Technique = stroke, style
+	return nil
+}
+
+func (p *Preset) Allows(pin Limb) bool {
+	return pin <= LeftFoot && (pin == EitherHand || p.Stroke == "" || pin.Hand() == p.Limb.Hand())
+}
+
+func (p *Preset) Matches(other *Preset) bool {
+	return p.Stroke == other.Stroke && p.Note == other.Note && p.Design == other.Design
+}
+
+const FirstNote, LastNote = 35, 81
+
+var percussion = [...]string{
+	"Acoustic Bass Drum", "Bass Drum 1", "Side Stick", "Acoustic Snare", "Hand Clap", "Electric Snare", "Low Floor Tom",
+	"Closed Hi-Hat", "High Floor Tom", "Pedal Hi-Hat", "Low Tom", "Open Hi-Hat", "Low-Mid Tom", "Hi-Mid Tom",
+	"Crash Cymbal 1", "High Tom", "Ride Cymbal 1", "Chinese Cymbal", "Ride Bell", "Tambourine", "Splash Cymbal", "Cowbell",
+	"Crash Cymbal 2", "Vibraslap", "Ride Cymbal 2", "Hi Bongo", "Low Bongo", "Mute Hi Conga", "Open Hi Conga",
+	"Low Conga", "High Timbale", "Low Timbale", "High Agogo", "Low Agogo", "Cabasa", "Maracas", "Short Whistle",
+	"Long Whistle", "Short Guiro", "Long Guiro", "Claves", "Hi Wood Block", "Low Wood Block", "Mute Cuica",
+	"Open Cuica", "Mute Triangle", "Open Triangle",
+}
+
+func NoteName(n uint8) string {
+	if n < FirstNote || n > LastNote {
+		return ""
+	}
+	return percussion[n-FirstNote]
 }
 
 var techniques = map[string]Technique{

@@ -55,10 +55,15 @@ type Design struct {
 	}
 }
 
+// A kit preset is immutable. A made sound is a private copy with its own
+// identity, optional recording and editable name, technique and MIDI note.
 type Preset struct {
-	Family      Family
-	Slot        int
-	Name, Label string
+	ID           uint64
+	Stroke, File string
+	Follow       bool
+	Family       Family
+	Slot         int
+	Name, Label  string
 	Technique
 	Design
 }
@@ -91,15 +96,13 @@ func Load() (Kit, error) {
 			return nil, fmt.Errorf("no presets for %s", family)
 		}
 		for slot, row := range rows[family] {
-			style, ok := techniques[row.Articulation]
-			if !ok {
-				return nil, fmt.Errorf("unknown technique %s", row.Articulation)
-			}
 			p := &Preset{
-				Family: family, Slot: slot, Name: row.Name,
-				Label:     soundLabel(style.Area, row.Name),
-				Technique: style, Design: row.Design,
+				Slot: slot, Name: row.Name, Follow: true, Design: row.Design,
 			}
+			if err := p.SetStroke(row.Articulation); err != nil || p.Family != family {
+				return nil, fmt.Errorf("unknown %s technique %q", family, row.Articulation)
+			}
+			p.Label = soundLabel(p.Area, p.Name)
 			kit[family] = append(kit[family], p)
 		}
 	}

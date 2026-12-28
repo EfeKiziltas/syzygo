@@ -18,3 +18,25 @@ func (p *Preset) LightRGB() uint32 {
 	}
 	return 0x566078
 }
+
+type Tint string
+
+var Tints = [...]Tint{"sand", "indigo", "forest", "crimson", "silver", "brown"}
+
+func (t Tint) Colours() (dark, light uint32) {
+	switch t {
+	case "sand":
+		return 0xfff0b0, 0xb09868
+	case "indigo":
+		return 0x6a74ff, 0x3038c0
+	case "forest":
+		return 0x3f9a5a, 0x106038
+	case "crimson":
+		return 0xd0305a, 0xa40844
+	case "silver":
+		return 0xc8cfe0, 0x566078
+	case "brown":
+		return 0xb07850, 0x7e3824
+	}
+	return 0xc8cfe0, 0x566078
+}
