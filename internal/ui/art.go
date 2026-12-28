@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"image/color"
 	"math"
 
 	"gioui.org/f32"
@@ -16,13 +17,13 @@ import (
 type drawing struct {
 	gtx           layout.Context
 	scale, ox, oy float32
-	col           ink
+	col           color.NRGBA
 }
 
 func (c canvas) drawing(b box, col ink) drawing {
 	r := c.rect(b)
 	s := min(float32(r.Dx())/84, float32(r.Dy())/52)
-	return drawing{c.gtx, s, float32(r.Min.X) + (float32(r.Dx())-84*s)/2, float32(r.Min.Y) + (float32(r.Dy())-52*s)/2, col}
+	return drawing{c.gtx, s, float32(r.Min.X) + (float32(r.Dx())-84*s)/2, float32(r.Min.Y) + (float32(r.Dy())-52*s)/2, c.resolve(col)}
 }
 func (d drawing) point(x, y float32) f32.Point { return f32.Pt(d.ox+d.scale*x, d.oy+d.scale*y) }
 func (d drawing) path(w float32, xy ...float32) {
@@ -52,7 +53,7 @@ func (d drawing) oval(x, y, rx, ry, w float32) {
 }
 
 func (c canvas) orbit(b box) {
-	d := c.drawing(b, white)
+	d := c.drawing(b, foreground)
 	d.oval(42, 26, 38, 16, 2)
 	d.oval(48, 10, 4, 4, 0)
 	d.oval(27, 41, 4, 4, 0)
@@ -62,7 +63,7 @@ func (c canvas) orbit(b box) {
 func (c canvas) instrument(b box, f instrument.Family, tint ink) {
 	d := c.drawing(b, tint)
 	dim := d
-	dim.col = alpha(d.col, 85)
+	dim.col.A = 85
 	switch f {
 	case instrument.Ride:
 		d.oval(42, 25, 39, 12, 1.3)
@@ -130,5 +131,5 @@ func (c canvas) cross(b box, half, weight int, col ink) {
 	p.LineTo(point(x+half, y+half))
 	p.MoveTo(point(x-half, y+half))
 	p.LineTo(point(x+half, y-half))
-	paint.FillShape(c.gtx.Ops, col, clip.Stroke{Path: p.End(), Width: float32(c.px(weight))}.Op())
+	paint.FillShape(c.gtx.Ops, c.resolve(col), clip.Stroke{Path: p.End(), Width: float32(c.px(weight))}.Op())
 }

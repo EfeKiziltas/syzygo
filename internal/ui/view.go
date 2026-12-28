@@ -35,6 +35,7 @@ type View struct {
 	discardHint                       string
 	question                          uint64
 	windowClose, quitHeld             bool
+	light                             bool
 	theme                             *material.Theme
 	controls                          map[string]*control
 	sliders                           map[string]*slider
@@ -81,11 +82,12 @@ func New(s *app.Session, invalidate func()) *View {
 	s.OnSamples(invalidate)
 	th := material.NewTheme()
 	th.Shaper = text.NewShaper(text.WithCollection(gofont.Collection()))
-	th.Fg, th.Bg, th.ContrastBg, th.ContrastFg = white, background, mint, dark
-	return &View{session: s, alerts: make(notices), theme: th, follow: true,
+	v := &View{session: s, alerts: make(notices), theme: th, follow: true,
 		controls: make(map[string]*control), sliders: make(map[string]*slider),
 		rows: make(map[document.ID]*rowState), list: layout.List{Axis: layout.Vertical},
 		jobs: make(chan fileResult, 1), invalidate: invalidate}
+	v.SetLight(false)
+	return v
 }
 
 // Output is called on the window goroutine. Reconnecting always requires

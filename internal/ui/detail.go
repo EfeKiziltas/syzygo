@@ -24,7 +24,7 @@ type hoverArea struct {
 func (c canvas) underlined(b box, s string) {
 	c.at(b, func(gtx layout.Context) {
 		label := material.Label(c.theme, unit.Sp(12), s)
-		label.Color = grey
+		label.Color = c.resolve(grey)
 		label.MaxLines = 1
 		layout.W.Layout(gtx, func(ctx layout.Context) layout.Dimensions {
 			ctx.Constraints.Min.Y = 0
@@ -68,7 +68,7 @@ func (c canvas) marker(pad box, label string) {
 	macro := op.Record(c.gtx.Ops)
 	c.fill(bg, 5, button)
 	c.stroke(bg, 5, edge)
-	c.centreLabel(bg, label, 12, white)
+	c.centreLabel(bg, label, 12, foreground)
 	op.Defer(c.gtx.Ops, macro.Stop())
 }
 
@@ -80,7 +80,7 @@ func (c canvas) paragraph(x, y, width int, s string, size int, weight font.Weigh
 		gtx.Constraints.Min.Y = 0
 		gtx.Constraints.Max.Y = gtx.Dp(8192)
 		label := material.Label(c.theme, unit.Sp(size), s)
-		label.Color = col
+		label.Color = c.resolve(col)
 		label.Font.Weight = weight
 		dims := label.Layout(gtx)
 		height = c.dp(dims.Size.Y)

@@ -214,7 +214,7 @@ func (c canvas) editBox(b box, field *widget.Editor, name string, invalid bool) 
 	if invalid {
 		col = warning
 	}
-	c.fill(b, 5, rgb(0x101113))
+	c.fill(b, 5, fieldSurface)
 	c.stroke(b, 5, col)
 	padding := min(8, max(2, (b.w-28)/2))
 	c.at(box{b.x + padding, b.y, b.w - 2*padding, b.h}, func(gtx layout.Context) {

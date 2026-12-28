@@ -85,10 +85,10 @@ func (c canvas) track(g geometry, p document.Pattern, i int) int {
 	label := soundLabel(t)
 	selectSound, _ := c.target(info, id+"sound", name+t.Name()+" · "+label+" · "+techniqueLabel(t), true, semantic.Button, c.inspector == t.ID)
 	size := min(19, max(15, c.width/70))
-	c.text(box{labelX, mid - 25, labelW, 27}, t.Name(), size, font.Bold, white, layout.W)
+	c.text(box{labelX, mid - 25, labelW, 27}, t.Name(), size, font.Bold, foreground, layout.W)
 	arrowX := labelX + min(labelW-16, len(t.Name())*(size/2+1)+7)
 	if labelW > 88 {
-		c.icon(box{arrowX, mid - 24, 17, 26}, downIcon, 18, white)
+		c.icon(box{arrowX, mid - 24, 17, 26}, downIcon, 18, foreground)
 	}
 	c.label(box{labelX, mid + 1, labelW, 23}, label, min(14, max(11, c.width/85)), grey)
 	c.hint(info, id+"sound", t.Name()+" · "+label)
@@ -119,9 +119,9 @@ func (c canvas) track(g geometry, p document.Pattern, i int) int {
 	}})
 	rateBox := box{g.rate, mid - 15, g.mix - g.rate - 14, 30}
 	rate, _ := c.hit(rateBox, id+"rate", name+"step duration "+t.Grid.String(), true)
-	c.fill(rateBox, 5, rgb(0x202124))
+	c.fill(rateBox, 5, buttonBase)
 	c.stroke(rateBox, 5, edge)
-	c.centreLabel(box{rateBox.x + 1, rateBox.y, rateBox.w - 14, 30}, t.Grid.String(), 13, white)
+	c.centreLabel(box{rateBox.x + 1, rateBox.y, rateBox.w - 14, 30}, t.Grid.String(), 13, foreground)
 	c.icon(box{rateBox.x + rateBox.w - 17, rateBox.y, 16, 30}, downIcon, 15, grey)
 	if t.OwnBPM != 0 {
 		c.centreLabel(box{rateBox.x, mid + 15, rateBox.w, 18}, fmt.Sprintf("%d BPM", t.OwnBPM), 11, tint)
@@ -132,7 +132,7 @@ func (c canvas) track(g geometry, p document.Pattern, i int) int {
 	if c.selectable(mute, id+"mute", "M", name+"mute", t.Muted, warning, semantic.CheckBox) {
 		change(func(t *document.Track) { t.Muted = !t.Muted })
 	}
-	if c.selectable(solo, id+"solo", "S", name+"solo", t.Solo, rgb(0xffcc66), semantic.CheckBox) {
+	if c.selectable(solo, id+"solo", "S", name+"solo", t.Solo, gold, semantic.CheckBox) {
 		change(func(t *document.Track) { t.Solo = !t.Solo })
 	}
 	c.hint(mute, id+"mute", "Mute this track")
@@ -191,30 +191,30 @@ func (c canvas) pad(b box, t document.Track, i int, id, name string, col ink, cu
 	}
 	r := min(7, b.h/6)
 	if current {
-		c.stroke(b.inset(-2), r+1, white)
-		c.stroke(b.inset(-1), r+1, white)
+		c.stroke(b.inset(-2), r+1, foreground)
+		c.stroke(b.inset(-1), r+1, foreground)
 	}
 	switch s {
 	case music.Rest:
-		c.gradient(b, r, rgb(0x292a2d), rgb(0x222326))
-		c.stroke(b, r, rgb(0x4b4d51))
-		c.dot(b.centre(), b.mid(), max(3, b.h/13), rgb(0x64666a))
+		c.gradient(b, r, padTop, raised)
+		c.stroke(b, r, padEdge)
+		c.dot(b.centre(), b.mid(), max(3, b.h/13), subdued)
 	case music.Ghost:
 		c.fill(b, r, alpha(col, 45))
 		c.stroke(b, r, col)
 		c.cross(b, max(3, b.h/12), 2, col)
 	case music.Stroke:
 		c.fill(b, r, col)
-		c.cross(b, max(3, b.h/10), max(2, b.h/17), dark)
+		c.cross(b, max(3, b.h/10), max(2, b.h/17), onAccent)
 	case music.Accent:
 		c.fill(b, r, col)
-		c.cross(b, max(5, b.h/6), max(3, b.h/10), dark)
+		c.cross(b, max(5, b.h/6), max(3, b.h/10), onAccent)
 	}
 	if c.controls[target].Hovered() {
-		c.stroke(b, r, white)
+		c.stroke(b, r, foreground)
 	}
 	if c.gtx.Focused(&c.controls[target].Clickable) {
-		c.stroke(b.inset(2), max(2, r-2), dark)
+		c.stroke(b.inset(2), max(2, r-2), onAccent)
 		c.stroke(b.inset(3), max(2, r-3), mint)
 	}
 	c.hint(b, target, title)
@@ -228,7 +228,7 @@ func (c canvas) addTrack() int {
 	if clicked && c.session.Editor.Add(c.session.Kit) {
 		c.gtx.Execute(op.InvalidateCmd{})
 	}
-	col := white
+	col := foreground
 	if !allowed {
 		col = soft
 	} else if c.controls["add"].Hovered() {

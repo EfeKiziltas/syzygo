@@ -104,7 +104,7 @@ func (c canvas) fileDialog(height int) {
 	if d.native {
 		return
 	}
-	c.fill(box{0, 0, c.width + 1, height + 1}, 0, alpha(rgb(0x020304), 184))
+	c.fill(box{0, 0, c.width + 1, height + 1}, 0, alpha(scrim, 184))
 	b := box{(c.width - 592) / 2, (height - 222) / 2, 592, 222}
 	c.fill(b, 12, panel)
 	c.stroke(b, 12, edge)
@@ -155,7 +155,7 @@ func (c canvas) fileDialog(height int) {
 			warn = true
 		}
 	}
-	c.text(box{x, y, 300, 40}, title, 20, font.Bold, white, layout.W)
+	c.text(box{x, y, 300, 40}, title, 20, font.Bold, foreground, layout.W)
 	col := grey
 	if warn {
 		col = warning

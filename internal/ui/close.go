@@ -43,12 +43,12 @@ func (v *View) RequestClose() bool {
 }
 
 func (c canvas) closeDialog(height int) {
-	c.fill(box{0, 0, c.width + 1, height + 1}, 0, alpha(rgb(0x020304), 184))
+	c.fill(box{0, 0, c.width + 1, height + 1}, 0, alpha(scrim, 184))
 	b := box{(c.width - 700) / 2, (height - 175) / 2, 700, 175}
 	c.fill(b, 12, panel)
 	c.stroke(b, 12, edge)
 	x, y := b.x+24, b.y+12
-	c.text(box{x, y, 490, 42}, "Save changes before closing?", 20, font.Bold, white, layout.W)
+	c.text(box{x, y, 490, 42}, "Save changes before closing?", 20, font.Bold, foreground, layout.W)
 	message := "Discard leaves your saved file alone and resumes these edits as Untitled."
 	if c.home == nil {
 		message = "Discarding changes will lose edits made since the last save."

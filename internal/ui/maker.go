@@ -17,17 +17,6 @@ import (
 	"github.com/EfeKiziltas/syzygo/internal/storage"
 )
 
-func tintColour(t instrument.Tint) ink {
-	value, _ := t.Colours()
-	col := rgb(value)
-	// Give the darker printed colours enough contrast on a dark panel.
-	if int(col.R)+int(col.G)*2+int(col.B) < 610 {
-		lighten := func(v uint8) uint8 { return v + (255-v)/3 }
-		col = ink{R: lighten(col.R), G: lighten(col.G), B: lighten(col.B), A: 255}
-	}
-	return col
-}
-
 func trackTint(t document.Track) ink {
 	if t.Made != nil {
 		return tintColour(t.Made.Tint)
@@ -97,7 +86,7 @@ func (c canvas) maker(y int, t document.Track, w *rowState, id, name string) int
 	c.fill(box{14, y, c.width - 28, height - 8}, 10, panel)
 	c.fill(box{14, y + 5, 3, height - 18}, 1, tint)
 	x, yy := 31, y+12
-	c.text(box{x, yy, 103, 30}, "Instrument", 14, font.Bold, white, layout.W)
+	c.text(box{x, yy, 103, 30}, "Instrument", 14, font.Bold, foreground, layout.W)
 	if c.chip(box{133, yy, 152, 30}, id+"name", m.Name, name+"rename instrument "+m.Name, false, tint) {
 		c.rename(renameInstrument, t, m.Name)
 	}
@@ -109,7 +98,7 @@ func (c canvas) maker(y int, t document.Track, w *rowState, id, name string) int
 		}
 		c.dot(b.centre(), b.mid(), 9, tintColour(colour))
 		if colour == m.Tint {
-			c.stroke(b, 14, white)
+			c.stroke(b, 14, foreground)
 		}
 		c.hint(b, id+label, strings.ToUpper(label[:1])+label[1:])
 	}

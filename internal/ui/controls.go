@@ -134,17 +134,17 @@ func (c canvas) hint(b box, id, message string) {
 
 func (c canvas) tooltip(bg box, message string) {
 	macro := op.Record(c.gtx.Ops)
-	c.fill(bg, 5, rgb(0x35373b))
+	c.fill(bg, 5, tipSurface)
 	c.stroke(bg, 5, edge)
-	c.centreLabel(bg, message, 12, white)
+	c.centreLabel(bg, message, 12, foreground)
 	op.Defer(c.gtx.Ops, macro.Stop())
 }
 
 func (c canvas) iconButton(b box, id, name string, icon *widget.Icon, enabled bool) bool {
 	click, _ := c.hit(b, id, name, enabled)
-	col := white
+	col := foreground
 	if !enabled {
-		col = rgb(0x64666a)
+		col = subdued
 	} else if c.controls[id].Hovered() {
 		c.fill(b, 6, button)
 	}
@@ -165,16 +165,16 @@ func (c canvas) chip(b box, id, label, name string, on bool, tint ink) bool {
 
 func (c canvas) selectable(b box, id, label, name string, on bool, tint ink, role semantic.ClassOp) bool {
 	click, _ := c.target(b, id, name, true, role, on)
-	fg := white
+	fg := foreground
 	if on {
 		c.fill(b, 5, tint)
-		fg = dark
+		fg = onAccent
 	} else {
 		base := button
 		if c.controls[id].Hovered() {
 			base = border
 		}
-		c.gradient(b, 5, base, rgb(0x202124))
+		c.gradient(b, 5, base, buttonBase)
 		c.stroke(b, 5, edge)
 	}
 	c.centreLabel(b, label, 13, fg)
@@ -184,7 +184,7 @@ func (c canvas) selectable(b box, id, label, name string, on bool, tint ink, rol
 func (c canvas) stepper(b box, id, name string, style numberStyle, n integer) {
 	value, low, high := n.value, n.low, n.high
 	side := min(b.h, (b.w-28)/2)
-	c.gradient(b, 5, button, rgb(0x202123))
+	c.gradient(b, 5, button, buttonBase)
 	c.stroke(b, 5, edge)
 	left, right := box{b.x, b.y, side, b.h}, box{b.x + b.w - side, b.y, side, b.h}
 	lower, _ := c.hit(left, id+"/minus", "Decrease "+name, value > low)
@@ -192,7 +192,7 @@ func (c canvas) stepper(b box, id, name string, style numberStyle, n integer) {
 	for _, x := range []int{left.x + side, right.x} {
 		c.line(x, b.y+2, x, b.y+b.h-2, border)
 	}
-	minus, plus := white, white
+	minus, plus := foreground, foreground
 	if value == low {
 		minus = soft
 	}
@@ -256,8 +256,8 @@ func (c canvas) slider(b box, id, name string, value, low, high int, tint ink, c
 		s.Add(gtx.Ops)
 	})
 	width := int(math.Round(float64(span) * float64(value-low) / float64(high-low)))
-	c.fill(box{left, b.mid() - 3, span, 6}, 3, rgb(0x404246))
+	c.fill(box{left, b.mid() - 3, span, 6}, 3, sliderTrack)
 	c.fill(box{left, b.mid() - 3, width, 6}, 3, tint)
-	c.dot(left+width, b.mid()+1, 8, alpha(dark, 110))
-	c.dot(left+width, b.mid(), 7, white)
+	c.dot(left+width, b.mid()+1, 8, thumbShadow)
+	c.dot(left+width, b.mid(), 7, thumb)
 }

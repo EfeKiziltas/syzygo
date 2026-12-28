@@ -86,11 +86,11 @@ func (v *View) cancelDialog() {
 }
 
 func (c canvas) exportFormats(height int) {
-	c.fill(box{0, 0, c.width + 1, height + 1}, 0, alpha(rgb(0x020304), 184))
+	c.fill(box{0, 0, c.width + 1, height + 1}, 0, alpha(scrim, 184))
 	b := box{(c.width - 486) / 2, (height - 162) / 2, 486, 162}
 	c.fill(b, 12, panel)
 	c.stroke(b, 12, edge)
-	c.text(box{b.x + 24, b.y + 12, 360, 36}, "Export", 20, font.Bold, white, layout.W)
+	c.text(box{b.x + 24, b.y + 12, 360, 36}, "Export", 20, font.Bold, foreground, layout.W)
 	cancel := c.iconButton(box{b.x + b.w - 54, b.y + 8, 32, 32}, "file.cancel", "Cancel", closeIcon, true)
 	for {
 		e, ok := c.gtx.Event(key.Filter{Name: key.NameEscape})

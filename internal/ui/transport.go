@@ -25,14 +25,14 @@ var (
 
 func (c canvas) header() int {
 	h, w := 48, c.width
-	c.gradient(box{0, 0, w, h}, 0, rgb(0x222326), panel)
+	c.gradient(box{0, 0, w, h}, 0, raised, panel)
 	c.orbit(box{17, 7, 48, h - 14})
-	c.text(box{73, 0, 110, h}, "Syzygo", 18, font.Bold, white, layout.W)
+	c.text(box{73, 0, 110, h}, "Syzygo", 18, font.Bold, foreground, layout.W)
 	title := c.session.Title()
 	if c.session.Dirty() {
 		title += "  •"
 	}
-	c.text(box{w/2 - 145, 0, 290, h}, title, 17, font.Bold, white, layout.Center)
+	c.text(box{w/2 - 145, 0, 290, h}, title, 17, font.Bold, foreground, layout.Center)
 	editor := c.session.Editor
 	x := w - 260
 	if w < 930 {
@@ -54,8 +54,8 @@ func (c canvas) header() int {
 	click, _ := c.hit(export, "export", "Export WAV, MIDI or SVG overview", !c.busy)
 	c.fill(export, 6, button)
 	c.stroke(export, 6, edge)
-	c.centreLabel(box{export.x + 4, export.y, 56, 30}, "Export", 14, white)
-	c.icon(box{w - 43, 9, 22, 30}, downIcon, 18, white)
+	c.centreLabel(box{export.x + 4, export.y, 56, 30}, "Export", 14, foreground)
+	c.icon(box{w - 43, 9, 22, 30}, downIcon, 18, foreground)
 	if click {
 		c.ask(wavFile)
 		if c.dialog != nil && c.nativePanels {
@@ -74,7 +74,7 @@ func (c canvas) transport(y int) int {
 		h = 68
 	}
 	mid := y + h/2
-	c.gradient(box{0, y, w, h}, 0, rgb(0x111215), rgb(0x17181a))
+	c.gradient(box{0, y, w, h}, 0, stripTop, stripBase)
 	c.line(0, y+h-1, w, y+h, border)
 	s := c.session
 	p := s.Editor.Pattern()
@@ -102,11 +102,11 @@ func (c canvas) transport(y int) int {
 	if !c.ready {
 		col = soft
 	} else if c.controls["play"].Hovered() {
-		col = rgb(0xa6ffdc)
+		col = mintHover
 	}
 	c.fill(play, 7, col)
-	c.icon(box{play.centre() - 36, mid - 16, 26, 32}, icon, 26, dark)
-	c.text(box{play.centre() - 9, mid - 20, 58, 40}, label, 18, font.Bold, dark, layout.W)
+	c.icon(box{play.centre() - 36, mid - 16, 26, 32}, icon, 26, onAccent)
+	c.text(box{play.centre() - 9, mid - 20, 58, 40}, label, 18, font.Bold, onAccent, layout.W)
 
 	gap := max(10, min(24, w/66))
 	divider := func(x int) { c.line(x, mid-19, x, mid+19, edge) }
@@ -147,13 +147,13 @@ func (c canvas) transport(y int) int {
 		d.path(4, 17, 50, 33, 1, 47, 1, 61, 50, 17, 50)
 		d.path(4, 40, 39, 68, 6)
 	}
-	c.centreLabel(box{x + mw - 123, mid - 20, 89, 40}, "Metronome", 13, white)
-	sw, sx := rgb(0x45474a), x+mw-25
+	c.centreLabel(box{x + mw - 123, mid - 20, 89, 40}, "Metronome", 13, foreground)
+	sw, sx := switchTrack, x+mw-25
 	if on {
 		sw, sx = mint, sx+14
 	}
 	c.fill(box{x + mw - 33, mid - 8, 31, 16}, 8, sw)
-	c.dot(sx, mid, 7, white)
+	c.dot(sx, mid, 7, thumb)
 	c.hint(b, "metro", "Set a count-in, a click while playing, or both")
 	x += mw + gap
 	divider(x)
@@ -185,7 +185,7 @@ func (c canvas) transport(y int) int {
 	if c.chip(eq, "master.eq", "EQ", "Master equalizer", c.masterEQ || p.Master.EQ != [3]int{}, mint) {
 		c.masterEQ = !c.masterEQ
 	}
-	c.label(box{x, mid - 18, 54, 36}, "Master", 14, white)
+	c.label(box{x, mid - 18, 54, 36}, "Master", 14, foreground)
 	master := integer{p.Master.Volume, 0, 100, func(n int) { e.Change(func(p *document.Pattern) { p.Master.Volume = n }) }}
 	c.slider(box{x + 56, mid - 15, right - x - 154, 30}, "master.gain", "Master volume", master.value, 0, 100, mint, master.set)
 	c.amount(box{right - 98, mid - 16, 52, 32}, "master.gain/value", "Master volume", percent, master)
@@ -204,7 +204,7 @@ func (c canvas) beats(b box) {
 		beat = -1
 		status = "Beat —"
 	}
-	c.text(box{b.x, b.y, 70, 23}, status, 14, font.Bold, white, layout.W)
+	c.text(box{b.x, b.y, 70, 23}, status, 14, font.Bold, foreground, layout.W)
 	count := min(n, (b.w-65)/11)
 	for i := range count {
 		col := edge

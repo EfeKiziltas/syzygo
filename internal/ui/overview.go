@@ -23,7 +23,7 @@ func countLabel(n int, noun string) string {
 func (c canvas) overview(p document.Pattern) int {
 	score := &c.session.Score
 	h := 53
-	c.fill(box{0, 0, c.width, h}, 0, rgb(0x191a1c))
+	c.fill(box{0, 0, c.width, h}, 0, scoreSurface)
 	b := box{15, 8, 189, 37}
 	heading := "Cycle overview"
 	if score.Hidden != "" {
@@ -40,8 +40,8 @@ func (c canvas) overview(p document.Pattern) int {
 	if c.folded {
 		ic = rightIcon
 	}
-	c.icon(box{16, 8, 22, 37}, ic, 21, white)
-	c.text(box{46, 8, 154, 37}, "Cycle overview", 17, font.Bold, white, layout.W)
+	c.icon(box{16, 8, 22, 37}, ic, 21, foreground)
+	c.text(box{46, 8, 154, 37}, "Cycle overview", 17, font.Bold, foreground, layout.W)
 	if score.Hidden != "" {
 		if c.folded {
 			return h
@@ -64,12 +64,12 @@ func (c canvas) overview(p document.Pattern) int {
 	}
 	c.page = min(max(0, c.page), count-1)
 	c.line(203, 16, 203, 37, edge)
-	c.label(box{222, 8, 95, 37}, score.Cycle.Label("beat"), 15, white)
+	c.label(box{222, 8, 95, 37}, score.Cycle.Label("beat"), 15, foreground)
 	c.line(319, 16, 319, 37, edge)
 	for i := range 3 {
 		c.dot(341+i*7, 26, 2, grey)
 	}
-	c.label(box{370, 8, 151, 37}, score.MeetingLabel, 15, white)
+	c.label(box{370, 8, 151, 37}, score.MeetingLabel, 15, foreground)
 	if n := len(score.Conflicts); n == 0 {
 		c.icon(box{519, 8, 21, 37}, checkIcon, 17, mint)
 		c.label(box{545, 8, 92, 37}, score.ConflictLabel, 14, grey)
@@ -104,7 +104,7 @@ func (c canvas) overview(p document.Pattern) int {
 		} else {
 			first := c.page*per + 1
 			label := fmt.Sprintf("%d–%d of %d", first, min(total, first+per-1), total)
-			c.centreLabel(box{c.width - 158, 8, 112, 37}, label, 13, white)
+			c.centreLabel(box{c.width - 158, 8, 112, 37}, label, 13, foreground)
 		}
 	}
 	if c.folded {
@@ -125,7 +125,7 @@ func (c canvas) overview(p document.Pattern) int {
 	c.line(left, y+33, xAt(stop), y+33, soft)
 	for j := first; j < int(math.Ceil(stop)); j++ {
 		x := xAt(float64(j))
-		c.centreLabel(box{x - 23, y, 46, 22}, fmt.Sprint(j+1), 12, white)
+		c.centreLabel(box{x - 23, y, 46, 22}, fmt.Sprint(j+1), 12, foreground)
 		c.line(x, y+21, x, y+34, grey)
 		for k := 1; k < 4; k++ {
 			t := float64(j) + float64(k)/4
@@ -140,31 +140,31 @@ func (c canvas) overview(p document.Pattern) int {
 	}
 	for i, lane := range score.Lanes {
 		col := trackTint(p.Tracks[i])
-		label, ring := white, alpha(white, 173)
-		diamond, slash := warning, dark
+		label, ring := foreground, alpha(foreground, 173)
+		diamond, slash := warning, onAccent
 		if !p.Audible(i) {
 			col = alpha(col, 110)
 			label = soft
-			ring = alpha(white, 73)
-			diamond, slash = alpha(warning, 110), alpha(dark, 140)
+			ring = alpha(foreground, 73)
+			diamond, slash = alpha(warning, 110), alpha(onAccent, 140)
 		}
 		centre := top + i*rowH + rowH/2
 		c.text(box{16, centre - rowH/2, left - 23, rowH}, score.Labels[i], 12, font.Medium, label, layout.W)
 		for piece := range line.Pieces(lane) {
 			pad := box{piece.X, centre - rowH/3, piece.Width, rowH * 2 / 3}
-			fill := rgb(0x2a2b2e)
+			fill := quietStep
 			switch piece.Step {
 			case music.Accent:
 				fill = col
 			case music.Stroke:
-				fill = alpha(col, byte(int(col.A)*3/4))
+				fill = col.fade(3, 4)
 			case music.Ghost:
-				fill = alpha(col, col.A/3)
+				fill = col.fade(1, 3)
 			}
 			if piece.Tail {
 				pad.y = centre - 2
 				pad.h = 4
-				fill = alpha(fill, byte(int(fill.A)*3/5))
+				fill = fill.fade(3, 5)
 			}
 			c.fill(pad, 2, fill)
 			if piece.Meeting {
@@ -190,9 +190,9 @@ func (c canvas) overview(p document.Pattern) int {
 	}
 	if playing && position >= float64(first) && position < stop {
 		x := xAt(position)
-		c.fill(box{x - 1, y + 25, 2, floor - y - 23}, 0, white)
+		c.fill(box{x - 1, y + 25, 2, floor - y - 23}, 0, foreground)
 		for j := range 6 {
-			c.fill(box{x - 6 + j, y + 20 + j, 12 - 2*j, 1}, 0, white)
+			c.fill(box{x - 6 + j, y + 20 + j, 12 - 2*j, 1}, 0, foreground)
 		}
 	}
 	return floor + 24
@@ -236,15 +236,15 @@ func (c canvas) conflict(y, per int) int {
 	height := 9
 	height += max(23, c.paragraph(29, y+height, c.width-235, s.Advice.Reason, 14, font.Bold, warning)+5)
 	height += c.paragraph(29, y+height, c.width-60, s.Advice.Steps, 12, font.Normal, grey) + 6
-	height += c.paragraph(29, y+height, c.width-60, s.Advice.Suggestion, 14, font.Normal, white) + 9
+	height += c.paragraph(29, y+height, c.width-60, s.Advice.Suggestion, 14, font.Normal, foreground) + 9
 	text := macro.Stop()
-	c.fill(box{16, y, c.width - 32, height}, 6, rgb(0x2c2321))
+	c.fill(box{16, y, c.width - 32, height}, 6, conflictSurface)
 	text.Add(c.gtx.Ops)
 	if n > 1 {
 		if c.iconButton(box{c.width - 184, y + 5, 28, 26}, "prevConflict", "Previous conflict", leftIcon, true) {
 			c.stepConflict(-1, per)
 		}
-		c.centreLabel(box{c.width - 150, y + 5, 84, 26}, fmt.Sprintf("%d of %d", s.Conflict+1, n), 13, white)
+		c.centreLabel(box{c.width - 150, y + 5, 84, 26}, fmt.Sprintf("%d of %d", s.Conflict+1, n), 13, foreground)
 		if c.iconButton(box{c.width - 60, y + 5, 28, 26}, "nextConflict", "Next conflict", rightIcon, true) {
 			c.stepConflict(1, per)
 		}

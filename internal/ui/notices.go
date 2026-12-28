@@ -27,7 +27,7 @@ var symbols = [...]*widget.Icon{
 	newIcon(icons.ActionInfoOutline), newIcon(icons.AlertWarning), newIcon(icons.AlertErrorOutline),
 }
 
-func (l severity) tint() ink      { return [...]ink{mint, rgb(0xffcc66), warning}[l] }
+func (l severity) tint() ink      { return [...]ink{mint, gold, warning}[l] }
 func (l severity) String() string { return [...]string{"information", "warning", "error"}[l] }
 
 type notice struct {
@@ -155,7 +155,7 @@ func (c canvas) status(y int) int {
 		pages := (len(visible) + count - 1) / count
 		c.noticePage = min(c.noticePage, pages-1)
 		c.fill(box{0, y, c.width, 30}, 0, panel)
-		c.label(box{18, y, c.width - 160, 30}, fmt.Sprintf("%d notices   ·   Page %d of %d", len(visible), c.noticePage+1, pages), 13, white)
+		c.label(box{18, y, c.width - 160, 30}, fmt.Sprintf("%d notices   ·   Page %d of %d", len(visible), c.noticePage+1, pages), 13, foreground)
 		if c.iconButton(box{c.width - 92, y, 30, 30}, "alerts.prev", "Previous notices", leftIcon, c.noticePage > 0) {
 			c.noticePage--
 		}
@@ -205,7 +205,7 @@ type noticeDetails struct {
 // window can keep receiving new notifications while the drummer reads.
 func (c canvas) readNotice(height int) {
 	d := c.details
-	c.fill(box{0, 0, c.width + 1, height + 1}, 0, alpha(rgb(0x020304), 184))
+	c.fill(box{0, 0, c.width + 1, height + 1}, 0, alpha(scrim, 184))
 	h := min(290, height-48)
 	b := box{(c.width - 660) / 2, (height - h) / 2, 660, h}
 	c.fill(b, 12, panel)
@@ -216,7 +216,7 @@ func (c canvas) readNotice(height int) {
 		d.list.Layout(gtx, 1, func(ctx layout.Context, _ int) layout.Dimensions {
 			inner := c
 			inner.gtx = ctx
-			dy := inner.paragraph(0, 0, b.w-48, d.text, 15, font.Normal, white)
+			dy := inner.paragraph(0, 0, b.w-48, d.text, 15, font.Normal, foreground)
 			return layout.Dimensions{Size: image.Pt(gtx.Constraints.Max.X, c.px(dy))}
 		})
 	})

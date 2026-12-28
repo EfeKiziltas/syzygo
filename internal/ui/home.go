@@ -31,12 +31,12 @@ func (v *View) StartHome(dir string, err error) {
 
 func (c canvas) recoveryDialog(height int) {
 	p := c.session.Offer
-	c.fill(box{0, 0, c.width + 1, height + 1}, 0, alpha(rgb(0x020304), 184))
+	c.fill(box{0, 0, c.width + 1, height + 1}, 0, alpha(scrim, 184))
 	b := box{(c.width - 600) / 2, (height - 196) / 2, 600, 196}
 	c.fill(b, 12, panel)
 	c.stroke(b, 12, edge)
 	x, y := b.x+24, b.y+12
-	c.text(box{x, y, 548, 42}, "Recover an unsaved pattern?", 20, font.Bold, white, layout.W)
+	c.text(box{x, y, 548, 42}, "Recover an unsaved pattern?", 20, font.Bold, foreground, layout.W)
 	c.label(box{x, y + 44, 546, 28}, fmt.Sprintf("%d BPM · %s · %s", p.BPM, countLabel(len(p.Tracks), "track"), p.ExportSpan().Label("beat")+" for export"), 14, mint)
 	c.label(box{x, y + 72, 546, 28}, "Restore opens an edited Untitled pattern. Your saved file stays intact.", 14, grey)
 	discard := c.chip(box{x, y + 125, 153, 34}, "recovery.discard", "Discard copy", "Discard recovery copy", false, warning)

@@ -197,9 +197,9 @@ func (c canvas) amount(b box, id, name string, style numberStyle, n integer) {
 		weight = font.Bold
 	}
 	if w.Hovered() {
-		c.fill(b.inset(1), 4, alpha(white, 15))
+		c.fill(b.inset(1), 4, alpha(foreground, 15))
 	}
-	c.text(b, label, size, weight, white, align)
+	c.text(b, label, size, weight, foreground, align)
 	tip := fmt.Sprintf("Type a value from %d to %d or use the arrow keys", n.low, n.high)
 	if style == spacing {
 		tip = spacingTip

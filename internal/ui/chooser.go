@@ -103,12 +103,12 @@ func (c canvas) choiceDialog(height int) {
 	if d.mode == setKnob {
 		title = d.knob.Label
 	}
-	c.fill(box{0, 0, c.width + 1, height + 1}, 0, alpha(rgb(0x020304), 184))
+	c.fill(box{0, 0, c.width + 1, height + 1}, 0, alpha(scrim, 184))
 	b := box{(c.width - width) / 2, (height - h) / 2, width, h}
 	c.fill(b, 12, panel)
 	c.stroke(b, 12, edge)
 	x, y := b.x+22, b.y+12
-	c.text(box{x, y, b.w - 88, 40}, title, 20, font.Bold, white, layout.W)
+	c.text(box{x, y, b.w - 88, 40}, title, 20, font.Bold, foreground, layout.W)
 	back := c.iconButton(box{b.x + b.w - 54, y + 4, 32, 32}, "choice/close", "Cancel", closeIcon, true)
 	for {
 		e, ok := c.gtx.Event(key.Filter{Name: key.NameEscape})
