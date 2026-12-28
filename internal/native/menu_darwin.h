@@ -10,7 +10,7 @@ typedef struct {
     int locked, files, undo, redo, create, playback, playing, text;
 } SyzygoMenu;
 
-void syzygoInstall(uintptr_t view, const char *version);
+void syzygoInstall(uintptr_t view, const char *version, int lab);
 void syzygoMinimum(void);
 void syzygoPreset(const char *family, const char *title, const char *label, int slot);
 void syzygoUpdateMenu(SyzygoMenu state);

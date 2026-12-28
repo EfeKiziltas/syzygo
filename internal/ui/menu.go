@@ -12,6 +12,7 @@ import (
 // MenuState is a copy of the last frame's menu availability. A native
 // menu never reads the document from the AppKit thread.
 type MenuState struct {
+	SoundLab                                                bool
 	Version                                                 uint64
 	Locked, Files, Undo, Redo, New, Playback, Playing, Text bool
 }
@@ -24,6 +25,9 @@ type MenuAction struct {
 }
 
 func (v *View) Menu() MenuState {
+	if v.lab != nil {
+		return v.labMenu()
+	}
 	editor := v.session.Editor
 	locked := v.modalOpen() || v.CloseApproved
 	text := !(v.dialog != nil && v.dialog.action == openFile && v.session.Dirty()) && v.typing && !v.confirmClose && v.session.Offer == nil && v.details == nil
@@ -67,6 +71,10 @@ func (c canvas) menuInput() {
 
 func (c canvas) command(a MenuAction) {
 	if c.modalOpen() || c.CloseApproved {
+		return
+	}
+	if c.lab != nil {
+		c.labCommand(a)
 		return
 	}
 	switch a.Name {

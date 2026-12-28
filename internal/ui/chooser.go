@@ -13,6 +13,7 @@ import (
 
 	"github.com/EfeKiziltas/syzygo/internal/document"
 	"github.com/EfeKiziltas/syzygo/internal/instrument"
+	"github.com/EfeKiziltas/syzygo/internal/lab"
 )
 
 type choiceMode int
@@ -30,9 +31,14 @@ const (
 	useSaved
 	saveToShelf
 	removeSaved
+	labOpen
+	labCompare
+	labReplace
+	labRemove
 )
 
 type chooser struct {
+	labTarget   lab.Target
 	instruments []document.InstrumentChoice
 	mode        choiceMode
 	target      document.SoundTarget
@@ -57,6 +63,12 @@ func (c canvas) browse(mode choiceMode, t document.Track) {
 		family = t.Sound.Family
 	}
 	c.chooser = &chooser{mode: mode, target: c.session.Editor.Target(t), row: t, family: family}
+	if c.lab != nil {
+		c.chooser.labTarget = c.lab.work.Target()
+		if mode == labCompare {
+			c.chooser.family = c.lab.work.Side.Family
+		}
+	}
 	if mode == linkInstrument {
 		c.chooser.instruments = c.session.Editor.Pattern().Choices(c.shelf, c.supplied)
 	}
@@ -94,13 +106,18 @@ func (c canvas) editKnob(t document.Track, k instrument.Knob, text string) {
 func (c canvas) choiceDialog(height int) {
 	d := c.chooser
 	title := [...]string{"New instrument", "Add from kit", "Load preset", "Played as", "MIDI export note",
-		"In this pattern and more", "Instrument name", "Sound name", "Edit knob", "My instruments", "Save to my instruments", "Remove saved instrument"}[d.mode]
+		"In this pattern and more", "Instrument name", "Sound name", "Edit knob", "My instruments", "Save to my instruments", "Remove saved instrument", "Open instrument", "Compare with a kit sound", "Save to the app", "Remove from the app"}[d.mode]
+	if c.lab != nil && d.mode == replacePreset && c.lab.work.Current.Family != "" {
+		title = "Load knobs"
+	}
 	width, h := 734, 326
 	switch d.mode {
 	case chooseNote:
 		width, h = 792, 454
-	case linkInstrument, useSaved:
+	case linkInstrument, useSaved, labOpen:
 		h = 428
+	case labReplace, labRemove:
+		width, h = 670, 224
 	case renameInstrument, renameSound, setKnob, saveToShelf, removeSaved:
 		width, h = 570, 232
 	default:
@@ -133,6 +150,10 @@ func (c canvas) choiceDialog(height int) {
 		return
 	}
 	switch d.mode {
+	case labOpen:
+		c.labInstruments(b, d)
+	case labReplace, labRemove:
+		c.labConfirm(b, d)
 	case chooseNote:
 		c.notes(x, y+47, d)
 	case linkInstrument, useSaved:
@@ -150,12 +171,16 @@ func (c canvas) choiceDialog(height int) {
 func (c canvas) presets(b box, d *chooser) {
 	c = c.choices("presets")
 	x, y := b.x+22, b.y+66
+	only := (d.mode == chooseStroke && c.lab != nil && c.lab.work.Current.Family != "")
 	for i, f := range instrument.Families {
+		if only && f != c.lab.work.Current.Family {
+			continue
+		}
 		if c.chip(box{x + i*99, y, 92, 30}, "choice/"+string(f), f.Name(), f.Name(), d.family == f, colour(f)) {
 			d.family = f
 		}
 	}
-	if d.mode == chooseStroke && c.chip(box{x + 594, y, 94, 30}, "choice/other", "Other", "Other, use any hand or foot", d.row.Sound.Stroke == "", mint) {
+	if !only && d.mode == chooseStroke && c.chip(box{x + 594, y, 94, 30}, "choice/other", "Other", "Other, use any hand or foot", d.row.Sound.Stroke == "", mint) {
 		c.choosePreset(d, nil)
 		return
 	}
@@ -166,6 +191,10 @@ func (c canvas) presets(b box, d *chooser) {
 		tag := fmt.Sprintf("choice/%s/%d", p.Family, i)
 		label := p.Label
 		selected := d.row.Sound != nil && d.row.Sound.Matches(p)
+		if d.mode == labCompare {
+			side := c.lab.work.Side
+			selected = side.Kit && p.Family == side.Family && i == side.Slot
+		}
 		if d.mode == chooseStroke {
 			if seen[p.Stroke] {
 				continue
@@ -188,6 +217,9 @@ func (c canvas) presets(b box, d *chooser) {
 }
 
 func (c canvas) choosePreset(d *chooser, p *instrument.Preset) {
+	if c.lab != nil && c.labPreset(d, p) {
+		return
+	}
 	e := c.session.Editor
 	var err error
 	switch d.mode {

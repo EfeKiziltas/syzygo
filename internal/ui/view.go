@@ -21,6 +21,7 @@ import (
 )
 
 type View struct {
+	lab                               *labView
 	access                            *accessState
 	nativePanels                      bool
 	panelSerial                       uint64
@@ -97,6 +98,36 @@ func New(s *app.Session, invalidate func()) *View {
 	return v
 }
 
+func (v *View) Title() string {
+	if v.lab == nil {
+		return v.session.WindowTitle()
+	}
+	title := v.lab.work.Current.Row().Name()
+	if v.lab.work.Unsaved() > 0 {
+		title += " •"
+	}
+	return title + " — Sound Lab"
+}
+
+func (v *View) Connect(p *player.Player, autoplay bool) {
+	if v.lab != nil {
+		v.session.Player = p
+	} else {
+		v.session.Connect(p)
+	}
+	v.Output(nil)
+	if autoplay && v.lab == nil && v.session.Offer == nil && !v.CloseApproved {
+		v.session.WantPlay = true
+	}
+}
+
+func (v *View) Stop() {
+	if v.lab != nil {
+		v.lab.audio.Stop()
+	}
+	v.session.Stop()
+}
+
 // Output is called on the window goroutine. Reconnecting always requires
 // another Play, including when a device vanished during a count-in.
 func (v *View) Output(err error) {
@@ -122,6 +153,16 @@ func (v *View) Output(err error) {
 	if err != nil {
 		v.session.Player = new(player.Player)
 	}
+	if v.lab != nil {
+		if err == nil {
+			v.lab.audio.Connect(v.session.Player)
+		} else {
+			v.lab.audio.Connect(nil)
+			if v.chooser != nil && v.chooser.mode == labCompare {
+				v.chooser = nil
+			}
+		}
+	}
 	v.pendingKnob = nil
 }
 
@@ -132,6 +173,9 @@ func (v *View) Layout(gtx layout.Context) layout.Dimensions {
 	gtx = fitWindow(gtx)
 	v.syncMenu()
 	defer v.syncMenu()
+	if v.lab != nil {
+		return v.layoutLab(gtx)
+	}
 	v.finishJob(gtx)
 	if v.home != nil {
 		for topic, text := range v.home.Changes() {
@@ -301,6 +345,7 @@ func (c canvas) shortcuts(gtx layout.Context) {
 			key.Filter{Name: "Z", Required: key.ModShortcut, Optional: key.ModShift},
 			key.Filter{Name: "S", Required: key.ModShortcut, Optional: key.ModShift},
 			key.Filter{Name: "O", Required: key.ModShortcut},
+			key.Filter{Name: "N", Required: key.ModShortcut},
 			key.Filter{Name: "E", Required: key.ModShortcut, Optional: key.ModShift},
 			key.Filter{Name: "E", Required: key.ModShortcut | key.ModAlt},
 		)
@@ -346,6 +391,10 @@ func (c canvas) shortcuts(gtx layout.Context) {
 			}
 		case "O":
 			c.command(MenuAction{Name: "open"})
+		case "N":
+			if v.lab != nil {
+				c.command(MenuAction{Name: "new"})
+			}
 		case "S":
 			action := "save"
 			if k.Modifiers.Contain(key.ModShift) {

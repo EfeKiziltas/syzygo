@@ -110,6 +110,9 @@ func (c canvas) activity() string {
 	if !c.busy {
 		return ""
 	}
+	if c.lab != nil {
+		return c.labProgress()
+	}
 	msg := [...]string{"Opening pattern…", "Saving pattern…", "Preparing audio…", "Exporting MIDI…", "Exporting overview…", "Loading WAV…", "Updating my instruments…"}[c.working]
 	if c.working == wavFile {
 		if n := c.percent.Load(); n > 0 {

@@ -60,7 +60,11 @@ func (w *Window) handle(e event.Event) {
 	w.window.Run(func() {
 		version := C.CString(buildinfo.Version())
 		defer C.free(unsafe.Pointer(version))
-		C.syzygoInstall(C.uintptr_t(native.View), version)
+		C.syzygoInstall(C.uintptr_t(native.View), version, flag(w.menu.SoundLab))
+		if w.menu.SoundLab {
+			update(w.menu)
+			return
+		}
 		for _, family := range instrument.Families {
 			for i, p := range w.kit[family] {
 				addPreset(family, p.Label, i)

@@ -1,0 +1,331 @@
+package ui
+
+import (
+	"errors"
+	"fmt"
+	"image"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"gioui.org/f32"
+	"gioui.org/io/key"
+	"gioui.org/io/pointer"
+
+	"github.com/EfeKiziltas/syzygo/internal/instrument"
+	"github.com/EfeKiziltas/syzygo/internal/lab"
+	"github.com/EfeKiziltas/syzygo/internal/player"
+)
+
+func labWindow(t *testing.T) *testWindow {
+	t.Helper()
+	dir := t.TempDir()
+	data, err := os.ReadFile("../instrument/kit.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = os.WriteFile(filepath.Join(dir, "kit.json"), data, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err = os.WriteFile(filepath.Join(dir, "instruments.json"), []byte(`{"version":1,"instruments":[]}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	s, err := lab.Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := &testWindow{size: image.Pt(1080, 690), now: time.Unix(1, 0), wake: make(chan struct{}, 1)}
+	w.View = NewLab(s, func() {
+		select {
+		case w.wake <- struct{}{}:
+		default:
+		}
+	})
+	t.Cleanup(func() {
+		if err := w.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	w.Connect(new(player.Player), false)
+	w.frame()
+	w.frame()
+	return w
+}
+
+func TestLabBrowseAndPark(t *testing.T) {
+	w := labWindow(t)
+	s := w.lab.work
+	if w.Title() != "My Ride — Sound Lab" || w.Menu().Locked || !w.Menu().SoundLab {
+		t.Fatal(w.Title(), w.Menu())
+	}
+	if w.controls["lab/load"] != nil {
+		t.Fatal("personal WAV controls in lab")
+	}
+	w.activate(t, "lab/new")
+	w.activate(t, "choice/hi_hat")
+	w.activate(t, "choice/hi_hat/9")
+	if s.Current.Row().Sound.Note != 44 || s.Unsaved() != 0 {
+		t.Fatal(s.Current.Row())
+	}
+	w.activate(t, "lab/add")
+	w.activate(t, "choice/hi_hat/1")
+	w.activate(t, "lab/name")
+	w.inputChoice(t, "Soft Hats")
+	first := s.Current
+	if first.Row().Sound.Slot != 1 || !first.Dirty() {
+		t.Fatal("no change")
+	}
+	w.shortcut("O", key.ModShortcut)
+	w.activate(t, "lab/open/kick")
+	if s.Current.Family != instrument.Kick || len(s.Parked) != 1 {
+		t.Fatal("missing hat draft")
+	}
+	for _, id := range []string{"load", "name", "note", "add", "rename", "remove", "stroke"} {
+		if w.controls["lab/"+id] != nil {
+			t.Fatal("unexpected kit edit", id)
+		}
+	}
+	old := s.Current.Row().Sound
+	w.activate(t, "lab/preset")
+	w.activate(t, "choice/ride")
+	w.activate(t, "choice/ride/0")
+	p := s.Current.Row().Sound
+	if p.Name != old.Name || p.Note != old.Note || p.Stroke != old.Stroke || p.Design != s.Kit[instrument.Ride][0].Design {
+		t.Fatal(p)
+	}
+	w.activate(t, "lab/duplicate")
+	w.activate(t, "lab/stroke")
+	if w.controls["choice/other"] != nil || w.controls["choice/ride"] != nil || w.controls["choice/kick/0"] == nil {
+		t.Fatal("incompatible technique offered")
+	}
+	w.shortcut(key.NameEscape, 0)
+	w.activate(t, "lab/remove")
+	w.activate(t, "lab/open")
+	w.activate(t, fmt.Sprintf("lab/open/%d", first.Row().Made.ID))
+	if s.Current != first || s.Current.Row().Name() != "Soft Hats" || s.Current.Row().Sound.Slot != 1 || s.Unsaved() != 2 {
+		t.Fatal("wrong draft resumed")
+	}
+	w.WindowClose()
+	w.frame()
+	w.frame()
+	if !w.confirmClose || w.CloseApproved || !w.Menu().Locked {
+		t.Fatal("drafts lost without asking")
+	}
+	w.activate(t, "quit.cancel")
+	if w.confirmClose || s.Unsaved() != 2 {
+		t.Fatal("did not keep drafts")
+	}
+	w.shortcut("Q", key.ModShortcut)
+	w.activate(t, "quit.discard")
+	if !w.CloseApproved {
+		t.Fatal("could not discard")
+	}
+}
+
+func TestLabComparisonAndClipboard(t *testing.T) {
+	w := labWindow(t)
+	s := w.lab.work
+	w.activate(t, "lab/groove")
+	w.activate(t, "lab/kit")
+	w.activate(t, "choice/hi_hat")
+	w.activate(t, "choice/hi_hat/2")
+	if !s.Groove || s.Heard().Hat != instrument.Open || !s.Side.Kit {
+		t.Fatal(s.Side)
+	}
+	other := s.Side
+	w.activate(t, "lab/note")
+	w.activate(t, "choice/note/36")
+	if s.Side != other {
+		t.Fatal("MIDI changed comparison")
+	}
+	w.activate(t, "lab/code")
+	mime, data, ok := w.router.WriteClipboard()
+	if !ok || mime != "text/plain" || string(data) != lab.Code(s.Current.Row().Sound.Design) {
+		t.Fatal("copied wrong sound", mime, string(data))
+	}
+	w.activate(t, "lab/own")
+	if s.Side.Kit || s.Side.Family != instrument.HiHat {
+		t.Fatal("changed backing")
+	}
+	w.activate(t, "lab/kit")
+	if s.Side != other || w.chooser != nil {
+		t.Fatal("lost A/B target")
+	}
+	w.activate(t, "lab/alone")
+	w.shortcut(key.NameSpace, 0)
+	if !w.Menu().Playing || s.Groove {
+		t.Fatal("keyboard did not start pattern")
+	}
+	w.shortcut(key.NameSpace, 0)
+	if w.Menu().Playing {
+		t.Fatal("Space failed to stop")
+	}
+	w.Output(errors.New("disconnected"))
+	w.frame()
+	for _, id := range []string{"play", "lab/listen", "lab/groove", "lab/kit"} {
+		if w.controls[id].enabled {
+			t.Fatal("available without output", id)
+		}
+	}
+	w.activate(t, "lab/name")
+	w.inputChoice(t, "Test")
+	if s.Current.Row().Name() != "Test" || !s.Current.Dirty() {
+		t.Fatal("cannot edit offline")
+	}
+	w.Connect(new(player.Player), false)
+	w.frame()
+	if w.lab.audio.Playing() || w.session.Player.State().Requested {
+		t.Fatal("reconnected playing")
+	}
+}
+
+func TestLabLastDigitAndStaleDiscard(t *testing.T) {
+	w := labWindow(t)
+	s := w.lab.work
+	id := fmt.Sprintf("lab/%d/seconds/value", s.Current.Row().Sound.ID)
+	w.activate(t, id)
+	w.router.Queue(key.EditEvent{Range: key.Range{End: w.chooser.field.Len()}, Text: "1.738"})
+	w.WindowClose()
+	w.frame()
+	w.frame()
+	if !w.confirmClose || w.CloseApproved || s.Current.Row().Sound.Knobs.Seconds != 1.738 {
+		t.Fatal("lost final digit", s.Current.Row().Sound)
+	}
+	w.controls["quit.discard"].Click()
+	s.Compare(lab.Comparison{Family: instrument.HiHat, Kit: true, Slot: 9})
+	w.frame()
+	if w.CloseApproved {
+		t.Fatal("stale discard crossed a comparison")
+	}
+	w.frame()
+	w.activate(t, id)
+	w.typeText(t, &w.chooser.field, "invalid")
+	w.WindowClose()
+	w.frame()
+	if w.chooser == nil || w.chooser.message == "" || w.CloseApproved {
+		t.Fatal("invalid draft dropped")
+	}
+}
+
+func TestLabParkDuringDrag(t *testing.T) {
+	w := labWindow(t)
+	a := w.lab.work.Current
+	id := fmt.Sprintf("lab/%d/seconds", a.Row().Sound.ID)
+	var b box
+	for _, site := range w.nav.sites {
+		if site.id == id {
+			b = site.b
+		}
+	}
+	if b.w == 0 {
+		t.Fatal("missing knob")
+	}
+	point := func(x int) f32.Point { return f32.Pt(float32(x), float32(174+b.mid())) }
+	w.router.Queue(pointer.Event{Source: pointer.Mouse, Kind: pointer.Press, Buttons: pointer.ButtonPrimary, Position: point(b.x + 14)})
+	w.frame()
+	w.router.Queue(pointer.Event{Source: pointer.Mouse, Kind: pointer.Move, Buttons: pointer.ButtonPrimary, Position: point(b.x + b.w - 20)})
+	w.frame()
+	if w.drag == nil {
+		t.Fatal("not held")
+	}
+	w.router.Queue(pointer.Event{Source: pointer.Mouse, Kind: pointer.Move, Buttons: pointer.ButtonPrimary, Position: point(b.centre())})
+	w.QueueMenu(MenuAction{Version: w.Menu().Version, Name: "open"})
+	w.frame()
+	w.frame()
+	value := a.Row().Sound.Knobs.Seconds
+	if value < 2.9 || value > 3.1 {
+		t.Fatal("missed last drag", value)
+	}
+	w.activate(t, "lab/open/kick")
+	w.router.Queue(pointer.Event{Source: pointer.Mouse, Kind: pointer.Release, Position: point(b.x + b.w - 4)})
+	w.frame()
+	if w.lab.work.Unsaved() != 1 || w.lab.work.Current.Dirty() {
+		t.Fatal("late pointer edited another draft")
+	}
+	w.activate(t, "lab/open")
+	w.activate(t, fmt.Sprintf("lab/open/%d", a.Row().Made.ID))
+	if w.lab.work.Current != a || a.Row().Sound.Knobs.Seconds != value {
+		t.Fatal("held value lost")
+	}
+}
+
+func TestLabSaveWhilstPlaying(t *testing.T) {
+	w := labWindow(t)
+	s := w.lab.work
+	w.activate(t, "lab/new")
+	w.activate(t, "choice/kick")
+	w.activate(t, "choice/kick/0")
+	w.activate(t, "play")
+	w.activate(t, "lab/save")
+	if !w.busy || !w.controls["play"].enabled || w.controls["lab/save"].enabled || !strings.Contains(w.activityText(), "six sample rates") {
+		t.Fatal("no progress or Stop unavailable", w.busy, w.Menu(), w.activityText())
+	}
+	w.activate(t, "play")
+	if w.Menu().Playing {
+		t.Fatal("could not stop during save")
+	}
+	w.finishFile(t)
+	if len(s.Supplied) != 1 || s.Unsaved() != 0 {
+		t.Fatal(w.alerts)
+	}
+	w.activate(t, "lab/save")
+	w.activate(t, "choice/number")
+	w.finishFile(t)
+	if s.Current.Row().Name() != "My Kick 2" || len(s.Supplied) != 2 {
+		t.Fatal(w.alerts)
+	}
+	w.activate(t, "lab/removeApp")
+	w.activate(t, "choice/remove")
+	w.finishFile(t)
+	if len(s.Supplied) != 1 {
+		t.Fatal("remove failed")
+	}
+	w.activate(t, "lab/open")
+	w.activate(t, fmt.Sprintf("lab/open/%d", s.Supplied[0].ID))
+	w.activate(t, "lab/note")
+	w.activate(t, "choice/note/49")
+	w.activate(t, "lab/save")
+	w.activate(t, "choice/replace")
+	w.finishFile(t)
+	if s.Supplied[0].Sounds[0].Note != 49 || s.Current.Dirty() {
+		t.Fatal("replace failed", w.alerts)
+	}
+	w.WindowClose()
+	w.frame()
+	if !w.CloseApproved {
+		t.Fatal("question after clean save")
+	}
+}
+
+func (w *testWindow) activityText() string { return canvas{View: w.View}.activity() }
+
+func TestLabWaitAndRetry(t *testing.T) {
+	w := labWindow(t)
+	s := w.lab.work
+	w.activate(t, "lab/new")
+	w.activate(t, "choice/kick")
+	w.activate(t, "choice/kick/0")
+	id := fmt.Sprintf("lab/%d/level/value", s.Current.Row().Sound.ID)
+	w.activate(t, id)
+	w.inputChoice(t, "0")
+	w.controls["lab/save"].Click()
+	w.WindowClose()
+	w.frame()
+	if !w.busy || !w.closePending || w.CloseApproved {
+		t.Fatal("closed during save")
+	}
+	w.finishFile(t)
+	if w.CloseApproved || w.confirmClose || w.closePending || !s.Current.Dirty() || !strings.Contains(w.alerts.text("Instruments"), "too quiet") {
+		t.Fatal("lost failed draft", w.alerts)
+	}
+	w.activate(t, "undo")
+	w.controls["lab/save"].Click()
+	w.WindowClose()
+	w.frame()
+	w.finishFile(t)
+	if !w.CloseApproved || len(s.Supplied) != 1 {
+		t.Fatal("clean write did not finish close", w.alerts)
+	}
+}

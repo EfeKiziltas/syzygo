@@ -427,6 +427,10 @@ func (v *View) afterFile() {
 
 // Close lets a started write finish before the process exits.
 func (v *View) Close() error {
+	if v.lab != nil {
+		v.lab.audio.Close()
+		return v.lab.work.Wait()
+	}
 	var err error
 	if v.busy {
 		r := <-v.jobs

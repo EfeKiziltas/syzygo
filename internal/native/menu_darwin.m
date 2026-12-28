@@ -11,6 +11,8 @@
 @property (nonatomic, strong) id<NSApplicationDelegate> original;
 @property (nonatomic, weak) NSView *view;
 @property (nonatomic, copy) NSString *version;
+@property (nonatomic) BOOL lab;
+@property (nonatomic, copy) NSString *name;
 @property (nonatomic, strong) NSMenu *savedMenu;
 @property (nonatomic, strong) NSMenu *instruments;
 @property (nonatomic, strong) NSMutableDictionary<NSString *, NSMenuItem *> *items;
@@ -100,7 +102,7 @@ static NSMenuItem *item(NSMenu *menu, NSString *title, SEL action, NSString *key
 
 - (void)showAbout:(id)sender {
     [NSApp orderFrontStandardAboutPanelWithOptions:@{
-        @"ApplicationName": @"Syzygo",
+        @"ApplicationName": self.name,
         @"ApplicationVersion": self.version,
         @"Version": @""
     }];
@@ -160,28 +162,30 @@ static NSMenuItem *item(NSMenu *menu, NSString *title, SEL action, NSString *key
     NSEventModifierFlags shift = cmd | NSEventModifierFlagShift;
     NSEventModifierFlags option = cmd | NSEventModifierFlagOption;
     NSMenu *bar = [NSMenu new];
-    NSMenu *app = submenu(bar, @"Syzygo");
-    NSMenuItem *about = item(app, @"About Syzygo", @selector(showAbout:), @"", 0);
+    NSMenu *app = submenu(bar, self.name);
+    NSMenuItem *about = item(app, [@"About " stringByAppendingString:self.name], @selector(showAbout:), @"", 0);
     about.target = self;
     [self.standard addObject:about];
     [app addItem:NSMenuItem.separatorItem];
     NSApp.servicesMenu = submenu(app, @"Services");
     [self.standard addObject:app.itemArray.lastObject];
     [app addItem:NSMenuItem.separatorItem];
-    [self.standard addObject:item(app, @"Hide Syzygo", @selector(hide:), @"h", cmd)];
+    [self.standard addObject:item(app, [@"Hide " stringByAppendingString:self.name], @selector(hide:), @"h", cmd)];
     [self.standard addObject:item(app, @"Hide Others", @selector(hideOtherApplications:), @"h", option)];
     [self.standard addObject:item(app, @"Show All", @selector(unhideAllApplications:), @"", 0)];
     [app addItem:NSMenuItem.separatorItem];
-    item(app, @"Quit Syzygo", @selector(requestQuit:), @"q", cmd).target = self;
+    item(app, [@"Quit " stringByAppendingString:self.name], @selector(requestQuit:), @"q", cmd).target = self;
 
     NSMenu *file = submenu(bar, @"File");
     [self add:@"open" to:file title:@"Open…" key:@"o" mods:cmd];
     [self add:@"save" to:file title:@"Save" key:@"s" mods:cmd];
-    [self add:@"saveAs" to:file title:@"Save As…" key:@"s" mods:shift];
-    [file addItem:NSMenuItem.separatorItem];
-    [self add:@"midi" to:file title:@"Export MIDI…" key:@"e" mods:cmd];
-    [self add:@"wav" to:file title:@"Export WAV…" key:@"e" mods:shift];
-    [self add:@"svg" to:file title:@"Export Overview…" key:@"e" mods:option];
+    if (!self.lab) {
+        [self add:@"saveAs" to:file title:@"Save As…" key:@"s" mods:shift];
+        [file addItem:NSMenuItem.separatorItem];
+        [self add:@"midi" to:file title:@"Export MIDI…" key:@"e" mods:cmd];
+        [self add:@"wav" to:file title:@"Export WAV…" key:@"e" mods:shift];
+        [self add:@"svg" to:file title:@"Export Overview…" key:@"e" mods:option];
+    }
     [file addItem:NSMenuItem.separatorItem];
     [self.standard addObject:item(file, @"Close Window", @selector(performClose:), @"w", cmd)];
 
@@ -189,8 +193,12 @@ static NSMenuItem *item(NSMenu *menu, NSString *title, SEL action, NSString *key
     [self add:@"undo" to:edit title:@"Undo" key:@"z" mods:cmd];
     [self add:@"redo" to:edit title:@"Redo" key:@"z" mods:shift];
     [edit addItem:NSMenuItem.separatorItem];
-    self.instruments = submenu(edit, @"New Instrument");
-    self.items[@"new"] = edit.itemArray.lastObject;
+    if (self.lab) {
+        [self add:@"new" to:edit title:@"New Instrument…" key:@"n" mods:cmd];
+    } else {
+        self.instruments = submenu(edit, @"New Instrument");
+        self.items[@"new"] = edit.itemArray.lastObject;
+    }
 
     NSMenu *playback = submenu(bar, @"Playback");
     [self add:@"play" to:playback title:@"Play" key:@"" mods:0];
@@ -227,13 +235,16 @@ void syzygoMinimum(void) {
     }
 }
 
-void syzygoInstall(uintptr_t view, const char *version) {
+void syzygoInstall(uintptr_t view, const char *version, int lab) {
     @autoreleasepool {
         owner = [SyzygoMenuController new];
         owner.view = (__bridge NSView *)(void *)view;
         owner.version = textFrom(version);
+        owner.lab = lab;
+        owner.name = lab ? @"Sound Lab" : @"Syzygo";
         [owner install];
         syzygoAccessHost(view);
+        owner.view.accessibilityLabel = owner.name;
     }
 }
 

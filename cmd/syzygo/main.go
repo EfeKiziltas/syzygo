@@ -9,14 +9,11 @@ import (
 	"strings"
 
 	gio "gioui.org/app"
-	"gioui.org/op"
 
 	"github.com/EfeKiziltas/syzygo/internal/app"
 	"github.com/EfeKiziltas/syzygo/internal/buildinfo"
-	"github.com/EfeKiziltas/syzygo/internal/device"
 	"github.com/EfeKiziltas/syzygo/internal/instrument"
 	"github.com/EfeKiziltas/syzygo/internal/native"
-	"github.com/EfeKiziltas/syzygo/internal/player"
 	"github.com/EfeKiziltas/syzygo/internal/storage"
 	"github.com/EfeKiziltas/syzygo/internal/ui"
 )
@@ -81,54 +78,6 @@ func run(args []string) error {
 	w := new(gio.Window)
 	view := ui.New(s, w.Invalidate)
 	view.StartHome(storage.DataDir())
-	platform := native.New(w, view, kit)
-	title := s.WindowTitle()
-	w.Option(gio.Title(title), gio.Size(1200, 820), gio.MinSize(ui.MinWidth, ui.MinHeight))
-	monitor := device.NewMonitor(func(p *player.Player) (device.Stream, error) { return device.Open(p) }, w.Invalidate)
-	autoplay := options.autoplay && s.Offer == nil
-	var ops op.Ops
-	minimised := false
-	for {
-		switch e := platform.NextEvent().(type) {
-		case gio.DestroyEvent:
-			s.Player.Stop()
-			monitor.Close()
-			return errors.Join(e.Err, view.Close())
-		case gio.ConfigEvent:
-			minimised = e.Config.Mode == gio.Minimized
-		case *gio.ClosingEvent:
-			if !view.WindowClose() {
-				e.Abort()
-				if minimised {
-					w.Option(gio.Windowed.Option())
-				}
-			}
-		case gio.FrameEvent:
-			gtx := gio.NewContext(&ops, e)
-			change, next := monitor.Poll(gtx.Now, view.Retry)
-			view.Retry = false
-			if change.Err != nil {
-				view.Output(change.Err)
-				autoplay = false
-			} else if change.Player != nil {
-				s.Connect(change.Player)
-				view.Output(nil)
-				if autoplay && s.Offer == nil && !view.CloseApproved {
-					s.WantPlay = true
-				}
-				autoplay = false
-			}
-			if !next.IsZero() {
-				gtx.Execute(op.InvalidateCmd{At: next})
-			}
-			platform.BeforeFrame()
-			view.Layout(gtx)
-			e.Frame(gtx.Ops)
-			if next := s.WindowTitle(); next != title {
-				title = next
-				w.Option(gio.Title(title))
-			}
-			platform.AfterFrame()
-		}
-	}
+	w.Option(gio.Size(1200, 820))
+	return native.New(w, view, kit).Run(options.autoplay)
 }

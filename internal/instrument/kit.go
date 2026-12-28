@@ -79,6 +79,15 @@ func (p *Preset) Part() string {
 // Load returns the immutable kit embedded when the app was built.
 func Load() (Kit, error) { return ParseKit([]byte(catalogue)) }
 
+// Description combines the stroke and name without repeating a playing
+// area, including after a preset has become an editable sound.
+func (p *Preset) Description() string {
+	if p.Family == "" {
+		return p.Name
+	}
+	return p.Family.Name() + " · " + soundLabel(p.Area, p.Name)
+}
+
 func soundLabel(area, name string) string {
 	if area == "" {
 		return name

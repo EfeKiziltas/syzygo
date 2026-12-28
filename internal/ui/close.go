@@ -20,6 +20,9 @@ func (v *View) RequestClose() bool {
 		v.closePending = true
 		return false
 	}
+	if v.lab != nil {
+		return v.closeLab()
+	}
 	if v.session.Offer != nil || !v.session.AskOnQuit() {
 		v.CloseApproved = true
 		return true
@@ -132,6 +135,13 @@ func (v *View) closeInput(gtx layout.Context) {
 	}
 	if !requested {
 		return
+	}
+	if d := v.chooser; v.lab != nil && d != nil && (d.mode == setKnob || d.mode == renameSound || d.mode == renameInstrument) {
+		canvas{View: v, gtx: gtx}.commitField(d)
+		if v.chooser != nil {
+			// Invalid text stays available to correct or cancel.
+			return
+		}
 	}
 	v.endEdit()
 	v.pendingKnob = nil

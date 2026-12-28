@@ -84,6 +84,8 @@ func (c canvas) maker(y int, t document.Track, w *rowState, id, name string) int
 	m, s := t.Made, t.Sound
 	c = c.bound(m.ID)
 	tint := trackTint(t)
+	kit := c.lab != nil && c.lab.work.Current.Family != ""
+	locked := kit && s.Slot < c.lab.work.Current.Protected()
 	e := c.session.Editor
 	target := e.Target(t)
 	cols, soundCols, lines, rows, height := c.makerGrid(t)
@@ -92,27 +94,32 @@ func (c canvas) maker(y int, t document.Track, w *rowState, id, name string) int
 	c.fill(box{14, y + 5, 3, height - 18}, 1, tint)
 	x, yy := 31, y+12
 	c.text(box{x, yy, 103, 30}, "Instrument", 14, font.Bold, foreground, layout.W)
-	if c.chip(box{133, yy, 152, 30}, id+"name", m.Name, name+"rename instrument "+m.Name, false, tint) {
-		c.rename(renameInstrument, t, m.Name)
-	}
-	for i, colour := range instrument.Tints {
-		b := box{302 + i*34, yy + 1, 28, 28}
-		label := string(colour)
-		if click, _ := c.choices(id+"colour").target(b, id+label, name+"colour "+label, true, semantic.RadioButton, m.Tint == colour); click {
-			c.editResult(e.EditInstrument(target, func(m *instrument.Made, _ *instrument.Preset) error { m.Tint = colour; return nil }))
+	if kit {
+		c.text(box{133, yy, c.width - 172, 30}, m.Name+"   ·   Kit instrument", 15, font.Medium, tint, layout.W)
+		c.expose("kit", box{133, yy, c.width - 172, 30}, AccessItem{Role: "text", Label: "Kit instrument " + m.Name})
+	} else {
+		if c.chip(box{133, yy, 152, 30}, id+"name", m.Name, name+"rename instrument "+m.Name, false, tint) {
+			c.rename(renameInstrument, t, m.Name)
 		}
-		c.dot(b.centre(), b.mid(), 9, tintColour(colour))
-		if colour == m.Tint {
-			c.stroke(b, 14, foreground)
+		for i, colour := range instrument.Tints {
+			b := box{302 + i*34, yy + 1, 28, 28}
+			label := string(colour)
+			if click, _ := c.choices(id+"colour").target(b, id+label, name+"colour "+label, true, semantic.RadioButton, m.Tint == colour); click {
+				c.editResult(e.EditInstrument(target, func(m *instrument.Made, _ *instrument.Preset) error { m.Tint = colour; return nil }))
+			}
+			c.dot(b.centre(), b.mid(), 9, tintColour(colour))
+			if colour == m.Tint {
+				c.stroke(b, 14, foreground)
+			}
+			c.hint(b, id+label, strings.ToUpper(label[:1])+label[1:])
 		}
-		c.hint(b, id+label, strings.ToUpper(label[:1])+label[1:])
 	}
-	if c.chip(box{c.width - 208, yy, 127, 30}, id+"copy", "Make a copy", name+"make an independent copy", false, tint) {
+	if c.lab == nil && c.chip(box{c.width - 208, yy, 127, 30}, id+"copy", "Make a copy", name+"make an independent copy", false, tint) {
 		if c.editResult(e.Make(t.ID, c.nameTaken)) {
 			c.reveal = t.ID
 		}
 	}
-	if c.iconButton(box{c.width - 65, yy, 30, 30}, id+"close", name+"close instrument editor", closeIcon, true) {
+	if c.lab == nil && c.iconButton(box{c.width - 65, yy, 30, 30}, id+"close", name+"close instrument editor", closeIcon, true) {
 		w.making = false
 	}
 	yy += 44
@@ -130,38 +137,56 @@ func (c canvas) maker(y int, t document.Track, w *rowState, id, name string) int
 	yy += lines * 35
 	c = c.bound(s.ID)
 	if len(m.Sounds) < instrument.MaxSounds {
-		if c.chip(box{133, yy, 114, 27}, id+"add", "Add from kit", name+"add sound from kit", false, tint) {
+		if !kit && c.chip(box{133, yy, 114, 27}, id+"add", "Add from kit", name+"add sound from kit", false, tint) {
 			c.browse(addPreset, t)
 		}
-		if c.chip(box{254, yy, 103, 27}, id+"duplicate", "Duplicate", name+"duplicate sound", false, tint) {
+		duplicateX := 254
+		if kit {
+			duplicateX = 133
+		}
+		if c.chip(box{duplicateX, yy, 103, 27}, id+"duplicate", "Duplicate", name+"duplicate sound", false, tint) {
 			c.editResult(e.AddSound(target, nil))
 		}
 	}
-	if c.chip(box{364, yy, 107, 27}, id+"load", "Load WAV", name+"add a WAV recording", false, tint) {
+	if c.lab == nil && c.chip(box{364, yy, 107, 27}, id+"load", "Load WAV", name+"add a WAV recording", false, tint) {
 		c.chooseSample(t)
 	}
-	if len(m.Sounds) > 1 && c.chip(box{478, yy, 96, 27}, id+"remove", "Remove", name+"remove "+s.Name, false, warning) {
+	if !locked && len(m.Sounds) > 1 && c.chip(box{478, yy, 96, 27}, id+"remove", "Remove", name+"remove "+s.Name, false, warning) {
 		c.editResult(e.RemoveSound(target))
 		c.hearChange(t)
 	}
-	c.listen(box{583, yy, 107, 27}, t, id, name, tint)
+	if c.lab == nil {
+		c.listen(box{583, yy, 107, 27}, t, id, name, tint)
+	} else if kit {
+		c.label(box{590, yy, c.width - 622, 27}, "Released slots are fixed", 13, grey)
+	}
 	yy += 40
 	c.line(32, yy-5, c.width-32, yy-5, border)
 	yy += 7
 	c.label(box{31, yy, 96, 29}, "Sound name", 13, grey)
-	if c.chip(box{133, yy, 144, 29}, id+"rename", s.Name, name+"rename sound "+s.Name, false, tint) {
+	if locked {
+		c.labFixed(box{133, yy, 144, 29}, s.Name, "Sound name", tint)
+	} else if c.chip(box{133, yy, 144, 29}, id+"rename", s.Name, name+"rename sound "+s.Name, false, tint) {
 		c.rename(renameSound, t, s.Name)
 	}
-	if t.Recording() == "" && c.chip(box{285, yy, 116, 29}, id+"preset", "Load preset", name+"load preset", false, tint) {
+	label := "Load preset"
+	if kit {
+		label = "Load knobs"
+	}
+	if t.Recording() == "" && c.chip(box{285, yy, 116, 29}, id+"preset", label, name+label, false, tint) {
 		c.browse(replacePreset, t)
 	}
 	half := (c.width - 449) / 2
-	if c.chip(box{413, yy, half, 29}, id+"stroke", strokeName(s), name+"played as "+strokeName(s), false, tint) {
+	if locked {
+		c.labFixed(box{413, yy, half, 29}, strokeName(s), "Played as", tint)
+	} else if c.chip(box{413, yy, half, 29}, id+"stroke", strokeName(s), name+"played as "+strokeName(s), false, tint) {
 		c.browse(chooseStroke, t)
 	}
 	c.hint(box{413, yy, half, 29}, id+"stroke", "Played as "+strokeName(s))
 	note := fmt.Sprintf("MIDI %d · %s", s.Note, instrument.NoteName(s.Note))
-	if c.chip(box{421 + half, yy, half, 29}, id+"note", note, name+"export note "+note, false, tint) {
+	if kit {
+		c.labFixed(box{421 + half, yy, half, 29}, note, "Export note", tint)
+	} else if c.chip(box{421 + half, yy, half, 29}, id+"note", note, name+"export note "+note, false, tint) {
 		c.browse(chooseNote, t)
 	}
 	c.hint(box{421 + half, yy, half, 29}, id+"note", "MIDI export note · "+note)
@@ -190,6 +215,10 @@ func (c canvas) maker(y int, t document.Track, w *rowState, id, name string) int
 		}
 	}
 	yy += rows*58 + 2
+	if c.lab != nil {
+		c.labHint(yy, kit, locked)
+		return height
+	}
 	c.label(box{31, yy, c.width - 296, 32}, sharedLabel(e.Pattern(), m), 13, grey)
 	if c.chip(box{c.width - 239, yy, 207, 30}, id+"save", "Save to my instruments", name+"save to my instruments", false, tint) {
 		c.saveInstrument(t)

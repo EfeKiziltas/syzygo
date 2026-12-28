@@ -10,6 +10,10 @@ import (
 )
 
 func (v *View) hearChange(before document.Track) {
+	if v.lab != nil {
+		v.hearLabChange(before)
+		return
+	}
 	if v.ready {
 		v.session.HearChange(before)
 	}
@@ -76,5 +80,5 @@ func (v *View) settleKnob(gtx layout.Context) {
 		return
 	}
 	v.pendingKnob = nil
-	v.session.HearChange(k.before)
+	v.hearChange(k.before)
 }
