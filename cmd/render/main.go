@@ -14,7 +14,9 @@ import (
 
 func main() {
 	input := flag.String("in", "", "path to a built-in kit pattern (default: starter groove)")
-	flag.Usage = func() { fmt.Fprintln(os.Stderr, "Usage: render [-in pattern.json] OUTPUT.wav|OUTPUT.mid|OUTPUT.json") }
+	flag.Usage = func() {
+		fmt.Fprintln(os.Stderr, "Usage: render [-in pattern.json] OUTPUT.wav|OUTPUT.mid|OUTPUT.svg|OUTPUT.json")
+	}
 	flag.Parse()
 	if flag.NArg() != 1 {
 		flag.Usage()
@@ -38,6 +40,6 @@ func render(input, path string) error {
 			return err
 		}
 	}
-	_, err = app.WriteFile(path, p, kit)
+	_, err = app.WriteFrom(input, path, p, kit)
 	return err
 }

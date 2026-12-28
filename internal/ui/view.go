@@ -154,6 +154,7 @@ func (v *View) shortcuts(gtx layout.Context) {
 			key.Filter{Name: "O", Required: key.ModShortcut},
 			key.Filter{Name: "Q", Required: key.ModShortcut},
 			key.Filter{Name: "E", Required: key.ModShortcut, Optional: key.ModShift},
+			key.Filter{Name: "E", Required: key.ModShortcut | key.ModAlt},
 		)
 		if !ok {
 			break
@@ -189,7 +190,9 @@ func (v *View) shortcuts(gtx layout.Context) {
 		case "S":
 			v.ask(saveFile)
 		case "E":
-			if k.Modifiers.Contain(key.ModShift) {
+			if k.Modifiers.Contain(key.ModAlt) {
+				v.ask(svgFile)
+			} else if k.Modifiers.Contain(key.ModShift) {
 				v.ask(wavFile)
 			} else {
 				v.ask(midiFile)

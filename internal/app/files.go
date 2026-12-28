@@ -16,6 +16,11 @@ import (
 // WriteFile renders an immutable snapshot. The caller can keep editing and
 // playing the session while this runs. Practice clicks never enter an export.
 func WriteFile(path string, p document.Pattern, kit instrument.Kit) (string, error) {
+	return WriteFrom("", path, p, kit)
+}
+
+// WriteFrom also remembers the source name used for a printed overview.
+func WriteFrom(source, path string, p document.Pattern, kit instrument.Kit) (string, error) {
 	var summary string
 	err := storage.WriteNew(path, func(w io.Writer) error {
 		switch strings.ToLower(filepath.Ext(path)) {
@@ -28,6 +33,9 @@ func WriteFile(path string, p document.Pattern, kit instrument.Kit) (string, err
 				}
 			}
 			return storage.Write(w, p, kit)
+		case ".svg":
+			summary = "Exported overview"
+			return export.SVG(w, p, storage.Display(storage.Stem(source)))
 		case ".mid", ".midi":
 			summary = fmt.Sprintf("Exported %s beats of MIDI", p.ExportSpan())
 			return export.MIDI(w, p)
@@ -38,7 +46,7 @@ func WriteFile(path string, p document.Pattern, kit instrument.Kit) (string, err
 			summary = fmt.Sprintf("Exported %s beats of audio plus %.2f s decay", p.ExportSpan(), float64(tail)/audio.Rate)
 			return err
 		default:
-			return fmt.Errorf("choose a .wav, .mid or .json destination")
+			return fmt.Errorf("choose a .wav, .mid, .svg or .json destination")
 		}
 	})
 	if err != nil {

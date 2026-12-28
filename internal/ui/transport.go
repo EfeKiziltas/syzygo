@@ -52,7 +52,7 @@ func (c canvas) header() int {
 		editor.Redo()
 	}
 	export := box{w - 101, 9, 84, 30}
-	click, _ := c.hit(export, "export", "Export WAV or MIDI", !c.busy)
+	click, _ := c.hit(export, "export", "Export WAV, MIDI or SVG overview", !c.busy)
 	c.fill(export, 6, button)
 	c.stroke(export, 6, edge)
 	c.centreLabel(box{export.x + 4, export.y, 56, 30}, "Export", 14, white)

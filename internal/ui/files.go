@@ -27,10 +27,11 @@ const (
 	saveFile
 	wavFile
 	midiFile
+	svgFile
 )
 
 func (a fileAction) ext() string {
-	return [...]string{".json", ".json", ".wav", ".mid"}[a]
+	return [...]string{".json", ".json", ".wav", ".mid", ".svg"}[a]
 }
 
 type dialog struct {
@@ -54,9 +55,12 @@ func (v *View) ask(a fileAction) {
 		return
 	}
 	home, _ := os.UserHomeDir()
-	dir, stem := home, "Starter groove"
+	dir, stem := home, "pattern"
+	if a == svgFile {
+		stem = "overview"
+	}
 	if v.session.Path != "" {
-		dir, stem = filepath.Dir(v.session.Path), v.session.Title()
+		dir, stem = filepath.Dir(v.session.Path), storage.Stem(v.session.Path)
 		if a == saveFile {
 			stem += " copy"
 		}
@@ -101,11 +105,18 @@ func (c canvas) fileDialog(height int) {
 		title, okLabel = "Save a copy", "Save"
 		detail = "Use a new name. Only playable notes are saved."
 	default:
-		for i, a := range []fileAction{wavFile, midiFile} {
-			label := []string{"WAV", "MIDI"}[i]
-			if c.chip(box{x + 389 + i*80, y + 6, 74, 28}, "file."+label, label, label, d.action == a, mint) && d.action != a {
+		for i, a := range []fileAction{wavFile, midiFile, svgFile} {
+			label := []string{"WAV", "MIDI", "SVG"}[i]
+			if c.chip(box{x + 309 + i*80, y + 6, 74, 28}, "file."+label, label, label, d.action == a, mint) && d.action != a {
 				src := d.path.Text()
 				path := strings.TrimSuffix(src, filepath.Ext(src)) + a.ext()
+				if c.session.Path == "" && (filepath.Base(src) == "pattern"+d.action.ext() || filepath.Base(src) == "overview.svg") {
+					stem := "pattern"
+					if a == svgFile {
+						stem = "overview"
+					}
+					path = filepath.Join(filepath.Dir(src), stem+a.ext())
+				}
 				d.path.SetText(path)
 				d.path.SetCaret(utf8.RuneCountInString(path), utf8.RuneCountInString(path))
 				d.action = a
@@ -113,7 +124,15 @@ func (c canvas) fileDialog(height int) {
 			}
 		}
 	}
-	c.text(box{x, y, 360, 40}, title, 20, font.Bold, white, layout.W)
+	if d.action == svgFile {
+		title = "Export overview"
+		detail = "Light SVG of the whole cycle, including all written tracks."
+		if c.session.Score.Hidden != "" {
+			detail = c.session.Score.Hidden
+			warn = true
+		}
+	}
+	c.text(box{x, y, 300, 40}, title, 20, font.Bold, white, layout.W)
 	col := grey
 	if warn {
 		col = warning
@@ -195,6 +214,10 @@ func (v *View) submit() {
 	if v.busy {
 		return
 	}
+	if v.dialog.action == svgFile && v.session.Score.Hidden != "" {
+		v.dialog.message = v.session.Score.Hidden
+		return
+	}
 	path, err := v.dialog.filename()
 	if err != nil {
 		v.dialog.lastPath = v.dialog.path.Text()
@@ -209,11 +232,12 @@ func (v *View) submit() {
 		v.dialog.message = "Opening pattern…"
 	}
 	kit := v.session.Kit
+	source := v.session.Path
 	go func() {
 		if result.action == openFile {
 			result.p, result.err = storage.Load(path, kit)
 		} else {
-			result.summary, result.err = app.WriteFile(path, result.p, kit)
+			result.summary, result.err = app.WriteFrom(source, path, result.p, kit)
 		}
 		v.jobs <- result
 		v.invalidate()
@@ -252,7 +276,7 @@ func (v *View) finishJob(gtx layout.Context) {
 		if r.action == saveFile {
 			v.session.Saved(r.p, r.path)
 		}
-		v.notice = r.summary + "   ·   " + filepath.Base(r.path)
+		v.notice = r.summary + "   ·   " + storage.Display(filepath.Base(r.path))
 		v.noticeUntil = gtx.Now.Add(30 * time.Second)
 	default:
 	}

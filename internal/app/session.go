@@ -2,13 +2,13 @@ package app
 
 import (
 	"path/filepath"
-	"strings"
 
 	"github.com/EfeKiziltas/syzygo/internal/analysis"
 	"github.com/EfeKiziltas/syzygo/internal/audio"
 	"github.com/EfeKiziltas/syzygo/internal/document"
 	"github.com/EfeKiziltas/syzygo/internal/instrument"
 	"github.com/EfeKiziltas/syzygo/internal/player"
+	"github.com/EfeKiziltas/syzygo/internal/storage"
 )
 
 // Session lives on the window goroutine. Controls request playback, then
@@ -51,14 +51,13 @@ func (s *Session) Title() string {
 	if s.Path == "" {
 		return "Starter groove"
 	}
-	file := filepath.Base(s.Path)
-	return strings.TrimSuffix(file, filepath.Ext(file))
+	return storage.Display(storage.Stem(s.Path))
 }
 
 func (s *Session) WindowTitle() string {
 	name := "Untitled"
 	if s.Path != "" {
-		name = filepath.Base(s.Path)
+		name = storage.Display(filepath.Base(s.Path))
 	}
 	if s.Dirty() {
 		name += " •"
