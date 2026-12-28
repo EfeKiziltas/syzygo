@@ -35,7 +35,7 @@ func (c canvas) inspect(y int, t document.Track, w *rowState, id, name string) i
 	for _, family := range instrument.Families {
 		b := box{x, y + 10, 80, 28}
 		if c.chip(b, id+string(family), family.Name(), name+family.Name(), f == family, colour(family)) && f != family {
-			change(func(t *document.Track) { t.Select(c.session.Kit[family][0]) })
+			change(func(t *document.Track) { t.Switch(c.session.Kit[family][0]) })
 		}
 		x += 87
 	}

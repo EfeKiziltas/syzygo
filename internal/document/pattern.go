@@ -26,8 +26,11 @@ func (s Strip) Gain() float32 {
 }
 
 type Track struct {
-	ID     ID
-	Sound  *instrument.Preset
+	ID    ID
+	Sound *instrument.Preset
+	// File replaces the audio only. The selected slot still supplies
+	// technique, hat behaviour, MIDI note and the live fallback.
+	File   string
 	Cell   music.Cell
 	Grid   music.Grid
 	OwnBPM int
@@ -53,6 +56,12 @@ func (t Track) Limb() instrument.Limb {
 }
 
 func (t *Track) Select(p *instrument.Preset) {
+	t.File = ""
+	t.Switch(p)
+}
+
+// Switch changes instrument, keeping a track recording if present.
+func (t *Track) Switch(p *instrument.Preset) {
 	if p.Limb.Hand() != t.Sound.Limb.Hand() {
 		t.Pin = 0
 	}

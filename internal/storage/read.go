@@ -42,9 +42,15 @@ func ReadRegular(path string, limit int64) ([]byte, error) {
 	if err = check(info); err != nil {
 		return nil, err
 	}
-	b, err := io.ReadAll(io.LimitReader(f, limit+1))
-	if int64(len(b)) > limit {
-		return nil, fmt.Errorf("file exceeds %d bytes", limit)
+	// Allocate once, using the checked file size, even for a 50 MiB WAV.
+	// Reject a moving target instead of returning a partial document.
+	b := make([]byte, info.Size()+1)
+	n, err := io.ReadFull(f, b)
+	if err != nil && err != io.EOF && err != io.ErrUnexpectedEOF {
+		return nil, err
 	}
-	return b, err
+	if int64(n) != info.Size() {
+		return nil, ErrChanged
+	}
+	return b[:n], nil
 }

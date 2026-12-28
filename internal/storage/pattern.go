@@ -34,10 +34,6 @@ type trackFile struct {
 	Solo  bool `json:"solo,omitempty"`
 }
 
-type choice struct {
-	Builtin *int `json:"builtin"`
-}
-
 type StripFile struct {
 	Volume *int      `json:"volume,omitempty"`
 	EQ     equalizer `json:"eq"`
@@ -69,7 +65,7 @@ func stored(s document.Strip) StripFile {
 	return StripFile{Volume: &s.Volume, EQ: equalizer{s.EQ[0], s.EQ[1], s.EQ[2]}}
 }
 
-func (r trackFile) track(kit instrument.Kit) (document.Track, error) {
+func (r trackFile) track(kit instrument.Kit, folder string) (document.Track, error) {
 	var t document.Track
 	var err error
 	if t.Cell, err = music.ParseCell(r.Cell); err != nil {
@@ -85,13 +81,11 @@ func (r trackFile) track(kit instrument.Kit) (document.Track, error) {
 			return t, fmt.Errorf("invalid own tempo %d", t.OwnBPM)
 		}
 	}
-	slot := 0
-	if r.Sound != nil {
-		if r.Sound.Builtin == nil {
-			return t, fmt.Errorf("missing built-in sound number")
-		}
-		slot = *r.Sound.Builtin
+	slot, file, err := r.Sound.selection(folder)
+	if err != nil {
+		return t, err
 	}
+	t.File = file
 	f := r.Instrument
 	if f == "ride_bell" && slot >= 0 && slot <= 2 {
 		f = instrument.Ride
@@ -116,7 +110,7 @@ func (r trackFile) track(kit instrument.Kit) (document.Track, error) {
 	return t, err
 }
 
-func (f patternFile) pattern(kit instrument.Kit) (document.Pattern, error) {
+func (f patternFile) pattern(kit instrument.Kit, folder string) (document.Pattern, error) {
 	var p document.Pattern
 	if f.BPM < music.MinBPM || f.BPM > music.MaxBPM {
 		return p, fmt.Errorf("invalid master tempo %d", f.BPM)
@@ -131,7 +125,7 @@ func (f patternFile) pattern(kit instrument.Kit) (document.Pattern, error) {
 		return p, fmt.Errorf("expected a list of up to %d tracks", document.MaxTracks)
 	}
 	for i, r := range f.Tracks {
-		t, err := r.track(kit)
+		t, err := r.track(kit, folder)
 		if err != nil {
 			return document.Pattern{}, fmt.Errorf("track %d: %w", i+1, err)
 		}
@@ -178,8 +172,7 @@ func (t Target) CheckPattern(last document.Pattern, kit instrument.Kit) error {
 	return nil
 }
 
-// Read accepts kit patterns. Unknown fields, made instruments and sample
-// overrides must fail explicitly so a later save cannot silently drop them.
+// Read has no base folder. Use Load for a pattern with relative WAVs.
 func Read(r io.Reader, kit instrument.Kit) (document.Pattern, error) {
 	var p document.Pattern
 	b, err := io.ReadAll(io.LimitReader(r, maxPatternBytes+1))
@@ -214,7 +207,7 @@ func parsePattern(b []byte, folder string, kit instrument.Kit) (document.Pattern
 	if err := decode(b, &file); err != nil {
 		return p, fmt.Errorf("expected a built-in kit pattern: %w", err)
 	}
-	return file.pattern(kit)
+	return file.pattern(kit, folder)
 }
 
 // Write saves the last playable cell even while an unfinished draft is visible.
@@ -237,13 +230,20 @@ func patternBytes(p document.Pattern, kit instrument.Kit, folder string) ([]byte
 		}
 		slot := t.Sound.Slot
 		family := t.Sound.Family
-		r := trackFile{Instrument: family, Cell: string(t.Cell), Step: grid(t.Grid), Sound: &choice{Builtin: &slot},
+		sound, err := soundChoice(slot, t.File, folder)
+		if err != nil {
+			return nil, fmt.Errorf("track %d: %w", i+1, err)
+		}
+		r := trackFile{Instrument: family, Cell: string(t.Cell), Step: grid(t.Grid), Sound: sound,
 			StripFile: stored(t.Strip), Muted: t.Muted, Solo: t.Solo}
 		if t.OwnBPM != 0 {
 			r.BPM = &t.OwnBPM
 		}
 		if slot > 2 || family == instrument.Cowbell || family == instrument.Tom {
 			f.Version = max(f.Version, 2)
+		}
+		if sound.At != nil {
+			f.Version = 3
 		}
 		if t.Pin != 0 {
 			f.Version = 3
@@ -252,7 +252,7 @@ func patternBytes(p document.Pattern, kit instrument.Kit, folder string) ([]byte
 		}
 		f.Tracks[i] = r
 	}
-	if _, err := f.pattern(kit); err != nil {
+	if _, err := f.pattern(kit, folder); err != nil {
 		return nil, err
 	}
 	b, err := json.MarshalIndent(f, "", "  ")
