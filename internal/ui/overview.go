@@ -11,6 +11,13 @@ import (
 	"github.com/EfeKiziltas/syzygo/internal/music"
 )
 
+func countLabel(n int, noun string) string {
+	if n == 1 {
+		return "1 " + noun
+	}
+	return fmt.Sprintf("%d %ss", n, noun)
+}
+
 func (c canvas) overview(p document.Pattern) int {
 	score := &c.session.Score
 	h := 53
@@ -33,9 +40,8 @@ func (c canvas) overview(p document.Pattern) int {
 		return h + 56
 	}
 	cycle := score.Cycle.Float64()
-	total := int(math.Ceil(cycle))
-	per := min(total, min(14, max(1, (c.width-136)/52)))
-	count := (total + per - 1) / per
+	sheet := score.Layout(c.width, 14)
+	total, per, count := sheet.Beats, sheet.PerLine, sheet.Lines
 	position := float64(0)
 	playing := c.session.WantPlay && c.state.Playing && c.state.Position.CountLeft == 0
 	if playing {
@@ -53,7 +59,7 @@ func (c canvas) overview(p document.Pattern) int {
 	for i := range 3 {
 		c.dot(341+i*7, 26, 2, grey)
 	}
-	c.label(box{370, 8, 151, 37}, fmt.Sprintf("%d limb meetings", score.LimbMeetings), 15, white)
+	c.label(box{370, 8, 151, 37}, countLabel(score.LimbMeetings, "limb meeting"), 15, white)
 	if n := len(score.Conflicts); n == 0 {
 		c.icon(box{519, 8, 21, 37}, checkIcon, 17, mint)
 		c.label(box{545, 8, 92, 37}, "No conflicts", 14, grey)
@@ -62,7 +68,12 @@ func (c canvas) overview(p document.Pattern) int {
 		if n == 1 {
 			label = "1 conflict"
 		}
-		c.label(box{520, 8, 110, 37}, label, 14, warning)
+		if clicked, _ := c.hit(box{516, 8, 113, 37}, "conflicts", "Show "+label, true); clicked {
+			c.folded = false
+			c.page = int(score.Conflicts[c.session.Conflict].At.Float64()) / per
+			c.follow = false
+		}
+		c.label(box{520, 8, 110, 37}, label+" ›", 14, warning)
 	}
 	if count > 1 {
 		prev, next := box{c.width - 188, 12, 30, 29}, box{c.width - 46, 12, 30, 29}
@@ -95,12 +106,8 @@ func (c canvas) overview(p document.Pattern) int {
 	if len(score.Conflicts) > 0 {
 		y += c.conflict(y)
 	}
-	left, end := 100, c.width-20
-	first := c.page * per
-	stop := min(cycle, float64(first+per))
-	xAt := func(beat float64) int {
-		return left + int(math.Round((beat-float64(first))*float64(end-left)/float64(per)))
-	}
+	line := sheet.Line(c.page)
+	left, first, stop, xAt := sheet.Left, line.First, line.Stop, line.X
 	rowH := min(36, max(27, c.width/38))
 	top := y + 43
 	floor := top + len(p.Tracks)*rowH
@@ -117,28 +124,23 @@ func (c canvas) overview(p document.Pattern) int {
 			}
 		}
 	}
+	for band := range line.Bands(score.Meetings) {
+		c.fill(box{band.X, top + band.Top*rowH + 1, band.Width, (band.Bottom-band.Top+1)*rowH - 2}, 4, alpha(mint, 44))
+	}
 	for i, lane := range score.Lanes {
-		t := p.Tracks[i]
-		col := colour(t.Sound.Family)
-		label := white
+		col := colour(p.Tracks[i].Sound.Family)
+		label, ring := white, alpha(white, 173)
 		if !p.Audible(i) {
-			col = alpha(col, 90)
+			col = alpha(col, 110)
 			label = soft
+			ring = alpha(white, 73)
 		}
 		centre := top + i*rowH + rowH/2
-		c.text(box{19, centre - rowH/2, 80, rowH}, t.Sound.Family.Name(), 14, font.Medium, label, layout.W)
-		for _, slot := range lane {
-			start, last := slot.Start.Float64(), slot.End.Float64()
-			if last <= float64(first) {
-				continue
-			}
-			if start >= stop {
-				break
-			}
-			x, x2 := xAt(max(start, float64(first))), xAt(min(last, stop))
-			pad := box{x + 1, centre - rowH/3, max(1, x2-x-3), rowH * 2 / 3}
+		c.text(box{16, centre - rowH/2, left - 23, rowH}, score.Labels[i], 12, font.Medium, label, layout.W)
+		for piece := range line.Pieces(lane) {
+			pad := box{piece.X, centre - rowH/3, piece.Width, rowH * 2 / 3}
 			fill := rgb(0x2a2b2e)
-			switch slot.Step {
+			switch piece.Step {
 			case music.Accent:
 				fill = col
 			case music.Stroke:
@@ -146,25 +148,24 @@ func (c canvas) overview(p document.Pattern) int {
 			case music.Ghost:
 				fill = alpha(col, col.A/3)
 			}
-			if start < float64(first) {
+			if piece.Tail {
 				pad.y = centre - 2
 				pad.h = 4
+				fill = alpha(fill, byte(int(fill.A)*3/5))
 			}
-			c.fill(pad, 1, fill)
-			if slot.Meeting && start >= float64(first) && pad.w >= 6 {
-				c.stroke(pad, 1, alpha(white, 110))
+			c.fill(pad, 2, fill)
+			if piece.Meeting {
+				c.stroke(pad, 2, ring)
 			}
-			if slot.Conflict && start >= float64(first) {
-				c.centreLabel(pad, "◆", 11, dark)
-			} else if slot.Choked && start >= float64(first) {
+			if piece.Choked {
 				c.centreLabel(pad, "/", 14, dark)
 			}
-		}
-	}
-	for _, m := range score.Meetings {
-		t := m.At.Float64()
-		if t >= float64(first) && t < stop {
-			c.fill(box{xAt(t) - 2, y + 34, 5, floor - y - 34}, 0, alpha(mint, 44))
+			if piece.Conflict {
+				for k := -4; k <= 4; k++ {
+					w := 4 - max(k, -k)
+					c.fill(box{pad.centre() - w, pad.y + k, 2*w + 1, 1}, 0, warning)
+				}
+			}
 		}
 	}
 	if stop == cycle {

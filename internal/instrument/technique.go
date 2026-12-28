@@ -12,6 +12,11 @@ const (
 
 func (l Limb) Hand() bool { return l == EitherHand || l == RightHand || l == LeftHand }
 
+// Code is shared by file formats and score labels. Flexible hands have no pin.
+func (l Limb) Code() string {
+	return [...]string{"", "RH", "LH", "RF", "LF"}[l]
+}
+
 func (l Limb) String() string {
 	return [...]string{"Either hand", "Right hand", "Left hand", "Right foot", "Left foot"}[l]
 }

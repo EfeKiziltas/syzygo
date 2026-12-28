@@ -69,8 +69,6 @@ func stored(s document.Strip) StripFile {
 	return StripFile{Volume: &s.Volume, EQ: equalizer{s.EQ[0], s.EQ[1], s.EQ[2]}}
 }
 
-var pins = [...]string{"", "RH", "LH", "RF", "LF"}
-
 func (r trackFile) track(kit instrument.Kit) (document.Track, error) {
 	var t document.Track
 	var err error
@@ -104,9 +102,9 @@ func (r trackFile) track(kit instrument.Kit) (document.Track, error) {
 	}
 	t.Sound = kit[f][slot]
 	if r.Limb != nil {
-		for i, code := range pins {
-			if code == *r.Limb {
-				t.Pin = instrument.Limb(i)
+		for pin := instrument.RightHand; pin <= instrument.LeftFoot; pin++ {
+			if pin.Code() == *r.Limb {
+				t.Pin = pin
 			}
 		}
 		if t.Pin == 0 || t.Pin.Hand() != t.Sound.Limb.Hand() {
@@ -198,7 +196,7 @@ func Read(r io.Reader, kit instrument.Kit) (document.Pattern, error) {
 func Write(w io.Writer, p document.Pattern, kit instrument.Kit) error {
 	f := patternFile{Version: 1, BPM: p.BPM, StripFile: stored(p.Master), Tracks: make([]trackFile, len(p.Tracks))}
 	for i, t := range p.Tracks {
-		if t.Sound == nil || int(t.Pin) >= len(pins) {
+		if t.Sound == nil || t.Pin > instrument.LeftFoot {
 			return fmt.Errorf("track %d: invalid sound or limb", i+1)
 		}
 		slot := t.Sound.Slot
@@ -213,7 +211,8 @@ func Write(w io.Writer, p document.Pattern, kit instrument.Kit) error {
 		}
 		if t.Pin != 0 {
 			f.Version = 3
-			r.Limb = &pins[t.Pin]
+			code := t.Pin.Code()
+			r.Limb = &code
 		}
 		f.Tracks[i] = r
 	}

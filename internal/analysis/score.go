@@ -3,6 +3,7 @@
 package analysis
 
 import (
+	"fmt"
 	"math/bits"
 	"slices"
 
@@ -30,12 +31,15 @@ func (m Mask) Contains(i int) bool { return m&(1<<i) != 0 }
 type Meeting struct {
 	At     music.Beat
 	Tracks Mask
+	Until  music.Beat // end of the shortest participating step
 }
 
 type Score struct {
 	Cycle        music.Beat
 	Hidden       string
 	Lanes        [][]Slot
+	Labels       []string
+	HasChokes    bool
 	Meetings     []Meeting
 	LimbMeetings int
 	Conflicts    []Conflict
@@ -69,7 +73,11 @@ func Build(p document.Pattern) Score {
 			return s
 		}
 	}
-	if !ok || music.Beats(MaxBeats, 1).Less(cycle) {
+	if !ok {
+		s.Hidden = "The cycle is too large to calculate exactly."
+		return s
+	}
+	if music.Beats(MaxBeats, 1).Less(cycle) {
 		s.Hidden = "The cycle is too long to draw in full."
 		return s
 	}
@@ -89,6 +97,11 @@ func Build(p document.Pattern) Score {
 	first := make(map[music.Beat]Mask)
 	s.Lanes = make([][]Slot, len(p.Tracks))
 	for i, t := range p.Tracks {
+		label := fmt.Sprintf("%d %s", i+1, t.Sound.Part())
+		if code := t.Limb().Code(); code != "" {
+			label += " · " + code
+		}
+		s.Labels = append(s.Labels, label)
 		lane := make([]Slot, counts[i])
 		start := music.Beats(0, 1)
 		for j := range lane {
@@ -104,7 +117,7 @@ func Build(p document.Pattern) Score {
 	}
 	for at, mask := range first {
 		if bits.OnesCount16(uint16(mask)) > 1 {
-			s.Meetings = append(s.Meetings, Meeting{at, mask})
+			s.Meetings = append(s.Meetings, Meeting{At: at, Tracks: mask, Until: cycle})
 		}
 	}
 	slices.SortFunc(s.Meetings, func(a, b Meeting) int {
@@ -118,7 +131,8 @@ func Build(p document.Pattern) Score {
 	})
 
 	limbs := assignments(p)
-	for _, m := range s.Meetings {
+	for n := range s.Meetings {
+		m := &s.Meetings[n]
 		met, problems := check(m.Tracks, limbs)
 		if met {
 			s.LimbMeetings++
@@ -143,9 +157,13 @@ func Build(p document.Pattern) Score {
 			}
 			j := indexAt(m.At, t.Grid)
 			a := &s.Lanes[i][j]
+			if a.End.Less(m.Until) {
+				m.Until = a.End
+			}
 			a.Meeting = true
 			a.Conflict = marked.Contains(i)
 			a.Choked = t.Sound.Hat > tight && tight != instrument.NoHat
+			s.HasChokes = s.HasChokes || a.Choked
 		}
 	}
 	return s
