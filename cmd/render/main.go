@@ -17,26 +17,35 @@ import (
 )
 
 func main() {
-	flag.Usage = func() { fmt.Fprintln(os.Stderr, "Usage: render OUTPUT.wav|OUTPUT.mid") }
+	input := flag.String("in", "", "path to a built-in kit pattern (default: starter groove)")
+	flag.Usage = func() { fmt.Fprintln(os.Stderr, "Usage: render [-in pattern.json] OUTPUT.wav|OUTPUT.mid|OUTPUT.json") }
 	flag.Parse()
 	if flag.NArg() != 1 {
 		flag.Usage()
 		os.Exit(2)
 	}
-	if err := render(flag.Arg(0)); err != nil {
+	if err := render(*input, flag.Arg(0)); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
 }
 
-func render(path string) error {
+func render(input, path string) error {
 	kit, err := instrument.Load()
 	if err != nil {
 		return err
 	}
 	p := document.Starter(kit)
+	if input != "" {
+		p, err = storage.Load(input, kit)
+		if err != nil {
+			return err
+		}
+	}
 	return storage.WriteNew(path, func(w io.Writer) error {
 		switch strings.ToLower(filepath.Ext(path)) {
+		case ".json":
+			return storage.Write(w, p, kit)
 		case ".mid", ".midi":
 			return export.MIDI(w, p)
 		case ".wav":
@@ -45,7 +54,7 @@ func render(path string) error {
 			_, err := export.WAV(w, plan, p.ExportSpan())
 			return err
 		default:
-			return fmt.Errorf("choose a .wav or .mid destination")
+			return fmt.Errorf("choose a .wav, .mid or .json destination")
 		}
 	})
 }

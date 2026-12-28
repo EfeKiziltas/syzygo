@@ -1,0 +1,226 @@
+package storage
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"io"
+	"os"
+	"unicode/utf8"
+
+	"github.com/EfeKiziltas/syzygo/internal/document"
+	"github.com/EfeKiziltas/syzygo/internal/instrument"
+	"github.com/EfeKiziltas/syzygo/internal/music"
+)
+
+const maxPatternBytes = 1 << 20
+
+type patternFile struct {
+	Version int `json:"version"`
+	BPM     int `json:"bpm"`
+	StripFile
+	Tracks []trackFile `json:"tracks"`
+}
+
+type trackFile struct {
+	Instrument instrument.Family `json:"instrument"`
+	Cell       string            `json:"cell"`
+	Step       grid              `json:"step"`
+	BPM        *int              `json:"own_bpm"`
+	Sound      *choice           `json:"sound,omitempty"`
+	Limb       *string           `json:"limb,omitempty"`
+	StripFile
+	Muted bool `json:"muted,omitempty"`
+	Solo  bool `json:"solo,omitempty"`
+}
+
+type choice struct {
+	Builtin *int `json:"builtin"`
+}
+
+type StripFile struct {
+	Volume *int      `json:"volume,omitempty"`
+	EQ     equalizer `json:"eq"`
+}
+type equalizer struct {
+	Low  int `json:"low"`
+	Mid  int `json:"mid"`
+	High int `json:"high"`
+}
+
+func (s StripFile) strip() (document.Strip, error) {
+	v := 100
+	if s.Volume != nil {
+		v = *s.Volume
+	}
+	if v < 0 || v > 100 {
+		return document.Strip{}, fmt.Errorf("volume %d outside 0–100", v)
+	}
+	bands := [3]int{s.EQ.Low, s.EQ.Mid, s.EQ.High}
+	for _, db := range bands {
+		if db < -12 || db > 12 {
+			return document.Strip{}, fmt.Errorf("EQ gain %d outside −12 to +12 dB", db)
+		}
+	}
+	return document.Strip{Volume: v, EQ: bands}, nil
+}
+
+func stored(s document.Strip) StripFile {
+	return StripFile{Volume: &s.Volume, EQ: equalizer{s.EQ[0], s.EQ[1], s.EQ[2]}}
+}
+
+var pins = [...]string{"", "RH", "LH", "RF", "LF"}
+
+func (r trackFile) track(kit instrument.Kit) (document.Track, error) {
+	var t document.Track
+	var err error
+	if t.Cell, err = music.ParseCell(r.Cell); err != nil {
+		return t, err
+	}
+	t.Grid = music.Grid(r.Step)
+	if !t.Grid.Valid() {
+		return t, fmt.Errorf("invalid step duration")
+	}
+	if r.BPM != nil {
+		t.OwnBPM = *r.BPM
+		if t.OwnBPM < music.MinBPM || t.OwnBPM > music.MaxBPM {
+			return t, fmt.Errorf("invalid own tempo %d", t.OwnBPM)
+		}
+	}
+	slot := 0
+	if r.Sound != nil {
+		if r.Sound.Builtin == nil {
+			return t, fmt.Errorf("missing built-in sound number")
+		}
+		slot = *r.Sound.Builtin
+	}
+	f := r.Instrument
+	if f == "ride_bell" && slot >= 0 && slot <= 2 {
+		f = instrument.Ride
+		slot += 3
+	}
+	if slot < 0 || slot >= len(kit[f]) {
+		return t, fmt.Errorf("unknown instrument or sound %q, slot %d", f, slot)
+	}
+	t.Sound = kit[f][slot]
+	if r.Limb != nil {
+		for i, code := range pins {
+			if code == *r.Limb {
+				t.Pin = instrument.Limb(i)
+			}
+		}
+		if t.Pin == 0 || t.Pin.Hand() != t.Sound.Limb.Hand() {
+			return t, fmt.Errorf("invalid limb %q for %s", *r.Limb, f)
+		}
+	}
+	t.Muted, t.Solo = r.Muted, r.Solo
+	t.Strip, err = r.strip()
+	return t, err
+}
+
+func (f patternFile) pattern(kit instrument.Kit) (document.Pattern, error) {
+	var p document.Pattern
+	if f.BPM < music.MinBPM || f.BPM > music.MaxBPM {
+		return p, fmt.Errorf("invalid master tempo %d", f.BPM)
+	}
+	p.BPM = f.BPM
+	master, err := f.strip()
+	if err != nil {
+		return p, fmt.Errorf("master: %w", err)
+	}
+	p.Master = master
+	if f.Tracks == nil || len(f.Tracks) > document.MaxTracks {
+		return p, fmt.Errorf("expected a list of up to %d tracks", document.MaxTracks)
+	}
+	for i, r := range f.Tracks {
+		t, err := r.track(kit)
+		if err != nil {
+			return document.Pattern{}, fmt.Errorf("track %d: %w", i+1, err)
+		}
+		t.ID = document.ID(i + 1)
+		p.Tracks = append(p.Tracks, t)
+	}
+	return p, nil
+}
+
+func Load(path string, kit instrument.Kit) (document.Pattern, error) {
+	var p document.Pattern
+	info, err := os.Stat(path)
+	if err != nil {
+		return p, err
+	}
+	if !info.Mode().IsRegular() || info.Size() > maxPatternBytes {
+		return p, fmt.Errorf("choose a regular pattern file up to 1 MiB")
+	}
+	file, err := os.Open(path)
+	if err != nil {
+		return p, err
+	}
+	defer file.Close()
+	return Read(file, kit)
+}
+
+// Read accepts kit patterns. Unknown fields, made instruments and sample
+// overrides must fail explicitly so a later save cannot silently drop them.
+func Read(r io.Reader, kit instrument.Kit) (document.Pattern, error) {
+	var p document.Pattern
+	b, err := io.ReadAll(io.LimitReader(r, maxPatternBytes+1))
+	if err != nil {
+		return p, err
+	}
+	if len(b) > maxPatternBytes {
+		return p, fmt.Errorf("pattern exceeds 1 MiB")
+	}
+	if !utf8.Valid(b) {
+		return p, fmt.Errorf("pattern must be UTF-8")
+	}
+	b = bytes.TrimPrefix(b, []byte{0xef, 0xbb, 0xbf})
+	var probe struct {
+		Version int `json:"version"`
+	}
+	if err = json.Unmarshal(b, &probe); err != nil {
+		return p, err
+	}
+	if probe.Version < 1 || probe.Version > 4 {
+		return p, fmt.Errorf("unsupported pattern version %d", probe.Version)
+	}
+	if err = checkKeys(json.NewDecoder(bytes.NewReader(b)), "", 0); err != nil {
+		return p, err
+	}
+	var file patternFile
+	if err = decode(b, &file); err != nil {
+		return p, fmt.Errorf("expected a built-in kit pattern: %w", err)
+	}
+	return file.pattern(kit)
+}
+
+// Write saves the last playable cell even while an unfinished draft is visible.
+func Write(w io.Writer, p document.Pattern, kit instrument.Kit) error {
+	f := patternFile{Version: 1, BPM: p.BPM, StripFile: stored(p.Master), Tracks: make([]trackFile, len(p.Tracks))}
+	for i, t := range p.Tracks {
+		if t.Sound == nil || int(t.Pin) >= len(pins) {
+			return fmt.Errorf("track %d: invalid sound or limb", i+1)
+		}
+		slot := t.Sound.Slot
+		family := t.Sound.Family
+		r := trackFile{Instrument: family, Cell: string(t.Cell), Step: grid(t.Grid), Sound: &choice{Builtin: &slot},
+			StripFile: stored(t.Strip), Muted: t.Muted, Solo: t.Solo}
+		if t.OwnBPM != 0 {
+			r.BPM = &t.OwnBPM
+		}
+		if slot > 2 || family == instrument.Cowbell || family == instrument.Tom {
+			f.Version = max(f.Version, 2)
+		}
+		if t.Pin != 0 {
+			f.Version = 3
+			r.Limb = &pins[t.Pin]
+		}
+		f.Tracks[i] = r
+	}
+	if _, err := f.pattern(kit); err != nil {
+		return err
+	}
+	enc := json.NewEncoder(w)
+	enc.SetIndent("", "  ")
+	return enc.Encode(f)
+}
