@@ -20,6 +20,7 @@ type request struct {
 
 // Player must not be copied after first use.
 type Player struct {
+	rate       int // selected before the first callback
 	desired    atomic.Pointer[request]
 	generation uint64 // window only
 	issued     uint64 // monotonically increasing preview number, window only

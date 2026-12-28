@@ -83,7 +83,7 @@ func (c canvas) transport(y int) int {
 	}
 	clicked, _ := c.hit(play, "play", label, c.ready || c.outputError != nil)
 	if report := c.state.Timing; report.Frames != 0 {
-		detail := fmt.Sprintf("%d frames · %.1f ms per buffer", report.Frames, float64(report.Buffer().Microseconds())/1000)
+		detail := fmt.Sprintf("%d Hz · %d frames · %.1f ms per buffer", report.Rate, report.Frames, float64(report.Buffer().Microseconds())/1000)
 		if report.Measured {
 			detail += fmt.Sprintf(" · %.1f ms latency", float64(report.Latency().Microseconds())/1000)
 		}

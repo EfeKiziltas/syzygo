@@ -21,14 +21,16 @@ func TestDevice(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var l app.Library
-	plan := l.Prepare(document.Starter(k), app.DefaultPractice())
 	p := new(player.Player)
 	d, err := Open(p)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer d.Close()
+	if p.State().Requested || p.State().Playing {
+		t.Fatal("device started playing")
+	}
+	plan := app.NewLibrary(p.Rate()).Prepare(document.Starter(k), app.DefaultPractice())
 	p.Play(plan)
 	deadline := time.Now().Add(4 * time.Second)
 	wait := func(done func(player.State) bool) {
@@ -47,6 +49,7 @@ func TestDevice(t *testing.T) {
 	if timing := p.Timing(); timing.Frames < 1 || timing.Buffer() <= 0 {
 		t.Fatal("no buffer timing report", timing)
 	}
+	t.Logf("%d Hz, %d frames, elapsed per buffer %s, latency available %t", p.Rate(), p.Timing().Frames, p.Timing().Buffer(), p.Timing().Measured)
 	p.Stop()
 	wait(func(s player.State) bool { return !s.Playing })
 }

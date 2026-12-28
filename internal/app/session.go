@@ -2,6 +2,7 @@ package app
 
 import (
 	"path/filepath"
+	"slices"
 
 	"github.com/EfeKiziltas/syzygo/internal/analysis"
 	"github.com/EfeKiziltas/syzygo/internal/audio"
@@ -131,6 +132,7 @@ func (s *Session) SelectConflict(i int) {
 func (s *Session) Attach(lib *Library) {
 	s.library = lib
 	s.samples.last = document.Pattern{}
+	s.samples.request = max(s.samples.request, reopen)
 	s.plan = nil
 }
 
@@ -165,12 +167,9 @@ func (s *Session) Flush() {
 		}
 		return
 	}
-	if loaded {
-		s.plan = nil
-	}
-	update := s.plan == nil || !p.Equal(s.sent) || s.prepared != s.Practice
-	if update {
-		s.plan = s.library.plan(p, s.Practice, s.samples.batch)
+	previous := s.plan
+	if previous == nil || loaded || p.BPM != s.sent.BPM || p.Master != s.sent.Master || s.prepared != s.Practice || !slices.Equal(p.Tracks, s.sent.Tracks) {
+		s.plan = s.library.update(previous, s.sent, p, s.Practice, s.samples.batch)
 		s.sent = p
 		s.prepared = s.Practice
 	}
@@ -180,20 +179,16 @@ func (s *Session) Flush() {
 		s.Player.Play(s.plan)
 		return
 	}
-	if update {
+	if previous != s.plan {
 		s.Player.Update(s.plan)
 	}
 	s.audition(p)
 }
 
-// Warm prepares the small fixed catalogue before it is handed to the UI.
-// Every subsequent tab, pad and mixer edit only references these samples.
-func (l *Library) Warm(k instrument.Kit) {
-	l.fixed = make(map[instrument.Design]bool)
-	for _, f := range instrument.Families {
-		for _, p := range k[f] {
-			l.sound(p)
-			l.fixed[p.Design] = true
-		}
-	}
+// Connect leaves any old player stopped. In-flight file reads and
+// synthesised sounds at another rate cannot reach the replacement output.
+func (s *Session) Connect(output *player.Player) {
+	s.Stop()
+	s.Player = output
+	s.Attach(NewLibrary(output.Rate()))
 }

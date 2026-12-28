@@ -1,7 +1,6 @@
 package app
 
 import (
-	"github.com/EfeKiziltas/syzygo/internal/audio"
 	"github.com/EfeKiziltas/syzygo/internal/document"
 )
 
@@ -60,7 +59,7 @@ func (l *sampleLoader) prepare(p document.Pattern, playing bool, lib *Library) (
 		select {
 		case batch := <-l.pending:
 			l.pending = nil
-			if l.request == checkChanges && l.last.SameNotes(p) {
+			if l.request == checkChanges && sameInputs(l.last, p) {
 				l.publish(p, batch, l.repeat)
 				return true, true
 			}
@@ -69,14 +68,14 @@ func (l *sampleLoader) prepare(p document.Pattern, playing bool, lib *Library) (
 		}
 	}
 	why := l.request
-	if why == checkChanges && p.SameNotes(l.last) {
+	if why == checkChanges && sameInputs(p, l.last) {
 		return true, false
 	}
 	l.last, l.request = p, checkChanges
 	lib.retain(p)
 	work := false
 	for _, t := range p.Tracks {
-		if t.Recording() != "" || lib != nil && t.Made != nil && lib.presets[t.Sound.Design] == nil {
+		if t.Recording() != "" || lib != nil && (lib.fixed != nil || t.Made != nil) && lib.presets[t.Sound.Design] == nil {
 			work = true
 			break
 		}
@@ -90,7 +89,7 @@ func (l *sampleLoader) prepare(p document.Pattern, playing bool, lib *Library) (
 		return true, true
 	}
 	if l.wake == nil {
-		batch, _ := l.cache.collect(p, audio.Rate, why, false)
+		batch, _ := l.cache.collect(p, lib.sampleRate(), why, false)
 		l.publish(p, batch, why != checkChanges)
 		return true, true
 	}
@@ -99,10 +98,10 @@ func (l *sampleLoader) prepare(p document.Pattern, playing bool, lib *Library) (
 	l.repeat = why != checkChanges
 	wake := l.wake
 	go func() {
-		batch, _ := l.cache.collect(p, audio.Rate, why, false)
+		batch, _ := l.cache.collect(p, lib.sampleRate(), why, false)
 		if lib != nil {
 			for _, t := range p.Tracks {
-				if t.Made != nil && batch[t.Recording()].sound == nil {
+				if batch[t.Recording()].sound == nil {
 					lib.sound(t.Sound)
 				}
 			}
@@ -111,4 +110,19 @@ func (l *sampleLoader) prepare(p document.Pattern, playing bool, lib *Library) (
 		wake()
 	}()
 	return false, false
+}
+
+// A gain, tempo, note, name or notation edit never invalidates a
+// recording or the synthesis already under way for the selected design.
+func sameInputs(a, b document.Pattern) bool {
+	if len(a.Tracks) != len(b.Tracks) {
+		return false
+	}
+	for i, t := range a.Tracks {
+		other := b.Tracks[i]
+		if t.Recording() != other.Recording() || t.Sound != other.Sound && t.Sound.Design != other.Sound.Design {
+			return false
+		}
+	}
+	return true
 }

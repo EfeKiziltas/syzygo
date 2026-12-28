@@ -78,13 +78,6 @@ func run(args []string) error {
 	view.StartHome(storage.DataDir())
 	title := s.WindowTitle()
 	w.Option(gio.Title(title), gio.Size(1200, 820), gio.MinSize(820, 480))
-	warmed := make(chan *app.Library, 1)
-	go func() {
-		library := new(app.Library)
-		library.Warm(kit)
-		warmed <- library
-		w.Invalidate()
-	}()
 	monitor := device.NewMonitor(func(p *player.Player) (device.Stream, error) { return device.Open(p) }, w.Invalidate)
 	autoplay := options.autoplay && s.Offer == nil
 	var ops op.Ops
@@ -106,29 +99,21 @@ func run(args []string) error {
 			}
 		case gio.FrameEvent:
 			gtx := gio.NewContext(&ops, e)
-			select {
-			case lib := <-warmed:
-				s.Attach(lib)
-				warmed = nil
-			default:
+			change, next := monitor.Poll(gtx.Now, view.Retry)
+			view.Retry = false
+			if change.Err != nil {
+				view.Output(change.Err)
+				autoplay = false
+			} else if change.Player != nil {
+				s.Connect(change.Player)
+				view.Output(nil)
+				if autoplay && s.Offer == nil && !view.CloseApproved {
+					s.WantPlay = true
+				}
+				autoplay = false
 			}
-			if warmed == nil {
-				change, next := monitor.Poll(gtx.Now, view.Retry)
-				view.Retry = false
-				if change.Err != nil {
-					view.Output(change.Err)
-					autoplay = false
-				} else if change.Player != nil {
-					s.Player = change.Player
-					view.Output(nil)
-					if autoplay && s.Offer == nil && !view.CloseApproved {
-						s.WantPlay = true
-					}
-					autoplay = false
-				}
-				if !next.IsZero() {
-					gtx.Execute(op.InvalidateCmd{At: next})
-				}
+			if !next.IsZero() {
+				gtx.Execute(op.InvalidateCmd{At: next})
 			}
 			view.Layout(gtx)
 			e.Frame(gtx.Ops)

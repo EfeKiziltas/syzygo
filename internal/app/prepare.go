@@ -3,6 +3,8 @@
 package app
 
 import (
+	"slices"
+
 	"github.com/EfeKiziltas/syzygo/internal/audio"
 	"github.com/EfeKiziltas/syzygo/internal/document"
 	"github.com/EfeKiziltas/syzygo/internal/instrument"
@@ -19,9 +21,24 @@ func DefaultPractice() Practice { return music.DefaultPractice() }
 // crosses into the mixer. Equal designs share sound, even when notes,
 // names, tracks or editing identities differ.
 type Library struct {
+	rate    int
 	presets map[instrument.Design]*synth.Sound
 	fixed   map[instrument.Design]bool
 	clicks  [3]*[2]synth.Hit
+}
+
+// NewLibrary binds a live cache to the validated rate of one output. Kit
+// sounds are prepared on first use and retained for subsequent selections.
+// A zero Library still renders offline files at the standard WAV rate.
+func NewLibrary(rate int) *Library {
+	return &Library{rate: rate, fixed: make(map[instrument.Design]bool)}
+}
+
+func (l *Library) sampleRate() int {
+	if l == nil || l.rate == 0 {
+		return audio.Rate
+	}
+	return l.rate
 }
 
 func (l *Library) sound(p *instrument.Preset) *synth.Sound {
@@ -29,7 +46,10 @@ func (l *Library) sound(p *instrument.Preset) *synth.Sound {
 		l.presets = map[instrument.Design]*synth.Sound{}
 	}
 	if l.presets[p.Design] == nil {
-		l.presets[p.Design] = synth.Render(p.Design)
+		l.presets[p.Design] = synth.RenderAt(p.Design, l.sampleRate())
+	}
+	if l.fixed != nil && p.ID == 0 {
+		l.fixed[p.Design] = true
 	}
 	return l.presets[p.Design]
 }
@@ -66,31 +86,67 @@ func (l *Library) Prepare(p document.Pattern, practice Practice) *audio.Plan {
 }
 
 func (l *Library) plan(p document.Pattern, practice Practice, batch recordings) *audio.Plan {
-	plan := &audio.Plan{Rate: audio.Rate, BPM: p.BPM, Master: audio.NewStrip(p.Master.Gain(), p.Master.EQ), Parts: make([]audio.Part, len(p.Tracks))}
+	return l.update(nil, document.Pattern{}, p, practice, batch)
+}
+
+// Reuse the previous parts slice until a cell, timing, audibility or sound
+// actually changes. A level edit keeps the existing filter coefficients.
+func (l *Library) update(previous *audio.Plan, old, p document.Pattern, practice Practice, batch recordings) *audio.Plan {
+	rate := l.sampleRate()
+	plan := audio.Plan{Rate: rate, BPM: p.BPM}
+	if previous != nil && previous.Rate == rate && len(previous.Parts) == len(p.Tracks) {
+		plan.Parts = previous.Parts
+	} else {
+		previous = nil
+		plan.Parts = make([]audio.Part, len(p.Tracks))
+	}
+	if previous != nil && old.Master.EQ == p.Master.EQ {
+		plan.Master = previous.Master.WithGain(p.Master.Gain())
+	} else {
+		plan.Master = audio.NewStripAt(p.Master.Gain(), p.Master.EQ, rate)
+	}
 	for i, t := range p.Tracks {
 		audible := p.Audible(i)
 		gain := t.Gain()
 		if !audible {
 			gain = 0
 		}
+		if previous != nil && old.Tracks[i].EQ == t.EQ {
+			plan.Strips[i] = previous.Strips[i].WithGain(gain)
+		} else {
+			plan.Strips[i] = audio.NewStripAt(gain, t.EQ, rate)
+		}
 		sound := batch[t.Recording()].sound
 		if sound == nil {
 			sound = l.sound(t.Sound)
 		}
-		plan.Parts[i] = audio.Part{
+		part := audio.Part{
 			ID: uint64(t.ID), Cell: t.Cell, Grid: t.Grid, OwnBPM: t.OwnBPM,
 			Audible: audible, Sound: sound, Hat: t.Sound.Hat,
 		}
-		plan.Strips[i] = audio.NewStrip(gain, t.EQ)
-	}
-	if practice.Enabled {
-		if l.clicks[practice.Sound] == nil {
-			clicks := synth.Clicks(practice.Sound)
-			l.clicks[practice.Sound] = &clicks
+		if plan.Parts[i] != part {
+			if previous != nil && plan.SameParts(previous) {
+				plan.Parts = slices.Clone(plan.Parts)
+			}
+			plan.Parts[i] = part
 		}
-		v := float32(practice.Volume) / 100
-		plan.Click = audio.Click{On: true, WhilePlaying: practice.WhilePlaying,
-			BeatsPerBar: practice.BeatsPerBar, CountBars: practice.CountBars, Gain: v * v, Sounds: l.clicks[practice.Sound]}
 	}
-	return plan
+	plan.Click = l.click(practice)
+	if previous != nil && plan.SameParts(previous) && plan.BPM == previous.BPM && plan.Master == previous.Master && plan.Strips == previous.Strips && plan.Click == previous.Click {
+		return previous
+	}
+	return &plan
+}
+
+func (l *Library) click(practice Practice) audio.Click {
+	if !practice.Enabled {
+		return audio.Click{}
+	}
+	if l.clicks[practice.Sound] == nil {
+		clicks := synth.ClicksAt(practice.Sound, l.sampleRate())
+		l.clicks[practice.Sound] = &clicks
+	}
+	v := float32(practice.Volume) / 100
+	return audio.Click{On: true, WhilePlaying: practice.WhilePlaying,
+		BeatsPerBar: practice.BeatsPerBar, CountBars: practice.CountBars, Gain: v * v, Sounds: l.clicks[practice.Sound]}
 }

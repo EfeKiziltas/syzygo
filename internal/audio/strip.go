@@ -10,6 +10,9 @@ type Strip struct {
 	filters [3]biquad
 }
 
+// WithGain keeps this strip's EQ and ramp duration at the same output rate.
+func (s Strip) WithGain(gain float32) Strip { s.gain = gain; return s }
+
 type biquad struct{ b0, b1, b2, a1, a2 float32 }
 
 func NewStrip(gain float32, db [3]int) Strip { return NewStripAt(gain, db, Rate) }

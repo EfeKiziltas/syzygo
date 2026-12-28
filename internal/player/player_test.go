@@ -82,3 +82,48 @@ func TestConcurrentReports(t *testing.T) {
 	}
 	<-done
 }
+
+// Hold the consumer back beyond any realistic queue capacity. Only the
+// latest complete edit can be observed and Stop needs no free slot.
+func TestBurstBeforeFirstReport(t *testing.T) {
+	var p Player
+	a, b := plan(), plan()
+	b.BPM = 240
+	b.Strips[0] = audio.NewStrip(.25, [3]int{})
+	b.Parts[0].ID = 87
+	b.Parts[0].Sound.Accent.Samples = []float32{.5}
+	p.Play(a)
+	first := p.desired.Load()
+	for range 20000 {
+		p.Update(a)
+		p.Update(b)
+	}
+	if s := p.State(); !s.Requested || s.Playing || p.desired.Load().generation != first.generation {
+		t.Fatal("duplicate play or premature report")
+	}
+	var buf [256]float32
+	p.Render(buf[:])
+	if got := p.State(); got.Plan != b || buf[0] != .125 || got.Position.Beat != 256*240.0/(60*audio.Rate) {
+		t.Fatal(got, buf[0])
+	}
+	for range 10000 {
+		p.Preview(b, 1, false)
+		p.Update(a)
+	}
+	p.Stop()
+	if n := testing.AllocsPerRun(1000, func() { p.Stop(); p.Update(a); p.Update(b) }); n != 0 {
+		t.Fatal("Stop needed queue space", n)
+	}
+	if s := p.State(); s.Requested || !s.Playing || p.desired.Load() != nil {
+		t.Fatal("stale playback requested", s)
+	}
+	p.Render(buf[:])
+	if p.State().Playing || buf != [256]float32{} || p.active != nil {
+		t.Fatal("first buffer after Stop contained a stale voice")
+	}
+	p.Play(b)
+	p.Render(buf[:])
+	if buf[0] != .125 || p.State().Plan != b {
+		t.Fatal("obsolete sound returned")
+	}
+}

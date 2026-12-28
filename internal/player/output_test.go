@@ -106,3 +106,28 @@ func TestDelayedCount(t *testing.T) {
 		t.Fatal(s.Position, s.AudiblePosition())
 	}
 }
+
+func TestConfiguredOutput(t *testing.T) {
+	var p Player
+	for _, rate := range []int{-1, 0, 50, audio.MaxRate + 1} {
+		if err := p.Configure(rate); err == nil {
+			t.Fatal("accepted rate", rate)
+		}
+	}
+	if err := p.Configure(44100); err != nil {
+		t.Fatal(err)
+	}
+	if p.Configure(48000) == nil || p.Rate() != 44100 {
+		t.Fatal("changed a running device's rate")
+	}
+	a := plan()
+	a.Rate = p.Rate()
+	a.BPM = 120
+	p.Play(a)
+	p.Render(make([]float32, 4410))
+	p.ReportOutput(441, 882)
+	got := p.State()
+	if got.Timing.Buffer() != 10*time.Millisecond || got.Timing.Latency() != 20*time.Millisecond || math.Abs(got.AudiblePosition().Beat-.16) > 1e-10 {
+		t.Fatal(got)
+	}
+}
