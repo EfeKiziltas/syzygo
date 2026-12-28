@@ -109,3 +109,32 @@ func TestReferencePattern(t *testing.T) {
 		t.Fatal(err, p)
 	}
 }
+
+func FuzzPattern(f *testing.F) {
+	kit, err := instrument.Load()
+	if err != nil {
+		f.Fatal(err)
+	}
+	var starter bytes.Buffer
+	if err := Write(&starter, document.Starter(kit), kit); err != nil {
+		f.Fatal(err)
+	}
+	f.Add(starter.Bytes())
+	f.Add([]byte(`{"version":1,"bpm":120,"tracks":[]}`))
+	f.Add([]byte(`{"version":3,"bpm":400,"tracks":[{"instrument":"ride_bell","cell":"g.Xx","step":{"tuplet":{"strokes":31,"beats":2}},"own_bpm":20,"limb":"LH"}]}`))
+	f.Add([]byte(`{"version":2,"version":3,"bpm":null,"tracks":[`))
+	f.Fuzz(func(t *testing.T, data []byte) {
+		p, err := Read(bytes.NewReader(data), kit)
+		if err != nil {
+			return
+		}
+		var saved bytes.Buffer
+		if err := Write(&saved, p, kit); err != nil {
+			t.Fatalf("accepted a pattern we cannot write: %v", err)
+		}
+		again, err := Read(&saved, kit)
+		if err != nil || !p.Equal(again) {
+			t.Fatalf("pattern changed on round trip: %v", err)
+		}
+	})
+}
