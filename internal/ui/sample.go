@@ -33,6 +33,7 @@ func (c canvas) sampleControls(y int, t document.Track, id, name string, tint in
 	}
 	if c.chip(box{228, y, 100, 28}, id+"restore", "Restore", name+"restore "+t.Sound.Label, false, tint) {
 		e.EditTrack(t.ID, func(t *document.Track) { t.File = "" })
+		c.hearChange(t)
 	}
 	if c.chip(box{336, y, 83, 28}, id+"reload", "Reload", name+"reload WAV", false, tint) {
 		c.session.ReloadSample()

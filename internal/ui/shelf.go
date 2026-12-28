@@ -89,6 +89,7 @@ func (c canvas) instrumentList(b box, d *chooser) {
 			}
 			if row.Made != m {
 				e.EditTrack(row.ID, func(t *document.Track) { t.Use(m, 0) })
+				c.hearChange(row)
 			}
 			c.dismissChoice()
 			return

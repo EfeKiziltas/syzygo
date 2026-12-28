@@ -277,6 +277,9 @@ func (c canvas) practice(y int) int {
 	sounds := [...]string{"Click", "Wood block", "Beep"}
 	if c.chip(box{70, y + 10, 100, 28}, "click.tone", sounds[p.Sound], "Change click sound", false, mint) {
 		p.Sound = (p.Sound + 1) % 3
+		if c.ready {
+			c.session.TestClick()
+		}
 	}
 	c.label(box{188, y, 60, 48}, "Beats/bar", 12, grey)
 	p.BeatsPerBar = c.stepper(box{250, y + 10, 82, 28}, "click.bar", "beats per bar", p.BeatsPerBar, 1, 16)

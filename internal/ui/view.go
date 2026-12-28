@@ -36,6 +36,7 @@ type View struct {
 	page                              int
 	follow                            bool
 	peak                              float32
+	pendingKnob                       *knobEdit
 	ready                             bool
 	outputError                       error
 	Retry                             bool
@@ -71,8 +72,8 @@ func New(s *app.Session, invalidate func()) *View {
 func (v *View) Output(err error) {
 	v.ready = err == nil
 	v.outputError = err
-	v.session.WantPlay = false
-	v.session.Player.Stop()
+	v.session.Stop()
+	v.pendingKnob = nil
 }
 
 func (v *View) Layout(gtx layout.Context) layout.Dimensions {
@@ -169,6 +170,7 @@ func (v *View) Layout(gtx layout.Context) layout.Dimensions {
 		v.save()
 	}
 	v.afterFile()
+	v.settleKnob(gtx)
 	v.session.Flush()
 	if text, changed := v.session.SampleNotice(); changed {
 		v.problems["Samples"] = text

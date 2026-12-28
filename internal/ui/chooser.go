@@ -186,6 +186,10 @@ func (c canvas) choosePreset(d *chooser, p *instrument.Preset) {
 			c.inspector = 0
 			c.row(id).making = true
 			c.reveal = id
+			if c.ready && !c.session.WantPlay {
+				p := e.Pattern()
+				c.session.Listen(p.Tracks[p.Index(id)])
+			}
 		}
 	case addPreset:
 		err = e.AddSound(d.target, p)
@@ -197,6 +201,9 @@ func (c canvas) choosePreset(d *chooser, p *instrument.Preset) {
 			id = p.Stroke
 		}
 		err = e.EditInstrument(d.target, func(_ *instrument.Made, s *instrument.Preset) error { return s.SetStroke(id) })
+	}
+	if err == nil && (d.mode == addPreset || d.mode == replacePreset) {
+		c.hearChange(d.row)
 	}
 	c.choiceResult(d, err)
 }
@@ -270,7 +277,7 @@ func (c canvas) choiceField(b box, d *chooser) {
 		return
 	}
 	if c.chip(box{x + b.w - 169, y + 84, 125, 33}, "choice/accept", label, label, true, mint) {
-		apply = true
+		apply = d.mode != saveToShelf || label == "Replace" || c.shelf.Named(strings.TrimSpace(d.field.Text())) == nil
 	}
 	if apply {
 		c.commitField(d)
@@ -308,6 +315,9 @@ func (c canvas) commitField(d *chooser) {
 		}
 		return nil
 	})
+	if err == nil && d.mode == setKnob {
+		c.hearChange(d.row)
+	}
 	c.choiceResult(d, err)
 }
 

@@ -62,6 +62,7 @@ func (c canvas) instrumentControls(y int, t document.Track, w *rowState, id, nam
 	if c.chip(box{414, y, 152, 28}, id+"library", "My instruments", name+"my instruments", false, tint) {
 		c.browse(useSaved, t)
 	}
+	c.listen(box{580, y, 105, 28}, t, id, name, tint)
 }
 
 func sharedLabel(p document.Pattern, m *instrument.Made) string {
@@ -124,6 +125,7 @@ func (c canvas) maker(y int, t document.Track, w *rowState, id, name string) int
 		key := fmt.Sprintf("%ssound%d", id, p.ID)
 		if c.chip(b, key, p.Name, name+"sound "+p.Name, t.File == "" && s == p, tint) {
 			e.EditTrack(t.ID, func(t *document.Track) { t.Select(p) })
+			c.hearChange(t)
 		}
 		c.hint(b, key, p.Name+" · "+strokeName(p))
 	}
@@ -141,7 +143,9 @@ func (c canvas) maker(y int, t document.Track, w *rowState, id, name string) int
 	}
 	if len(m.Sounds) > 1 && c.chip(box{478, yy, 96, 27}, id+"remove", "Remove", name+"remove "+s.Name, false, warning) {
 		c.editResult(e.RemoveSound(target))
+		c.hearChange(t)
 	}
+	c.listen(box{583, yy, 107, 27}, t, id, name, tint)
 	yy += 40
 	c.line(32, yy-5, c.width-32, yy-5, border)
 	yy += 7
@@ -177,6 +181,7 @@ func (c canvas) maker(y int, t document.Track, w *rowState, id, name string) int
 			} else {
 				c.editResult(e.EditInstrument(target, func(_ *instrument.Made, s *instrument.Preset) error { s.File = ""; return nil }))
 			}
+			c.hearChange(t)
 		}
 	} else {
 		width := (c.width - 56) / cols
@@ -222,7 +227,9 @@ func (c canvas) knob(b box, t document.Track, k instrument.Knob, id, name string
 	c.text(button, text+" "+k.Unit, 13, font.Medium, tint, layout.E)
 	c.hint(button, key+"/value", k.Help+" · Click to type")
 	c.slider(box{b.x, b.y + 23, b.w, 24}, key, label, toInt(value), toInt(k.Min), toInt(k.Max), tint, func(n int) {
-		c.editResult(c.session.Editor.EditInstrument(target, func(_ *instrument.Made, s *instrument.Preset) error { return s.Set(k.ID, float64(n)/scale) }))
+		if c.editResult(c.session.Editor.EditInstrument(target, func(_ *instrument.Made, s *instrument.Preset) error { return s.Set(k.ID, float64(n)/scale) })) {
+			c.queueKnob(t, key)
+		}
 	})
 }
 

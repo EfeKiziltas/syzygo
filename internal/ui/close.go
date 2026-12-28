@@ -18,8 +18,8 @@ func (v *View) RequestClose() bool {
 		v.CloseApproved = true
 		return true
 	}
-	v.session.WantPlay = false
-	v.session.Player.Stop()
+	v.session.Stop()
+	v.pendingKnob = nil
 	v.chooser = nil
 	v.dialog = nil
 	v.openAfterSave = ""

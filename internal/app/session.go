@@ -31,6 +31,7 @@ type Session struct {
 	library               *Library
 	plan                  *audio.Plan
 	samples               sampleLoader
+	previews              previews
 	detached, resumed     bool
 }
 
@@ -41,8 +42,7 @@ func New(kit instrument.Kit) *Session {
 }
 
 func (s *Session) Open(pattern document.Pattern, path string) {
-	s.WantPlay = false
-	s.Player.Stop()
+	s.Stop()
 	s.Editor = document.New(pattern)
 	s.saved = pattern
 	s.detached, s.resumed = false, false
@@ -140,14 +140,21 @@ func (s *Session) RefreshScore() {
 func (s *Session) Flush() {
 	p := s.Editor.Pattern()
 	s.RefreshScore()
-	if !s.WantPlay {
-		s.Player.Stop()
+	requested := s.Player.State().Requested
+	if !s.WantPlay && (requested || s.samples.playing) {
+		s.Stop()
 	}
 	if s.library == nil && s.samples.wake == nil {
 		return
 	}
 	ready, loaded := s.samples.prepare(p, s.WantPlay, s.library)
 	if !ready || s.library == nil {
+		if s.WantPlay && !requested {
+			s.Player.Stop()
+			s.previews = previews{}
+		} else {
+			s.cancelObsolete(p)
+		}
 		return
 	}
 	if loaded {
@@ -159,13 +166,15 @@ func (s *Session) Flush() {
 		s.sent = p
 		s.prepared = s.Practice
 	}
-	if s.WantPlay {
-		if !s.Player.State().Requested {
-			s.Player.Play(s.plan)
-		} else if update {
-			s.Player.Update(s.plan)
-		}
+	if s.WantPlay && !requested {
+		s.previews = previews{}
+		s.Player.Play(s.plan)
+		return
 	}
+	if update {
+		s.Player.Update(s.plan)
+	}
+	s.audition(p)
 }
 
 // Warm prepares the small fixed catalogue before it is handed to the UI.

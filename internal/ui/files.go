@@ -271,11 +271,17 @@ func (v *View) submit() {
 		return
 	}
 	if v.dialog.action == loadSample {
+		before, err := v.session.Editor.Selected(v.dialog.target)
+		if err != nil {
+			v.dialog.message = err.Error()
+			return
+		}
 		if err := v.session.Editor.LoadSample(v.dialog.target, path); err != nil {
 			v.dialog.message = err.Error()
 			return
 		}
 		v.session.ReloadSample()
+		v.hearChange(before)
 		v.dialog = nil
 		v.invalidate()
 		return

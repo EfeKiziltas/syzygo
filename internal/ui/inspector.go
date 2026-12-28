@@ -36,6 +36,7 @@ func (c canvas) inspect(y int, t document.Track, w *rowState, id, name string) i
 		b := box{x, y + 10, 80, 28}
 		if c.chip(b, id+string(family), family.Name(), name+family.Name(), t.Made == nil && f == family, colour(family)) && (t.Made != nil || f != family) {
 			change(func(t *document.Track) { t.Switch(c.session.Kit[family][0]) })
+			c.hearChange(t)
 		}
 		x += 87
 	}
@@ -57,6 +58,7 @@ func (c canvas) inspect(y int, t document.Track, w *rowState, id, name string) i
 		b := box{116 + i%per*choiceWidth, yy + i/per*35, choiceWidth - 7, 28}
 		if c.chip(b, fmt.Sprintf("%spreset%d", id, i), p.Label, name+p.Label, t.File == "" && t.Sound == p, tint) {
 			change(func(t *document.Track) { t.Select(p) })
+			c.hearChange(t)
 		}
 	}
 

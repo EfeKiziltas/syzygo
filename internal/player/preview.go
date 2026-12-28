@@ -46,6 +46,27 @@ func (p *Player) Preview(plan *audio.Plan, lanes uint16, click bool) {
 	p.desired.Store(next)
 }
 
+// CancelPreviews retires obsolete requests while the replacement plan
+// is still being prepared. Lane numbers refer to the current plan.
+func (p *Player) CancelPreviews(lanes uint16, click bool) {
+	old := p.desired.Load()
+	if old == nil {
+		return
+	}
+	next := *old
+	if click {
+		next.click = 0
+	}
+	for i := range next.hits {
+		if lanes&(1<<i) != 0 {
+			next.hits[i] = 0
+		}
+	}
+	if next != *old {
+		p.desired.Store(&next)
+	}
+}
+
 func (p *Player) applyPreviews(req *request) {
 	newest := max(p.heard, req.click)
 	var mask uint16
