@@ -186,3 +186,81 @@ func TestBusyBufferSplits(t *testing.T) {
 		}
 	}
 }
+
+func TestSameSourceMovedAndAdded(t *testing.T) {
+	a := testPart(1, make([]float32, 40000))
+	for i := range a.Sound.Accent.Samples {
+		a.Sound.Accent.Samples[i] = float32(i%93-40) / 120
+	}
+	a.Cell = "Xgx"
+	a.Strip = NewStrip(.4, [3]int{4, -7, 8})
+	a.OwnBPM = 173
+	silence := testPart(2, []float32{0})
+	p := testPlan(a, silence)
+	q := testPlan(silence, a)
+	var moving, still Mixer
+	moving.Start(&p)
+	still.Start(&p)
+	before := make([]float32, 17933)
+	moving.Render(before)
+	still.Render(before)
+	moving.Update(&q)
+	want, out := make([]float32, 22007), make([]float32, 22007)
+	still.Render(want)
+	moving.Render(out[:7])
+	moving.Render(out[7:])
+	if !slices.Equal(want, out) || moving.Position().Lanes[1] != still.Position().Lanes[0] {
+		t.Fatal("moved track lost filter history, timing or voices")
+	}
+	var added Mixer
+	empty := testPlan()
+	added.Start(&empty)
+	next := testPart(55, []float32{.5})
+	next.Strip = NewStrip(.25, [3]int{})
+	plan := testPlan(next)
+	added.Update(&plan)
+	added.Render(out[:1])
+	if out[0] != .125 {
+		t.Fatal("new track faded in from wrong level", out[0])
+	}
+}
+
+func TestFadeAcrossMoveMuteAndStop(t *testing.T) {
+	a := testPart(1, slices.Repeat([]float32{.5}, 10000))
+	a.Strip = NewStrip(.5, [3]int{})
+	b := testPart(2, []float32{0})
+	p := testPlan(a, b)
+	replacement := testPart(1, []float32{.1})
+	replacement.Strip = a.Strip
+	changed := testPlan(replacement, b)
+	replacement.Strip = NewStrip(0, [3]int{})
+	replacement.Audible = false
+	moved := testPlan(b, replacement)
+	run := func(single bool) []float32 {
+		var m Mixer
+		var start [7]float32
+		m.Start(&p)
+		m.Render(start[:])
+		m.Update(&changed)
+		out := make([]float32, 200)
+		m.Render(out[:20])
+		m.Update(&moved)
+		if single {
+			for i := 20; i < len(out); i++ {
+				m.Render(out[i : i+1])
+			}
+		} else {
+			m.Render(out[20:])
+		}
+		m.Stop()
+		m.Render(start[:])
+		if slices.Max(start[:]) != 0 {
+			t.Fatal("old track audible after Stop")
+		}
+		return out
+	}
+	a1, a2 := run(false), run(true)
+	if !slices.Equal(a1, a2) || a1[0] != .25 || a1[70] <= 0 || a1[144] != 0 {
+		t.Fatal("fade skipped strip, lost move or extended beyond three milliseconds")
+	}
+}

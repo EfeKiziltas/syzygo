@@ -304,3 +304,28 @@ func TestExportLength(t *testing.T) {
 		}
 	}
 }
+
+func TestSimultaneousHatsKeepBothNotes(t *testing.T) {
+	kit, err := instrument.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := document.Starter(kit)
+	p.Tracks = p.Tracks[:2]
+	p.Tracks[0].Switch(kit[instrument.HiHat][2])
+	for i := range p.Tracks {
+		p.Tracks[i].Cell = "X"
+	}
+	var b bytes.Buffer
+	if err := MIDI(&b, p); err != nil {
+		t.Fatal(err)
+	}
+	b.Next(14)
+	readPart(t, &b)
+	for _, note := range []byte{46, 44} {
+		events := readPart(t, &b).notes
+		if len(events) != 2 || events[0].tick != 0 || events[0].note != note {
+			t.Fatal(events)
+		}
+	}
+}

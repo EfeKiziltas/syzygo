@@ -73,7 +73,7 @@ func (s *Session) audition(p document.Pattern) {
 			continue
 		}
 		row, err := s.Editor.Selected(a.target)
-		if err != nil || row.Recording() != a.row.Recording() || row.Sound.Design != a.row.Sound.Design {
+		if err != nil || !sameSource(row, a.row) {
 			continue
 		}
 		if i := p.Index(row.ID); i >= 0 && p.Audible(i) {
@@ -90,9 +90,13 @@ func (s *Session) cancelObsolete(p document.Pattern) {
 	var lanes uint16
 	for i, old := range s.sent.Tracks {
 		j := p.Index(old.ID)
-		if j < 0 || !p.Audible(j) || p.Tracks[j].Recording() != old.Recording() || p.Tracks[j].Sound.Design != old.Sound.Design {
+		if j < 0 || !p.Audible(j) || !sameSource(p.Tracks[j], old) {
 			lanes |= 1 << i
 		}
 	}
 	s.Player.CancelPreviews(lanes, !s.Practice.Enabled || s.Practice.Sound != s.prepared.Sound)
+}
+
+func sameSource(a, b document.Track) bool {
+	return a.Recording() == b.Recording() && a.Sound.Design == b.Sound.Design && a.Sound.Hat == b.Sound.Hat
 }

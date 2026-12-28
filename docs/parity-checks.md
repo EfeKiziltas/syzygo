@@ -62,3 +62,20 @@ mono and multichannel buffers, and check the transition to silence. A
 [window test](../internal/ui/view_test.go) also exercises held input through a
 replacement. None of these runs measures physical output latency or tests
 Core Audio on macOS.
+
+## Mixer timing
+
+On x86-64 Linux with Go 1.27.5, `SYZYGO_MEASURE_BUFFERS=1 go test -count=3 -v ./internal/audio -run BufferTiming` rendered the
+[16-track workload](../internal/audio/mixer_test.go) with gain, EQ and
+64 voices. Each run warmed 200 buffers and timed 2,000 more. Each buffer
+holds 256 mono frames at 48 kHz, giving 5,333 µs to finish it.
+
+| Run | Median µs | 99th percentile µs | Maximum µs | Missed deadlines |
+| --- | ---: | ---: | ---: | ---: |
+| 1 | 59.500 | 646.305 | 1,434.654 | 0 |
+| 2 | 59.200 | 853.677 | 4,437.092 | 0 |
+| 3 | 59.450 | 517.330 | 3,553.851 | 0 |
+
+These measurements isolate the mixer on a shared cloud host. The longest
+interruption used 83% of the budget. Device latency, competing work in a
+running application and listening on a Mac still need separate checks.

@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/EfeKiziltas/syzygo/internal/audio"
+	"github.com/EfeKiziltas/syzygo/internal/instrument"
 	"github.com/EfeKiziltas/syzygo/internal/synth"
 )
 
@@ -98,5 +99,37 @@ func TestPreviewFollowsTrack(t *testing.T) {
 	p.Preview(old, 1, false)
 	if n := testing.AllocsPerRun(100, func() { p.Render(buf[:]) }); n != 0 {
 		t.Fatal(n)
+	}
+}
+
+func TestChangedHatDoesNotChoke(t *testing.T) {
+	a := plan()
+	wash := a.Parts[0]
+	wash.Hat = instrument.Open
+	wash.Sound.Accent.Samples = slices.Repeat([]float32{.25}, 1000)
+	pedal := wash
+	pedal.ID = 11
+	pedal.Cell = "."
+	pedal.Hat = instrument.Closed
+	a.Parts = []audio.Part{wash, pedal}
+	for _, cancel := range []bool{false, true} {
+		var p Player
+		p.Play(a)
+		var buf [400]float32
+		p.Render(buf[:23])
+		p.Preview(a, 2, false)
+		if cancel {
+			next := *a
+			next.Parts = slices.Clone(a.Parts)
+			next.Parts[1].Hat = instrument.HalfOpen
+			p.Update(&next)
+		}
+		p.Render(buf[:])
+		if cancel && (buf[0] != .25 || buf[399] != .25) {
+			t.Fatal("the old preview fired under a different technique", buf[0], buf[399])
+		}
+		if !cancel && (buf[0] != .5 || buf[399] != .25) {
+			t.Fatal("the intended preview did not close the open wash")
+		}
 	}
 }

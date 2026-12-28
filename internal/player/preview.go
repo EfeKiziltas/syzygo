@@ -14,7 +14,7 @@ func (old *request) withPlan(plan *audio.Plan) *request {
 			continue
 		}
 		for j, prev := range old.plan.Parts {
-			if prev.ID == part.ID && prev.Sound == part.Sound {
+			if prev.ID == part.ID && prev.Sound == part.Sound && prev.Hat == part.Hat {
 				next.hits[i] = old.hits[j]
 				break
 			}
