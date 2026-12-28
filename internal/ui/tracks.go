@@ -93,15 +93,16 @@ func (c canvas) track(g geometry, p document.Pattern, i int) int {
 	}
 	labelW := g.pattern - labelX - 5
 	info := box{art.x, mid - 28, g.pattern - art.x - 7, 56}
-	selectSound, _ := c.hit(info, id+"sound", name+t.Sound.Family.Name()+" · "+t.Sound.Label, true)
+	label := soundLabel(t)
+	selectSound, _ := c.hit(info, id+"sound", name+t.Sound.Family.Name()+" · "+label, true)
 	size := min(19, max(15, c.width/70))
 	c.text(box{labelX, mid - 25, labelW, 27}, t.Sound.Family.Name(), size, font.Bold, white, layout.W)
 	arrowX := labelX + min(labelW-16, len(t.Sound.Family.Name())*(size/2+1)+7)
 	if labelW > 88 {
 		c.icon(box{arrowX, mid - 24, 17, 26}, downIcon, 18, white)
 	}
-	c.label(box{labelX, mid + 1, labelW, 23}, t.Sound.Label, min(14, max(11, c.width/85)), grey)
-	c.hint(info, id+"sound", t.Sound.Family.Name()+" · "+t.Sound.Label)
+	c.label(box{labelX, mid + 1, labelW, 23}, label, min(14, max(11, c.width/85)), grey)
+	c.hint(info, id+"sound", t.Sound.Family.Name()+" · "+label)
 
 	step := -1
 	if c.session.WantPlay && c.state.Playing && c.state.Position.CountLeft == 0 {

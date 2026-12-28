@@ -1,0 +1,38 @@
+package ui
+
+import (
+	"path/filepath"
+
+	"github.com/EfeKiziltas/syzygo/internal/document"
+	"github.com/EfeKiziltas/syzygo/internal/storage"
+)
+
+func soundLabel(t document.Track) string {
+	if t.File != "" {
+		return storage.Display(filepath.Base(t.File))
+	}
+	return t.Sound.Label
+}
+
+func (c canvas) sampleControls(y int, t document.Track, id, name string, tint ink) {
+	c.label(box{31, y, 82, 28}, "Sample", 13, grey)
+	e := c.session.Editor
+	if c.chip(box{116, y, 104, 28}, id+"load", "Load WAV", name+"load WAV", false, tint) && !c.busy && c.dialog == nil {
+		c.ask(loadSample)
+		if t.Recording() != "" {
+			c.dialog = newDialog(loadSample, t.Recording())
+		}
+		c.dialog.target = e.Target(t)
+	}
+	if t.File == "" {
+		c.label(box{234, y, c.width - 266, 28}, "Use a recording with the selected technique and MIDI note.", 13, grey)
+		return
+	}
+	if c.chip(box{228, y, 100, 28}, id+"restore", "Restore", name+"restore "+t.Sound.Label, false, tint) {
+		e.EditTrack(t.ID, func(t *document.Track) { t.File = "" })
+	}
+	if c.chip(box{336, y, 83, 28}, id+"reload", "Reload", name+"reload WAV", false, tint) {
+		c.session.ReloadSample()
+	}
+	c.label(box{434, y, c.width - 470, 28}, soundLabel(t)+"   ·   "+t.Sound.Label, 13, tint)
+}

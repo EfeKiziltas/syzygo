@@ -51,6 +51,7 @@ type View struct {
 }
 
 func New(s *app.Session, invalidate func()) *View {
+	s.OnSamples(invalidate)
 	th := material.NewTheme()
 	th.Shaper = text.NewShaper(text.WithCollection(gofont.Collection()))
 	th.Fg, th.Bg, th.ContrastBg, th.ContrastFg = white, background, mint, dark
@@ -157,6 +158,10 @@ func (v *View) Layout(gtx layout.Context) layout.Dimensions {
 	}
 	v.afterFile()
 	v.session.Flush()
+	if text, changed := v.session.SampleNotice(); changed {
+		v.problems["Samples"] = text
+		gtx.Execute(op.InvalidateCmd{})
+	}
 	if v.home != nil && !v.CloseApproved {
 		v.home.Update(v.session)
 	}

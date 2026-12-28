@@ -24,7 +24,7 @@ func (c canvas) inspect(y int, t document.Track, w *rowState, id, name string) i
 	sounds := c.session.Kit[f]
 	per := min(len(sounds), max(1, (c.width-136)/135))
 	lines := (len(sounds) + per - 1) / per
-	height := 202 + lines*35
+	height := 243 + lines*35
 	if t.Grid.Tuplet {
 		height += 40
 	}
@@ -132,6 +132,7 @@ func (c canvas) inspect(y int, t document.Track, w *rowState, id, name string) i
 	}
 	c.label(box{c.width - 190, yy, 166, 21}, fmt.Sprintf("Repeats after %d %s", len(t.Cell), unit), 12, grey)
 	c.equalizer(yy+25, t.ID)
+	c.sampleControls(yy+69, t, id, name, tint)
 	return height
 }
 

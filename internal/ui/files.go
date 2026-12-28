@@ -28,10 +28,11 @@ const (
 	wavFile
 	midiFile
 	svgFile
+	loadSample
 )
 
 func (a fileAction) ext() string {
-	return [...]string{".json", ".json", ".wav", ".mid", ".svg"}[a]
+	return [...]string{".json", ".json", ".wav", ".mid", ".svg", ".wav"}[a]
 }
 
 type dialog struct {
@@ -42,6 +43,7 @@ type dialog struct {
 	focus       bool
 	original    string
 	replacePath string
+	target      document.SoundTarget
 }
 
 type fileResult struct {
@@ -68,7 +70,7 @@ func (v *View) ask(a fileAction) {
 		}
 	}
 	path := filepath.Join(dir, stem+a.ext())
-	if a == openFile {
+	if a == openFile || a == loadSample {
 		path = dir + string(filepath.Separator)
 	}
 	v.dialog = newDialog(a, path)
@@ -96,9 +98,12 @@ func (c canvas) fileDialog(height int) {
 	detail := fmt.Sprintf("%s beats of the current mix. Choose a destination.", c.session.Editor.Pattern().ExportSpan())
 	warn := false
 	switch d.action {
+	case loadSample:
+		title, okLabel = "Load WAV", "Load"
+		detail = "Use an uncompressed recording of up to 50 MiB. Keep the first 10 seconds."
 	case openFile:
 		title, okLabel = "Open pattern", "Open"
-		detail = "Choose a Syzygy or Syzygo JSON pattern using the built-in kit."
+		detail = "Choose a Syzygy or Syzygo JSON pattern."
 		if c.session.Dirty() {
 			warn = true
 			detail = "Opening a pattern discards the current unsaved changes."
@@ -261,6 +266,16 @@ func (v *View) submit() {
 		v.dialog.message = err.Error()
 		return
 	}
+	if v.dialog.action == loadSample {
+		if err := v.session.Editor.LoadSample(v.dialog.target, path); err != nil {
+			v.dialog.message = err.Error()
+			return
+		}
+		v.session.ReloadSample()
+		v.dialog = nil
+		v.invalidate()
+		return
+	}
 	v.startFile(v.dialog.action, path, nil, path == v.dialog.replacePath)
 }
 
@@ -289,6 +304,9 @@ func (v *View) finishJob(gtx layout.Context) {
 	select {
 	case r := <-v.jobs:
 		v.busy = false
+		if r.action == wavFile {
+			v.session.RefreshSamples()
+		}
 		if r.err != nil {
 			v.closePending = false
 			v.dialog = newDialog(r.action, r.path)
