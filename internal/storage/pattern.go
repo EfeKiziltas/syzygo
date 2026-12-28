@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"os"
+	"path/filepath"
 	"unicode/utf8"
 
 	"github.com/EfeKiziltas/syzygo/internal/document"
@@ -142,20 +142,40 @@ func (f patternFile) pattern(kit instrument.Kit) (document.Pattern, error) {
 }
 
 func Load(path string, kit instrument.Kit) (document.Pattern, error) {
-	var p document.Pattern
-	info, err := os.Stat(path)
+	real, err := RealPath(path)
 	if err != nil {
-		return p, err
+		return document.Pattern{}, err
 	}
-	if !info.Mode().IsRegular() || info.Size() > maxPatternBytes {
-		return p, fmt.Errorf("choose a regular pattern file up to 1 MiB")
-	}
-	file, err := os.Open(path)
+	b, err := ReadRegular(real, maxPatternBytes)
 	if err != nil {
-		return p, err
+		return document.Pattern{}, err
 	}
-	defer file.Close()
-	return Read(file, kit)
+	return parsePattern(b, filepath.Dir(real), kit)
+}
+
+// CheckPattern compares musical meaning, ignoring JSON layout, historical
+// defaults and in-memory row identifiers. It never trusts a broken file.
+func (t Target) CheckPattern(last document.Pattern, kit instrument.Kit) error {
+	if !t.Exists() {
+		return nil
+	}
+	disk, err := Load(t.real, kit)
+	if err != nil {
+		return fmt.Errorf("%w (%v)", ErrChanged, err)
+	}
+	folder := filepath.Dir(t.real)
+	before, err := patternBytes(last, kit, folder)
+	if err != nil {
+		return err
+	}
+	current, err := patternBytes(disk, kit, folder)
+	if err != nil {
+		return err
+	}
+	if !bytes.Equal(before, current) {
+		return ErrChanged
+	}
+	return nil
 }
 
 // Read accepts kit patterns. Unknown fields, made instruments and sample
@@ -169,6 +189,11 @@ func Read(r io.Reader, kit instrument.Kit) (document.Pattern, error) {
 	if len(b) > maxPatternBytes {
 		return p, fmt.Errorf("pattern exceeds 1 MiB")
 	}
+	return parsePattern(b, "", kit)
+}
+
+func parsePattern(b []byte, folder string, kit instrument.Kit) (document.Pattern, error) {
+	var p document.Pattern
 	if !utf8.Valid(b) {
 		return p, fmt.Errorf("pattern must be UTF-8")
 	}
@@ -176,17 +201,17 @@ func Read(r io.Reader, kit instrument.Kit) (document.Pattern, error) {
 	var probe struct {
 		Version int `json:"version"`
 	}
-	if err = json.Unmarshal(b, &probe); err != nil {
+	if err := json.Unmarshal(b, &probe); err != nil {
 		return p, err
 	}
 	if probe.Version < 1 || probe.Version > 4 {
 		return p, fmt.Errorf("unsupported pattern version %d", probe.Version)
 	}
-	if err = checkKeys(json.NewDecoder(bytes.NewReader(b)), "", 0); err != nil {
+	if err := checkKeys(json.NewDecoder(bytes.NewReader(b)), "", 0); err != nil {
 		return p, err
 	}
 	var file patternFile
-	if err = decode(b, &file); err != nil {
+	if err := decode(b, &file); err != nil {
 		return p, fmt.Errorf("expected a built-in kit pattern: %w", err)
 	}
 	return file.pattern(kit)
@@ -194,10 +219,21 @@ func Read(r io.Reader, kit instrument.Kit) (document.Pattern, error) {
 
 // Write saves the last playable cell even while an unfinished draft is visible.
 func Write(w io.Writer, p document.Pattern, kit instrument.Kit) error {
+	return WritePattern(w, p, kit, "")
+}
+func WritePattern(w io.Writer, p document.Pattern, kit instrument.Kit, folder string) error {
+	b, err := patternBytes(p, kit, folder)
+	if err != nil {
+		return err
+	}
+	_, err = io.Copy(w, bytes.NewReader(b))
+	return err
+}
+func patternBytes(p document.Pattern, kit instrument.Kit, folder string) ([]byte, error) {
 	f := patternFile{Version: 1, BPM: p.BPM, StripFile: stored(p.Master), Tracks: make([]trackFile, len(p.Tracks))}
 	for i, t := range p.Tracks {
 		if t.Sound == nil || t.Pin > instrument.LeftFoot {
-			return fmt.Errorf("track %d: invalid sound or limb", i+1)
+			return nil, fmt.Errorf("track %d: invalid sound or limb", i+1)
 		}
 		slot := t.Sound.Slot
 		family := t.Sound.Family
@@ -217,9 +253,14 @@ func Write(w io.Writer, p document.Pattern, kit instrument.Kit) error {
 		f.Tracks[i] = r
 	}
 	if _, err := f.pattern(kit); err != nil {
-		return err
+		return nil, err
 	}
-	enc := json.NewEncoder(w)
-	enc.SetIndent("", "  ")
-	return enc.Encode(f)
+	b, err := json.MarshalIndent(f, "", "  ")
+	if err != nil {
+		return nil, err
+	}
+	if len(b)+1 > maxPatternBytes {
+		return nil, fmt.Errorf("pattern exceeds 1 MiB")
+	}
+	return append(b, '\n'), nil
 }

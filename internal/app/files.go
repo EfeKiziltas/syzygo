@@ -21,18 +21,46 @@ func WriteFile(path string, p document.Pattern, kit instrument.Kit) (string, err
 
 // WriteFrom also remembers the source name used for a printed overview.
 func WriteFrom(source, path string, p document.Pattern, kit instrument.Kit) (string, error) {
+	return FileJob{Source: source, Path: path, Pattern: p, Kit: kit}.Run()
+}
+
+// FileJob owns exactly the state selected by one Save or export request.
+// A normal Save checks the previous snapshot. Explicit replacement is a
+// separate operation and must be confirmed by the window first.
+type FileJob struct {
+	Source, Path string
+	Pattern      document.Pattern
+	Kit          instrument.Kit
+	Check        *document.Pattern
+	Replace      bool
+}
+
+func (j FileJob) Run() (string, error) {
+	path, source, p, kit := j.Path, j.Source, j.Pattern, j.Kit
+	target, err := storage.Destination(path, j.Replace || j.Check != nil)
+	if err != nil {
+		return "", err
+	}
+	if j.Check != nil {
+		if err := target.CheckPattern(*j.Check, kit); err != nil {
+			return "", err
+		}
+	}
 	var summary string
-	err := storage.WriteNew(path, func(w io.Writer) error {
+	err = target.Write(func(w io.Writer) error {
 		switch strings.ToLower(filepath.Ext(path)) {
 		case ".json":
 			summary = "Saved pattern"
-			for _, t := range p.Tracks {
+			var drafts []string
+			for i, t := range p.Tracks {
 				if t.Error != "" {
-					summary = "Saved playable pattern only. Unfinished text is still in the editor"
-					break
+					drafts = append(drafts, fmt.Sprint(i+1))
 				}
 			}
-			return storage.Write(w, p, kit)
+			if len(drafts) > 0 {
+				summary = "Saved playable notes. Unfinished text remains on track " + strings.Join(drafts, ", ")
+			}
+			return storage.WritePattern(w, p, kit, filepath.Dir(target.Path()))
 		case ".svg":
 			summary = "Exported overview"
 			return export.SVG(w, p, storage.Display(storage.Stem(source)))

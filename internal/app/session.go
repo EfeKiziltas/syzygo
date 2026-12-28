@@ -65,6 +65,8 @@ func (s *Session) WindowTitle() string {
 	return name + " — Syzygo"
 }
 
+func (s *Session) SavePoint() document.Pattern { return s.saved }
+
 func (s *Session) Dirty() bool { return !s.Editor.Pattern().Equal(s.saved) }
 
 // Saved records the playable snapshot actually written, even if the user
