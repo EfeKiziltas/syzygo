@@ -5,13 +5,9 @@ import (
 	"math"
 
 	"gioui.org/font"
-	"gioui.org/gesture"
-	"gioui.org/io/key"
-	"gioui.org/io/pointer"
 	"gioui.org/io/semantic"
 	"gioui.org/layout"
 	"gioui.org/op"
-	"gioui.org/op/clip"
 	"gioui.org/widget"
 
 	"github.com/EfeKiziltas/syzygo/internal/document"
@@ -48,9 +44,6 @@ type rowState struct {
 	notation widget.Editor
 	keyHover hoverArea
 	last     string
-	drag     gesture.Drag
-	offset   float32
-	moved    int
 	making   bool
 }
 
@@ -79,7 +72,7 @@ func (c canvas) track(g geometry, p document.Pattern, i int) int {
 	if !p.Audible(i) {
 		tint = alpha(tint, 110)
 	}
-	c.grip(g, w, p, i, id, name)
+	c.grip(g, t.ID, i, id, name)
 	artWidth := min(88, g.pattern*32/100)
 	art := box{g.left + 17, mid - 29, artWidth, 58}
 	c.instrument(art, t.Sound.Family, trackTint(t))
@@ -225,65 +218,6 @@ func (c canvas) pad(b box, t document.Track, i int, id, name string, col ink, cu
 		c.stroke(b.inset(3), max(2, r-3), mint)
 	}
 	c.hint(b, target, title)
-}
-
-// The grip also supports one move per arrow press when focused.
-func (c canvas) grip(g geometry, r *rowState, p document.Pattern, i int, id, name string) {
-	b := box{g.left - 5, g.row/2 - 19, 19, 38}
-	target := id + "grip"
-	c.hit(b, target, name+"move", true)
-	for row := range 3 {
-		for col := range 2 {
-			c.dot(b.x+5+col*7, b.y+11+row*8, 1, grey)
-		}
-	}
-	tag := &c.controls[target].Clickable
-	for {
-		ev, ok := c.gtx.Event(key.Filter{Focus: tag, Name: key.NameUpArrow}, key.Filter{Focus: tag, Name: key.NameDownArrow})
-		if !ok {
-			break
-		}
-		if k, ok := ev.(key.Event); ok && k.State == key.Press {
-			next := i + 1
-			if k.Name == key.NameUpArrow {
-				next = i - 1
-			}
-			c.session.Editor.Move(p.Tracks[i].ID, next)
-		}
-	}
-	for {
-		e, ok := r.drag.Update(c.gtx.Metric, c.gtx.Source, gesture.Vertical)
-		if !ok {
-			break
-		}
-		switch e.Kind {
-		case pointer.Press:
-			r.offset = e.Position.Y
-			r.moved = 0
-		case pointer.Drag:
-			r.moved = int(math.Round(float64((e.Position.Y - r.offset) / float32(c.px(g.row)))))
-		case pointer.Cancel:
-			r.moved = 0
-		case pointer.Release:
-			next := min(len(p.Tracks)-1, max(0, i+r.moved))
-			c.session.Editor.Move(p.Tracks[i].ID, next)
-			r.moved = 0
-		}
-	}
-	area := c.rect(b)
-	stack := clip.Rect(area).Push(c.gtx.Ops)
-	pointer.CursorGrab.Add(c.gtx.Ops)
-	pass := pointer.PassOp{}.Push(c.gtx.Ops)
-	r.drag.Add(c.gtx.Ops)
-	pass.Pop()
-	stack.Pop()
-	if r.moved != 0 {
-		y := min(len(p.Tracks)-1-i, max(-i, r.moved)) * g.row
-		if r.moved > 0 {
-			y += g.row
-		}
-		c.fill(box{g.left, y - 1, c.width - 2*g.left, 2}, 1, mint)
-	}
 }
 
 func (c canvas) addTrack() int {

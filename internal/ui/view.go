@@ -33,6 +33,7 @@ type View struct {
 	state                             player.State
 	inspector                         document.ID
 	reveal                            document.ID
+	order                             reorder
 	number                            *numberEdit
 	edit                              editGesture
 	drag                              *dragEdit
@@ -152,6 +153,7 @@ func (v *View) Layout(gtx layout.Context) layout.Dimensions {
 	body := c.gtx
 	body.Constraints = layout.Exact(image.Pt(size.X, h))
 	pos := op.Offset(image.Pt(0, c.px(y))).Push(gtx.Ops)
+	var heights [document.MaxTracks + 3]int
 	v.list.Layout(body, len(p.Tracks)+3, func(ctx layout.Context, i int) layout.Dimensions {
 		row := canvas{View: v, gtx: ctx, width: c.width}
 		var height int
@@ -165,9 +167,11 @@ func (v *View) Layout(gtx layout.Context) layout.Dimensions {
 		default:
 			height = row.track(g, p, i-1)
 		}
-		return layout.Dimensions{Size: image.Pt(size.X, c.px(height))}
+		heights[i] = c.px(height)
+		return layout.Dimensions{Size: image.Pt(size.X, heights[i])}
 	})
 	pos.Pop()
+	c.reorderTracks(p, g, heights[:], c.px(y), size.Y)
 
 	if v.session.Offer != nil {
 		modal := c
@@ -193,6 +197,7 @@ func (v *View) Layout(gtx layout.Context) layout.Dimensions {
 	} else {
 		v.shortcuts(gtx)
 	}
+	v.finishMove(gtx)
 	v.finishInputs(gtx)
 	if v.saveRequested {
 		v.saveRequested = false
@@ -246,6 +251,12 @@ func (v *View) shortcuts(gtx layout.Context) {
 		}
 		switch k.Name {
 		case key.NameEscape:
+			if v.order.from != 0 {
+				v.order.cancel()
+				gtx.Execute(op.InvalidateCmd{})
+				continue
+			}
+			v.order.held = ""
 			if v.focused || v.typing {
 				gtx.Execute(key.FocusCmd{})
 			} else {

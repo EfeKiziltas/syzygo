@@ -45,7 +45,8 @@ func (c canvas) inspect(y int, t document.Track, w *rowState, id, name string) i
 	if c.iconButton(box{c.width - 99, y + 8, 32, 32}, id+"remove", name+"remove", trashIcon, true) {
 		c.endTyping(w)
 		editor.Remove(t.ID)
-		c.inspector = 0
+		// Its stable ID can become visible again on Undo. Opening another
+		// inspector meanwhile takes precedence.
 		return height
 	}
 	if c.iconButton(box{c.width - 57, y + 8, 32, 32}, id+"close", "Close track settings", closeIcon, true) {
