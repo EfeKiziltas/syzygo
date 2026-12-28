@@ -20,9 +20,11 @@ import (
 
 type control struct {
 	widget.Clickable
-	secondary struct{ tag byte }
-	since     time.Time
-	drag      gesture.Drag
+	secondary        struct{ tag byte }
+	since            time.Time
+	drag             gesture.Drag
+	binding          any
+	visible, enabled bool
 }
 
 // Only a pointer activation ends a physical press in this frame. Keyboard
@@ -52,16 +54,26 @@ func (c canvas) hit(b box, id, name string, enabled bool) (pressed, secondary bo
 
 func (c canvas) target(b box, id, name string, enabled bool, role semantic.ClassOp, selected bool) (pressed, secondary bool) {
 	w := c.controls[id]
-	if w == nil {
-		w = &control{}
+	enabled = enabled && c.gtx.Enabled()
+	if w == nil || w.binding != c.binding || w.enabled != enabled {
+		w = &control{binding: c.binding, enabled: enabled}
 		c.controls[id] = w
 	}
+	w.visible = true
 	gtx := c.gtx
 	if !enabled {
-		gtx = gtx.Disabled()
+		area := clip.Rect(c.rect(b)).Push(gtx.Ops)
+		role.Add(gtx.Ops)
+		semantic.LabelOp(name).Add(gtx.Ops)
+		semantic.SelectedOp(selected).Add(gtx.Ops)
+		semantic.EnabledOp(false).Add(gtx.Ops)
+		area.Pop()
+		return false, false
 	}
+	c.register(&w.Clickable, id, b, selected)
 	pressed = w.Clicked(gtx)
-	if pressed && gtx.Enabled() {
+	if pressed {
+		c.nav.pointer = w.pointerClick(gtx.Now)
 		c.endEdit()
 		gtx.Execute(op.InvalidateCmd{})
 	}
@@ -71,6 +83,7 @@ func (c canvas) target(b box, id, name string, enabled bool, role semantic.Class
 			break
 		}
 		if e, ok := ev.(pointer.Event); ok && e.Kind == pointer.Press {
+			c.nav.pointer = true
 			// A mouse action ends a text edit and frees Space for transport.
 			gtx.Execute(key.FocusCmd{})
 			c.endEdit()
@@ -82,25 +95,17 @@ func (c canvas) target(b box, id, name string, enabled bool, role semantic.Class
 		c.stroke(b.inset(-2), 6, mint)
 	}
 	c.at(b, func(inner layout.Context) {
-		if !enabled {
-			inner = inner.Disabled()
-		}
 		w.Layout(inner, func(gtx layout.Context) layout.Dimensions {
 			role.Add(gtx.Ops)
 			semantic.SelectedOp(selected).Add(gtx.Ops)
 			semantic.LabelOp(name).Add(gtx.Ops)
-			if enabled {
-				pointer.CursorPointer.Add(gtx.Ops)
-			}
+			pointer.CursorPointer.Add(gtx.Ops)
 			pass := pointer.PassOp{}.Push(gtx.Ops)
 			event.Op(gtx.Ops, &w.secondary)
 			pass.Pop()
 			return layout.Dimensions{Size: gtx.Constraints.Min}
 		})
 	})
-	if !enabled || !gtx.Enabled() {
-		return false, false
-	}
 	if w.Hovered() {
 		if w.since.IsZero() {
 			w.since = gtx.Now
@@ -151,7 +156,11 @@ func (c canvas) iconButton(b box, id, name string, icon *widget.Icon, enabled bo
 }
 
 func (c canvas) chip(b box, id, label, name string, on bool, tint ink) bool {
-	return c.selectable(b, id, label, name, on, tint, semantic.Button)
+	role := semantic.Button
+	if c.group != "" {
+		role = semantic.RadioButton
+	}
+	return c.selectable(b, id, label, name, on, tint, role)
 }
 
 func (c canvas) selectable(b box, id, label, name string, on bool, tint ink, role semantic.ClassOp) bool {
@@ -207,23 +216,26 @@ func (c canvas) stepper(b box, id, name string, style numberStyle, n integer) {
 
 type slider struct {
 	gesture.Drag
-	tag  struct{ id byte }
-	span int
+	tag              struct{ id byte }
+	span             int
+	visible, enabled bool
 }
 
 // Read the release position, even when the OS combined the last motion
 // and release in the same event. Keep the press and all moves in one edit.
 func (c canvas) slider(b box, id, name string, value, low, high int, tint ink, change func(int)) {
 	s := c.sliders[id]
-	if s == nil {
-		s = &slider{}
+	if s == nil || s.enabled != c.gtx.Enabled() {
+		s = &slider{enabled: c.gtx.Enabled()}
 		c.sliders[id] = s
 	}
+	s.visible = true
 	left, span := b.x+7, b.w-14
 	if span <= 0 {
 		return
 	}
 	value = c.trackDrag(c.gtx, &s.Drag, integer{value, low, high, change}, max(1, s.span))
+	c.register(&s.tag, id, b, false)
 	if c.gtx.Focused(&s.tag) {
 		c.focused = true
 		c.stroke(b, 4, mint)

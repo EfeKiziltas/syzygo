@@ -30,6 +30,22 @@ func New(p Pattern) *Editor {
 // Pattern is read-only. To edit, use Change or EditTrack.
 func (e *Editor) Pattern() Pattern { return e.current }
 
+// Retains reports whether a track still has a route back into the editor.
+// The window can forget its field selection once the last snapshot expires.
+func (e *Editor) Retains(id ID) bool {
+	if e.current.Index(id) >= 0 || e.gesture != nil && e.gesture.Index(id) >= 0 {
+		return true
+	}
+	for _, history := range [][]Pattern{e.undo, e.redo} {
+		for i := len(history) - 1; i >= 0; i-- {
+			if history[i].Index(id) >= 0 {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 func (e *Editor) Change(edit func(*Pattern)) bool {
 	next := e.current.Clone()
 	edit(&next)

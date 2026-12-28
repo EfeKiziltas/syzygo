@@ -70,6 +70,10 @@ func TestScreenshots(t *testing.T) {
 	snap("wide", w)
 	w.inspector = 2
 	snap("inspector", w)
+	hats := window(t, 820, 480)
+	hats.activate(t, "2/sound")
+	hats.focusButton(t, "2/preset4")
+	snap("hats", hats)
 	w.inspector = 0
 	w.session.Editor.EditTrack(2, func(row *document.Track) { row.Select(w.session.Kit[instrument.HiHat][2]) })
 	snap("conflicts", w)

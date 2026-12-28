@@ -174,6 +174,8 @@ func (c canvas) amount(b box, id, name string, style numberStyle, n integer) {
 		pressed = false
 	}
 	if pressed {
+		// The field replaces this Tab stop until the edit is finished.
+		c.nav.sites = c.nav.sites[:len(c.nav.sites)-1]
 		text := strconv.Itoa(n.value)
 		edit := &numberEdit{integer: n, id: id, seen: true, last: text, valid: true}
 		e := &edit.field

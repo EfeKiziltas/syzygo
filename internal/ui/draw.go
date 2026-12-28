@@ -64,8 +64,11 @@ func (b box) centre() int     { return b.x + b.w/2 }
 
 type canvas struct {
 	*View
-	gtx   layout.Context
-	width int
+	gtx     layout.Context
+	width   int
+	slot    int
+	group   string
+	binding any
 }
 
 func (c canvas) px(n int) int { return c.gtx.Dp(unit.Dp(n)) }

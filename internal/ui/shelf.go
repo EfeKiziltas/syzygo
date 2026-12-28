@@ -4,9 +4,12 @@ import (
 	"fmt"
 	"time"
 
+	"gioui.org/io/event"
 	"gioui.org/io/key"
+	"gioui.org/io/pointer"
 	"gioui.org/layout"
 	"gioui.org/op"
+	"gioui.org/op/clip"
 
 	"github.com/EfeKiziltas/syzygo/internal/document"
 	"github.com/EfeKiziltas/syzygo/internal/instrument"
@@ -67,6 +70,9 @@ func (c canvas) instrumentList(b box, d *chooser) {
 		c.centreLabel(box{x, y + 75, b.w - 44, 67}, msg, 15, grey)
 	}
 	const pageSize = 10
+	if len(list) > pageSize {
+		defer c.scrollShelf(b, d, (len(list)-1)/pageSize)
+	}
 	d.page = min(d.page, max(0, (len(list)-1)/pageSize))
 	start := pageSize * d.page
 	for i, m := range list[start:min(len(list), start+pageSize)] {
@@ -78,7 +84,7 @@ func (c canvas) instrumentList(b box, d *chooser) {
 		}
 		col := tintColour(m.Tint)
 		tag := fmt.Sprintf("choice/instrument/%d", m.ID)
-		if c.chip(btn, tag, label, label, m == d.row.Made, col) {
+		if c.choices("instruments").chip(btn, tag, label, label, m == d.row.Made, col) {
 			row, err := e.Selected(d.target)
 			if err != nil {
 				c.choiceResult(d, err)
@@ -121,6 +127,49 @@ func sharedLabelForPicker(p document.Pattern, m *instrument.Made) string {
 		}
 	}
 	return ""
+}
+
+// Keep wheel gestures inside the chooser. Accumulating touchpad deltas
+// avoids skipping several pages from a single small movement.
+func (c canvas) scrollShelf(b box, d *chooser, last int) {
+	before := d.page
+	for {
+		ev, ok := c.gtx.Event(pointer.Filter{Target: d, Kinds: pointer.Scroll, ScrollY: pointer.ScrollRange{Min: -10000, Max: 10000}}, key.Filter{Name: key.NamePageDown}, key.Filter{Name: key.NamePageUp})
+		if !ok {
+			break
+		}
+		switch e := ev.(type) {
+		case pointer.Event:
+			if e.Scroll.Y*d.scroll < 0 {
+				d.scroll = 0
+			}
+			d.scroll += e.Scroll.Y
+			if d.scroll >= float32(c.px(28)) {
+				d.page++
+				d.scroll = 0
+			}
+			if d.scroll <= -float32(c.px(28)) {
+				d.page--
+				d.scroll = 0
+			}
+		case key.Event:
+			if e.State != key.Press {
+				continue
+			}
+			if e.Name == key.NamePageUp {
+				d.page--
+			} else {
+				d.page++
+			}
+		}
+	}
+	d.page = min(last, max(0, d.page))
+	if d.page != before {
+		c.gtx.Execute(op.InvalidateCmd{})
+	}
+	defer clip.Rect(c.rect(b)).Push(c.gtx.Ops).Pop()
+	defer pointer.PassOp{}.Push(c.gtx.Ops).Pop()
+	event.Op(c.gtx.Ops, d)
 }
 
 func (c canvas) changeShelf(d *chooser) {

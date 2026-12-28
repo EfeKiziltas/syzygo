@@ -34,6 +34,7 @@ type View struct {
 	inspector                         document.ID
 	reveal                            document.ID
 	order                             reorder
+	nav                               navigation
 	number                            *numberEdit
 	edit                              editGesture
 	drag                              *dragEdit
@@ -123,8 +124,15 @@ func (v *View) Layout(gtx layout.Context) layout.Dimensions {
 		v.peak = 0
 	}
 	c := canvas{View: v, gtx: gtx, width: max(820, int(gtx.Metric.PxToDp(size.X)))}
-	if v.dialog != nil || v.chooser != nil || v.confirmClose || v.session.Offer != nil {
+	clear(v.nav.sites)
+	v.nav.sites = v.nav.sites[:0]
+	v.nav.pointer = false
+	v.nav.scope(v.modalOpen())
+	if v.modalOpen() {
 		c.gtx = gtx.Disabled()
+		if v.drag != nil {
+			v.endEdit()
+		}
 	} else {
 		v.readInputs(gtx)
 	}
@@ -155,7 +163,7 @@ func (v *View) Layout(gtx layout.Context) layout.Dimensions {
 	pos := op.Offset(image.Pt(0, c.px(y))).Push(gtx.Ops)
 	var heights [document.MaxTracks + 3]int
 	v.list.Layout(body, len(p.Tracks)+3, func(ctx layout.Context, i int) layout.Dimensions {
-		row := canvas{View: v, gtx: ctx, width: c.width}
+		row := canvas{View: v, gtx: ctx, width: c.width, slot: i}
 		var height int
 		switch i {
 		case 0:
@@ -173,6 +181,10 @@ func (v *View) Layout(gtx layout.Context) layout.Dimensions {
 	pos.Pop()
 	c.reorderTracks(p, g, heights[:], c.px(y), size.Y)
 
+	if v.modalOpen() {
+		v.nav.scope(true)
+		v.shield(gtx)
+	}
 	if v.session.Offer != nil {
 		modal := c
 		modal.gtx = gtx
@@ -197,6 +209,7 @@ func (v *View) Layout(gtx layout.Context) layout.Dimensions {
 	} else {
 		v.shortcuts(gtx)
 	}
+	v.navigate(gtx, c.px(y), heights[:])
 	v.finishMove(gtx)
 	v.finishInputs(gtx)
 	if v.saveRequested {
@@ -206,6 +219,7 @@ func (v *View) Layout(gtx layout.Context) layout.Dimensions {
 	v.afterFile()
 	v.changedOutput = false
 	v.settleKnob(gtx)
+	v.retireControls()
 	v.session.Flush()
 	if text, changed := v.session.SampleNotice(); changed {
 		v.problems["Samples"] = text
@@ -215,6 +229,13 @@ func (v *View) Layout(gtx layout.Context) layout.Dimensions {
 		v.home.Update(v.session)
 	}
 	if !v.session.Editor.Pattern().Equal(before) {
+		if len(v.rows) > document.MaxTracks {
+			for id := range v.rows {
+				if !v.session.Editor.Retains(id) {
+					delete(v.rows, id)
+				}
+			}
+		}
 		gtx.Execute(op.InvalidateCmd{})
 	}
 	if v.session.WantPlay || (v.state.Playing && v.ready) {

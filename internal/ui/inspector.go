@@ -3,6 +3,7 @@ package ui
 import (
 	"fmt"
 	"image"
+	"strings"
 
 	"gioui.org/font"
 	"gioui.org/io/key"
@@ -25,6 +26,10 @@ func (c canvas) inspect(y int, t document.Track, w *rowState, id, name string) i
 	tint := trackTint(t)
 	sounds := t.Sounds(c.session.Kit)
 	per := min(len(sounds), max(1, (c.width-136)/135))
+	hats := t.Made == nil && f == instrument.HiHat
+	if hats {
+		per = 3
+	}
 	lines := (len(sounds) + per - 1) / per
 	height := 283 + lines*35
 	if t.Grid.Tuplet {
@@ -34,11 +39,15 @@ func (c canvas) inspect(y int, t document.Track, w *rowState, id, name string) i
 	c.fill(box{14, y + 5, 3, height - 18}, 1, tint)
 	c.label(box{31, y + 8, 78, 32}, "Instrument", 13, grey)
 	x := 116
+	switched := false
 	for _, family := range instrument.Families {
 		b := box{x, y + 10, 80, 28}
-		if c.chip(b, id+string(family), family.Name(), name+family.Name(), t.Made == nil && f == family, colour(family)) && (t.Made != nil || f != family) {
+		if c.choices(id+"family").chip(b, id+string(family), family.Name(), name+family.Name(), t.Made == nil && f == family, colour(family)) && (t.Made != nil || f != family) {
 			change(func(t *document.Track) { t.Switch(c.session.Kit[family][0]) })
 			c.hearChange(t)
+			// The sound buttons below still describe the previous family.
+			// A queued click on one of them must not undo the switch.
+			switched = true
 		}
 		x += 87
 	}
@@ -56,10 +65,32 @@ func (c canvas) inspect(y int, t document.Track, w *rowState, id, name string) i
 
 	yy := y + 46
 	c.label(box{31, yy, 75, 29}, "Sound", 13, grey)
-	choiceWidth := min(180, (c.width-144)/per)
+	left := 116
+	if hats {
+		left = 181
+		for i, area := range []string{"Bow", "Edge", "Bell", "Pedal"} {
+			c.label(box{116, yy + i*35, 61, 28}, area, 13, grey)
+		}
+	}
+	choiceWidth := min(180, (c.width-left-28)/per)
 	for i, p := range sounds {
-		b := box{116 + i%per*choiceWidth, yy + i/per*35, choiceWidth - 7, 28}
-		if c.chip(b, fmt.Sprintf("%spreset%d", id, i), p.Label, name+p.Label, t.File == "" && t.Sound == p, tint) {
+		b := box{left + i%per*choiceWidth, yy + i/per*35, choiceWidth - 7, 28}
+		label := p.Label
+		if hats {
+			label = p.Name
+			if _, stroke, ok := strings.Cut(p.Label, " · "); ok {
+				label = stroke
+			}
+		}
+		tag := fmt.Sprintf("%spreset%d", id, i)
+		if t.Made != nil {
+			tag = fmt.Sprintf("%svoice%d", id, p.ID)
+		}
+		picker := c.choices(id + "voice")
+		if t.Made == nil {
+			picker = picker.bound(p)
+		}
+		if picker.chip(b, tag, label, name+p.Label, t.File == "" && t.Sound == p, tint) && !switched {
 			change(func(t *document.Track) { t.Select(p) })
 			c.hearChange(t)
 		}
@@ -73,7 +104,7 @@ func (c canvas) inspect(y int, t document.Track, w *rowState, id, name string) i
 			label = "Tuplet"
 		}
 		b := box{116 + i*68, yy, 61, 28}
-		if c.chip(b, id+label, label, name+label, t.Grid == g || t.Grid.Tuplet && g.Tuplet, tint) {
+		if c.choices(id+"grid").chip(b, id+label, label, name+label, t.Grid == g || t.Grid.Tuplet && g.Tuplet, tint) {
 			change(func(t *document.Track) {
 				if !t.Grid.Tuplet || !g.Tuplet {
 					t.Grid = g
@@ -133,7 +164,7 @@ func (c canvas) inspect(y int, t document.Track, w *rowState, id, name string) i
 				text = "Auto"
 			}
 		}
-		if c.chip(box{466 + i*span, yy, span - 6, 28}, id+"limb"+label, text, name+label, t.Pin == which, tint) {
+		if c.choices(id+"limb").chip(box{466 + i*span, yy, span - 6, 28}, id+"limb"+label, text, name+label, t.Pin == which, tint) {
 			change(func(t *document.Track) { t.Pin = which })
 		}
 	}
@@ -174,6 +205,7 @@ func (c canvas) notation(b box, r *rowState, t document.Track, name string) {
 }
 
 func (c canvas) editBox(b box, field *widget.Editor, name string, invalid bool) {
+	c.register(field, "", b, false)
 	col := edge
 	if c.gtx.Focused(field) {
 		col = mint

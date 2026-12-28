@@ -1,0 +1,337 @@
+package ui
+
+import (
+	"fmt"
+	"image"
+	"strings"
+	"testing"
+
+	"gioui.org/f32"
+	"gioui.org/io/key"
+	"gioui.org/io/pointer"
+
+	"github.com/EfeKiziltas/syzygo/internal/document"
+	"github.com/EfeKiziltas/syzygo/internal/instrument"
+)
+
+func (w *testWindow) focusButton(t *testing.T, id string) {
+	t.Helper()
+	c := w.controls[id]
+	if c == nil {
+		t.Fatal("missing", id)
+	}
+	w.router.Source().Execute(key.FocusCmd{Tag: &c.Clickable})
+	w.frame()
+	w.frame()
+	w.wantFocus(t, id)
+}
+
+func (w *testWindow) wantFocus(t *testing.T, id string) {
+	t.Helper()
+	c := w.controls[id]
+	if c == nil || !w.router.Source().Focused(&c.Clickable) {
+		t.Fatalf("expected focus on %q, last was %q", id, w.nav.last.id)
+	}
+}
+func TestHatGrid(t *testing.T) {
+	w := window(t, 820, 480)
+	w.activate(t, "2/sound")
+	for _, name := range []string{"Bow", "Edge", "Bell", "Pedal", "Closed", "Half-open", "Open", "Chick", "Splash"} {
+		w.findLabel(t, name)
+	}
+	w.focusButton(t, "2/preset0")
+	for _, action := range []struct {
+		k key.Name
+		i int
+	}{
+		{key.NameRightArrow, 1}, {key.NameRightArrow, 2}, {key.NameDownArrow, 5}, {key.NameLeftArrow, 4}, {key.NameLeftArrow, 3}, {key.NameDownArrow, 6}, {key.NameRightArrow, 7}, {key.NameRightArrow, 8}, {key.NameDownArrow, 10}, {key.NameLeftArrow, 9}, {key.NameUpArrow, 6}, {key.NameUpArrow, 3}, {key.NameUpArrow, 0},
+	} {
+		w.shortcut(action.k, 0)
+		w.wantFocus(t, fmt.Sprintf("2/preset%d", action.i))
+		w.shortcut(key.NameReturn, 0)
+		if w.session.Editor.Pattern().Tracks[1].Sound != w.session.Kit[instrument.HiHat][action.i] {
+			t.Fatal("hat", action.i)
+		}
+	}
+	w.shortcut(key.NameEscape, 0)
+	w.shortcut(key.NameSpace, 0)
+	if !w.session.WantPlay {
+		t.Fatal("Escape did not free Space")
+	}
+}
+
+func TestKeyboardChooser(t *testing.T) {
+	w := window(t, 1000, 736)
+	w.focusButton(t, "newInstrument")
+	w.shortcut(key.NameReturn, 0)
+	w.wantFocus(t, "choice/kick")
+	w.shortcut(key.NameRightArrow, 0)
+	w.wantFocus(t, "choice/snare")
+	w.shortcut(key.NameReturn, 0)
+	w.shortcut(key.NameDownArrow, 0)
+	w.wantFocus(t, "choice/snare/0")
+	w.shortcut(key.NameEscape, 0)
+	w.wantFocus(t, "newInstrument")
+	if w.session.Dirty() {
+		t.Fatal("cancel edited pattern")
+	}
+	w.shortcut(key.NameReturn, 0)
+	w.shortcut(key.NameRightArrow, 0)
+	w.shortcut(key.NameRightArrow, 0)
+	w.shortcut(key.NameReturn, 0)
+	w.shortcut(key.NameDownArrow, 0)
+	w.shortcut(key.NameDownArrow, 0)
+	w.wantFocus(t, "choice/hi_hat/4")
+	w.shortcut(key.NameLeftArrow, 0)
+	w.wantFocus(t, "choice/hi_hat/3")
+	w.shortcut(key.NameReturn, 0)
+	p := w.session.Editor.Pattern()
+	if len(p.Tracks) != 5 || !p.Tracks[4].Sound.Matches(w.session.Kit[instrument.HiHat][3]) || !w.rows[5].making {
+		t.Fatal("new instrument did not select the chosen sound")
+	}
+	w.focusButton(t, "5/make/note")
+	w.shortcut(key.NameReturn, 0)
+	w.wantFocus(t, "choice/note/42")
+	w.shortcut(key.NameRightArrow, 0)
+	w.wantFocus(t, "choice/note/54")
+	w.shortcut(key.NameDownArrow, 0)
+	w.wantFocus(t, "choice/note/55")
+	w.shortcut(key.NameSpace, 0)
+	if w.session.Editor.Pattern().Tracks[4].Sound.Note != 55 || w.session.WantPlay {
+		t.Fatal("screen reader activation")
+	}
+	w.wantFocus(t, "5/make/note")
+}
+
+func TestTabTraversal(t *testing.T) {
+	for _, size := range []image.Point{image.Pt(820, 480), image.Pt(1000, 736)} {
+		w := window(t, size.X, size.Y)
+		for range 4 {
+			w.session.Editor.Add(w.session.Kit)
+		}
+		w.frame()
+		seen := map[string]bool{}
+		var order []string
+		for range 260 {
+			w.shortcut(key.NameTab, 0)
+			item := w.nav.last
+			if item.tag == nil || !w.router.Source().Focused(item.tag) {
+				t.Fatal("missing Tab focus", size, item.id)
+			}
+			if item.id == "open" && seen["open"] {
+				break
+			}
+			if item.id != "" && seen[item.id] {
+				t.Fatal("repeated tab stop", item.id)
+			}
+			seen[item.id] = true
+			order = append(order, item.id)
+			if item.row > 0 {
+				first := w.list.Position.First
+				if item.row < first || item.row >= first+w.list.Position.Count {
+					t.Fatal("focused control scrolled away", size, item.id, w.list.Position)
+				}
+			}
+		}
+		for _, id := range []string{"open", "save", "cycle", "play", "metro", "master.gain", "1/length/value", "1/step0", "6/grip", "8/step3", "8/solo", "add", "overview", "nextPage"} {
+			if !seen[id] {
+				t.Fatal("unreachable by Tab", size, id, w.nav.last.id, len(seen))
+			}
+		}
+		for i := len(order) - 1; i >= 0; i-- {
+			w.shortcut(key.NameTab, key.ModShift)
+			if got := w.nav.last.id; got != order[i] {
+				t.Fatal("reverse Tab", size, i, got, order[i])
+			}
+		}
+	}
+}
+
+func TestQuestionFocus(t *testing.T) {
+	w := window(t, 1000, 736)
+	w.focusButton(t, "1/mute")
+	w.shortcut(key.NameSpace, 0)
+	w.shortcut("Q", key.ModShortcut)
+	if !w.confirmClose {
+		t.Fatal("missing question")
+	}
+	w.shortcut(key.NameTab, 0)
+	if !strings.HasPrefix(w.nav.last.id, "quit.") {
+		t.Fatal("focus escaped question", w.nav.last.id)
+	}
+	w.shortcut("Z", key.ModShortcut)
+	w.shortcut("O", key.ModShortcut)
+	w.click(205, 190, pointer.ButtonPrimary)
+	w.shortcut(key.NameEscape, 0)
+	w.wantFocus(t, "1/mute")
+	if !w.session.Editor.Pattern().Tracks[0].Muted || w.dialog != nil || w.confirmClose {
+		t.Fatal("queued action escaped modal")
+	}
+}
+
+func TestStaleClick(t *testing.T) {
+	w := window(t, 1200, 820)
+	e := w.session.Editor
+	pos := f32.Pt(279, 203)
+	w.router.Queue(pointer.Event{Source: pointer.Mouse, Kind: pointer.Press, Position: pos, Buttons: pointer.ButtonPrimary})
+	w.frame()
+	old := w.controls["1/step0"]
+	w.shortcut("O", key.ModShortcut)
+	old.Click()
+	w.shortcut(key.NameEscape, 0)
+	w.router.Queue(pointer.Event{Source: pointer.Mouse, Kind: pointer.Release, Position: pos})
+	w.frame()
+	if w.session.Dirty() || w.controls["1/step0"] == old {
+		t.Fatal("stale pad click")
+	}
+	w.click(279, 203, pointer.ButtonPrimary)
+	if e.Pattern().Tracks[0].Cell != "g.x.x.." {
+		t.Fatal("fresh click did not occur exactly once")
+	}
+	w.activate(t, "1/sound")
+	old = w.controls["1/preset1"]
+	old.Click()
+	w.activate(t, "1/kick")
+	if e.Pattern().Tracks[0].Sound != w.session.Kit[instrument.Kick][0] {
+		t.Fatal("old kit selection reached replacement")
+	}
+	w.activate(t, "1/preset1")
+	if e.Pattern().Tracks[0].Sound != w.session.Kit[instrument.Kick][1] {
+		t.Fatal("fresh preset click missed")
+	}
+}
+
+func TestIndependentShelfScroll(t *testing.T) {
+	w := window(t, 820, 480)
+	if err := w.session.Editor.Make(1, nil); err != nil {
+		t.Fatal(err)
+	}
+	for i := range 23 {
+		m := w.session.Editor.Pattern().Tracks[0].Made.Independent()
+		m.Name = fmt.Sprintf("Drum %d", i+1)
+		w.shelf = append(w.shelf, m)
+	}
+	w.activate(t, "1/sound")
+	w.focusButton(t, "1/library")
+	w.shortcut(key.NameReturn, 0)
+	pos := w.list.Position
+	w.router.Queue(pointer.Event{Source: pointer.Mouse, Kind: pointer.Move, Position: f32.Pt(200, 150)}, pointer.Event{Source: pointer.Mouse, Kind: pointer.Scroll, Scroll: f32.Pt(0, 51), Position: f32.Pt(200, 150)})
+	w.frame()
+	w.frame()
+	if w.chooser.page != 1 || pos != w.list.Position {
+		t.Fatal("wheel escaped chooser", w.chooser.page, pos, w.list.Position)
+	}
+	w.shortcut(key.NamePageDown, 0)
+	if w.chooser.page != 2 {
+		t.Fatal("last page")
+	}
+	w.shortcut(key.NamePageUp, 0)
+	if w.chooser.page != 1 {
+		t.Fatal("previous page")
+	}
+	w.shortcut(key.NameEscape, 0)
+	w.wantFocus(t, "1/library")
+}
+
+func TestSoundSurvivesNeighbourRemoval(t *testing.T) {
+	w := window(t, 1200, 1050)
+	e := w.session.Editor
+	w.activate(t, "1/sound")
+	w.activate(t, "1/ownSound")
+	w.activate(t, "1/make/duplicate")
+	w.activate(t, "1/make/duplicate")
+	row := func() document.Track { return e.Pattern().Tracks[0] }
+	id := row().Sound.ID
+	keyID := fmt.Sprintf("1/make/sound%d", id)
+	w.focusButton(t, keyID)
+	d := w.controls[keyID]
+	if err := e.EditInstrument(e.Target(row()), func(m *instrument.Made, _ *instrument.Preset) error { m.Sounds = m.Sounds[1:]; return nil }); err != nil {
+		t.Fatal(err)
+	}
+	w.frame()
+	w.frame()
+	if row().Sound.ID != id || w.controls[keyID] != d {
+		t.Fatal("lost survivor")
+	}
+	w.wantFocus(t, keyID)
+	old := w.controls["1/make/remove"]
+	target := e.Target(row())
+	if err := e.EditInstrument(target, func(m *instrument.Made, s *instrument.Preset) error {
+		m.LoadPreset(s.Slot, w.session.Kit[instrument.Snare][0])
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	old.Click()
+	w.frame()
+	w.frame()
+	if _, err := e.Selected(target); err == nil || len(row().Made.Sounds) != 2 || row().Sound.ID == id || w.controls[keyID] != nil {
+		t.Fatal("stale action reached new preset")
+	}
+	w.activate(t, "1/make/remove")
+	if len(row().Made.Sounds) != 1 {
+		t.Fatal("fresh removal")
+	}
+}
+
+func TestSpaceRouting(t *testing.T) {
+	w := window(t, 820, 480)
+	w.activate(t, "1/sound")
+	field := &w.rows[1].notation
+	w.router.Source().Execute(key.FocusCmd{Tag: field})
+	w.frame()
+	end := field.Len()
+	w.router.Queue(key.Event{Name: key.NameSpace, State: key.Press}, key.EditEvent{Range: key.Range{Start: end, End: end}, Text: " "}, key.Event{Name: key.NameSpace, State: key.Release})
+	w.frame()
+	if w.session.WantPlay || field.Text() != "X.x.x.. " || w.session.Editor.Pattern().Tracks[0].Error == "" {
+		t.Fatal("space did not stay in field")
+	}
+	w.shortcut(key.NameEscape, 0)
+	w.focusButton(t, "1/mute")
+	w.shortcut(key.NameSpace, 0)
+	if w.session.WantPlay || !w.session.Editor.Pattern().Tracks[0].Muted {
+		t.Fatal("space should activate button")
+	}
+	w.shortcut(key.NameEscape, 0)
+	w.shortcut(key.NameSpace, 0)
+	if !w.session.WantPlay {
+		t.Fatal("free Space did not play")
+	}
+}
+func TestDraftAndReplacement(t *testing.T) {
+	w := window(t, 1200, 1100)
+	w.activate(t, "1/sound")
+	w.activate(t, "1/ownSound")
+	w.activate(t, "1/make/duplicate")
+	w.focusButton(t, "1/make/rename")
+	w.shortcut(key.NameReturn, 0)
+	d := w.chooser
+	w.typeText(t, &d.field, "Mellow")
+	e := w.session.Editor
+	row := func() document.Track { return e.Pattern().Tracks[0] }
+	if err := e.EditInstrument(e.Target(row()), func(m *instrument.Made, s *instrument.Preset) error { m.Sounds = m.Sounds[1:]; return nil }); err != nil {
+		t.Fatal(err)
+	}
+	w.frame()
+	if !w.router.Source().Focused(&d.field) || d.field.Text() != "Mellow" {
+		t.Fatal("lost draft")
+	}
+	w.shortcut(key.NameReturn, 0)
+	if row().Sound.Name != "Mellow" {
+		t.Fatal("surviving draft did not apply")
+	}
+	w.wantFocus(t, "1/make/rename")
+	w.shortcut(key.NameReturn, 0)
+	d = w.chooser
+	w.typeText(t, &d.field, "Old sound")
+	if err := e.EditInstrument(e.Target(row()), func(m *instrument.Made, s *instrument.Preset) error {
+		m.LoadPreset(s.Slot, w.session.Kit[instrument.Snare][0])
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	w.shortcut(key.NameReturn, 0)
+	if w.chooser == nil || w.chooser.message == "" || row().Sound.Name != "Mellow" {
+		t.Fatal("old sound edit was not rejected")
+	}
+}

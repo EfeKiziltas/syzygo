@@ -42,6 +42,7 @@ type chooser struct {
 	field   widget.Editor
 	focus   bool
 	page    int
+	scroll  float32
 	saved   *instrument.Made
 	offered *instrument.Made
 }
@@ -138,6 +139,7 @@ func (c canvas) choiceDialog(height int) {
 }
 
 func (c canvas) presets(b box, d *chooser) {
+	c = c.choices("presets")
 	x, y := b.x+22, b.y+66
 	for i, f := range instrument.Families {
 		if c.chip(box{x + i*99, y, 92, 30}, "choice/"+string(f), f.Name(), f.Name(), d.family == f, colour(f)) {
@@ -210,6 +212,7 @@ func (c canvas) choosePreset(d *chooser, p *instrument.Preset) {
 }
 
 func (c canvas) notes(x, y int, d *chooser) {
+	c = c.choices("notes")
 	for n := uint8(instrument.FirstNote); n <= instrument.LastNote; n++ {
 		i := int(n) - instrument.FirstNote
 		b := box{x + i/12*189, y + i%12*31, 183, 26}

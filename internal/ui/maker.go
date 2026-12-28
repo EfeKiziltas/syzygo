@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"gioui.org/font"
+	"gioui.org/io/semantic"
 	"gioui.org/layout"
 	"gioui.org/op"
 
@@ -80,6 +81,7 @@ func sharedLabel(p document.Pattern, m *instrument.Made) string {
 
 func (c canvas) maker(y int, t document.Track, w *rowState, id, name string) int {
 	m, s := t.Made, t.Sound
+	c = c.bound(m.ID)
 	tint := trackTint(t)
 	e := c.session.Editor
 	target := e.Target(t)
@@ -102,7 +104,7 @@ func (c canvas) maker(y int, t document.Track, w *rowState, id, name string) int
 	for i, colour := range instrument.Tints {
 		b := box{302 + i*34, yy + 1, 28, 28}
 		label := string(colour)
-		if click, _ := c.hit(b, id+label, name+"colour "+label, true); click {
+		if click, _ := c.choices(id+"colour").target(b, id+label, name+"colour "+label, true, semantic.RadioButton, m.Tint == colour); click {
 			c.editResult(e.EditInstrument(target, func(m *instrument.Made, _ *instrument.Preset) error { m.Tint = colour; return nil }))
 		}
 		c.dot(b.centre(), b.mid(), 9, tintColour(colour))
@@ -123,13 +125,14 @@ func (c canvas) maker(y int, t document.Track, w *rowState, id, name string) int
 		width := min(161, (c.width-157)/soundCols)
 		b := box{133 + i%soundCols*width, yy + i/soundCols*35, width - 6, 29}
 		key := fmt.Sprintf("%ssound%d", id, p.ID)
-		if c.chip(b, key, p.Name, name+"sound "+p.Name, t.File == "" && s == p, tint) {
+		if c.choices(id+"sounds").chip(b, key, p.Name, name+"sound "+p.Name, t.File == "" && s == p, tint) {
 			e.EditTrack(t.ID, func(t *document.Track) { t.Select(p) })
 			c.hearChange(t)
 		}
 		c.hint(b, key, p.Name+" · "+strokeName(p))
 	}
 	yy += lines * 35
+	c = c.bound(s.ID)
 	if len(m.Sounds) < instrument.MaxSounds {
 		if c.chip(box{133, yy, 114, 27}, id+"add", "Add from kit", name+"add sound from kit", false, tint) {
 			c.browse(addPreset, t)
