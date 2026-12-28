@@ -177,6 +177,11 @@ func (h *localWriter) remember(c checkpoint) error {
 	return nil
 }
 
+// A quitWarning is the complete message shown in the confirmation window.
+type quitWarning string
+
+func (w quitWarning) Error() string { return string(w) }
+
 // Keep the warning specific to the current pattern. Invalid text has no
 // representation in a playable recovery file.
 func discardWarning(c checkpoint, protected bool) error {
@@ -186,15 +191,15 @@ func discardWarning(c checkpoint, protected bool) error {
 	}
 	switch {
 	case !c.needCopy && draft:
-		return errors.New("The session is unavailable. Unfinished text will be lost. There are no new playable changes.")
+		return quitWarning("The session is unavailable. Unfinished text will be lost. There are no new playable changes.")
 	case protected && draft:
-		return errors.New("Only playable changes can be recovered. Unfinished text will be lost.")
+		return quitWarning("Only playable changes can be recovered. Unfinished text will be lost.")
 	case protected:
-		return errors.New("The session is unavailable. The playable changes can be recovered on launch.")
+		return quitWarning("The session is unavailable. The playable changes can be recovered on launch.")
 	case draft:
-		return errors.New("There is no current recovery copy. Unsaved playable changes and unfinished text will be lost.")
+		return quitWarning("There is no current recovery copy. Unsaved playable changes and unfinished text will be lost.")
 	default:
-		return errors.New("There is no current recovery copy. Unsaved playable changes will be lost.")
+		return quitWarning("There is no current recovery copy. Unsaved playable changes will be lost.")
 	}
 }
 
