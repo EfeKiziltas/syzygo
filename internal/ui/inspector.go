@@ -20,11 +20,11 @@ func (c canvas) inspect(y int, t document.Track, w *rowState, id, name string) i
 	editor := c.session.Editor
 	change := func(edit func(*document.Track)) { editor.EditTrack(t.ID, edit) }
 	f := t.Sound.Family
-	tint := colour(f)
-	sounds := c.session.Kit[f]
+	tint := trackTint(t)
+	sounds := t.Sounds(c.session.Kit)
 	per := min(len(sounds), max(1, (c.width-136)/135))
 	lines := (len(sounds) + per - 1) / per
-	height := 243 + lines*35
+	height := 283 + lines*35
 	if t.Grid.Tuplet {
 		height += 40
 	}
@@ -34,7 +34,7 @@ func (c canvas) inspect(y int, t document.Track, w *rowState, id, name string) i
 	x := 116
 	for _, family := range instrument.Families {
 		b := box{x, y + 10, 80, 28}
-		if c.chip(b, id+string(family), family.Name(), name+family.Name(), f == family, colour(family)) && f != family {
+		if c.chip(b, id+string(family), family.Name(), name+family.Name(), t.Made == nil && f == family, colour(family)) && (t.Made != nil || f != family) {
 			change(func(t *document.Track) { t.Switch(c.session.Kit[family][0]) })
 		}
 		x += 87
@@ -55,7 +55,7 @@ func (c canvas) inspect(y int, t document.Track, w *rowState, id, name string) i
 	choiceWidth := min(180, (c.width-144)/per)
 	for i, p := range sounds {
 		b := box{116 + i%per*choiceWidth, yy + i/per*35, choiceWidth - 7, 28}
-		if c.chip(b, fmt.Sprintf("%spreset%d", id, i), p.Label, name+p.Label, t.Sound == p, tint) {
+		if c.chip(b, fmt.Sprintf("%spreset%d", id, i), p.Label, name+p.Label, t.File == "" && t.Sound == p, tint) {
 			change(func(t *document.Track) { t.Select(p) })
 		}
 	}
@@ -107,7 +107,12 @@ func (c canvas) inspect(y int, t document.Track, w *rowState, id, name string) i
 	c.label(box{31, yy, 82, 30}, "Notation", 13, grey)
 	c.notation(box{116, yy, 273, 30}, w, t, name)
 	c.label(box{416, yy, 50, 30}, "Limb", 13, grey)
-	for i := range 3 {
+	options, span := 3, 102
+	if t.Sound.Stroke == "" {
+		options = 5
+		span = min(95, (c.width-486)/5)
+	}
+	for i := range options {
 		which := instrument.Limb(i)
 		if i != 0 && !t.Sound.Limb.Hand() {
 			which += 2
@@ -116,7 +121,14 @@ func (c canvas) inspect(y int, t document.Track, w *rowState, id, name string) i
 		if i == 0 && !t.Sound.Limb.Hand() {
 			label = "Auto"
 		}
-		if c.chip(box{466 + i*102, yy, 95, 28}, id+"limb"+label, label, name+label, t.Pin == which, tint) {
+		text := label
+		if span < 90 {
+			text = which.Code()
+			if i == 0 {
+				text = "Auto"
+			}
+		}
+		if c.chip(box{466 + i*span, yy, span - 6, 28}, id+"limb"+label, text, name+label, t.Pin == which, tint) {
 			change(func(t *document.Track) { t.Pin = which })
 		}
 	}
@@ -133,6 +145,7 @@ func (c canvas) inspect(y int, t document.Track, w *rowState, id, name string) i
 	c.label(box{c.width - 190, yy, 166, 21}, fmt.Sprintf("Repeats after %d %s", len(t.Cell), unit), 12, grey)
 	c.equalizer(yy+25, t.ID)
 	c.sampleControls(yy+69, t, id, name, tint)
+	c.instrumentControls(yy+108, t, w, id, name, tint)
 	return height
 }
 
@@ -201,7 +214,7 @@ func (c canvas) equalizer(y int, id document.ID) int {
 			return 0
 		}
 		t := p.Tracks[i]
-		tint, eq, label = colour(t.Sound.Family), t.EQ, fmt.Sprintf("Track %d", i+1)
+		tint, eq, label = trackTint(t), t.EQ, fmt.Sprintf("Track %d", i+1)
 	} else {
 		c.fill(box{0, y, c.width, 48}, 0, panel)
 	}

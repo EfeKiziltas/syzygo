@@ -117,10 +117,10 @@ func TestRecoveryPreservationAndFallback(t *testing.T) {
 		t.Fatal(err)
 	}
 	r, offer, err = ClaimRecovery(dir, k)
-	defer r.Close()
 	if err == nil || offer != nil || r.Available() || !r.Owner() {
 		t.Fatal("blocked locations were not protected")
 	}
+	defer r.Close()
 	if err := r.Keep(&p); err == nil {
 		t.Fatal("write to blocked location")
 	}

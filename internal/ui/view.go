@@ -15,6 +15,7 @@ import (
 	"github.com/EfeKiziltas/syzygo/internal/app"
 	"github.com/EfeKiziltas/syzygo/internal/document"
 	"github.com/EfeKiziltas/syzygo/internal/player"
+	"github.com/EfeKiziltas/syzygo/internal/storage"
 )
 
 type View struct {
@@ -41,6 +42,10 @@ type View struct {
 	notice                            string
 	noticeUntil                       time.Time
 	dialog                            *dialog
+	chooser                           *chooser
+	shelf                             storage.Shelf
+	shelfPath                         string
+	shelfIssue                        string
 	jobs                              chan fileResult
 	busy                              bool
 	closePending, confirmClose        bool
@@ -90,7 +95,7 @@ func (v *View) Layout(gtx layout.Context) layout.Dimensions {
 		v.peak = 0
 	}
 	c := canvas{View: v, gtx: gtx, width: max(820, int(gtx.Metric.PxToDp(size.X)))}
-	if v.dialog != nil || v.confirmClose || v.session.Offer != nil {
+	if v.dialog != nil || v.chooser != nil || v.confirmClose || v.session.Offer != nil {
 		c.gtx = gtx.Disabled()
 	}
 	c.fill(box{0, 0, c.width + 1, c.dp(size.Y) + 1}, 0, background)
@@ -110,7 +115,7 @@ func (v *View) Layout(gtx layout.Context) layout.Dimensions {
 	g := c.geometry()
 	h := max(1, size.Y-c.px(y))
 	if v.reveal != 0 {
-		if i := p.Index(v.reveal); i >= 0 && (v.list.Position.First != 0 || c.px(38+(i+1)*g.row+320) > h) {
+		if i := p.Index(v.reveal); i >= 0 && (v.list.Position.First != 0 || c.px(38+(i+1)*g.row+480) > h) {
 			v.list.ScrollTo(i + 1)
 		}
 		v.reveal = 0
@@ -143,6 +148,13 @@ func (v *View) Layout(gtx layout.Context) layout.Dimensions {
 		modal := c
 		modal.gtx = gtx
 		modal.closeDialog(c.dp(size.Y))
+	} else if v.chooser != nil {
+		modal := c
+		modal.gtx = gtx
+		if v.busy {
+			modal.gtx = gtx.Disabled()
+		}
+		modal.choiceDialog(c.dp(size.Y))
 	} else if v.dialog != nil {
 		modal := c
 		if !v.busy {

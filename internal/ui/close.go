@@ -20,6 +20,7 @@ func (v *View) RequestClose() bool {
 	}
 	v.session.WantPlay = false
 	v.session.Player.Stop()
+	v.chooser = nil
 	v.dialog = nil
 	v.openAfterSave = ""
 	v.confirmClose = true

@@ -84,4 +84,20 @@ func TestScreenshots(t *testing.T) {
 	snap("expanded", w)
 	w.ask(wavFile)
 	snap("export", w)
+
+	w = window(t, 1200, 820)
+	w.activate(t, "1/sound")
+	w.activate(t, "1/ownSound")
+	w.activate(t, "1/make/add")
+	w.activate(t, "choice/ride/3")
+	w.activate(t, "1/make/indigo")
+	snap("maker", w)
+	w.activate(t, "1/make/preset")
+	snap("presets", w)
+	w.chooser = nil
+	w.size = image.Pt(820, 680)
+	snap("maker-small", w)
+	w.activate(t, "1/make/note")
+	w.size = image.Pt(820, 480)
+	snap("notes", w)
 }

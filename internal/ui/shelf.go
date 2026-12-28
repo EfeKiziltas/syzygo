@@ -1,0 +1,221 @@
+package ui
+
+import (
+	"fmt"
+	"time"
+
+	"gioui.org/io/key"
+	"gioui.org/layout"
+	"gioui.org/op"
+
+	"github.com/EfeKiziltas/syzygo/internal/document"
+	"github.com/EfeKiziltas/syzygo/internal/instrument"
+	"github.com/EfeKiziltas/syzygo/internal/storage"
+)
+
+func (v *View) nameTaken(name string) bool { return v.shelf.Named(name) != nil }
+
+func (c canvas) saveInstrument(t document.Track) {
+	if c.busy {
+		return
+	}
+	if c.shelfPath == "" {
+		c.problems["Instruments"] = "No storage folder available for my instruments."
+		return
+	}
+	if c.shelfIssue != "" {
+		c.browse(useSaved, t)
+		return
+	}
+	row, err := c.session.Editor.Selected(c.session.Editor.Target(t))
+	if !c.editResult(err) {
+		return
+	}
+	c.rename(saveToShelf, row, row.Name())
+}
+
+func (c canvas) instrumentList(b box, d *chooser) {
+	p := c.session.Editor.Pattern()
+	e := c.session.Editor
+	x, y := b.x+22, b.y+56
+	list := c.shelf
+	detail := "Each saved instrument opens as an independent copy."
+	if d.mode == linkInstrument {
+		list = nil
+		for i, t := range p.Tracks {
+			if t.Made != nil && p.FirstUse(i) == i {
+				list = append(list, t.Made)
+			}
+		}
+		detail = "Link to an existing instrument. Changes will be heard on every linked track."
+	} else {
+		if c.shelfIssue != "" {
+			detail = "The saved list could not be opened. Check the file, then Reload."
+			d.message = c.shelfIssue
+		}
+		if c.chip(box{x + b.w - 151, y - 3, 105, 30}, "choice/reload", "Reload", "Reload my instruments", false, mint) {
+			c.startShelf(nil, nil, true)
+			return
+		}
+	}
+	c.label(box{x, y, b.w - 157, 28}, detail, 14, grey)
+	if len(list) == 0 {
+		msg := "Use Make my own in a track’s settings to create an instrument."
+		if d.mode == useSaved {
+			msg = "Save an instrument from its editor to use it in another pattern."
+		}
+		c.centreLabel(box{x, y + 75, b.w - 44, 67}, msg, 15, grey)
+	}
+	const pageSize = 10
+	d.page = min(d.page, max(0, (len(list)-1)/pageSize))
+	start := pageSize * d.page
+	for i, m := range list[start:min(len(list), start+pageSize)] {
+		btn := box{x + 348*(i/5), y + 46 + (i%5)*53, 291, 39}
+		label := m.Name
+		if d.mode == linkInstrument {
+			label += " · " + sharedLabelForPicker(p, m)
+			btn.w = 337
+		}
+		col := tintColour(m.Tint)
+		tag := fmt.Sprintf("choice/instrument/%d", m.ID)
+		if c.chip(btn, tag, label, label, m == d.row.Made, col) {
+			row, err := e.Selected(d.target)
+			if err != nil {
+				c.choiceResult(d, err)
+				return
+			}
+			if d.mode == useSaved {
+				m = m.Independent()
+			}
+			if row.Made != m {
+				e.EditTrack(row.ID, func(t *document.Track) { t.Use(m, 0) })
+			}
+			c.dismissChoice()
+			return
+		}
+		c.dot(btn.x+14, btn.mid(), 5, col)
+		c.hint(btn, tag, fmt.Sprintf("%s · %s · %d sounds", m.Name, m.Tint, len(m.Sounds)))
+		if d.mode == useSaved && c.iconButton(box{btn.x + 296, btn.y + 2, 37, 35}, tag+"/delete", "Remove "+m.Name+" from my instruments", trashIcon, true) {
+			d.mode, d.saved, d.message = removeSaved, m, ""
+			return
+		}
+	}
+	if len(list) > pageSize {
+		right := b.x + b.w - 24
+		y := b.y + b.h - 44
+		if c.iconButton(box{right - 126, y, 30, 30}, "choice/prev", "Previous instruments", leftIcon, d.page > 0) {
+			d.page--
+		}
+		c.centreLabel(box{right - 92, y, 58, 30}, fmt.Sprintf("%d / %d", d.page+1, (len(list)+9)/10), 13, grey)
+		if c.iconButton(box{right - 30, y, 30, 30}, "choice/next", "Next instruments", rightIcon, start+pageSize < len(list)) {
+			d.page++
+		}
+	}
+}
+
+func sharedLabelForPicker(p document.Pattern, m *instrument.Made) string {
+	for i, t := range p.Tracks {
+		if t.Made == m {
+			return fmt.Sprintf("Track %d · %s", i+1, m.Tint)
+		}
+	}
+	return ""
+}
+
+func (c canvas) changeShelf(d *chooser) {
+	row, err := c.session.Editor.Selected(d.target)
+	if err != nil {
+		c.choiceResult(d, err)
+		return
+	}
+	if d.mode == removeSaved {
+		if d.saved == nil || c.shelf.Named(d.saved.Name) != d.saved {
+			d.message = "Select the saved instrument again."
+			return
+		}
+		c.startShelf(d.saved, nil, false)
+		return
+	}
+	name, err := instrument.Name(d.field.Text())
+	if err != nil {
+		c.choiceResult(d, err)
+		return
+	}
+	if c.inUse(name, row.Made.ID) && name != row.Name() {
+		d.message = "That name is already in this pattern."
+		return
+	}
+	next := row.Made.Clone()
+	next.Name = name
+	c.startShelf(c.shelf.Named(name), next, false)
+}
+
+// The file worker keeps the exact selection and shelf entry confirmed in
+// this window. A catalogue operation cannot overlap a pattern export.
+func (v *View) startShelf(before, next *instrument.Made, reload bool) {
+	if v.busy || v.CloseApproved {
+		return
+	}
+	v.busy = true
+	path := v.shelfPath
+	go func() {
+		r := fileResult{action: shelfChange, reloaded: reload}
+		if reload {
+			r.shelf, r.err = storage.ReadShelf(path)
+		} else {
+			r.shelf, r.err = storage.ChangeShelf(path, before, next)
+			if next != nil {
+				r.renamed = next.Name
+				r.summary = "Saved to my instruments · " + next.Name
+			} else {
+				r.summary = "Removed from my instruments · " + before.Name
+			}
+		}
+		v.jobs <- r
+		v.invalidate()
+	}()
+}
+
+func (v *View) finishShelf(r fileResult, gtx layout.Context) {
+	d := v.chooser
+	if r.shelf != nil {
+		v.shelf = r.shelf
+		v.shelfIssue = ""
+		delete(v.problems, "Instruments")
+	}
+	if r.err != nil {
+		v.closePending = false
+		text := storage.Display(r.err.Error())
+		if r.reloaded {
+			v.shelfIssue = text
+		}
+		if d != nil {
+			d.message = text
+			if r.shelf != nil {
+				d.mode = useSaved
+				d.saved = nil
+			}
+		} else {
+			v.problems["Instruments"] = text
+		}
+		return
+	}
+	if r.reloaded {
+		if d != nil {
+			d.message = ""
+			d.page = 0
+		}
+		return
+	}
+	if d != nil && r.renamed != "" && d.row.Name() != r.renamed {
+		e := v.session.Editor
+		if row, err := e.Selected(d.target); err == nil && row.Made == d.row.Made {
+			_ = e.EditInstrument(d.target, func(m *instrument.Made, _ *instrument.Preset) error { m.Name = r.renamed; return nil })
+		}
+	}
+	v.chooser = nil
+	v.notice = r.summary
+	v.noticeUntil = gtx.Now.Add(30 * time.Second)
+	gtx.Execute(key.FocusCmd{})
+	gtx.Execute(op.InvalidateCmd{})
+}

@@ -1,0 +1,321 @@
+package ui
+
+import (
+	"fmt"
+	"strconv"
+	"strings"
+
+	"gioui.org/font"
+	"gioui.org/io/key"
+	"gioui.org/layout"
+	"gioui.org/op"
+	"gioui.org/widget"
+
+	"github.com/EfeKiziltas/syzygo/internal/document"
+	"github.com/EfeKiziltas/syzygo/internal/instrument"
+)
+
+type choiceMode int
+
+const (
+	newInstrument choiceMode = iota
+	addPreset
+	replacePreset
+	chooseStroke
+	chooseNote
+	linkInstrument
+	renameInstrument
+	renameSound
+	setKnob
+	useSaved
+	saveToShelf
+	removeSaved
+)
+
+type chooser struct {
+	mode    choiceMode
+	target  document.SoundTarget
+	row     document.Track
+	family  instrument.Family
+	knob    instrument.Knob
+	message string
+	field   widget.Editor
+	focus   bool
+	page    int
+	saved   *instrument.Made
+}
+
+func (c canvas) browse(mode choiceMode, t document.Track) {
+	if c.chooser != nil || c.dialog != nil || c.CloseApproved {
+		return
+	}
+	family := instrument.Kick
+	if t.Sound != nil && t.Sound.Family != "" {
+		family = t.Sound.Family
+	}
+	c.chooser = &chooser{mode: mode, target: c.session.Editor.Target(t), row: t, family: family}
+	c.gtx.Execute(key.FocusCmd{})
+	c.gtx.Execute(op.InvalidateCmd{})
+}
+
+func (c canvas) dismissChoice() {
+	c.chooser = nil
+	c.gtx.Execute(key.FocusCmd{})
+	c.gtx.Execute(op.InvalidateCmd{})
+}
+
+func (c canvas) rename(mode choiceMode, t document.Track, text string) {
+	c.browse(mode, t)
+	d := c.chooser
+	if d == nil {
+		return
+	}
+	d.focus = true
+	d.field.SingleLine = true
+	d.field.Submit = true
+	d.field.MaxLen = 128
+	d.field.SetText(text)
+	d.field.SetCaret(len([]rune(text)), 0)
+}
+
+func (c canvas) editKnob(t document.Track, k instrument.Knob, text string) {
+	c.rename(setKnob, t, text)
+	if c.chooser != nil {
+		c.chooser.knob = k
+	}
+}
+
+func (c canvas) choiceDialog(height int) {
+	d := c.chooser
+	title := [...]string{"New instrument", "Add from kit", "Load preset", "Played as", "MIDI export note",
+		"In this pattern", "Instrument name", "Sound name", "Edit knob", "My instruments", "Save to my instruments", "Remove saved instrument"}[d.mode]
+	width, h := 734, 326
+	switch d.mode {
+	case chooseNote:
+		width, h = 792, 454
+	case linkInstrument, useSaved:
+		h = 428
+	case renameInstrument, renameSound, setKnob, saveToShelf, removeSaved:
+		width, h = 570, 232
+	}
+	if d.mode == setKnob {
+		title = d.knob.Label
+	}
+	c.fill(box{0, 0, c.width + 1, height + 1}, 0, alpha(rgb(0x020304), 184))
+	b := box{(c.width - width) / 2, (height - h) / 2, width, h}
+	c.fill(b, 12, panel)
+	c.stroke(b, 12, edge)
+	x, y := b.x+22, b.y+12
+	c.text(box{x, y, b.w - 88, 40}, title, 20, font.Bold, white, layout.W)
+	back := c.iconButton(box{b.x + b.w - 54, y + 4, 32, 32}, "choice/close", "Cancel", closeIcon, true)
+	for {
+		e, ok := c.gtx.Event(key.Filter{Name: key.NameEscape})
+		if !ok {
+			break
+		}
+		if k, ok := e.(key.Event); ok && k.State == key.Press {
+			back = true
+		}
+	}
+	if back {
+		c.dismissChoice()
+		return
+	}
+	switch d.mode {
+	case chooseNote:
+		c.notes(x, y+47, d)
+	case linkInstrument, useSaved:
+		c.instrumentList(b, d)
+	case renameInstrument, renameSound, setKnob, saveToShelf, removeSaved:
+		c.choiceField(b, d)
+	default:
+		c.presets(b, d)
+	}
+	if d.message != "" {
+		c.label(box{x, b.y + b.h - 44, b.w - 44, 32}, d.message, 13, warning)
+	}
+}
+
+func (c canvas) presets(b box, d *chooser) {
+	x, y := b.x+22, b.y+66
+	for i, f := range instrument.Families {
+		if c.chip(box{x + i*99, y, 92, 30}, "choice/"+string(f), f.Name(), f.Name(), d.family == f, colour(f)) {
+			d.family = f
+		}
+	}
+	if d.mode == chooseStroke && c.chip(box{x + 594, y, 94, 30}, "choice/other", "Other", "Other, use any hand or foot", d.row.Sound.Stroke == "", mint) {
+		c.choosePreset(d, nil)
+		return
+	}
+	c.line(x, y+43, b.x+b.w-22, y+43, border)
+	n := 0
+	previous := ""
+	for i, p := range c.session.Kit[d.family] {
+		tag := fmt.Sprintf("choice/%s/%d", p.Family, i)
+		label := p.Label
+		selected := d.row.Sound != nil && d.row.Sound.Matches(p)
+		if d.mode == chooseStroke {
+			if p.Stroke == previous {
+				continue
+			}
+			previous = p.Stroke
+			label = p.Area
+			if label == "" {
+				label = p.Family.Name()
+			}
+			selected = p.Stroke == d.row.Sound.Stroke
+		}
+		bounds := box{x + n%3*232, y + 56 + n/3*39, 225, 32}
+		if c.chip(bounds, tag, label, p.Family.Name()+" "+label, selected, colour(p.Family)) {
+			c.choosePreset(d, p)
+			return
+		}
+		c.hint(bounds, tag, fmt.Sprintf("MIDI %d · %s", p.Note, instrument.NoteName(p.Note)))
+		n++
+	}
+}
+
+func (c canvas) choosePreset(d *chooser, p *instrument.Preset) {
+	e := c.session.Editor
+	var err error
+	switch d.mode {
+	case newInstrument:
+		var id document.ID
+		id, err = e.NewInstrument(p, c.nameTaken)
+		if err == nil {
+			c.inspector = 0
+			c.row(id).making = true
+			c.reveal = id
+		}
+	case addPreset:
+		err = e.AddSound(d.target, p)
+	case replacePreset:
+		err = e.EditInstrument(d.target, func(m *instrument.Made, s *instrument.Preset) error { m.LoadPreset(s.Slot, p); return nil })
+	case chooseStroke:
+		id := ""
+		if p != nil {
+			id = p.Stroke
+		}
+		err = e.EditInstrument(d.target, func(_ *instrument.Made, s *instrument.Preset) error { return s.SetStroke(id) })
+	}
+	c.choiceResult(d, err)
+}
+
+func (c canvas) notes(x, y int, d *chooser) {
+	for n := uint8(instrument.FirstNote); n <= instrument.LastNote; n++ {
+		i := int(n) - instrument.FirstNote
+		b := box{x + i/12*189, y + i%12*31, 183, 26}
+		title := fmt.Sprintf("%d  %s", n, instrument.NoteName(n))
+		if c.chip(b, fmt.Sprintf("choice/note/%d", n), title, title, n == d.row.Sound.Note, mint) {
+			err := c.session.Editor.EditInstrument(d.target, func(_ *instrument.Made, s *instrument.Preset) error { s.Note = n; return nil })
+			c.choiceResult(d, err)
+			return
+		}
+	}
+}
+
+func (c canvas) choiceResult(d *chooser, err error) {
+	if err == nil {
+		c.dismissChoice()
+		return
+	}
+	d.message = err.Error()
+	c.gtx.Execute(op.InvalidateCmd{})
+}
+
+func (c canvas) choiceField(b box, d *chooser) {
+	x, y := b.x+22, b.y+60
+	title := "Use up to 14 characters."
+	label := "Apply"
+	showField := true
+	switch d.mode {
+	case setKnob:
+		a := d.knob
+		title = fmt.Sprintf("%s · %s–%s %s", a.Help, knobValue(a, a.Min), knobValue(a, a.Max), a.Unit)
+	case saveToShelf:
+		title = "Choose a name for the saved copy."
+		label = "Save"
+		if c.shelf.Named(strings.TrimSpace(d.field.Text())) != nil {
+			title = "Replace the saved instrument or type a new name to save a copy."
+			label = "Replace"
+		}
+	case removeSaved:
+		title = "Remove “" + d.saved.Name + "” from my instruments?"
+		label = "Remove"
+		showField = false
+	}
+	apply := false
+	if showField {
+		if d.focus {
+			c.gtx.Execute(key.FocusCmd{Tag: &d.field})
+			d.focus = false
+		}
+		for {
+			ev, ok := d.field.Update(c.gtx)
+			if !ok {
+				break
+			}
+			switch ev.(type) {
+			case widget.ChangeEvent:
+				d.message = ""
+			case widget.SubmitEvent:
+				apply = d.mode != saveToShelf || c.shelf.Named(strings.TrimSpace(d.field.Text())) == nil
+			}
+		}
+		c.editBox(box{x, y + 34, b.w - 44, 35}, &d.field, title, d.message != "")
+	}
+	c.label(box{x, y, b.w - 44, 27}, title, 14, grey)
+	if c.chip(box{x + b.w - 300, y + 84, 120, 33}, "choice/cancel", "Cancel", "Cancel", false, mint) {
+		c.dismissChoice()
+		return
+	}
+	if c.chip(box{x + b.w - 169, y + 84, 125, 33}, "choice/accept", label, label, true, mint) {
+		apply = true
+	}
+	if apply {
+		c.commitField(d)
+	}
+}
+
+func (c canvas) commitField(d *chooser) {
+	if d.mode == saveToShelf || d.mode == removeSaved {
+		c.changeShelf(d)
+		return
+	}
+	raw := strings.TrimSpace(d.field.Text())
+	err := c.session.Editor.EditInstrument(d.target, func(m *instrument.Made, s *instrument.Preset) error {
+		switch d.mode {
+		case renameInstrument:
+			if raw != m.Name && c.inUse(raw, m.ID) {
+				return fmt.Errorf("another instrument in this pattern is called %s", raw)
+			}
+			m.Name = raw
+		case renameSound:
+			if s.Name != raw {
+				s.Name, s.Follow = raw, false
+			}
+		case setKnob:
+			n, err := strconv.ParseFloat(strings.TrimSpace(strings.TrimSuffix(raw, d.knob.Unit)), 64)
+			if err != nil {
+				return fmt.Errorf("enter a number in %s", d.knob.Unit)
+			}
+			if d.knob.Unit == "%" {
+				n /= 100
+			}
+			if err := s.Set(d.knob.ID, n); err != nil {
+				return fmt.Errorf("choose a value in the range above")
+			}
+		}
+		return nil
+	})
+	c.choiceResult(d, err)
+}
+
+func (c canvas) inUse(name string, except uint64) bool {
+	for _, t := range c.session.Editor.Pattern().Tracks {
+		if t.Made != nil && t.Made.ID != except && t.Name() == name {
+			return true
+		}
+	}
+	return false
+}

@@ -59,8 +59,8 @@ func (c canvas) orbit(b box) {
 	d.oval(66, 16, 2, 2, 0)
 }
 
-func (c canvas) instrument(b box, f instrument.Family) {
-	d := c.drawing(b, colour(f))
+func (c canvas) instrument(b box, f instrument.Family, tint ink) {
+	d := c.drawing(b, tint)
 	dim := d
 	dim.col = alpha(d.col, 85)
 	switch f {
@@ -96,7 +96,7 @@ func (c canvas) instrument(b box, f instrument.Family) {
 			x, y := float32(math.Cos(a)), float32(math.Sin(a))
 			d.path(1.8, 42+x*20, 25+y*20, 42+x*23, 25+y*23)
 		}
-	case instrument.Snare, instrument.Tom:
+	case instrument.Snare, instrument.Tom, "":
 		end := float32(37)
 		if f == instrument.Tom {
 			end = 43

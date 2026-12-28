@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"path/filepath"
 
 	"gioui.org/font"
 	"gioui.org/io/key"
@@ -20,6 +21,12 @@ func (v *View) StartHome(dir string, err error) {
 		return
 	}
 	v.home = app.StartHome(dir, v.session, v.invalidate)
+	v.shelfPath = filepath.Join(dir, "instruments.json")
+	v.shelf, err = storage.ReadShelf(v.shelfPath)
+	if err != nil {
+		v.shelfIssue = storage.Display(err.Error())
+		v.problems["Instruments"] = v.shelfIssue
+	}
 }
 
 func (c canvas) recoveryDialog(height int) {

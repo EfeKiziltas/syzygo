@@ -113,7 +113,10 @@ func TestSharedControls(t *testing.T) {
 	if err := e.EditInstrument(fromSecond, turn("level", .77)); err == nil {
 		t.Fatal("retired control affected a replacement")
 	}
-	if !e.Undo() || !e.Undo() || !e.Pattern().Equal(saved) {
+	if !e.Undo() || e.Pattern().Tracks[0].Sound.ID != p.ID {
+		t.Fatal("failed to restore preset identity")
+	}
+	if !e.Undo() || !e.Pattern().Equal(saved) {
 		t.Fatal("failed to restore linked controls")
 	}
 	// Returning to the original value keeps the redo branch.

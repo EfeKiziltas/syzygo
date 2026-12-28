@@ -165,7 +165,7 @@ func (e *Editor) RemoveSound(target SoundTarget) error {
 // revise commits the list and every track selection as one Undo step.
 // A non-negative selection affects only the track that started the edit.
 func (e *Editor) revise(target SoundTarget, edit func(*instrument.Made, int) (int, error)) error {
-	row, err := e.resolve(target)
+	row, err := e.Selected(target)
 	if err != nil {
 		return err
 	}

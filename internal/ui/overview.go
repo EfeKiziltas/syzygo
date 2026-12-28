@@ -128,7 +128,7 @@ func (c canvas) overview(p document.Pattern) int {
 		c.fill(box{band.X, top + band.Top*rowH + 1, band.Width, (band.Bottom-band.Top+1)*rowH - 2}, 4, alpha(mint, 44))
 	}
 	for i, lane := range score.Lanes {
-		col := colour(p.Tracks[i].Sound.Family)
+		col := trackTint(p.Tracks[i])
 		label, ring := white, alpha(white, 173)
 		if !p.Audible(i) {
 			col = alpha(col, 110)

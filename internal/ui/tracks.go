@@ -50,6 +50,7 @@ type rowState struct {
 	drag     gesture.Drag
 	offset   float32
 	moved    int
+	making   bool
 }
 
 // A pad is a square at the default sixteenth. Spacing follows the effective
@@ -67,26 +68,20 @@ func (c canvas) track(g geometry, p document.Pattern, i int) int {
 	t := p.Tracks[i]
 	id := fmt.Sprintf("%d/", t.ID)
 	name := fmt.Sprintf("Track %d ", i+1)
-	w := c.rows[t.ID]
-	if w == nil {
-		w = &rowState{}
-		w.notation.SingleLine = true
-		w.notation.MaxLen = 256
-		c.rows[t.ID] = w
-	}
+	w := c.row(t.ID)
 	advance, pitch, gap := g.spacing(t, p.BPM)
 	perLine := max(1, (g.length-g.pattern-7)/advance)
 	lines := (len(t.Cell) + perLine - 1) / perLine
 	h := g.row + (lines-1)*pitch
 	mid := g.row / 2
-	tint := colour(t.Sound.Family)
+	tint := trackTint(t)
 	if !p.Audible(i) {
 		tint = alpha(tint, 110)
 	}
 	c.grip(g, w, p, i, id, name)
 	artWidth := min(88, g.pattern*32/100)
 	art := box{g.left + 17, mid - 29, artWidth, 58}
-	c.instrument(art, t.Sound.Family)
+	c.instrument(art, t.Sound.Family, trackTint(t))
 	labelX := art.x + art.w + 12
 	if c.width < 1000 {
 		labelX -= 8
@@ -94,15 +89,15 @@ func (c canvas) track(g geometry, p document.Pattern, i int) int {
 	labelW := g.pattern - labelX - 5
 	info := box{art.x, mid - 28, g.pattern - art.x - 7, 56}
 	label := soundLabel(t)
-	selectSound, _ := c.hit(info, id+"sound", name+t.Sound.Family.Name()+" · "+label, true)
+	selectSound, _ := c.hit(info, id+"sound", name+t.Name()+" · "+label, true)
 	size := min(19, max(15, c.width/70))
-	c.text(box{labelX, mid - 25, labelW, 27}, t.Sound.Family.Name(), size, font.Bold, white, layout.W)
-	arrowX := labelX + min(labelW-16, len(t.Sound.Family.Name())*(size/2+1)+7)
+	c.text(box{labelX, mid - 25, labelW, 27}, t.Name(), size, font.Bold, white, layout.W)
+	arrowX := labelX + min(labelW-16, len(t.Name())*(size/2+1)+7)
 	if labelW > 88 {
 		c.icon(box{arrowX, mid - 24, 17, 26}, downIcon, 18, white)
 	}
 	c.label(box{labelX, mid + 1, labelW, 23}, label, min(14, max(11, c.width/85)), grey)
-	c.hint(info, id+"sound", t.Sound.Family.Name()+" · "+label)
+	c.hint(info, id+"sound", t.Name()+" · "+label)
 
 	step := -1
 	if c.session.WantPlay && c.state.Playing && c.state.Position.CountLeft == 0 {
@@ -174,6 +169,9 @@ func (c canvas) track(g geometry, p document.Pattern, i int) int {
 	} else if t.Error != "" {
 		c.label(box{g.pattern, h - 6, c.width - g.pattern - 15, 22}, t.Error, 12, warning)
 		h += 22
+	}
+	if w.making && t.Made != nil {
+		h += c.maker(h, t, w, id+"make/", name)
 	}
 	c.line(g.left, h-1, c.width-g.left, h, border)
 	return h
@@ -298,6 +296,23 @@ func (c canvas) addTrack() int {
 	}
 	c.icon(box{b.x, 0, 23, h}, addIcon, 21, col)
 	c.text(box{b.x + 30, 0, 98, h}, "Add track", 15, font.Medium, col, layout.W)
+	newBox := box{153, 7, 155, 35}
+	if clicked, _ := c.hit(newBox, "newInstrument", "New instrument", allowed); clicked {
+		c.browse(newInstrument, document.Track{})
+	}
+	c.icon(box{newBox.x, 0, 23, h}, addIcon, 21, col)
+	c.text(box{newBox.x + 30, 0, 128, h}, "New instrument", 15, font.Medium, col, layout.W)
 	c.line(0, h-1, c.width, h, edge)
 	return h
+}
+
+func (v *View) row(id document.ID) *rowState {
+	w := v.rows[id]
+	if w == nil {
+		w = &rowState{}
+		w.notation.SingleLine = true
+		w.notation.MaxLen = 256
+		v.rows[id] = w
+	}
+	return w
 }

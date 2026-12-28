@@ -29,6 +29,7 @@ const (
 	midiFile
 	svgFile
 	loadSample
+	shelfChange
 )
 
 func (a fileAction) ext() string {
@@ -47,11 +48,14 @@ type dialog struct {
 }
 
 type fileResult struct {
-	action  fileAction
-	path    string
-	p       document.Pattern
-	summary string
-	err     error
+	action   fileAction
+	path     string
+	p        document.Pattern
+	summary  string
+	shelf    storage.Shelf
+	reloaded bool
+	renamed  string
+	err      error
 }
 
 func (v *View) ask(a fileAction) {
@@ -304,6 +308,10 @@ func (v *View) finishJob(gtx layout.Context) {
 	select {
 	case r := <-v.jobs:
 		v.busy = false
+		if r.action == shelfChange {
+			v.finishShelf(r, gtx)
+			return
+		}
 		if r.action == wavFile {
 			v.session.RefreshSamples()
 		}
@@ -347,7 +355,7 @@ func (v *View) finishJob(gtx layout.Context) {
 // Evaluate a delayed Open or Quit only after this frame's edits have
 // landed. A draft or another edit must keep the window open.
 func (v *View) afterFile() {
-	if v.busy || v.dialog != nil || v.confirmClose || v.CloseApproved {
+	if v.busy || v.dialog != nil || v.chooser != nil || v.confirmClose || v.CloseApproved {
 		return
 	}
 	if v.closePending {

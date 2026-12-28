@@ -20,7 +20,8 @@ func (e *Editor) Target(t Track) SoundTarget {
 	return SoundTarget{e, e.epoch, t.ID, t.Sound, t.File}
 }
 
-func (e *Editor) resolve(target SoundTarget) (Track, error) {
+// Selected rechecks a pending action against its original sound.
+func (e *Editor) Selected(target SoundTarget) (Track, error) {
 	i := e.current.Index(target.id)
 	if target.owner == e && target.epoch == e.epoch && i >= 0 {
 		t := e.current.Tracks[i]
@@ -32,7 +33,7 @@ func (e *Editor) resolve(target SoundTarget) (Track, error) {
 }
 
 func (e *Editor) LoadSample(target SoundTarget, path string) error {
-	row, err := e.resolve(target)
+	row, err := e.Selected(target)
 	if err != nil {
 		return err
 	}
