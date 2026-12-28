@@ -154,3 +154,26 @@ writer. This used 3,600 quarter notes at 120 BPM with a short synthetic
 hit and a one-second tail, a counting writer and no sample decoding.
 The ordinary tests include a writer failing on its third call, excessive
 and overflowing spans and invalid rates before the first byte.
+
+## Playback delivery
+
+At `6b22811` the [delivery test](../internal/player/player_test.go)
+withholds the first callback for 40,000 complete updates. The first
+render uses the last strip, tempo and sound exactly once. A further
+20,000 changes including previews cannot prevent Stop from clearing
+the accepted request before the next buffer. A repeated Stop with two
+subsequent updates costs zero allocations. An [unchanged editor frame](../internal/app/output_test.go)
+also costs zero allocations in `Session.Flush` with an active WAV source.
+
+The [replacement test](../internal/app/output_test.go) delays an actual
+recording read, replaces a 44.1 kHz player with one at 96 kHz and changes
+the tempo and a strip before the read finishes. The new player stays
+silent until a fresh Play. Its sample length, kit sound, practice click,
+filters and master then agree with an independently prepared 96 kHz mix.
+
+The Go player has one atomic request. It cannot refuse individual settings
+or run out of command slots. Slow preparation can delay a publication.
+The window checks for completion and receives a wake from the worker.
+A refused command and the reference's timed retry are therefore separate
+from the simulated delay above. The corresponding queue-specific checks
+remain open.

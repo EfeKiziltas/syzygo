@@ -52,6 +52,19 @@ measure different things. For a critical rule, break that rule in an isolated
 copy, check that the expected assertion fails, then discard the copy. A build
 failure gives no evidence about runtime behaviour.
 
+## Comparing newer builds
+
+[Additional comparisons](docs/parity-checks.md) document the kit capture,
+pattern round trips, window checks and long WAV render. Run the long
+writer test separately from the race detector when measuring allocations.
+
+```sh
+go test -count=1 -run TestKitQuality ./internal/synth
+SYZYGO_LONG_WAV=1 go test -count=1 -v -run TestThirtyMinuteWAV ./internal/export
+go test -run 'TestReconnectDuringRead|TestIncrementalPreparation' ./internal/app
+go test -run 'TestBurstBeforeFirstReport|TestIrregularOutput' ./internal/player
+```
+
 ## Reproduce the first checks
 
 The [cycle comparison](internal/app/files_test.go) checks every PCM frame

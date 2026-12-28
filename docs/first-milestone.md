@@ -1,5 +1,9 @@
 # First working groove
 
+This is a historical record of the first implementation. See
+[the current checklist](parity.md) and [later results](parity-checks.md)
+for changes since then.
+
 At 100 BPM the ride, pedal hi-hat, snare and kick return to the start after
 168 sixteenths. That is **42 beats, 10½ bars of 4/4 or 25.2 seconds**. There
 are **52 limb meetings and no conflicts**. Changing track 2 to Bow · Open

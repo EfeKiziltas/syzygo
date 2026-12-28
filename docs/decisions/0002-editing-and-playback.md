@@ -2,9 +2,10 @@
 
 **Proposed.** The [first implementation](../../ARCHITECTURE.md#what-runs-today)
 uses a single pending playback plan. [Delivery tests](../../internal/player/player_test.go)
-cover edits before the first buffer, Stop and a fresh Play. Validate shared
-instruments, pressure from future preview requests and real device timing
-before accepting this decision.
+cover edits before the first buffer, Stop and a fresh Play.
+[Shared sounds](../../internal/app/design_test.go) and [preview pressure](../../internal/audio/hats_test.go)
+are exercised in the same design. Validate real device timing before
+accepting this decision.
 
 ## Problem
 

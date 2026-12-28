@@ -6,15 +6,15 @@ device driver.
 
 [Decisions](docs/decisions/README.md) record the choices and open questions.
 [Compatibility](docs/compatibility.md) defines the results to preserve.
-The [first milestone](docs/first-milestone.md) separates working features from
-the remaining design goals.
+The [parity checklist](docs/parity.md) links each verified result to its evidence.
 
 ## What runs today
 
 - [The desktop entry point](cmd/syzygo/main.go) owns the Gio window and
-  device lifetime. A worker prepares the 36 presets before passing the
-  library to the window. An unavailable output leaves editing and file
-  operations available. A retry opens a silent device.
+  device lifetime. The [monitor](internal/device/monitor.go) opens a fresh,
+  silent player for each connection. A [worker](internal/app/load.go)
+  prepares selected sounds on demand at that player's rate. The window
+  remains usable without an output.
 - [The editor](internal/document/editor.go) copies at most 16 rows per
   change. History shares read-only presets. Each track keeps valid steps
   separate from unfinished notation. The [session](internal/app/session.go)
@@ -26,19 +26,26 @@ the remaining design goals.
   the generation and Stop clears the pointer. The single renderer adopts
   changes at a buffer boundary and publishes position, peak and the plan it
   actually used. The UI can distinguish a request from a rendered buffer.
-  Physical output latency still needs to be measured and accounted for.
+  [Reported latency](internal/player/output.go) adjusts the visible position.
+  Physical output latency still needs measuring on a Mac.
+- Each [prepared mix](internal/app/prepare.go) has an immutable list of
+  parts and a fixed set of strip settings. A fader edit reuses all parts,
+  samples and filter coefficients. The application coalesces sound requests
+  while a worker is busy. A later Stop cancels a waiting Play immediately.
+- [Home](internal/app/home.go) keeps session drafts, practice settings and
+  timed recovery separate from saved patterns. The window owns the current
+  checkpoint. A single worker handles disk access and the recovery lock.
 - [Desktop file jobs](internal/ui/files.go) capture a snapshot and return
   their result to the window. [The command-line renderer](cmd/render/main.go)
   calls the same [writer](internal/app/files.go) synchronously. WAV uses
   a separate mixer with the same code and no practice click. MIDI consumes
-  the written timings directly. Both paths use [new files](internal/storage/write.go)
-  and preserve an existing destination, including when another writer wins
-  the name during export.
+  the written timings directly. SVG and Gio share the [score layout](internal/analysis/layout.go).
+  [File replacement](internal/storage/write.go) rechecks the approved
+  destination before committing a completed temporary file.
 
 ## Who owns each rule
 
-This map includes planned work such as linked instruments, session recovery,
-SVG and Sound Lab. Keep packages internal to the one module. Sound Lab
+This map includes the planned Sound Lab. Keep packages internal to the one module. Sound Lab
 should use the same editor and renderer as the main window.
 
 | Package | Owns | Needs from elsewhere |

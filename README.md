@@ -4,12 +4,15 @@ A drum machine for practising polymetry and polyrhythm. Give each part a short
 loop, hear the parts together and see where they meet. A seven-step ride and a
 three-step kick, for example, come back to the start together after 21 steps.
 
-**First working build.** Syzygo is a Go and [Gio](https://github.com/gioui/gio)
-rewrite of [Syzygy](https://github.com/EfeKiziltas/syzygy). It opens with a
-four-part groove at 100 BPM. Play it, edit a part while it loops, undo the
-edit and export the mix. The [first test results](docs/first-milestone.md)
-cover Linux and the portable renderer. The macOS window and Core Audio output
-still need testing on Apple silicon and Intel.
+Syzygo is a Go and [Gio](https://github.com/gioui/gio) rewrite of
+[Syzygy](https://github.com/EfeKiziltas/syzygy). Start with a four-part
+groove at 100 BPM, change a part while it loops, or make an instrument
+from a kit sound or WAV recording. Share a pattern, MIDI file, WAV mix or
+SVG score. See [verified features and remaining work](docs/parity.md).
+
+**In development.** The [latest checks](docs/parity-checks.md) cover
+the Linux desktop and the portable renderer. The macOS window, VoiceOver
+and physical audio still need testing on Apple silicon and Intel.
 
 ![Syzygo playing the starter groove. The ride, hi-hat, snare and kick repeat independently above a paged view of the 42-beat cycle.](docs/images/syzygo-starter.png)
 
@@ -30,13 +33,16 @@ sudo apt install build-essential pkg-config libasound2-dev libwayland-dev \
   libvulkan-dev libegl-dev libgles-dev libffi-dev
 ```
 
-From the repository root, run `go run ./cmd/syzygo` to open the starter or
-`go run ./cmd/syzygo /path/to/groove.json` to open a built-in kit pattern.
+From the repository root, run `go run ./cmd/syzygo` to resume the last session or
+`go run ./cmd/syzygo /path/to/groove.json` to open a specific pattern. Add `--autoplay` to request playback at launch.
 Use `go build ./cmd/syzygo` to make a local executable. If the output device
 is unavailable, you can still edit, save and export. Retry the output when
 it is ready, then press Play.
 
 ### Try the starter
+
+A first launch opens the starter. To return to it later, create a fresh
+copy with `go run ./cmd/render starter.json` and open that file.
 
 1. Press **Space** to play. Click a pad to cycle through rest, stroke, accent
    and ghost. Right-click to clear it. Click the BPM number to type a tempo.
@@ -46,27 +52,39 @@ it is ready, then press Play.
 3. Switch the hi-hat from **Pedal · Chick** to **Bow · Open**. The overview
    flags nine places where the pattern needs a third hand. Undo with
    **⌘Z** on macOS or **Ctrl+Z** on Linux. Add Shift to redo.
-4. Use **⌘O** to open, **⌘S** to save a new copy, **⌘E** to export MIDI or
-   **⌘⇧E** to export WAV. On Linux use Ctrl in place of Command. Enter a
-   path in the dialog and press Return. Escape cancels.
+4. Press **⌘O** to open, **⌘S** to save, **⇧⌘S** for Save As,
+   **⌘E** to export MIDI, **⇧⌘E** for WAV or **⌥⌘E** for the score.
+   Use Ctrl in place of Command on Linux. Enter a path and press Return.
+   Escape cancels.
+5. In a track's sound controls, try **Listen**, load a WAV or make an
+   instrument. A shared instrument changes on every track that uses it.
+   Use an independent copy to edit a single track. Save a design to the
+   local instrument list to use it again in other patterns.
 
-**Use a new name for every save or export.** Existing files are left alone.
-Saving needs a folder that supports hard links. It writes the last playable
-steps. Unfinished text stays in the editor
-and will be lost on close. There is no automatic session restore or recovery.
-Patterns with custom instruments or WAV sources are refused. Instrument
-editing, SVG, Sound Lab, native file pickers, light appearance and complete
-keyboard and screen reader support are still ahead.
+### Keep your work
+
+**Save updates the open file.** Use Save As to try changes on a separate
+copy, especially when testing patterns from Syzygy. A changed file on disk
+or an existing export needs an explicit decision before replacement.
+Patterns keep the last playable steps. A WAV recording remains a separate
+file, so keep it with the pattern when moving between computers.
+
+On normal exit, Syzygo remembers the session, including unfinished notation.
+A separate recovery copy protects unsaved playable changes after a crash.
+It uses `~/Library/Application Support/Syzygo` on macOS and the `Syzygo`
+folder under the user's configuration directory on Linux. Syzygy's own
+settings and library stay separate.
 
 ### Render without a window or sound device
 
-These commands create three files in the current directory. The renderer
+These commands create four files in the current directory. The renderer
 uses the same mixer as playback and leaves out practice clicks.
 
 ```sh
 go run ./cmd/render starter.json
 go run ./cmd/render -in starter.json starter.wav
 go run ./cmd/render -in starter.json starter.mid
+go run ./cmd/render -in starter.json starter.svg
 ```
 
 ## Start here
@@ -81,13 +99,13 @@ go run ./cmd/render -in starter.json starter.mid
 | Check behaviour, latency and resource use | [Testing](TESTING.md) |
 | Work on the repository as a coding agent | [Agent instructions](AGENTS.md) |
 
-## First implementation milestone
+## Reference checks
 
 The [starter groove](docs/compatibility.md#starter-groove) gives **42 beats,
 52 limb meetings and no conflicts**. Its WAV and MIDI exports match the
 pinned Rust build byte for byte in the [recorded checks](docs/first-milestone.md).
-The next step is to play and edit the same pattern on a Mac, check the
-device latency and compare responsiveness with Syzygy on the same hardware.
+The [six-rate comparison](docs/parity-checks.md#six-output-rates) also
+checks all 36 kit sounds against the original attacks and tails.
 
 ## Reference
 

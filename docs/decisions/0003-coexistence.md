@@ -3,13 +3,13 @@
 **Proposed.** The safety requirement is to leave existing work under the
 drummer's control. The import experience is still open.
 
-The [first writer](../../internal/storage/write.go) creates a new file for
-each save and export. The current build reads only a selected pattern and
-does not persist application state. The rules below cover later releases.
+The [writer](../../internal/storage/write.go) can update the selected
+file after a freshness check. [Local state](../../internal/storage/local.go)
+lives in Syzygo's own configuration folder.
 
 ## Choice
 
-Use a separate application identity and data directory. On macOS the proposed
+Use a separate application identity and data directory. On macOS the
 directory is `~/Library/Application Support/Syzygo/`. Resolve it through the
 platform, including in tests with an isolated home. Keep all locks, local
 settings, instrument lists, sessions and recovery copies there.
