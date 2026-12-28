@@ -1,0 +1,109 @@
+// Package audio renders prepared patterns to mono samples. It has no
+// dependency on the editor, file formats, window or sound device.
+package audio
+
+import (
+	"github.com/EfeKiziltas/syzygo/internal/instrument"
+	"github.com/EfeKiziltas/syzygo/internal/music"
+	"github.com/EfeKiziltas/syzygo/internal/synth"
+)
+
+const Rate = synth.Rate
+
+// A beat is exactly 60*Rate ticks. A frame advances BPM ticks, including
+// across a live tempo edit. No fractional frame error carries to the next hit.
+const ticksPerBeat = 60 * Rate
+
+type Part struct {
+	ID      uint64
+	Cell    music.Cell
+	Grid    music.Grid
+	OwnBPM  int
+	Sound   *synth.Sound
+	Hat     instrument.Hat
+	Audible bool
+	Strip   Strip
+	// Zero for live playback. Export decides inclusion in musical time,
+	// before rounding the last hit onto an audio frame.
+	StepLimit uint64
+}
+
+func (p Part) bpm(master int) uint64 {
+	if p.OwnBPM != 0 {
+		return uint64(p.OwnBPM)
+	}
+	return uint64(master)
+}
+
+type Click struct {
+	On, WhilePlaying       bool
+	BeatsPerBar, CountBars int
+	Gain                   float32
+	Sounds                 *[2]synth.Hit
+}
+
+// A Plan is immutable once published. Live and offline mixers can safely
+// share the same samples. Each owns its playback state.
+type Plan struct {
+	BPM    int
+	Master Strip
+	Parts  []Part
+	Click  Click
+}
+
+// ForExport returns a finite arrangement without practice settings or
+// excluded voices. A silent track still contributed to the caller's span.
+func (p Plan) ForExport(span music.Beat) (Plan, int) {
+	export := Plan{BPM: p.BPM, Master: p.Master}
+	tail := Rate
+	for _, part := range p.Parts {
+		if !part.Audible {
+			continue
+		}
+		d := part.Grid.Time(1, p.BPM, part.OwnBPM)
+		n, den := span.Num*d.Den, span.Den*d.Num
+		part.StepLimit = (n + den - 1) / den
+		tail = max(tail, len(part.Sound.Accent.Samples), len(part.Sound.Stroke.Samples), len(part.Sound.Ghost.Samples))
+		export.Parts = append(export.Parts, part)
+	}
+	return export, min(tail, 10*Rate)
+}
+
+type lane struct {
+	ticks, tempo, next uint64
+	// Step i is due at i*spacing / divisions ticks.
+	spacing, divisions uint64
+	contacts           [3]uint8
+	strip              channel
+}
+
+func (l *lane) align(p Part, master int, ticks uint64, continuing bool) {
+	// Retain a boundary rounded onto this frame even if it is slightly
+	// behind it. The previous clock decided what was already rendered.
+	start := 2 * ticks
+	if continuing && start >= l.tempo {
+		start -= l.tempo
+	}
+	l.ticks = ticks
+	l.tempo = p.bpm(master)
+	l.divisions = uint64(p.Grid.Steps)
+	l.spacing = ticksPerBeat * uint64(p.Grid.Beats)
+	l.next = (start*l.divisions + 2*l.spacing - 1) / (2 * l.spacing)
+}
+
+func (l *lane) due() bool {
+	// Exactly half a frame ahead rounds up to the following frame.
+	return (2*l.ticks+l.tempo)*l.divisions > 2*l.next*l.spacing
+}
+
+func (l *lane) contact(step music.Step) uint8 {
+	i := 0
+	if step == music.Stroke {
+		i = 1
+	} else if step == music.Accent {
+		i = 2
+	}
+	v := l.contacts[i]
+	l.contacts[i] = (v + 1) % 3
+	return v
+}

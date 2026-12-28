@@ -6,7 +6,10 @@ import (
 	"strings"
 )
 
-const MaxSteps = 32
+const (
+	MaxSteps  = 32
+	MaxTracks = 16
+)
 
 // A Cell is an immutable repeating line of valid ASCII notation.
 type Cell string

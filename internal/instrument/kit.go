@@ -65,6 +65,14 @@ type Preset struct {
 
 type Kit map[Family][]*Preset
 
+// Part identifies the playing area on the score and in MIDI.
+func (p *Preset) Part() string {
+	if p.Area == "" {
+		return p.Family.Name()
+	}
+	return p.Family.Name() + " · " + p.Area
+}
+
 // Load parses only the embedded catalogue. Multiple tracks can safely refer
 // to the same preset across edits and in a concurrently rendering export.
 func Load() (Kit, error) {

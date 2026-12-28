@@ -9,7 +9,7 @@ import (
 	"github.com/EfeKiziltas/syzygo/internal/music"
 )
 
-const MaxTracks = 16
+const MaxTracks = music.MaxTracks
 
 // ID follows a track through reordering. IDs are local to an editing session.
 type ID uint64

@@ -1,0 +1,162 @@
+package audio
+
+import (
+	"math"
+
+	"github.com/EfeKiziltas/syzygo/internal/synth"
+)
+
+const smoothFrames = synth.Rate / 200
+
+// Strip contains only control values and precomputed coefficients. Filter
+// memory belongs to the mixer so a control edit cannot reset a ringing note.
+type Strip struct {
+	gain    float32
+	filters [3]biquad
+}
+
+type biquad struct{ b0, b1, b2, a1, a2 float32 }
+
+// NewStrip designs two shelves and a peaking filter from the RBJ audio EQ
+// cookbook. Expensive operations happen only when preparing the plan.
+func NewStrip(gain float32, db [3]int) Strip {
+	s := Strip{gain: gain}
+	for i, level := range db {
+		if level == 0 {
+			continue
+		}
+		hz := [3]float64{200, 1000, 5000}[i]
+		a := math.Pow(10, float64(level)/40)
+		si, co := math.Sincos(2 * math.Pi * hz / synth.Rate)
+		q := 1 / math.Sqrt2
+		if i == 1 {
+			q = .7
+		}
+		alpha := si / (2 * q)
+		root := 2 * math.Sqrt(a) * alpha
+		var b0, b1, b2, a0, a1, a2 float64
+		switch i {
+		case 0:
+			b0 = a * ((a + 1) - (a-1)*co + root)
+			b1 = 2 * a * ((a - 1) - (a+1)*co)
+			b2 = a * ((a + 1) - (a-1)*co - root)
+			a0 = (a + 1) + (a-1)*co + root
+			a1 = -2 * ((a - 1) + (a+1)*co)
+			a2 = (a + 1) + (a-1)*co - root
+		case 1:
+			b0, b1, b2 = 1+alpha*a, -2*co, 1-alpha*a
+			a0, a1, a2 = 1+alpha/a, -2*co, 1-alpha/a
+		case 2:
+			b0 = a * ((a + 1) + (a-1)*co + root)
+			b1 = -2 * a * ((a - 1) + (a+1)*co)
+			b2 = a * ((a + 1) + (a-1)*co - root)
+			a0 = (a + 1) - (a-1)*co + root
+			a1 = 2 * ((a - 1) - (a+1)*co)
+			a2 = (a + 1) - (a-1)*co - root
+		}
+		s.filters[i] = biquad{float32(b0 / a0), float32(b1 / a0), float32(b2 / a0), float32(a1 / a0), float32(a2 / a0)}
+	}
+	return s
+}
+
+type bands struct {
+	coeff  [3]biquad
+	z1, z2 [3]float32
+	n      uint8
+}
+
+func (b *bands) filter(x float32) float32 {
+	b.n++
+	for i, c := range b.coeff {
+		if c.b0 == 0 {
+			continue
+		}
+		y := c.b0*x + b.z1[i]
+		b.z1[i] = c.b1*x + b.z2[i] - c.a1*y
+		b.z2[i] = c.b2*x - c.a2*y
+		x = y
+		if b.n%64 == 0 {
+			if abs(b.z1[i]) < 1e-20 {
+				b.z1[i] = 0
+			}
+			if abs(b.z2[i]) < 1e-20 {
+				b.z2[i] = 0
+			}
+		}
+	}
+	return x
+}
+
+type channel struct {
+	active, coming bands
+	target         Strip
+	gain, delta    float32
+	ramp, blend    int
+	flat           bool
+}
+
+func (c *channel) snap(s Strip) {
+	*c = channel{target: s, gain: s.gain, active: bands{coeff: s.filters}, flat: s.filters == [3]biquad{}}
+}
+
+func (c *channel) set(s Strip) {
+	if s.gain != c.target.gain {
+		c.ramp = smoothFrames
+		c.delta = (s.gain - c.gain) / smoothFrames
+	}
+	c.target = s
+	if s.filters != c.active.coeff {
+		c.flat = false
+	}
+}
+
+func (c *channel) tick(x float32) float32 {
+	if c.ramp > 0 {
+		c.gain += c.delta
+		c.ramp--
+		if c.ramp == 0 {
+			c.gain = c.target.gain
+		}
+	}
+	if c.flat {
+		return x * c.gain
+	}
+	if c.blend == 0 && c.target.filters != c.active.coeff {
+		c.coming = bands{coeff: c.target.filters}
+		c.blend = smoothFrames
+	}
+	y := c.active.filter(x)
+	if c.blend > 0 {
+		z := c.coming.filter(x)
+		y = z + (y-z)*(float32(c.blend)/smoothFrames)
+		c.blend--
+		if c.blend == 0 {
+			c.active = c.coming
+			c.flat = c.active.coeff == [3]biquad{} && c.target.filters == [3]biquad{}
+		}
+	}
+	return y * c.gain
+}
+
+func abs(x float32) float32 {
+	if x < 0 {
+		return -x
+	}
+	return x
+}
+
+func limit(x float32) float32 {
+	if x != x {
+		return 0
+	}
+	const threshold = float32(.9)
+	const room = 1 - threshold
+	if abs(x) <= threshold {
+		return x
+	}
+	y := threshold + room*float32(math.Tanh(float64((abs(x)-threshold)/room)))
+	if x < 0 {
+		return -y
+	}
+	return y
+}

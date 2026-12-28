@@ -1,0 +1,217 @@
+package audio
+
+import (
+	"math"
+	"slices"
+	"testing"
+
+	"github.com/EfeKiziltas/syzygo/internal/instrument"
+	"github.com/EfeKiziltas/syzygo/internal/music"
+	"github.com/EfeKiziltas/syzygo/internal/synth"
+)
+
+func testPart(id uint64, samples []float32) Part {
+	h := synth.Hit{Samples: samples}
+	return Part{ID: id, Cell: "X", Grid: music.Sixteenth, Sound: &synth.Sound{Ghost: h, Stroke: h, Accent: h},
+		Audible: true, Strip: NewStrip(1, [3]int{})}
+}
+func testPlan(parts ...Part) Plan { return Plan{Master: NewStrip(1, [3]int{}), BPM: 100, Parts: parts} }
+
+func TestExactClockAcrossBuffers(t *testing.T) {
+	row := testPart(1, []float32{.5})
+	row.Grid = music.Grid{Steps: 7, Beats: 2, Tuplet: true}
+	p := testPlan(row)
+	p.BPM = 191
+	var m Mixer
+	m.Start(&p)
+	buf := make([]float32, Rate*30)
+	m.Render(buf)
+	n := 0
+	for i, x := range buf {
+		if x == 0 {
+			continue
+		}
+		want := math.Round(float64(n) * 2 * 60 * Rate / (191 * 7))
+		if x != .5 || i != int(want) {
+			t.Fatalf("attack %d at %d, want %.0f", n, i, want)
+		}
+		n++
+	}
+	if n != 335 {
+		t.Fatal(n)
+	}
+	other := make([]float32, len(buf))
+	m.Start(&p)
+	for i := 0; i < len(buf); {
+		end := min(len(buf), i+1+i%739)
+		m.Render(other[i:end])
+		i = end
+	}
+	if !slices.Equal(buf, other) {
+		t.Fatal("buffer boundaries changed hits")
+	}
+}
+
+func TestIndependentClockThroughSwap(t *testing.T) {
+	a := testPart(1, []float32{.25})
+	b := testPart(2, []float32{.5})
+	b.OwnBPM = 120
+	p := testPlan(a, b)
+	var m Mixer
+	m.Start(&p)
+	buf := make([]float32, 3600)
+	m.Render(buf)
+	if buf[0] != .75 {
+		t.Fatal("missing initial hit")
+	}
+	q := testPlan(b, a)
+	q.BPM = 200
+	m.Update(&q)
+	m.Render(buf)
+	if buf[1800] != .25 || buf[2400] != .5 || buf[0] != 0 {
+		t.Fatal("reorder or tempo reset the clocks")
+	}
+	if m.Position().Lanes != [music.MaxTracks]float64{.3, .375} {
+		t.Fatal(m.Position())
+	}
+	m.Stop()
+	m.Render(buf)
+	if slices.Max(buf) != 0 {
+		t.Fatal("stop left audio")
+	}
+}
+
+func TestCountAndEdit(t *testing.T) {
+	p := testPlan(testPart(1, []float32{.5}))
+	p.BPM = 120
+	p.Click = Click{On: true, BeatsPerBar: 2, CountBars: 1, Gain: 1, Sounds: &[2]synth.Hit{{Samples: []float32{.1}}, {Samples: []float32{.2}}}}
+	var m Mixer
+	m.Start(&p)
+	buf := make([]float32, Rate/2)
+	m.Render(buf)
+	if buf[0] != .1 || m.Position().CountLeft != 1 || m.Position().Lanes[0] != 0 {
+		t.Fatal(m.Position())
+	}
+	q := p
+	q.Parts = slices.Clone(p.Parts)
+	q.Parts[0].Cell = ".X"
+	m.Update(&q)
+	m.Render(buf)
+	if buf[0] != .2*music.Stroke.Gain() {
+		t.Fatal(buf[0])
+	}
+	m.Render(buf)
+	if buf[0] != 0 || buf[6000] != .5 || m.Position().CountLeft != 0 {
+		t.Fatal("count length or edit")
+	}
+	m.Start(&p)
+	m.Render(buf[:23])
+	q.Click.On = false
+	m.Update(&q)
+	m.Render(buf)
+	if buf[6000] != .5 || m.Position().CountLeft != 0 {
+		t.Fatal("metronome disabled")
+	}
+}
+
+func TestHatPriority(t *testing.T) {
+	open, closed := testPart(1, []float32{.3}), testPart(2, []float32{.2})
+	open.Hat = instrument.Open
+	closed.Hat = instrument.Closed
+	for _, order := range [][]Part{{open, closed}, {closed, open}} {
+		p := testPlan(order...)
+		var m Mixer
+		m.Start(&p)
+		buf := make([]float32, 1)
+		m.Render(buf)
+		if buf[0] != .2 {
+			t.Fatal("looser hat sounded", buf)
+		}
+	}
+	closed.Audible = false
+	p := testPlan(open, closed)
+	var m Mixer
+	m.Start(&p)
+	buf := make([]float32, 1)
+	m.Render(buf)
+	if buf[0] != .3 {
+		t.Fatal("inaudible hat choked the open one")
+	}
+}
+
+func TestSpanBeforeFrameRounding(t *testing.T) {
+	p := testPlan(testPart(1, []float32{.1}))
+	// At 100 BPM, the second attack is exactly on frame 7200.
+	for _, tc := range []struct {
+		span music.Beat
+		last float32
+	}{
+		{music.Beats(1, 4), 0}, {music.Beats(250001, 1000000), .1},
+	} {
+		plan, _ := p.ForExport(tc.span)
+		var m Mixer
+		m.Start(&plan)
+		buf := make([]float32, 14401)
+		m.Render(buf)
+		if tc.span.Frames(100, Rate) != 7200 || buf[7200] != tc.last || buf[14400] != 0 {
+			t.Fatal(tc.span, buf[7200], buf[14400])
+		}
+	}
+}
+
+func busy() Plan {
+	p := testPlan()
+	p.BPM = 300
+	p.Master = NewStrip(.9, [3]int{2, 1, -1})
+	samples := make([]float32, Rate)
+	for i := range samples {
+		samples[i] = .001 * float32(i%17)
+	}
+	for i := range music.MaxTracks {
+		row := testPart(uint64(i+1), samples)
+		row.Strip = NewStrip(.9, [3]int{1, -2, 2})
+		if i%2 == 1 {
+			row.OwnBPM = 277 + i
+		}
+		p.Parts = append(p.Parts, row)
+	}
+	return p
+}
+
+func TestNoRenderOrUpdateAllocations(t *testing.T) {
+	p := busy()
+	q := p
+	q.Parts = slices.Clone(p.Parts)
+	slices.Reverse(q.Parts)
+	var m Mixer
+	m.Start(&p)
+	buf := make([]float32, 256)
+	for range 200 {
+		m.Render(buf)
+	}
+	if m.voices.count != maxVoices {
+		t.Fatal("workload failed to fill pool")
+	}
+	if n := testing.AllocsPerRun(100, func() {
+		m.Update(&q)
+		m.Render(buf)
+		m.Update(&p)
+		m.Render(buf)
+	}); n != 0 {
+		t.Fatal(n)
+	}
+}
+
+func BenchmarkBusy(b *testing.B) {
+	p := busy()
+	var m Mixer
+	m.Start(&p)
+	buf := make([]float32, 256)
+	for range 200 {
+		m.Render(buf)
+	}
+	b.ReportAllocs()
+	for b.Loop() {
+		m.Render(buf)
+	}
+}

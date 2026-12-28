@@ -94,7 +94,7 @@ func (s *Score) Advice(p document.Pattern, kit instrument.Kit, index int) Advice
 		if c.Tracks.Contains(i) {
 			tracks = append(tracks, fmt.Sprint(i+1))
 			j := indexAt(c.At, t.Grid) % len(t.Cell)
-			steps = append(steps, fmt.Sprintf("Track %d step %d (%s)", i+1, j+1, t.Sound.Family.Name()))
+			steps = append(steps, fmt.Sprintf("Track %d step %d (%s)", i+1, j+1, t.Sound.Part()))
 		}
 	}
 	reason := "need more than two hands"
