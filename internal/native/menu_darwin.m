@@ -19,6 +19,7 @@
 @end
 
 static SyzygoMenuController *owner;
+static char appearanceKey;
 
 static NSString *textFrom(const char *s) {
     return s ? [NSString stringWithUTF8String:s] : @"";
@@ -40,6 +41,37 @@ static NSMenuItem *item(NSMenu *menu, NSString *title, SEL action, NSString *key
 }
 
 @implementation SyzygoMenuController
+
+- (void)observeValueForKeyPath:(NSString *)path ofObject:(id)object
+                        change:(NSDictionary *)change context:(void *)context {
+    if (context == &appearanceKey) {
+        NSAppearanceName selected = [NSApp.effectiveAppearance
+            bestMatchFromAppearancesWithNames:@[NSAppearanceNameAqua, NSAppearanceNameDarkAqua]];
+        syzygoAppearance([selected isEqualToString:NSAppearanceNameAqua]);
+    } else {
+        [super observeValueForKeyPath:path ofObject:object change:change context:context];
+    }
+}
+
+- (void)screenChanged:(NSNotification *)note {
+    // Let Gio finish creating or moving the window first. A resize can
+    // otherwise re-enter its event loop while a handle is being attached.
+    dispatch_async(dispatch_get_main_queue(), ^{
+        NSWindow *window = self.view.window;
+        if (owner != self || !window || window.miniaturized ||
+            (window.styleMask & NSWindowStyleMaskFullScreen)) return;
+        NSScreen *screen = window.screen ?: NSScreen.mainScreen;
+        if (!screen) return;
+        syzygoMinimum();
+        NSRect area = screen.visibleFrame;
+        NSRect frame = window.frame;
+        frame.size.width = MIN(frame.size.width, NSWidth(area));
+        frame.size.height = MIN(frame.size.height, NSHeight(area));
+        frame.origin.x = MAX(NSMinX(area), MIN(frame.origin.x, NSMaxX(area)-NSWidth(frame)));
+        frame.origin.y = MAX(NSMinY(area), MIN(frame.origin.y, NSMaxY(area)-NSHeight(frame)));
+        if (!NSEqualRects(frame, window.frame)) [window setFrame:frame display:YES];
+    });
+}
 
 // Keep Gio's URL handlers and lifecycle callbacks. A Dock Quit must
 // undergo exactly the same document check as the red close button.
@@ -172,8 +204,27 @@ static NSMenuItem *item(NSMenu *menu, NSString *title, SEL action, NSString *key
     NSApp.mainMenu = bar;
     self.original = NSApp.delegate;
     NSApp.delegate = self;
+    [NSApp addObserver:self forKeyPath:@"effectiveAppearance"
+               options:NSKeyValueObservingOptionInitial | NSKeyValueObservingOptionNew context:&appearanceKey];
+    NSNotificationCenter *centre = NSNotificationCenter.defaultCenter;
+    [centre addObserver:self selector:@selector(screenChanged:)
+                   name:NSWindowDidChangeScreenNotification object:self.view.window];
+    [centre addObserver:self selector:@selector(screenChanged:)
+                   name:NSApplicationDidChangeScreenParametersNotification object:nil];
+    [self screenChanged:nil];
 }
 @end
+
+void syzygoMinimum(void) {
+    @autoreleasepool {
+        NSWindow *window = owner.view.window;
+        NSScreen *screen = window.screen ?: NSScreen.mainScreen;
+        if (!screen || !window) return;
+        NSRect available = [window contentRectForFrameRect:screen.visibleFrame];
+        NSSize minimum = NSMakeSize(MIN(820, NSWidth(available)), MIN(480, NSHeight(available)));
+        if (!NSEqualSizes(minimum, window.contentMinSize)) window.contentMinSize = minimum;
+    }
+}
 
 void syzygoInstall(uintptr_t view, const char *version) {
     @autoreleasepool {
@@ -212,6 +263,8 @@ void syzygoUpdateMenu(SyzygoMenu state) {
 void syzygoUninstall(void) {
     @autoreleasepool {
         if (!owner) return;
+        [NSApp removeObserver:owner forKeyPath:@"effectiveAppearance" context:&appearanceKey];
+        [NSNotificationCenter.defaultCenter removeObserver:owner];
         NSApp.delegate = owner.original;
         NSApp.mainMenu = owner.savedMenu;
         [owner.panel cancel:nil];

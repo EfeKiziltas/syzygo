@@ -11,6 +11,7 @@ typedef struct {
 } SyzygoMenu;
 
 void syzygoInstall(uintptr_t view, const char *version);
+void syzygoMinimum(void);
 void syzygoPreset(const char *family, const char *title, const char *label, int slot);
 void syzygoUpdateMenu(SyzygoMenu state);
 void syzygoPanel(uint64_t request, int open, const char *title, const char *folder,

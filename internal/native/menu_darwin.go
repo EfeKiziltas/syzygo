@@ -27,6 +27,10 @@ import (
 var current atomic.Pointer[Window]
 
 func (w *Window) Event(e event.Event) {
+	if _, changed := e.(app.ConfigEvent); changed && w.active {
+		// Gio can reapply its minimum after a title or mode change.
+		w.window.Run(func() { C.syzygoMinimum() })
+	}
 	native, ok := e.(app.AppKitViewEvent)
 	if !ok {
 		return
@@ -91,10 +95,16 @@ func deliver(m message) {
 	if w == nil {
 		return
 	}
-	w.mu.Lock()
-	w.pending = append(w.pending, m)
-	w.mu.Unlock()
-	w.window.Invalidate()
+	w.enqueue(m)
+}
+
+//export syzygoAppearance
+func syzygoAppearance(isLight C.int) {
+	look := dark
+	if isLight != 0 {
+		look = light
+	}
+	deliver(message{look: look})
 }
 
 //export syzygoMenuCommand

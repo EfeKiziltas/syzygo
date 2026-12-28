@@ -12,21 +12,37 @@ import (
 )
 
 type Window struct {
-	window *app.Window
-	editor *ui.View
-	kit    instrument.Kit
-	active bool
-	menu   ui.MenuState
+	window         *app.Window
+	editor         *ui.View
+	kit            instrument.Kit
+	active         bool
+	menu           ui.MenuState
+	stopAppearance func()
 
 	mu      sync.Mutex
 	pending []message
 }
 
 type message struct {
+	look    appearance
 	action  ui.MenuAction
 	panel   uint64
 	path    string
 	replace bool
+}
+
+type appearance byte
+
+const (
+	dark appearance = iota + 1
+	light
+)
+
+func (w *Window) enqueue(m message) {
+	w.mu.Lock()
+	w.pending = append(w.pending, m)
+	w.mu.Unlock()
+	w.window.Invalidate()
 }
 
 func New(w *app.Window, view *ui.View, kit instrument.Kit) *Window {
@@ -36,15 +52,16 @@ func New(w *app.Window, view *ui.View, kit instrument.Kit) *Window {
 // BeforeFrame delivers actions in native event order. Gio drains final
 // edits before applying any menu commands to the pattern.
 func (w *Window) BeforeFrame() {
-	if !w.active {
-		return
-	}
 	w.mu.Lock()
 	items := w.pending
 	w.pending = nil
 	w.mu.Unlock()
 	for _, m := range items {
-		if m.panel != 0 {
+		if m.look != 0 {
+			w.editor.SetLight(m.look == light)
+		} else if !w.active {
+			continue
+		} else if m.panel != 0 {
 			w.editor.AnswerPanel(m.panel, m.path, m.replace)
 		} else {
 			w.editor.QueueMenu(m.action)
