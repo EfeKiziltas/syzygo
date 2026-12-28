@@ -164,6 +164,7 @@ func (c canvas) track(g geometry, p document.Pattern, i int) int {
 			c.endTyping(w)
 		} else {
 			c.inspector = t.ID
+			c.reveal = t.ID
 		}
 		c.gtx.Execute(op.InvalidateCmd{})
 	}

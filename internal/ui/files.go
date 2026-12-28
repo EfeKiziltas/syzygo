@@ -240,6 +240,7 @@ func (v *View) finishJob(gtx layout.Context) {
 			v.dialog = nil
 			v.session.Open(r.p, r.path)
 			v.inspector, v.page = 0, 0
+			v.tempo = nil
 			v.list.Position = layout.Position{}
 			clear(v.rows)
 			clear(v.controls)

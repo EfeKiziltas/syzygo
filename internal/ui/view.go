@@ -9,6 +9,7 @@ import (
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/text"
+	"gioui.org/widget"
 	"gioui.org/widget/material"
 
 	"github.com/EfeKiziltas/syzygo/internal/app"
@@ -25,6 +26,8 @@ type View struct {
 	list                              layout.List
 	state                             player.State
 	inspector                         document.ID
+	reveal                            document.ID
+	tempo                             *widget.Editor
 	masterEQ, folded, focused, typing bool
 	page                              int
 	follow                            bool
@@ -92,6 +95,12 @@ func (v *View) Layout(gtx layout.Context) layout.Dimensions {
 	p := v.session.Editor.Pattern()
 	g := c.geometry()
 	h := max(1, size.Y-c.px(y))
+	if v.reveal != 0 {
+		if i := p.Index(v.reveal); i >= 0 && (v.list.Position.First != 0 || c.px(38+(i+1)*g.row+320) > h) {
+			v.list.ScrollTo(i + 1)
+		}
+		v.reveal = 0
+	}
 	body := c.gtx
 	body.Constraints = layout.Exact(image.Pt(size.X, h))
 	pos := op.Offset(image.Pt(0, c.px(y))).Push(gtx.Ops)

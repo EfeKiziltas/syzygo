@@ -27,6 +27,30 @@ func TestGridAndRepeat(t *testing.T) {
 		}
 	}
 }
+func TestBarLabels(t *testing.T) {
+	for _, tc := range []struct {
+		b           Beat
+		bar         int
+		beats, bars string
+	}{
+		{Beats(42, 1), 4, "42 beats", "10½ bars"},
+		{Beats(42, 1), 7, "42 beats", "6 bars"},
+		{Beats(1, 1), 1, "1 beat", "1 bar"},
+		{Beats(4, 3), 4, "1⅓ beats", "⅓ bars"},
+		{Beats(33, 7), 3, "4 5/7 beats", "1 4/7 bars"},
+		{Beat{}, 4, "–", "–"},
+	} {
+		if got := tc.b.Label("beat"); got != tc.beats {
+			t.Error(got)
+		}
+		if got := tc.b.Bars(tc.bar).Label("bar"); got != tc.bars {
+			t.Error(got)
+		}
+	}
+	if Beats(1, math.MaxUint64).Bars(16).Den != 0 {
+		t.Fatal("overflowing bar count")
+	}
+}
 func TestCycle(t *testing.T) {
 	for _, tc := range []struct {
 		lengths []Beat

@@ -48,7 +48,7 @@ func (c canvas) overview(p document.Pattern) int {
 	}
 	c.page = min(max(0, c.page), count-1)
 	c.line(203, 16, 203, 37, edge)
-	c.label(box{222, 8, 95, 37}, score.Cycle.String()+" beats", 15, white)
+	c.label(box{222, 8, 95, 37}, score.Cycle.Label("beat"), 15, white)
 	c.line(319, 16, 319, 37, edge)
 	for i := range 3 {
 		c.dot(341+i*7, 26, 2, grey)

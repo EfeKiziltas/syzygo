@@ -93,6 +93,31 @@ func CommonCycle(lengths []Beat) (Beat, bool) {
 
 func (b Beat) Float64() float64 { return float64(b.Num) / float64(b.Den) }
 
+// Bars keeps the written cycle exact even when the last bar is a fraction.
+func (b Beat) Bars(beatsPerBar int) Beat {
+	if beatsPerBar < 1 || b.Den == 0 {
+		return Beat{}
+	}
+	bar := uint64(beatsPerBar)
+	cancel := gcd(b.Num, bar)
+	hi, den := bits.Mul64(b.Den, bar/cancel)
+	if hi != 0 {
+		return Beat{}
+	}
+	return Beat{b.Num / cancel, den}
+}
+
+// Label formats a count in the given unit, including fractional counts.
+func (b Beat) Label(unit string) string {
+	if b.Den == 0 {
+		return "–"
+	}
+	if b != Beats(1, 1) {
+		unit += "s"
+	}
+	return b.String() + " " + unit
+}
+
 func (b Beat) Less(c Beat) bool {
 	a1, a0 := bits.Mul64(b.Num, c.Den)
 	b1, b0 := bits.Mul64(c.Num, b.Den)

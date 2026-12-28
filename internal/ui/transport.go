@@ -2,10 +2,13 @@ package ui
 
 import (
 	"fmt"
+	"strconv"
 
 	"gioui.org/font"
+	"gioui.org/io/key"
 	"gioui.org/layout"
 	"gioui.org/op"
+	"gioui.org/widget"
 	"golang.org/x/exp/shiny/materialdesign/icons"
 
 	"github.com/EfeKiziltas/syzygo/internal/document"
@@ -98,7 +101,7 @@ func (c canvas) transport(y int) int {
 	x := 16 + playWidth + gap
 	divider(x)
 	x += gap
-	c.text(box{x, mid - 21, 58, 42}, fmt.Sprint(p.BPM), 27, font.Bold, white, layout.Center)
+	c.tempoField(box{x, mid - 21, 58, 42}, p.BPM)
 	c.centreLabel(box{x + 58, mid - 20, 35, 40}, "BPM", 13, grey)
 	x += 101
 	for i, op := range []int{-1, 1} {
@@ -177,6 +180,55 @@ func (c canvas) transport(y int) int {
 	return h
 }
 
+// A tempo can be typed during playback. Incomplete values stay local to
+// the field, and all valid digits in one edit form a single Undo step.
+func (c canvas) tempoField(b box, bpm int) {
+	s := c.session
+	opened := c.tempo == nil
+	if opened {
+		label := strconv.Itoa(bpm)
+		clicked, _ := c.hit(b, "tempo", "Master tempo "+label+" BPM", true)
+		if !clicked {
+			c.text(b, label, 27, font.Bold, white, layout.Center)
+			c.hint(b, "tempo", "Type a tempo from 20 to 400 BPM")
+			return
+		}
+		c.tempo = &widget.Editor{SingleLine: true, Submit: true, Filter: "0123456789", MaxLen: 3}
+		c.tempo.SetText(label)
+		c.tempo.SetCaret(0, len(label))
+		s.Editor.Begin()
+		c.gtx.Execute(key.FocusCmd{Tag: c.tempo})
+	}
+	field := c.tempo
+	finished := !opened && !c.gtx.Focused(field)
+	for {
+		e, ok := field.Update(c.gtx)
+		if !ok {
+			break
+		}
+		if _, ok := e.(widget.SubmitEvent); ok {
+			finished = true
+		}
+	}
+	n, err := strconv.Atoi(field.Text())
+	valid := err == nil && n >= music.MinBPM && n <= music.MaxBPM
+	if !finished && valid && n != bpm {
+		s.Editor.Change(func(p *document.Pattern) { p.BPM = n })
+	}
+	if finished {
+		if c.gtx.Focused(field) {
+			if valid && n != bpm {
+				s.Editor.Change(func(p *document.Pattern) { p.BPM = n })
+			}
+			c.gtx.Execute(key.FocusCmd{})
+		}
+		c.tempo = nil
+		s.Editor.End()
+		c.gtx.Execute(op.InvalidateCmd{})
+	}
+	c.editBox(box{b.x, b.y + 4, b.w, b.h - 8}, field, "Master tempo in BPM", !valid)
+}
+
 func (c canvas) beats(b box) {
 	n := 4
 	if c.session.Practice.Enabled {
@@ -201,14 +253,11 @@ func (c canvas) beats(b box) {
 		}
 		c.dot(b.x+b.w-7-(count-1-i)*11, b.y+11, 4, col)
 	}
-	title := "No common cycle"
+	title := "Cycle too long"
 	if len(c.session.Editor.Pattern().Tracks) == 0 {
-		title = "Needs a track"
+		title = "Overview needs a track"
 	} else if t := c.session.Score.Cycle; t.Den > 0 {
-		title = t.String() + " beats"
-		if t == music.Beats(1, 1) {
-			title = "1 beat"
-		}
+		title = t.Label("beat") + " · " + t.Bars(n).Label("bar")
 	}
 	link := box{b.x, b.y + 23, b.w, 21}
 	c.label(link, title, 12, grey)
@@ -218,7 +267,7 @@ func (c canvas) beats(b box) {
 		c.gtx.Execute(op.InvalidateCmd{})
 	}
 	c.line(link.x, link.y+18, link.x+min(b.w, len([]rune(title))*7), link.y+18, soft)
-	c.hint(link, "cycle", "Show the overview")
+	c.hint(link, "cycle", "Show the overview · "+title)
 }
 
 func (c canvas) practice(y int) int {
