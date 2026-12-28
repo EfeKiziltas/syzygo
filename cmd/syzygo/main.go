@@ -9,7 +9,6 @@ import (
 	"strings"
 
 	gio "gioui.org/app"
-	"gioui.org/io/system"
 	"gioui.org/op"
 
 	"github.com/EfeKiziltas/syzygo/internal/app"
@@ -127,14 +126,11 @@ func run(args []string) error {
 			platform.BeforeFrame()
 			view.Layout(gtx)
 			e.Frame(gtx.Ops)
-			platform.AfterFrame()
 			if next := s.WindowTitle(); next != title {
 				title = next
 				w.Option(gio.Title(title))
 			}
-			if view.CloseApproved {
-				w.Perform(system.ActionClose)
-			}
+			platform.AfterFrame()
 		}
 	}
 }

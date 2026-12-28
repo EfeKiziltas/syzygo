@@ -168,6 +168,22 @@ const char *syzygoCheck(uintptr_t view, const char *step, const char *folder, co
             dispatch_async(dispatch_get_main_queue(), ^{ [window performClose:nil]; });
             return NULL;
         }
+        if ([action isEqualToString:@"minimise and quit"]) {
+            dispatch_async(dispatch_get_main_queue(), ^{
+                NSNotificationCenter *centre = NSNotificationCenter.defaultCenter;
+                __block id observer;
+                observer = [centre addObserverForName:NSWindowDidMiniaturizeNotification
+                    object:window queue:nil usingBlock:^(NSNotification *note) {
+                        [centre removeObserver:observer];
+                        observer = nil;
+                        dispatch_async(dispatch_get_main_queue(), ^{
+                            if (window.miniaturized) invoke(find(bar,@"Quit Syzygo"));
+                        });
+                    }];
+                [window performMiniaturize:nil];
+            });
+            return NULL;
+        }
         NSDictionary *items = @{@"open":@"Open…", @"saveAs":@"Save As…",
             @"midi":@"Export MIDI…", @"wav":@"Export WAV…", @"svg":@"Export Overview…",
             @"play":@"Play", @"stop":@"Stop", @"undo":@"Undo", @"redo":@"Redo",

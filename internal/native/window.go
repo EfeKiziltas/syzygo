@@ -16,6 +16,7 @@ type Window struct {
 	editor         *ui.View
 	kit            instrument.Kit
 	active         bool
+	closing        bool
 	menu           ui.MenuState
 	stopAppearance func()
 
@@ -79,6 +80,13 @@ func (w *Window) BeforeFrame() {
 }
 
 func (w *Window) AfterFrame() {
+	if w.editor.CloseApproved {
+		if !w.closing {
+			w.closing = true
+			w.closeApproved()
+		}
+		return
+	}
 	if !w.active {
 		return
 	}

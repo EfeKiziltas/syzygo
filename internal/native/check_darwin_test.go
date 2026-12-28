@@ -9,7 +9,6 @@ import (
 	"time"
 
 	gio "gioui.org/app"
-	"gioui.org/io/system"
 	"gioui.org/op"
 
 	"github.com/EfeKiziltas/syzygo/internal/app"
@@ -52,7 +51,8 @@ func TestAppKitWindow(t *testing.T) {
 		"window", "controls", "reset tempo", "light", "dark",
 		"open", "sheet open", "saveAs", "sheet json", "midi", "sheet mid",
 		"wav", "sheet wav", "svg", "sheet svg", "play", "overview", "focus",
-		"stop", "new", "undo", "redo", "quit", "locked", "escape", "clean", "close",
+		"stop", "new", "undo", "redo", "quit", "locked", "escape",
+		"minimise and quit", "locked", "escape", "clean", "close",
 	}
 	deadline := time.Now().Add(25 * time.Second)
 	for {
@@ -62,6 +62,7 @@ func TestAppKitWindow(t *testing.T) {
 		case gio.AppKitViewEvent:
 			view = e.View
 		case *gio.ClosingEvent:
+			t.Logf("AppKit close request, approved %t, dirty %t", v.CloseApproved, s.Dirty())
 			if !v.WindowClose() {
 				e.Abort()
 			}
@@ -81,17 +82,16 @@ func TestAppKitWindow(t *testing.T) {
 			adapter.mu.Unlock()
 			adapter.BeforeFrame()
 			v.Layout(gtx)
-			gtx.Execute(op.InvalidateCmd{At: gtx.Now.Add(35 * time.Millisecond)})
+			if !v.CloseApproved {
+				gtx.Execute(op.InvalidateCmd{At: gtx.Now.Add(35 * time.Millisecond)})
+			}
 			e.Frame(&ops)
 			adapter.AfterFrame()
 			frames++
 			if time.Now().After(deadline) {
-				t.Fatalf("no progress at %v, state %+v", steps, v.Menu())
+				t.Fatalf("no progress at %v, state %+v, approved %t", steps, v.Menu(), v.CloseApproved)
 			}
 			if len(steps) == 0 {
-				if v.CloseApproved {
-					w.Perform(system.ActionClose)
-				}
 				continue
 			}
 			if view == 0 || frames < 3 {
@@ -116,7 +116,7 @@ func TestAppKitWindow(t *testing.T) {
 				if last != dark {
 					continue
 				}
-			case "saveAs", "midi", "wav", "svg", "play", "clean":
+			case "saveAs", "midi", "wav", "svg", "play", "minimise and quit", "clean":
 				if state.Locked {
 					continue
 				}

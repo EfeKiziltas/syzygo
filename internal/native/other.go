@@ -5,6 +5,7 @@ package native
 import (
 	"gioui.org/app"
 	"gioui.org/io/event"
+	"gioui.org/io/system"
 
 	"github.com/EfeKiziltas/syzygo/internal/ui"
 )
@@ -24,3 +25,5 @@ func (w *Window) Event(ev event.Event) {
 func update(ui.MenuState)           {}
 func showPanel(ui.PanelRequest)     {}
 func publishAccess([]ui.AccessItem) {}
+
+func (w *Window) closeApproved() { w.window.Perform(system.ActionClose) }

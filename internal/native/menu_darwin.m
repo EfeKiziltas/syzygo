@@ -262,6 +262,19 @@ void syzygoUpdateMenu(SyzygoMenu state) {
     }
 }
 
+// A close already approved by the editor must not enter windowShouldClose:
+// again from inside Gio's frame callback. Let AppKit unwind the first
+// request and release our accessibility children before closing once.
+void syzygoCloseApproved(void) {
+    SyzygoMenuController *source = owner;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        if (!source || owner != source) return;
+        NSWindow *window = source.view.window;
+        syzygoAccessHost(0);
+        [window close];
+    });
+}
+
 void syzygoUninstall(void) {
     @autoreleasepool {
         if (!owner) return;

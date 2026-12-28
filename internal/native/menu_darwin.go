@@ -26,6 +26,10 @@ import (
 // native handle is detached so a late sheet answer cannot target it.
 var current atomic.Pointer[Window]
 
+func (w *Window) closeApproved() {
+	w.window.Run(func() { C.syzygoCloseApproved() })
+}
+
 func (w *Window) Event(e event.Event) {
 	if _, changed := e.(app.ConfigEvent); changed && w.active {
 		// Gio can reapply its minimum after a title or mode change.

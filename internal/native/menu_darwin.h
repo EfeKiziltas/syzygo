@@ -17,5 +17,6 @@ void syzygoUpdateMenu(SyzygoMenu state);
 void syzygoPanel(uint64_t request, int open, const char *title, const char *folder,
                  const char *name, const char *extension);
 void syzygoUninstall(void);
+void syzygoCloseApproved(void);
 
 #endif
