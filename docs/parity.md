@@ -1,6 +1,6 @@
 # Feature parity checklist
 
-**Target** — [Syzygy at e565ffb][ref-baseline].
+**Target** — [Syzygy v2.1.0 at `60c975a`][ref-baseline].
 Each box describes an observable outcome to reproduce in Syzygo. All start
 open. Use the [compatibility tables](compatibility.md) for precise values
 and the [test plan](../TESTING.md) for reproducible checks. Links under
@@ -69,7 +69,7 @@ Syzygo belongs beside the individual check.
 
 ## Track editor
 
-[Model][ref-document-model] · [Controls][ref-app-app-ui-tests] · [Reordering][ref-app-app-reorder-tests]
+[Model][ref-document-model] · [Step symbols][ref-engine-step] · [Controls][ref-app-app-ui-tests] · [Reordering][ref-app-app-reorder-tests]
 
 - [ ] **EDIT-01** Add up to 16 tracks. Choose the first unused kit instrument in catalogue order, then Kick. Start at `X...` in sixteenths, following the master.
 - [ ] **EDIT-02** At capacity, disable every route to another track, including menu actions. Removal restores availability. Removing the last track leaves a usable empty editor.
@@ -83,6 +83,9 @@ Syzygo belongs beside the individual check.
 - [ ] **EDIT-10** Move a focused handle one row per arrow press, keep it focused and visible, stop at each boundary and release it with Escape.
 - [ ] **EDIT-11** Reordering updates the overview, track numbers, saved order and exports. Keep sounds, independent clocks, open controls and pending actions with their original tracks.
 - [ ] **EDIT-12** Finish a simultaneous field edit before moving or deleting its target. A delayed result for a removed track cannot land on its replacement.
+- [ ] **EDIT-13** Hover over notation to see `X accent · x stroke · g ghost · . rest`. An unknown symbol stays visible with an error that names it and lists all four choices. Keep the key clear of the error at both window sizes.
+- [ ] **EDIT-14** Hover hints explain that M mutes this track and S plays only the soloed tracks. Keep track-specific accessible names.
+- [ ] **EDIT-15** Explain spacing on both tuplet numbers. Show “Repeats after 1 step” or the plural length beside − and +. Changing either number leaves the length intact. Resizing the cell preserves spacing.
 
 ## History
 
@@ -140,6 +143,7 @@ Syzygo belongs beside the individual check.
 - [ ] **MET-11** Persist changed settings when the edit settles and on exit. Reopen legacy settings without `while_playing` as true. Keep practice choices out of Undo, patterns and all exports.
 - [ ] **MET-12** Warn on unreadable or newer settings and preserve the original. Report write failures, retry on a subsequent change or final save and avoid continuous idle writes.
 - [ ] **MET-13** Two windows keep independent live metronome choices. The last saved change becomes the next launch's setting. Closing an unchanged window cannot overwrite it.
+- [ ] **MET-14** Hovering over the metronome switch explains that it offers a count-in, a click while playing or both, even when the settings are hidden.
 
 ## Limbs and hats
 
@@ -152,6 +156,10 @@ Syzygo belongs beside the individual check.
 - [ ] **LIMB-05** Analyse the whole written pattern including muted tracks. Preserve playback, saving and exports despite conflicts. Distinguish an unavailable check from zero conflicts.
 - [ ] **LIMB-06** Starter gives 52 meetings and zero conflicts. Switching Chick to Bow · Open gives all [nine expected conflicts](compatibility.md#starter-groove).
 - [ ] **LIMB-07** Open the conflict count and move through conflicts by keyboard or pointer. If an edit removes the selected conflict, keep a valid position. Expose explanations without relying on colour.
+- [ ] **LIMB-08** For a double booking, name the first track where Either hand or the other foot works [throughout the cycle](compatibility.md#limb-advice). Reject a choice that creates a new conflict, including one at the same beat.
+- [ ] **LIMB-09** For too many hands, name a safe pedal sound available on the affected track. Switching the starter back to Pedal · Chick on track 2 clears all nine conflicts.
+- [ ] **LIMB-10** If no safe menu choice exists, suggest moving a hit. Check a foot occupied only on a later repeat and a made instrument with no pedal sound. An unrelated existing conflict need not block a safe choice.
+- [ ] **LIMB-11** Renaming, removing or changing the technique of an unselected pedal sound updates the advice even when the playing sound and score stay the same.
 - [ ] **HAT-01** Stick and pedal strokes share the same pair across tracks, samples, previews and synthesised sounds. An unchanged timbre can still have a different hat action.
 - [ ] **HAT-02** Resolve coincident audible hits in closed, splash, half-open, open priority order independent of row order. Equal openings can sound together. Splash then rings open.
 - [ ] **HAT-03** A tighter hit fades looser ringing voices through their own strips. Muted, excluded or zero-gain closes cannot choke a wash. Unmuting restores their effect.
@@ -160,7 +168,7 @@ Syzygo belongs beside the individual check.
 
 ## Cycle overview
 
-[Overview][ref-engine-overview] · [Layout][ref-export-overview-layout-tests] · [Screen][ref-app-ui-overview]
+[Overview][ref-engine-overview] · [Layout][ref-export-overview-layout-tests] · [Screen][ref-app-ui-overview] · [Navigation tests][ref-app-app-ui-tests]
 
 - [ ] **VIEW-01** Unroll the complete cycle in track order with instrument colours, lane labels, numbered beats, proportional durations and a distinct end marker.
 - [ ] **VIEW-02** Ring only simultaneous attacks. Join them with a green band across intervening rests. Include meetings at the first instant and each later meeting once.
@@ -170,6 +178,9 @@ Syzygo belongs beside the individual check.
 - [ ] **VIEW-06** Fold and reopen the overview without losing edits or playback. Keep it folded across edits. Undo refreshes the correct cycle, colours and marks.
 - [ ] **VIEW-07** For no tracks prompt to add one. Explain independent tempo, too many steps, excessive length and arithmetic limits. Make the same availability decision for SVG.
 - [ ] **VIEW-08** Accept exactly 20,000 total steps or 2,000 beats when all other limits pass. Decline above either limit without constructing an oversized layout.
+- [ ] **VIEW-09** The realignment time is an underlined link in both themes before hover. Expose its link role and “Show the overview” hint. Keep one Tab stop when it wraps, clear of the metronome.
+- [ ] **VIEW-10** Clicking the link opens and scrolls to the overview or its explanation without taking keyboard focus. With no tracks, the link reads “Overview needs a track”.
+- [ ] **VIEW-11** Enter, focused Space and screen reader activation move focus to the heading or explanation. Preserve focus and pending activation as the first beat appears. Playback continues.
 
 ## Kit
 
@@ -424,6 +435,7 @@ Identify physical devices and simulators separately.
 - [ ] **PERF-05** Verify real playback and advancing position with the three-limb smoke pattern. Check measured output latency on a real wired or built-in Mac output against the 20 ms reference limit.
 - [ ] **PERF-06** Verify sample reuse, cheap unchanged frames, bounded repeated work after queue refusal and streamed long exports. Measure delivery correctness alongside cost.
 - [ ] **PERF-07** Listen to original and rewritten kit sounds singly and in the groove at several tempos. Record device, rate, any audible differences and the results of repeated strokes and chokes.
+- [ ] **PERF-08** After the first calculation, [check for changes and read the same conflict][ref-app-app-ui-tests] without new allocations. Include the step labels, suggestion and overview summary.
 
 ## Distribution
 
@@ -448,79 +460,80 @@ support, migration tooling and other additions separately from the macOS
 comparison. Record any deliberate divergence with its affected IDs, rationale
 and evidence in the [decision log](decisions/README.md).
 
-[ref-app-app-closing]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/app/src/app/closing.rs
-[ref-app-app-document-tests]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/app/src/app/document_tests.rs
-[ref-app-app-edit-tests]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/app/src/app/edit_tests.rs
-[ref-app-app-export-tests]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/app/src/app/export_tests.rs
-[ref-app-app-exports]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/app/src/app/exports.rs
-[ref-app-app-hardware-tests]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/app/src/app/hardware_tests.rs
-[ref-app-app-hearing-tests]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/app/src/app/hearing_tests.rs
-[ref-app-app-input-tests]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/app/src/app/input_tests.rs
-[ref-app-app-keeping]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/app/src/app/keeping.rs
-[ref-app-app-keyboard-tests]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/app/src/app/keyboard_tests.rs
-[ref-app-app-maker-tests]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/app/src/app/maker_tests.rs
-[ref-app-app-metronome-tests]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/app/src/app/metronome_tests.rs
-[ref-app-app-notice-tests]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/app/src/app/notice_tests.rs
-[ref-app-app-playback-tests]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/app/src/app/playback_tests.rs
-[ref-app-app-recovery-tests]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/app/src/app/recovery_tests.rs
-[ref-app-app-redraw-tests]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/app/src/app/redraw_tests.rs
-[ref-app-app-reorder-tests]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/app/src/app/reorder_tests.rs
-[ref-app-app-ui-tests]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/app/src/app/ui_tests.rs
-[ref-app-app-window-tests]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/app/src/app/window_tests.rs
-[ref-app-audio-link]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/app/src/audio_link.rs
-[ref-app-examples-smoke]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/app/examples/smoke.rs
-[ref-app-examples-sound-lab-audition]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/app/examples/sound_lab/audition.rs
-[ref-app-examples-sound-lab-main]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/app/examples/sound_lab/main.rs
-[ref-app-examples-sound-lab-window-tests]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/app/examples/sound_lab/window_tests.rs
-[ref-app-examples-sound-lab-work]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/app/examples/sound_lab/work.rs
-[ref-app-focus]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/app/src/focus.rs
-[ref-app-main]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/app/src/main.rs
-[ref-app-maker]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/app/src/maker.rs
-[ref-app-maker-footer]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/app/src/maker_footer.rs
-[ref-app-native-menu]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/app/src/native_menu.rs
-[ref-app-notice]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/app/src/notice.rs
-[ref-app-transport]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/app/src/transport.rs
-[ref-app-ui-overview]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/app/src/ui/overview.rs
-[ref-app-ui-pickers]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/app/src/ui/pickers.rs
-[ref-audio-decode]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/audio/src/decode.rs
-[ref-audio-mixer]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/audio/src/mixer.rs
-[ref-audio-sequencer-hat-tests]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/audio/src/sequencer/hat_tests.rs
-[ref-audio-sequencer-metronome-tests]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/audio/src/sequencer/metronome_tests.rs
-[ref-audio-sequencer-swap-tests]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/audio/src/sequencer/swap_tests.rs
-[ref-audio-sequencer-timing-tests]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/audio/src/sequencer/timing_tests.rs
-[ref-audio-sequencer-voice-tests]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/audio/src/sequencer/voice_tests.rs
-[ref-audio-synth-design]: https://github.com/EfeKiziltas/syzygy/tree/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/audio/src/synth/design
-[ref-audio-synth-flaw]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/audio/src/synth/flaw.rs
-[ref-audio-synth-strike]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/audio/src/synth/strike.rs
-[ref-document-exports]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/document/src/exports.rs
-[ref-document-exports-tests]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/document/src/exports/tests.rs
-[ref-document-files]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/document/src/files.rs
-[ref-document-history]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/document/src/history.rs
-[ref-document-instrument-kit]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/document/src/instrument/kit.rs
-[ref-document-instrument-shelf]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/document/src/instrument/shelf.rs
-[ref-document-instrument-sounds]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/document/src/instrument/sounds.rs
-[ref-document-metronome]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/document/src/metronome.rs
-[ref-document-model]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/document/src/model.rs
-[ref-document-model-model-tests]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/document/src/model/model_tests.rs
-[ref-document-model-overview-tests]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/document/src/model/overview_tests.rs
-[ref-document-model-position]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/document/src/model/position.rs
-[ref-document-recovery]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/document/src/recovery.rs
-[ref-document-save-point]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/document/src/save_point.rs
-[ref-document-sound-library]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/document/src/sound_library.rs
-[ref-document-storage]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/document/src/storage.rs
-[ref-document-storage-session]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/document/src/storage/session.rs
-[ref-engine-articulation]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/engine/src/articulation.rs
-[ref-engine-coordination]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/engine/src/coordination.rs
-[ref-engine-overview]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/engine/src/overview.rs
-[ref-engine-pattern]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/engine/src/pattern.rs
-[ref-engine-track]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/engine/src/track.rs
-[ref-export-midi]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/export/src/midi.rs
-[ref-export-overview-layout-tests]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/export/src/overview/layout_tests.rs
-[ref-export-overview-svg-tests]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/export/src/overview/svg_tests.rs
-[ref-export-wav]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/export/src/wav.rs
-[ref-github-workflows-release-yml]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/.github/workflows/release.yml
-[ref-baseline]: https://github.com/EfeKiziltas/syzygy/tree/e565ffb57a7461e34b1c827f2b699897fa130ea3
-[ref-player-device]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/player/src/device.rs
-[ref-player-player]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/player/src/player.rs
-[ref-readme-md-releasing]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/README.md#releasing
-[ref-scripts-build-macos-universal-sh]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/scripts/build-macos-universal.sh
+[ref-app-app-closing]: https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/app/src/app/closing.rs
+[ref-app-app-document-tests]: https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/app/src/app/document_tests.rs
+[ref-app-app-edit-tests]: https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/app/src/app/edit_tests.rs
+[ref-app-app-export-tests]: https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/app/src/app/export_tests.rs
+[ref-app-app-exports]: https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/app/src/app/exports.rs
+[ref-app-app-hardware-tests]: https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/app/src/app/hardware_tests.rs
+[ref-app-app-hearing-tests]: https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/app/src/app/hearing_tests.rs
+[ref-app-app-input-tests]: https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/app/src/app/input_tests.rs
+[ref-app-app-keeping]: https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/app/src/app/keeping.rs
+[ref-app-app-keyboard-tests]: https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/app/src/app/keyboard_tests.rs
+[ref-app-app-maker-tests]: https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/app/src/app/maker_tests.rs
+[ref-app-app-metronome-tests]: https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/app/src/app/metronome_tests.rs
+[ref-app-app-notice-tests]: https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/app/src/app/notice_tests.rs
+[ref-app-app-playback-tests]: https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/app/src/app/playback_tests.rs
+[ref-app-app-recovery-tests]: https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/app/src/app/recovery_tests.rs
+[ref-app-app-redraw-tests]: https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/app/src/app/redraw_tests.rs
+[ref-app-app-reorder-tests]: https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/app/src/app/reorder_tests.rs
+[ref-app-app-ui-tests]: https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/app/src/app/ui_tests.rs
+[ref-app-app-window-tests]: https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/app/src/app/window_tests.rs
+[ref-app-audio-link]: https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/app/src/audio_link.rs
+[ref-app-examples-smoke]: https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/app/examples/smoke.rs
+[ref-app-examples-sound-lab-audition]: https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/app/examples/sound_lab/audition.rs
+[ref-app-examples-sound-lab-main]: https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/app/examples/sound_lab/main.rs
+[ref-app-examples-sound-lab-window-tests]: https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/app/examples/sound_lab/window_tests.rs
+[ref-app-examples-sound-lab-work]: https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/app/examples/sound_lab/work.rs
+[ref-app-focus]: https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/app/src/focus.rs
+[ref-app-main]: https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/app/src/main.rs
+[ref-app-maker]: https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/app/src/maker.rs
+[ref-app-maker-footer]: https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/app/src/maker_footer.rs
+[ref-app-native-menu]: https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/app/src/native_menu.rs
+[ref-app-notice]: https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/app/src/notice.rs
+[ref-app-transport]: https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/app/src/transport.rs
+[ref-app-ui-overview]: https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/app/src/ui/overview.rs
+[ref-app-ui-pickers]: https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/app/src/ui/pickers.rs
+[ref-audio-decode]: https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/audio/src/decode.rs
+[ref-audio-mixer]: https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/audio/src/mixer.rs
+[ref-audio-sequencer-hat-tests]: https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/audio/src/sequencer/hat_tests.rs
+[ref-audio-sequencer-metronome-tests]: https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/audio/src/sequencer/metronome_tests.rs
+[ref-audio-sequencer-swap-tests]: https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/audio/src/sequencer/swap_tests.rs
+[ref-audio-sequencer-timing-tests]: https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/audio/src/sequencer/timing_tests.rs
+[ref-audio-sequencer-voice-tests]: https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/audio/src/sequencer/voice_tests.rs
+[ref-audio-synth-design]: https://github.com/EfeKiziltas/syzygy/tree/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/audio/src/synth/design
+[ref-audio-synth-flaw]: https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/audio/src/synth/flaw.rs
+[ref-audio-synth-strike]: https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/audio/src/synth/strike.rs
+[ref-document-exports]: https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/document/src/exports.rs
+[ref-document-exports-tests]: https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/document/src/exports/tests.rs
+[ref-document-files]: https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/document/src/files.rs
+[ref-document-history]: https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/document/src/history.rs
+[ref-document-instrument-kit]: https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/document/src/instrument/kit.rs
+[ref-document-instrument-shelf]: https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/document/src/instrument/shelf.rs
+[ref-document-instrument-sounds]: https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/document/src/instrument/sounds.rs
+[ref-document-metronome]: https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/document/src/metronome.rs
+[ref-document-model]: https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/document/src/model.rs
+[ref-document-model-model-tests]: https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/document/src/model/model_tests.rs
+[ref-document-model-overview-tests]: https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/document/src/model/overview_tests.rs
+[ref-document-model-position]: https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/document/src/model/position.rs
+[ref-document-recovery]: https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/document/src/recovery.rs
+[ref-document-save-point]: https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/document/src/save_point.rs
+[ref-document-sound-library]: https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/document/src/sound_library.rs
+[ref-document-storage]: https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/document/src/storage.rs
+[ref-document-storage-session]: https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/document/src/storage/session.rs
+[ref-engine-articulation]: https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/engine/src/articulation.rs
+[ref-engine-coordination]: https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/engine/src/coordination.rs
+[ref-engine-overview]: https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/engine/src/overview.rs
+[ref-engine-pattern]: https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/engine/src/pattern.rs
+[ref-engine-step]: https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/engine/src/step.rs
+[ref-engine-track]: https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/engine/src/track.rs
+[ref-export-midi]: https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/export/src/midi.rs
+[ref-export-overview-layout-tests]: https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/export/src/overview/layout_tests.rs
+[ref-export-overview-svg-tests]: https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/export/src/overview/svg_tests.rs
+[ref-export-wav]: https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/export/src/wav.rs
+[ref-github-workflows-release-yml]: https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/.github/workflows/release.yml
+[ref-baseline]: https://github.com/EfeKiziltas/syzygy/tree/60c975aa748ef3ec9b026d32175b480e99b1a53b
+[ref-player-device]: https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/player/src/device.rs
+[ref-player-player]: https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/player/src/player.rs
+[ref-readme-md-releasing]: https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/README.md#releasing
+[ref-scripts-build-macos-universal-sh]: https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/scripts/build-macos-universal.sh

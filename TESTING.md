@@ -43,7 +43,7 @@ Keep small, reproducible failing inputs. Separate long fuzz runs, profiling
 and native hardware checks from normal unit tests. Keep reports out of commits.
 
 Aim for high coverage of core behaviour. Go statement coverage and the
-[Rust line and function gate](https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/COVERAGE.md)
+[Rust line and function gate](https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/COVERAGE.md)
 measure different things. For a critical rule, break that rule in an isolated
 copy, check that the expected assertion fails, then discard the copy. A build
 failure gives no evidence about runtime behaviour.
@@ -58,6 +58,7 @@ replacement. Advance a fake clock deliberately instead of sleeping.
    Derive the cycle from the lengths independently. Assert the exact attack
    times and the first hit of the next cycle. Replace the pedal with the open
    bow and check all nine conflicts. Compare the screen and parsed SVG.
+   Follow the suggested sound change on track 2 and verify all nine disappear.
 2. **Edit whilst starting.** Mute the ride and press Play in one update. Refuse
    the first submission. Retry after another edit. Confirm the latest mix
    precedes exactly one accepted Play and the first hit respects it. Press
@@ -85,6 +86,17 @@ replacement. Advance a fake clock deliberately instead of sleeping.
    its original input. The close decision sees the latest edit. Force a write
    failure and check the prior destination, error visibility and next retry.
    Test Save separately with an external edit to only the sharing relationship.
+8. **Check a suggested foot change.** Give three kick tracks `Xg`, `x.` and
+   `.x`. Pin only track 3 to the left foot. The first two tracks collide on
+   the right foot. Switching track 1 would create a conflict on the next step,
+   so the advice must name track 2. Change track 2 to `xx`. Now both switches
+   fail and the advice must suggest moving a hit. For each offered choice,
+   apply it in the editor and recompute the full score independently.
+9. **Follow realignment.** Fold the overview, start playback and focus the
+   link before the first beat arrives. After it appears, press Space. Check
+   that playback continues and the overview opens, scrolls into view and
+   receives focus. Repeat with a queued screen reader activation. Give one
+   track its own tempo and confirm the link leads to the explanation.
 
 ## Comparing reference results
 
@@ -98,7 +110,7 @@ Compare stored meaning, including the next edit, across reopenings.
   ordered events and SVG into labelled shapes. Compare WAV sample positions,
   PCM conversion and tail separately. Include a stroke immediately before the
   export boundary that rounds onto the first tail frame.
-- Recreate the [48 kHz reference scene](https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/audio/tests/golden.rs).
+- Recreate the [48 kHz reference scene](https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/audio/tests/golden.rs).
   Preserve the dry and processed sample comparisons. The independent
   double-precision EQ check uses a worst absolute difference below `0.0005`.
   That threshold belongs to that check alone. Investigate any cross-language
@@ -108,7 +120,7 @@ Compare stored meaning, including the next edit, across reopenings.
   Compare attack, peak, decay, brightness, repeated strikes and hi-hat closure.
   Listen to isolated hits, sixteenths at 140 BPM and eighths at 164 BPM.
   Record what a person actually heard.
-- Use the [21 reference views](https://github.com/EfeKiziltas/syzygy/tree/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/app/tests/snapshots)
+- Use the [21 reference views](https://github.com/EfeKiziltas/syzygy/tree/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/app/tests/snapshots)
   as scenarios for the new design. Review both themes at 1000 × 736, 820 × 480,
   narrower available space and wide layouts. Include long names, count-in,
   busy mixes, EQ, an inspector, focus, notices and wrapped overview lanes.
@@ -121,7 +133,7 @@ Compare like-for-like release builds on the same machine and output. Record
 OS, CPU, build options, sample rate, actual buffer size, workload and run
 count. Keep race detection, coverage and profiling out of timing runs.
 
-- Match the [busy-buffer test](https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/player/src/player.rs).
+- Match the [busy-buffer test](https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/player/src/player.rs).
   Use 16 dense sixteenth-note rows at 300 BPM, alternating independent tempos,
   one-second tails, active track and master EQ. Warm up 200 buffers and measure
   2,000. At 48 kHz, 256 frames allow 5.33 ms. The reference requires a median
@@ -137,7 +149,7 @@ count. Keep race detection, coverage and profiling out of timing runs.
   heap and execution profiles to explain regressions.
 - On a real Mac test default and changed output, the 256-frame request and
   fallback, reconnect, Stop, accurate playheads and the
-  [20 ms reported latency target](https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/app/src/app/hardware_tests.rs)
+  [20 ms reported latency target](https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/app/src/app/hardware_tests.rs)
   on built-in or wired output. Identify Bluetooth separately. Test the actual
   packaged app as well as the development build.
 

@@ -6,12 +6,12 @@ is welcome where it preserves what the drummer can do, hear and reopen.
 
 ## Reference
 
-Use [EfeKiziltas/syzygy at e565ffb57a7461e34b1c827f2b699897fa130ea3](https://github.com/EfeKiziltas/syzygy/tree/e565ffb57a7461e34b1c827f2b699897fa130ea3).
-This is a fixed revision after 2.0.1. It includes a WAV boundary fix and
-reporting of sync timeouts. Compare against this revision even as the upstream
-branch moves. Check the [user guide][guide], [contributor guide][contrib],
-[scenarios][scenarios] and named tests. If they disagree, capture an example
-and record the discrepancy before changing the expected outcome.
+Use [Syzygy v2.1.0](https://github.com/EfeKiziltas/syzygy/tree/60c975aa748ef3ec9b026d32175b480e99b1a53b)
+at commit `60c975aa748ef3ec9b026d32175b480e99b1a53b`. Check the revision of any
+local copy before comparing behaviour. This target stays fixed as `main` moves.
+Check the [user guide][guide], [contributor guide][contrib], [scenarios][scenarios]
+and named tests. If they disagree, capture an example and record the discrepancy
+before changing the expected outcome.
 
 [Starter](#starter-groove) · [Timing](#musical-time) · [Kit](#kit-and-techniques) ·
 [Instruments](#editable-instruments) · [Files](#pattern-files) ·
@@ -36,7 +36,8 @@ ring-out. The [overview tests][starter] expect **52 limb meetings and no
 conflicts**. Select hi-hat slot 2 (Bow · Open). The 52 meetings remain and
 tracks 1, 2 and 3 now need a third hand at nine instants. The zero-based
 beat offsets are 1, 7, 11, 15, 21, 25, 29, 35 and 39. The first is shown
-as Beat 2.
+as Beat 2. The overview suggests “Choose the sound Pedal · Chick on track 2.”
+Selecting it clears all nine conflicts.
 
 ## Musical time
 
@@ -51,6 +52,10 @@ as Beat 2.
 | Cycle | Earliest positive simultaneous return to step one. Use exact fractions and checked arithmetic |
 | Events | Include the start of a requested interval and exclude the end. Round each exact time independently to its nearest audio frame, halves up |
 | Overview | Needs tracks, no independent tempo, at most 20,000 steps across lanes and at most 2,000 beats. Explain unavailable or unrepresentable cycles before expansion |
+
+The tuplet sets the spacing. The cell sets the repeat length. With five steps
+over four beats, a four-step cell repeats after 3⅕ beats. Adding a fifth step
+makes it repeat after four beats without changing the spacing.
 
 The realignment readout and export length can still use a calculable cycle when
 the overview is unavailable. A live tempo change can invalidate the original
@@ -91,6 +96,21 @@ the playing area and has note 53.
   together. Splash makes closing contact then rings open. A tighter strike
   shortens a looser wash. Show coincident written strokes and mark the looser
   ones. MIDI keeps both notes when both tracks are audible.
+
+### Limb advice
+
+For the selected conflict, try the [available choices][advice] in track order.
+For a double booking, try Either hand for a fixed hand or the opposite foot
+for a fixed foot. For too many hands, try the first sound on that instrument
+that defaults to the right foot, then the first that defaults to the left.
+Use the actual menu label, including on made instruments.
+
+Check each proposed change over **the whole written cycle** with the
+[same rules that detect conflicts][coordination]. Offer the first choice
+that clears the selected conflict and creates none. A different set of tracks
+in conflict at the same beat counts as a new conflict. An unrelated existing
+conflict may remain. If no choice works, say “Move a hit to another step.”
+Reconsider advice when an unselected pedal sound changes name or technique.
 
 ## Editable instruments
 
@@ -275,21 +295,23 @@ the span **before** frame rounding. Keep a last in-range hit that rounds to
 the first tail frame. Never trigger the next cycle there. The SVG uses the
 whole eligible overview, independent of the MIDI and WAV span limit.
 
-[guide]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/README.md
-[contrib]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/CONTRIBUTING.md
-[scenarios]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/TESTING.md
-[starter]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/document/src/model/overview_tests.rs
-[kit]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/document/assets/kit.json
-[techniques]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/engine/src/articulation.rs
-[instrument-file]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/document/src/instrument/file.rs
-[storage]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/document/src/storage.rs
-[files]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/document/src/files.rs
-[settings]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/document/src/settings.rs
-[shelf]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/document/src/instrument/shelf.rs
-[session]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/document/src/storage/session.rs
-[recovery]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/document/src/recovery.rs
-[decoder]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/audio/src/decode.rs
-[cache]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/document/src/sound_library.rs
-[midi]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/export/src/midi.rs
-[wav]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/export/src/wav.rs
-[svg]: https://github.com/EfeKiziltas/syzygy/blob/e565ffb57a7461e34b1c827f2b699897fa130ea3/crates/export/src/overview/svg.rs
+[guide]: https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/README.md
+[contrib]: https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/CONTRIBUTING.md
+[scenarios]: https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/TESTING.md
+[starter]: https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/document/src/model/overview_tests.rs
+[advice]: https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/document/src/model/overview.rs
+[coordination]: https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/engine/src/coordination.rs
+[kit]: https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/document/assets/kit.json
+[techniques]: https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/engine/src/articulation.rs
+[instrument-file]: https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/document/src/instrument/file.rs
+[storage]: https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/document/src/storage.rs
+[files]: https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/document/src/files.rs
+[settings]: https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/document/src/settings.rs
+[shelf]: https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/document/src/instrument/shelf.rs
+[session]: https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/document/src/storage/session.rs
+[recovery]: https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/document/src/recovery.rs
+[decoder]: https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/audio/src/decode.rs
+[cache]: https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/document/src/sound_library.rs
+[midi]: https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/export/src/midi.rs
+[wav]: https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/export/src/wav.rs
+[svg]: https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/export/src/overview/svg.rs

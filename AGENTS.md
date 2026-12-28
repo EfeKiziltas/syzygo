@@ -9,6 +9,8 @@ Use British English and describe what a drummer sees, hears or does.
    unrelated edits. The separate Rust project **Syzygy** is a read-only
    behavioural reference. If a reference build is needed, use an isolated copy
    at the [pinned revision](docs/compatibility.md#reference) and a temporary home.
+   When updating the reference, verify the upstream tag and branch on GitHub.
+   Review the intervening changes before updating links, checks and examples.
 2. Respect the scope of the request. While the task is documentation only, leave
    source, module files, dependencies and build automation alone.
 3. Find the relevant [parity IDs](docs/parity.md) and read the matching

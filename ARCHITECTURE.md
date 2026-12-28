@@ -18,7 +18,7 @@ Sound Lab should use the same editor and renderer as the main window.
 | --- | --- | --- |
 | `music` | Valid steps, cells, tempo, rational durations, cycle and stroke times | No UI, device, file or audio types |
 | `instrument` | Kit identities, presets, playing techniques, limbs, MIDI mapping and design parameters | Plain musical values |
-| `analysis` | Exact meetings, conflicts, hi-hat markers and one device-independent overview layout | Written parts, timing, limbs and display dimensions |
+| `analysis` | Exact meetings, conflicts, limb advice, hi-hat markers and one device-independent overview layout | Written parts, timing, limbs, available pedal sounds and display dimensions |
 | `document` | Ordered tracks, draft text, editable instruments, links, history, save state and mix decisions | Musical and instrument values |
 | `synth` | Drum, bell and cymbal rendering, strengths, attack variations and sample preparation | Design parameters, decoded input and sample rate |
 | `audio` | Sample clocks, sequencing, metronome, voices, track strips, master and limiter | Prepared sounds, timing, playing techniques and mix values |
@@ -75,6 +75,10 @@ and Undo even when the audio is identical. Moving identical rows changes which
 row receives input. A limb correction affects conflicts without changing the
 sound. A changed WAV can require fresh audio without a document edit.
 
+Use the same conflict check to test [limb advice](docs/compatibility.md#limb-advice)
+across a full cycle. Renaming an unselected pedal sound can change the advice
+while leaving the score and audio untouched.
+
 Use stable references for tracks and editable instruments. A replaced sound
 gets a fresh identity so a pending preview cannot target its successor. Preserve
 surviving identities through reordering and undo. Keep transient identifiers
@@ -111,8 +115,10 @@ Keep platform code small enough to test the rest without a Mac.
 
 Reuse the instrument inspector in Sound Lab. Share semantic control labels,
 theme colours and focus rules across input methods. Keep an accessible
-representation of canvas-drawn steps. A new display density may affect hit
-areas and drawing, never the number or timing of strokes.
+representation of canvas-drawn steps. Derive the notation key, error messages,
+step names for screen readers and parser choices from the same step definitions
+in `music`. A new display density may affect hit areas and drawing, never the
+number or timing of strokes.
 
 ## How to change the design
 

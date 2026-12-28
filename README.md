@@ -53,6 +53,7 @@ and the rest of the interface.
 
 ## Reference
 
-The baseline is [Syzygy at e565ffb](https://github.com/EfeKiziltas/syzygy/tree/e565ffb57a7461e34b1c827f2b699897fa130ea3).
-It includes fixes after the 2.0.1 release. Syzygy remains a separate, read-only
-reference. Syzygo owns its implementation, history and application data.
+The [feature parity checklist](docs/parity.md) targets
+[Syzygy v2.1.0 at `60c975a`](https://github.com/EfeKiziltas/syzygy/tree/60c975aa748ef3ec9b026d32175b480e99b1a53b).
+Syzygy remains a separate, read-only reference. Syzygo owns its implementation,
+history and application data.
