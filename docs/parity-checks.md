@@ -854,6 +854,29 @@ playing buffer on time. On [Apple silicon](https://github.com/EfeKiziltas/syzygo
 the first renders took 162 and 110 µs. The clock still jumped once
 per launch, before Play in one run and during playback in the other.
 
+### Changing 16 faders on the Mac
+
+The [Core Audio check](../internal/device/clock_darwin_test.go) at
+`9eee5a4` played [16 parts](../internal/device/edits_test.go), alternating
+between 290 and 300 BPM. Each track played one-second samples of silence
+through its own EQ. This keeps the overlapping voices active without
+sending a signal to the speakers. After the first beat, the test moved
+each fader four times. It checked the new mix and all 16 beat positions
+after every change.
+
+| Hosted Mac | Rate | Beats | Playing buffers | Longest render | Longest output delay |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| [Apple silicon](https://github.com/EfeKiziltas/syzygo/actions/runs/52470268336/job/162321651190) | 48 kHz | 4.880 | 183 | 1.324 ms | 12.73 ms |
+| [Intel](https://github.com/EfeKiziltas/syzygo/actions/runs/52470268336/job/162321651302) | 44.1 kHz | 4.702 | 162 | 2.466 ms | 11.50 ms |
+
+Both Macs applied all 64 changes. Every buffer had a timestamp and
+finished on time, with no underruns. Closing the unit restored the
+512-frame period. In the separate three-limb audio checks on these
+hosts, the first Intel launch reported one underrun before Play. Its
+second launch and both Apple silicon launches reported none. Listen
+on a [physical Mac](macos.md#check-playback-and-output-delay) to check
+the sound and delay on that device.
+
 ## Menu actions and file sheets
 
 The [hosted Mac run](https://github.com/EfeKiziltas/syzygo/actions/runs/52405264193)
