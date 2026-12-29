@@ -190,6 +190,7 @@ func (v *View) Layout(gtx layout.Context) layout.Dimensions {
 	if v.lab != nil {
 		return v.layoutLab(gtx)
 	}
+	v.order.suppressRepeat(gtx)
 	v.finishJob(gtx)
 	if v.home != nil {
 		for topic, text := range v.home.Changes() {
@@ -368,7 +369,7 @@ func (c canvas) shortcuts(gtx layout.Context) {
 	v := c.View
 	for {
 		ev, ok := gtx.Event(
-			key.Filter{Name: key.NameSpace},
+			withRelease(nil, key.NameSpace),
 			key.Filter{Name: key.NameEscape},
 			key.Filter{Name: "Z", Required: key.ModShortcut, Optional: key.ModShift},
 			key.Filter{Name: "S", Required: key.ModShortcut, Optional: key.ModShift},
@@ -384,7 +385,7 @@ func (c canvas) shortcuts(gtx layout.Context) {
 		if ok && k.Name == key.NameSpace {
 			was := v.nav.space.down
 			v.nav.space.down = k.State == key.Press
-			if was || v.changedOutput {
+			if was || v.changedOutput || k.Modifiers != 0 {
 				continue
 			}
 		}

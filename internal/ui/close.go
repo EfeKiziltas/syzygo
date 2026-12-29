@@ -122,12 +122,12 @@ func (v *View) closeInput(gtx layout.Context) {
 	requested := v.windowClose
 	v.windowClose = false
 	for {
-		ev, ok := gtx.Event(key.Filter{Name: "Q", Required: key.ModShortcut})
+		ev, ok := gtx.Event(withRelease(nil, "Q"))
 		if !ok {
 			break
 		}
 		if k, ok := ev.(key.Event); ok {
-			if k.State == key.Press && !v.quitHeld {
+			if k.State == key.Press && k.Modifiers == key.ModShortcut && !v.quitHeld {
 				requested = true
 			}
 			v.quitHeld = k.State == key.Press

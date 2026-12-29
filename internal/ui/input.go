@@ -219,9 +219,9 @@ func (c canvas) nudge(tag event.Tag, n integer) {
 		return
 	}
 	for {
-		ev, ok := c.gtx.Event(key.Filter{Focus: tag, Name: key.NameLeftArrow}, key.Filter{Focus: tag, Name: key.NameRightArrow},
-			key.Filter{Focus: tag, Name: key.NameUpArrow}, key.Filter{Focus: tag, Name: key.NameDownArrow},
-			key.Filter{Focus: tag, Name: key.NameHome}, key.Filter{Focus: tag, Name: key.NameEnd})
+		ev, ok := c.gtx.Event(withRelease(tag, key.NameLeftArrow), withRelease(tag, key.NameRightArrow),
+			withRelease(tag, key.NameUpArrow), withRelease(tag, key.NameDownArrow),
+			withRelease(tag, key.NameHome), withRelease(tag, key.NameEnd))
 		if !ok {
 			return
 		}
@@ -233,6 +233,9 @@ func (c canvas) nudge(tag event.Tag, n integer) {
 			if c.edit.owner == tag {
 				c.endEdit()
 			}
+			continue
+		}
+		if k.Modifiers != 0 {
 			continue
 		}
 		switch k.Name {

@@ -436,6 +436,15 @@ for either Space or Return. Releasing the key turned on Solo. Holding
 Space on Mute and tabbing to Solo left both off until a fresh press.
 Each run saved the expected track settings and quit normally.
 
+Releasing a key with different modifiers could hide the next Stop,
+Quit or track move and merge two volume changes in Undo. The
+[release tests](../internal/ui/release_test.go) cover events in the
+same frame or separate frames, changing focus and leaving the window.
+In an X11 trial, releasing Space with Shift left the next Space free to
+stop playback. Two Down presses took the ride from 80% to 78%. One
+Undo restored 79%. Releasing Control before Q, cancelling Quit and
+trying again brought back the question. The saved pattern read 79%.
+
 The Linux desktop run at Syzygo revision `bdeb018` used an isolated
 configuration folder, Xvfb and an ALSA null device. With a disposable copy
 of the reference pattern open, an X11 observer counted changes to

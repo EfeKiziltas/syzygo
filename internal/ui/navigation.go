@@ -49,6 +49,16 @@ func (v *View) WindowBlur() {
 	v.nav.space, v.nav.enter = buttonKey{}, buttonKey{}
 	v.order.held = ""
 	v.quitHeld = false
+	if v.drag == nil && v.edit.last.IsZero() {
+		v.endEdit() // Finish an arrow nudge even if its key-up goes elsewhere.
+	}
+}
+
+// Gio decides which events to keep from the previous frame's filters.
+// Listen for release with any modifiers, including when both events
+// arrive together. Each action checks its modifiers on press.
+func withRelease(tag event.Tag, name key.Name) key.Filter {
+	return key.Filter{Focus: tag, Name: name, Optional: ^key.Modifiers(0)}
 }
 
 func (n *navigation) buttonKeys(gtx layout.Context) {
@@ -70,11 +80,8 @@ func (b *buttonKey) read(gtx layout.Context, name key.Name, focused *widget.Clic
 		b.owner = nil
 	}
 	for b.down || focused != nil {
-		filter := key.Filter{Name: name}
-		if b.down {
-			// A modifier or a move to a text field must not hide key-up.
-			filter.Optional = ^key.Modifiers(0)
-		} else {
+		filter := withRelease(nil, name)
+		if !b.down {
 			filter.Focus = focused
 		}
 		ev, ok := gtx.Event(filter)
@@ -84,7 +91,10 @@ func (b *buttonKey) read(gtx layout.Context, name key.Name, focused *widget.Clic
 		k := ev.(key.Event)
 		if k.State == key.Press {
 			if !b.down {
-				b.down, b.owner = true, focused
+				b.down = true
+				if k.Modifiers == 0 {
+					b.owner = focused
+				}
 			}
 			continue
 		}

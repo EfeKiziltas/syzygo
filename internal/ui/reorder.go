@@ -36,6 +36,20 @@ func (r *reorder) cancel() {
 	r.held = ""
 }
 
+// A moved handle can lose focus before the user releases the arrow.
+// Drain its repeats before another control can receive them.
+func (r *reorder) suppressRepeat(gtx layout.Context) {
+	for r.held != "" {
+		e, ok := gtx.Event(withRelease(nil, r.held))
+		if !ok {
+			return
+		}
+		if e.(key.Event).State == key.Release {
+			r.held = ""
+		}
+	}
+}
+
 func (c canvas) grip(g geometry, id document.ID, i int, keyID, name string) {
 	b := box{g.left - 5, g.row/2 - 19, 19, 38}
 	target := keyID + "grip"
@@ -77,7 +91,7 @@ func (c canvas) grip(g geometry, id document.ID, i int, keyID, name string) {
 		return
 	}
 	for {
-		e, ok := c.gtx.Event(key.Filter{Focus: tag, Name: key.NameUpArrow}, key.Filter{Focus: tag, Name: key.NameDownArrow})
+		e, ok := c.gtx.Event(withRelease(tag, key.NameUpArrow), withRelease(tag, key.NameDownArrow))
 		if !ok {
 			break
 		}
@@ -91,7 +105,7 @@ func (c canvas) grip(g geometry, id document.ID, i int, keyID, name string) {
 			}
 			continue
 		}
-		if r.held == k.Name || r.from != 0 {
+		if r.held == k.Name || r.from != 0 || k.Modifiers != 0 {
 			continue
 		}
 		r.held = k.Name
