@@ -2,7 +2,11 @@ package main
 
 import (
 	"bytes"
+	"crypto/sha256"
+	"encoding/binary"
 	"errors"
+	"fmt"
+	"math"
 	"strings"
 	"testing"
 	"time"
@@ -30,6 +34,65 @@ func TestAudioPattern(t *testing.T) {
 			part.Gain() != 1 || part.Recording() != "" || !p.Audible(i) {
 			t.Fatal("wrong smoke pattern", i, part)
 		}
+	}
+}
+
+// Syzygy v2.1.0 rendered its smoke arrangement for three seconds in
+// 256-frame buffers. Check the live float32 samples before any conversion
+// to WAV, with changing callback lengths and interleaved output channels.
+func TestAudioCheckSamples(t *testing.T) {
+	if testing.Short() {
+		t.Skip("six-rate smoke comparison")
+	}
+	kit, err := instrument.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		rate, channels int
+		want           string
+	}{
+		{44100, 2, "9adf27ed9e0080fb4eb37f4e3ec1eaf7a1d4a0bd32c55af5c15d7c758591a287"},
+		{48000, 2, "296072e8c3150d3c511b03e3f3a72bfb2e1cb1b4ce571b2b727a3063b76ee5ed"},
+		{88200, 1, "747b1c7becbe90521cc5152171f29b6feb9f84bf34224a8514225fa73ec37a87"},
+		{96000, 6, "fada5726ed87b43408e6662eca6c3b2c44ed7dbdf4df55df2aeeffa7476e8eae"},
+		{176400, 1, "149fbdd5f2078ff7dc69adfcfdbdc482530ecfc36a61d63764f69a9303380bb0"},
+		{192000, 2, "ca9c834787d223a185fb703a94bbc5efb235b470eac3fc21017440a4f4416c90"},
+	} {
+		t.Run(fmt.Sprint(tc.rate), func(t *testing.T) {
+			var p player.Player
+			if err := p.Configure(tc.rate); err != nil {
+				t.Fatal(err)
+			}
+			plan := app.NewLibrary(tc.rate).Prepare(audioPattern(kit), app.DefaultPractice())
+			p.Play(plan)
+			hash := sha256.New()
+			sizes := [...]int{256, 1, 511, 127, 2049}
+			var out [2049 * 6]float32
+			var mono [2049 * 4]byte
+			for i, left := 0, 3*tc.rate; left > 0; i++ {
+				n := min(left, sizes[i%len(sizes)])
+				p.RenderChannels(out[:n*tc.channels], tc.channels)
+				for frame := range n {
+					base := frame * tc.channels
+					bits := math.Float32bits(out[base])
+					for j := 1; j < tc.channels; j++ {
+						if math.Float32bits(out[base+j]) != bits {
+							t.Fatalf("channel %d differs at frame %d", j, 3*tc.rate-left+frame)
+						}
+					}
+					binary.LittleEndian.PutUint32(mono[frame*4:], bits)
+				}
+				hash.Write(mono[:n*4])
+				left -= n
+			}
+			if got := fmt.Sprintf("%x", hash.Sum(nil)); got != tc.want {
+				t.Errorf("live output differs from reference, got %s", got)
+			}
+			if s := p.State(); !s.Playing || math.Abs(s.Position.Beat-5) > 1e-10 {
+				t.Fatal("expected five beats", s.Position)
+			}
+		})
 	}
 }
 

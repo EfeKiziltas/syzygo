@@ -284,6 +284,25 @@ at 100 BPM. Grooves 03 and 04 cover hi-hat closures and a five-part mix
 at 140 BPM. Grooves 05 and 06 repeat those at 164 BPM on the slower grid.
 Matching bytes do not establish how the output sounds on a particular Mac.
 
+## Three-limb playback at six rates
+
+The [audible check](macos.md#check-playback-and-output-delay) uses the
+[three parts from the Rust smoke example](https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/app/examples/smoke.rs).
+On Linux amd64 the [live output test](../cmd/syzygo/audio_test.go) at
+`edc6e1e` matched all 1,934,100 reference frames across 44.1, 48, 88.2,
+96, 176.4 and 192 kHz. It checked the output before PCM quantisation,
+including mono, stereo and six-channel devices, and the five-beat
+position at three seconds. These were in-memory outputs.
+
+To reproduce the reference digests, keep the example's kit lookup and
+`Arrangement::new` with the same tracks, sounds and 100 BPM tempo. In
+an isolated copy, use a fresh `syzygy_audio::Mixer` per rate. Set the
+arrangement and call `play` on its sequencer. Render exactly three seconds
+in 256-frame buffers, shortening the last one if needed. Take SHA-256
+of the little-endian mono float32 bytes with no header. The Go test uses
+256, 1, 511, 127 and 2,049 frames in turn and compares each extra channel
+with the first.
+
 ## Streaming WAV
 
 At `b57909e` on Linux amd64, `SYZYGO_LONG_WAV=1 go test -count=1 -v -run
@@ -511,7 +530,8 @@ The [native checks](../internal/native/check_darwin.m) now require the
 specific slider and overview control, and check that focus cannot stay
 on the slider behind a file sheet.
 
-The [Apple silicon run at `d57cd8c`](https://github.com/EfeKiziltas/syzygo/actions/runs/52426198798/job/162174227259)
+At `d57cd8c` both [Apple silicon](https://github.com/EfeKiziltas/syzygo/actions/runs/52426198798/job/162174227259)
+and [Intel](https://github.com/EfeKiziltas/syzygo/actions/runs/52426198798/job/162174226834)
 passed these focus, hit, shortcut, conflict and sheet checks. The editor
 hands focus back to AppKit when another window becomes key.
 

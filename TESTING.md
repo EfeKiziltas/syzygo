@@ -61,6 +61,7 @@ writer test separately from the race detector when measuring allocations.
 
 ```sh
 go test -count=1 -run TestKitQuality ./internal/synth
+go test -count=1 -run TestAudioCheckSamples ./cmd/syzygo
 SYZYGO_LONG_WAV=1 go test -count=1 -v -run TestThirtyMinuteWAV ./internal/export
 go test -run 'TestReconnectDuringRead|TestIncrementalPreparation' ./internal/app
 go test -run 'TestBurstBeforeFirstReport|TestIrregularOutput' ./internal/player
@@ -91,6 +92,8 @@ the installation check.
 
 On the hosted runners, the installed app also plays the
 [three-limb audio check](docs/macos.md#check-playback-and-output-delay).
+The [sample comparison](docs/parity-checks.md#three-limb-playback-at-six-rates)
+also runs without an audio device.
 Look for timing warnings in each job, even if it passed. A driver can
 report a built-in route in a virtual machine. Record physical playback
 and listening separately.
