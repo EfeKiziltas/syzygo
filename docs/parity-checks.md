@@ -80,6 +80,119 @@ These measurements isolate the mixer on a shared cloud host. The longest
 interruption used 83% of the budget. Device latency, competing work in a
 running application and listening on a Mac still need separate checks.
 
+## Playback under load
+
+Run the [paced player check](../TESTING.md#performance-and-device-tests)
+to compare live mixing with a fixed playback clock. The Go mixer in
+`acff1f7` and an isolated release build of
+[Syzygy v2.1.0](compatibility.md#reference) ran in separate processes on the
+same shared Linux x86-64 host. Both used CPUs 0–3 of an AMD EPYC 9V74 guest
+with a four-core quota, Go 1.27.5 with `GOMAXPROCS=4` and Rust 1.101.0.
+No race detector, coverage or profiler ran during these measurements.
+
+**Inputs.** Each [callback](../internal/player/pressure_test.go) filled
+256 stereo frames at 48 kHz, with 200 warm-up buffers and 2,000 timed
+buffers. The [reference fixture](https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/player/src/player.rs)
+marks alternate tracks as 290 BPM but supplies unscaled sixteenths.
+Its attacks all fall at 300 BPM. For the timing runs, both players use
+the intended 290 and 300 BPM, applying
+[the required conversion](https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/audio/src/arrangement.rs)
+to those step durations in the Rust test fixture. The Rust player,
+sequencer, mixer and exporter were unchanged.
+
+**Edits and competing work.** For edit number `j` starting at zero, change
+track `j % 16` to `60 + j % 31` per cent before buffer `3j`. The loaded run
+makes 667 changes. A worker allocates a fresh 256 KiB block at the same
+interval, touches every 4 KiB page and holds the last four blocks.
+A second worker writes a 160-beat snapshot of the original plan at buffers
+0, 500, 1,000 and 1,500. Quiet runs omit all three tasks. Each run takes
+10.67 seconds of audio time.
+
+**Signal checks.** The first comparison exposed two differences in Go.
+A small fader move took as long as a full-scale change and the limiter
+rounded its final product before adding the threshold. After the fixes,
+all 512,000 live samples matched the reference, both for the raw benchmark
+and for the converted tempos. The corresponding 33-second WAVs matched
+byte for byte. `TestDenseEdits` keeps both cases and `TestPacedBuffers`
+also checks the unedited performance and every background export.
+
+**Measurements.** The first three columns after the run name measure time
+inside the callback. A finish after its scheduled start plus 5.333 ms
+counts as late. A call taking a full period or more counts as slow.
+CPU seconds include background workers and use 10 ms ticks for Rust and
+process resource usage for Go. Resident memory is measured after warm-up
+and again after releasing the background work, before checking the
+captures. Go also forces collection at each memory reading.
+
+| Run | Median ms | p99 ms | Worst ms | Late | Slow | CPU seconds | Resident KiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Rust quiet 1 | 0.110 | 0.975 | 4.262 | 4 | 0 | 0.39 | 7428 → 7428 |
+| Rust quiet 2 | 0.110 | 1.021 | 2.626 | 0 | 0 | 0.40 | 7432 → 7432 |
+| Rust quiet 3 | 0.119 | 1.243 | 13.121 | 7 | 2 | 0.48 | 7428 → 7428 |
+| Go quiet 1 | 0.107 | 1.119 | 7.366 | 8 | 1 | 0.69 | 10412 → 10496 |
+| Go quiet 2 | 0.095 | 0.559 | 2.929 | 0 | 0 | 0.47 | 10604 → 10716 |
+| Go quiet 3 | 0.104 | 1.049 | 5.914 | 2 | 1 | 0.63 | 10572 → 10684 |
+| Rust load 1 | 0.125 | 1.111 | 32.467 | 22 | 3 | 3.82 | 7424 → 7640 |
+| Rust load 2 | 0.112 | 0.699 | 4.451 | 0 | 0 | 2.97 | 7428 → 7644 |
+| Rust load 3 | 0.112 | 0.736 | 20.088 | 8 | 1 | 3.32 | 7440 → 7656 |
+| Go load 1 | 0.107 | 1.127 | 3.332 | 2 | 0 | 2.99 | 10236 → 19004 |
+| Go load 2 | 0.104 | 1.033 | 33.558 | 9 | 3 | 2.88 | 10584 → 19104 |
+| Go load 3 | 0.100 | 0.411 | 1.562 | 1 | 0 | 2.60 | 10272 → 18924 |
+
+**Why some finished late.** Of 6,000 loaded callbacks, seven of Go's 12
+late ones and 26 of Rust's 30 had already missed their deadlines before
+rendering began. In Go run 2 one 33.56 ms call left the next five buffers
+late even though each took under 0.13 ms. An extra loaded run with the
+final test harness recorded 20 late and six slow buffers. Shared-machine
+scheduling varies enough to make relative rankings unreliable.
+
+Five further loaded runs in one Go process measured thread resource use
+around each callback, with the rendering goroutine bound to its OS thread.
+Of 51 late buffers, 32 started after the deadline, 12 had an involuntary
+context switch during rendering and four overlapped a GC pause. These
+groups can overlap. The longest GC pause was 5.73 ms. The host showed
+CPU steal time but no additional quota throttling. Some long calls used
+substantial thread CPU too. A separate CPU profile of `BenchmarkBusy`
+put 59% of samples in EQ and its callees, with zero allocations per
+buffer. These observations cannot attribute every delay to a single cause.
+
+**Retained memory.** Go kept more resident memory than Rust. The live
+Go heap grew by 1,824–7,032 bytes after collection in the three loaded
+runs. Over the five successive runs (833.75 MiB of cumulative allocation
+pressure alone), the heap ended at 5,455,776, 5,456,504, 5,458,248,
+5,459,192 and 5,459,640 bytes. Resident memory peaked at 19,428 KiB at
+those readings and ended at 19,144 KiB. No growth proportional to the
+discarded work appeared in that interval.
+
+### Underruns at a virtual output
+
+The deadline counts above use a simulated clock. To test driver reports
+independently, both real Linux adapters opened the same isolated software
+PCM device through ALSA. A test-only `snd_pcm_ioplug` advanced its hardware
+pointer from a monotonic timer at 48 kHz, with two interleaved float
+channels and 256-frame periods. If the read pointer overtook the submitted
+frames it returned `-EPIPE`. It discarded the samples after counting the
+non-zero frames. A separate forced underrun produced exactly one report
+and a successful restart in each player.
+
+Each cell gives three runs. Counts exclude the first 1.067 seconds of
+warm-up. Each run then applied the same 667 edits, allocation pressure
+and four exports as above, with the device driving the callbacks.
+
+| Allowed queue capacity | Syzygy underruns | Syzygo underruns |
+| --- | ---: | ---: |
+| 768 frames | 3, 7, 1 | 0, 0, 0 |
+| Driver accepts either size | 0, 1, 0 | 1, 2, 0 |
+| 512 frames | 1, 5, 1 | 4, 2, 2 |
+
+When given a choice Rust requested 512 frames and Go requested 768.
+Capacity alone does not determine how far ahead either writer stays.
+Every device total, including the warm-up, matched the player's final
+count. All 18 transports advanced and stopped. All 72 WAVs matched the
+converted reference. The shorter queue exposed more Go underruns under
+pressure on this shared host. These are software device results. The
+Mac output, driver latency and audible effects require separate checks.
+
 ## Editor input and focus
 
 The [Gio offscreen test](../internal/ui/screenshots_test.go) rendered the
