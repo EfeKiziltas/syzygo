@@ -108,7 +108,20 @@ const char *syzygoCheckClient(const char *action, const char *expected, int *una
         if (![attribute(item, kAXRoleAttribute) isEqual:NSAccessibilitySliderRole] ||
             ![attribute(item, kAXValueAttribute) isEqual:@(value.integerValue)] ||
             ![attribute(item, kAXValueDescriptionAttribute) isEqual:value])
-            return "expected the focused tempo slider and its updated value";
+            return "expected the focused slider and its updated value";
+        if (strcmp(action, "move down") == 0 || strcmp(action, "move up") == 0 ||
+            strcmp(action, "position") == 0) {
+            NSString *label = attribute(item, kAXDescriptionAttribute) ?: attribute(item, kAXTitleAttribute);
+            NSString *name = [NSString stringWithFormat:@"Track %ld position", (long)value.integerValue];
+            if (![label isEqual:name] || ![attribute(item, kAXMinValueAttribute) isEqual:@1] ||
+                ![attribute(item, kAXMaxValueAttribute) isEqual:@4])
+                return "expected the moved track's position and range";
+            if (strcmp(action, "position") == 0) return NULL;
+            CFStringRef change = strcmp(action, "move down") == 0 ? kAXIncrementAction : kAXDecrementAction;
+            if (AXUIElementPerformAction((__bridge AXUIElementRef)item, change) != kAXErrorSuccess)
+                return "could not move the focused track";
+            return NULL;
+        }
         if (strcmp(action, "increment") == 0) {
             if (AXUIElementPerformAction((__bridge AXUIElementRef)item, kAXIncrementAction) != kAXErrorSuccess)
                 return "could not increment the tempo through accessibility";

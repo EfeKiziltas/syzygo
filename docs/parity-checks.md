@@ -936,21 +936,15 @@ AppKit selected the third character of `X.x.x..`, replaced it with `g`
 and confirmed the caret position. After closing settings the field
 refused another edit.
 
-The [window test](../internal/native/check_darwin_test.go) also asks
-macOS for the application's focused element through the public
-accessibility client API. [Apple silicon](https://github.com/EfeKiziltas/syzygo/actions/runs/52447005715/job/162244777310)
-and [Intel](https://github.com/EfeKiziltas/syzygo/actions/runs/52446680467/job/162243426590)
-both returned a slider at 101 after one increment. On
-[Intel at `dd894d8`](https://github.com/EfeKiziltas/syzygo/actions/runs/52449702137/job/162253377352)
-the client read the tempo and its description, found the selected accent
-on the first track and pressed Undo. The tempo returned to 100. It then
-read the full conflict text at beats 2 and 8. On
-[Apple silicon](https://github.com/EfeKiziltas/syzygo/actions/runs/52452822673/job/162263995912)
-and [Intel at `c05a4e5`](https://github.com/EfeKiziltas/syzygo/actions/runs/52452822673/job/162263995799)
-the client also performed the increment itself. After Command-Z it
-found focus still on the tempo slider at 100 BPM, raised it to 101,
-read the new value and pressed Undo. Both conflicts were readable.
-The queries stay within the test process. [Spoken feedback](macos.md#check-voiceover)
+At `6c9e729` on [Apple silicon](https://github.com/EfeKiziltas/syzygo/actions/runs/52458732591/job/162283567419)
+and [Intel](https://github.com/EfeKiziltas/syzygo/actions/runs/52458732591/job/162283567255),
+the [window test](../internal/native/check_darwin_test.go) used the public
+macOS accessibility client API to query its own process. It found focus
+on the tempo slider after Command-Z, increased it from 100 to 101 BPM,
+read the new value, identified the selected accent and pressed Undo.
+In `X.x.x..` the client read the selected `x`, replaced it with `g`,
+found the caret just after it and selected the new letter. It also read
+the full conflict text at beats 2 and 8. [Spoken feedback](macos.md#check-voiceover)
 still needs a listener.
 
 At 820 × 480 with the metronome, master EQ and four notices visible,

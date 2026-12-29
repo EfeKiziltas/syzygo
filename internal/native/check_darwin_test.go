@@ -199,6 +199,8 @@ func (d *macWindow) checkClient(action, expected string) bool {
 		d.t.Log("Accessibility client read", expected, "and increased the tempo")
 	case "undo":
 		d.t.Log("Accessibility client read", expected, "found the selected accent and pressed Undo")
+	case "move down", "move up", "position":
+		d.t.Log("Accessibility client read track position", expected, "for", action)
 	case "replace stroke":
 		d.t.Log("Accessibility client read the selected x in", expected, "and replaced it with g")
 	case "select ghost":
@@ -343,6 +345,16 @@ func TestAppKitWindow(t *testing.T) {
 	d.perform("move back")
 	d.wait("move up", clean)
 	d.perform("check position")
+	if d.checkClient("move down", "1 of 4") {
+		d.wait("move down through accessibility", func() bool { return s.Editor.Pattern().Index(1) == 1 })
+		if !d.checkClient("move up", "2 of 4") {
+			t.Fatal("lost access to the moved track")
+		}
+		d.wait("move up through accessibility", clean)
+		if !d.checkClient("position", "1 of 4") {
+			t.Fatal("lost access to the restored track")
+		}
+	}
 	d.check("press", "Track 1 settings")
 	d.perform("type notation")
 	d.wait("notation error", func() bool {
