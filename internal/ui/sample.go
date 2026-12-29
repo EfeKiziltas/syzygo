@@ -22,7 +22,7 @@ func soundLabel(t document.Track) string {
 func (c canvas) sampleControls(y int, t document.Track, id, name string, tint ink) {
 	c.label(box{31, y, 82, 28}, "Sample", 13, grey)
 	e := c.session.Editor
-	if c.chip(box{116, y, 104, 28}, id+"load", "Load WAV", name+"load WAV", false, tint) {
+	if c.opensField().chip(box{116, y, 104, 28}, id+"load", "Load WAV", name+"load WAV", false, tint) {
 		c.chooseSample(t)
 	}
 	if t.File == "" && t.Recording() != "" {

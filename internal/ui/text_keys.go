@@ -114,8 +114,13 @@ func (u *fieldUpdate) read(ctx layout.Context, record bool) {
 	}
 }
 
-func (v *View) readField(gtx layout.Context, e *widget.Editor, h *textHistory) (bool, bool) {
-	return v.readKeys(gtx, e, h, sameField)
+func (c canvas) dialogField(e *widget.Editor, h *textHistory, opening *bool) (bool, bool) {
+	focus := sameField
+	if *opening {
+		*opening = !c.focusField(e)
+		focus = enteringField
+	}
+	return c.readKeys(c.gtx, e, h, focus)
 }
 
 func (v *View) readKeys(gtx layout.Context, e *widget.Editor, h *textHistory, focus fieldFocus) (bool, bool) {

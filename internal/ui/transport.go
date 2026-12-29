@@ -103,11 +103,20 @@ func (c canvas) header() int {
 	if w < 930 {
 		x = w - 245
 	}
-	if c.iconButton(box{x, 8, 32, 32}, "open", "Open pattern", openIcon, !c.busy) {
+	if c.opensField().iconButton(box{x, 8, 32, 32}, "open", "Open pattern", openIcon, !c.busy) {
 		c.ask(openFile)
 	}
-	if c.iconButton(box{x + 36, 8, 32, 32}, "save", "Save pattern", saveIcon, !c.busy) {
-		c.toolbar("save")
+	save := c
+	untitled := c.session.Path == ""
+	if untitled {
+		save = c.opensField()
+	}
+	if save.iconButton(box{x + 36, 8, 32, 32}, "save", "Save pattern", saveIcon, !c.busy) {
+		if untitled {
+			c.ask(saveFile)
+		} else {
+			c.toolbar("save")
+		}
 	}
 	if c.iconButton(box{x + 76, 8, 32, 32}, "undo", "Undo", undoIcon, editor.CanUndo()) {
 		c.toolbar("undo")
@@ -116,7 +125,7 @@ func (c canvas) header() int {
 		c.toolbar("redo")
 	}
 	export := box{w - 101, 9, 84, 30}
-	click, _ := c.hit(export, "export", "Export WAV, MIDI or SVG overview", !c.busy)
+	click, _ := c.opensField().hit(export, "export", "Export WAV, MIDI or SVG overview", !c.busy)
 	c.fill(export, 6, button)
 	c.stroke(export, 6, edge)
 	c.centreLabel(box{export.x + 4, export.y, 56, 30}, "Export", 14, foreground)

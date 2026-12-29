@@ -151,7 +151,7 @@ func (c canvas) maker(y int, t document.Track, w *rowState, id, name string) int
 			c.editResult(e.AddSound(target, nil))
 		}
 	}
-	if c.lab == nil && c.chip(box{364, yy, 107, 27}, id+"load", "Load WAV", name+"add a WAV recording", false, tint) {
+	if c.lab == nil && c.opensField().chip(box{364, yy, 107, 27}, id+"load", "Load WAV", name+"add a WAV recording", false, tint) {
 		c.chooseSample(t)
 	}
 	if !locked && len(m.Sounds) > 1 && c.chip(box{478, yy, 96, 27}, id+"remove", "Remove", name+"remove "+s.Name, false, warning) {

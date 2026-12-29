@@ -297,12 +297,7 @@ func (c canvas) choiceField(b box, d *chooser) {
 	}
 	apply := false
 	if showField {
-		focus := sameField
-		if d.focus {
-			d.focus = !c.focusField(&d.field)
-			focus = enteringField
-		}
-		changed, submitted := c.readKeys(c.gtx, &d.field, &d.history, focus)
+		changed, submitted := c.dialogField(&d.field, &d.history, &d.focus)
 		if changed {
 			d.message = ""
 		}

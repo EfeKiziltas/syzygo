@@ -378,6 +378,15 @@ func TestNumericDragAndUndo(t *testing.T) {
 	if e.CanUndo() || w.session.Dirty() {
 		t.Fatal("drag split")
 	}
+	// A release can finish a drag instead of opening a text field.
+	// Undo in the same frame still belongs to the pattern.
+	w.router.Queue(pointer.Event{Source: pointer.Mouse, Kind: pointer.Press, Position: f32.Pt(225, 85), Buttons: pointer.ButtonPrimary})
+	w.frame()
+	w.router.Queue(pointer.Event{Source: pointer.Mouse, Kind: pointer.Release, Position: f32.Pt(300, 85)})
+	w.shortcut("Z", key.ModShortcut)
+	if e.Pattern().BPM != 100 || !e.CanRedo() || e.CanUndo() {
+		t.Fatal("lost Undo on release", e.Pattern().BPM)
+	}
 	w.click(225, 85, pointer.ButtonPrimary)
 	if w.number == nil {
 		t.Fatal("fresh click did not select tempo")

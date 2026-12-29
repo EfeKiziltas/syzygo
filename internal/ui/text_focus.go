@@ -76,10 +76,13 @@ func presses(target event.Tag) pointer.Filter {
 // Buttons open their fields on release. Reserve input on press
 // so earlier keys stay with the control that had focus. The
 // same handover lets Undo reach the pattern before entering notation.
-func (v *View) fieldTransfer(gtx layout.Context, r *rowState) (number, notation fieldFocus) {
+func (v *View) fieldTransfer(gtx layout.Context, r *rowState) (number, notation fieldFocus, shortcut key.Event) {
 	toNotes := r != nil && !gtx.Focused(&r.notation) && firstPress(gtx, presses(fieldPress{&r.notation}))
 	if !toNotes && !firstPress(gtx, pointer.Filter{Target: fieldButton{}, Kinds: pointer.Press | pointer.Release}) {
-		return sameField, sameField
+		shortcut = v.fileShortcut(gtx)
+		if shortcut.Name == "" {
+			return sameField, sameField, shortcut
+		}
 	}
 	previous := v.nav.focused(gtx)
 	gtx.Execute(key.FocusCmd{Tag: fieldButton{}})
@@ -95,7 +98,28 @@ func (v *View) fieldTransfer(gtx layout.Context, r *rowState) (number, notation 
 		gtx.Execute(key.FocusCmd{Tag: &r.notation})
 		notation = enteringField
 	}
-	return number, notation
+	return number, notation, shortcut
+}
+
+// A file shortcut can arrive between typing into the current part
+// and typing a filename. Save on a named pattern has no text field.
+func (v *View) fileShortcut(gtx layout.Context) key.Event {
+	if v.lab != nil || v.busy {
+		return key.Event{}
+	}
+	save := saveKey
+	if v.session.Path != "" {
+		save.Required, save.Optional = key.ModShortcut|key.ModShift, 0
+	}
+	for {
+		ev, ok := gtx.Event(save, openKey, exportKey, overviewKey)
+		if !ok {
+			return key.Event{}
+		}
+		if k := ev.(key.Event); k.State == key.Press {
+			return k
+		}
+	}
 }
 
 func firstPress(gtx layout.Context, filter pointer.Filter) bool {

@@ -62,26 +62,26 @@ type numberEdit struct {
 
 // Process the focused editors before button actions. A pointer press may
 // clear keyboard focus during the frame containing the final digit.
-func (v *View) readInputs(gtx layout.Context) {
+func (v *View) readInputs(gtx layout.Context) key.Event {
 	v.released = nil
 	if d := v.drag; d != nil {
 		v.trackDrag(gtx, d.tag, d.integer, d.span)
 	}
 	r := v.rows[v.inspector]
-	number, notation := v.fieldTransfer(gtx, r)
+	number, notation, file := v.fieldTransfer(gtx, r)
 	if v.number != nil {
 		v.number.seen = false
 		v.readNumber(gtx, number)
 	}
 	if r == nil || (notation != leavingField && !gtx.Focused(&r.notation)) {
-		return
+		return file
 	}
 	// The last pad press, Undo or length edit can still be waiting
 	// for a redraw. Type into the part as it stands now.
 	p := v.session.Editor.Pattern()
 	i := p.Index(v.inspector)
 	if i < 0 {
-		return
+		return file
 	}
 	r.syncNotation(p.Tracks[i].Notation(), true)
 	v.readKeys(gtx, &r.notation, &r.history, notation)
@@ -91,6 +91,7 @@ func (v *View) readInputs(gtx layout.Context) {
 		v.session.Editor.EditTrack(v.inspector, func(row *document.Track) { row.Type(value) })
 		gtx.Execute(op.InvalidateCmd{})
 	}
+	return file
 }
 
 func (v *View) readNumber(gtx layout.Context, focus fieldFocus) {

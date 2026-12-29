@@ -434,6 +434,7 @@ func TestExportRefreshesWorkingSample(t *testing.T) {
 }
 
 func TestFileFieldOnOpeningFrame(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
 	for _, tc := range []struct {
 		name   string
 		key    key.Name
@@ -455,10 +456,10 @@ func TestFileFieldOnOpeningFrame(t *testing.T) {
 			if tc.key == "" {
 				w.controls["save"].Click()
 			} else {
-				mod := key.ModShortcut | tc.mod
-				w.router.Queue(key.Event{Name: tc.key, Modifiers: mod, State: key.Press},
-					key.Event{Name: tc.key, Modifiers: mod, State: key.Release})
+				w.queueShortcut(tc.key, key.ModShortcut|tc.mod)
 			}
+			// This can still carry the selection from the previous frame.
+			w.router.Queue(key.EditEvent{Text: "T"}, key.SelectionEvent{Start: 1, End: 1})
 			w.frame()
 			d := w.dialog
 			if d == nil || d.action != tc.action {
@@ -469,15 +470,103 @@ func TestFileFieldOnOpeningFrame(t *testing.T) {
 				t.Error("file path did not receive focus in the opening frame")
 			}
 			start, n := d.path.Text(), d.path.Len()
-			w.router.Queue(key.EditEvent{Range: key.Range{Start: n, End: n}, Text: "T"})
+			suffix := tc.action.ext()
+			if tc.action == openFile {
+				suffix = string(filepath.Separator)
+			}
+			if !strings.HasSuffix(start, suffix+"T") {
+				t.Fatal("misplaced first letter", start)
+			}
+			w.router.Queue(key.EditEvent{Range: key.Range{Start: n, End: n}, Text: "r"})
 			w.frame()
-			if d.path.Text() != start+"T" {
-				t.Fatal("lost the first letter")
+			if d.path.Text() != start+"r" {
+				t.Fatal("lost the next letter")
 			}
 			w.shortcut(key.NameEscape, 0)
 			if w.dialog != nil || w.busy || w.session.Dirty() {
 				t.Fatal("Escape should cancel without edits or file access")
 			}
 		})
+	}
+}
+
+func TestTypeAcrossOpen(t *testing.T) {
+	for _, via := range []string{"click", "shortcut", "reader", "native request"} {
+		t.Run(via, func(t *testing.T) {
+			w := window(t, 1200, 820)
+			dir := filepath.Join(t.TempDir(), "Été 🥁")
+			w.session.Path = filepath.Join(dir, "Starter.json")
+			w.NativePanels(via == "native request")
+			w.EnableAccess(true)
+			w.activate(t, "1/sound")
+			w.assisted(w.accessItem(t, "editor", "Track 1 notation").ID, "focus", "")
+			w.shortcut("A", key.ModShortcut)
+			open := w.accessItem(t, "button", "Open pattern")
+			// Type a ghost before opening the dialog and a name afterwards.
+			// The desktop hasn't yet seen the change of field.
+			w.router.Queue(key.EditEvent{Range: w.router.EditorState().Selection.Range, Text: "g"},
+				key.SelectionEvent{Start: 1, End: 1})
+			switch via {
+			case "click":
+				mid := open.Bounds.Min.Add(open.Bounds.Max).Div(2)
+				w.queueClick(mid.X, mid.Y, pointer.ButtonPrimary, 0)
+			case "reader":
+				w.QueueAccess(AccessAction{ID: open.ID, Action: "press"})
+				w.frame()
+			default:
+				w.queueShortcut("O", key.ModShortcut)
+			}
+			w.router.Queue(key.EditEvent{Range: key.Range{Start: 1, End: 1}, Text: "Drum"},
+				key.SelectionEvent{Start: 5, End: 5})
+			w.frame()
+			w.frame()
+			if got := w.session.Editor.Pattern().Tracks[0].Notation(); got != "g" {
+				t.Fatal("notation after Open", got)
+			}
+			if via == "native request" {
+				p, ok := w.TakePanel()
+				if !ok || !p.Open || p.Folder != dir || p.Filename != "" {
+					t.Fatal("wrong sheet", p)
+				}
+				w.AnswerPanel(p.ID, "", nil)
+			} else {
+				f := w.accessItem(t, "editor", "File path")
+				n := w.dialog.path.Len()
+				if !f.Focused || f.Value != filepath.Join(dir, "Drum") || f.Selection != (TextRange{n, n}) {
+					t.Fatal("wrong path or selection", f.Value, f.Selection)
+				}
+				w.shortcut("Z", key.ModShortcut)
+				if w.dialog.path.Text() != dir+string(filepath.Separator) {
+					t.Fatal("Undo did not restore the folder")
+				}
+				w.shortcut(key.NameEscape, 0)
+			}
+			if w.dialog != nil || w.busy || w.session.Editor.Pattern().Tracks[0].Notation() != "g" {
+				t.Fatal("Cancel changed the pattern or started a file operation")
+			}
+		})
+	}
+}
+
+func TestFileShortcutOrder(t *testing.T) {
+	w := window(t, 1200, 820)
+	w.session.Path = filepath.Join(t.TempDir(), "Starter.json")
+	if _, err := app.WriteFile(w.session.Path, w.session.Editor.Pattern(), w.session.Kit); err != nil {
+		t.Fatal(err)
+	}
+	w.activate(t, "tempo")
+	w.router.Queue(key.EditEvent{Range: key.Range{End: 3}, Text: "127"})
+	w.queueShortcut("S", key.ModShortcut)
+	w.shortcut("O", key.ModShortcut)
+	w.finishFile(t)
+	p, err := storage.Load(w.session.Path, w.session.Kit)
+	if err != nil || p.BPM != 127 || w.session.Dirty() {
+		t.Fatal("Open took precedence over Save", p.BPM, err)
+	}
+	w.queueShortcut("S", key.ModShortcut|key.ModShift)
+	w.router.Queue(key.EditEvent{Text: "Drum"})
+	w.shortcut(key.NameEscape, 0)
+	if w.dialog != nil || w.busy || w.session.Dirty() {
+		t.Fatal("Escape did not reach Save As")
 	}
 }

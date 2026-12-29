@@ -210,6 +210,7 @@ func (v *View) Layout(gtx layout.Context) layout.Dimensions {
 	v.markText = ""
 	v.state = v.session.Player.AudibleState()
 	v.updatePeak(gtx.Now)
+	var file key.Event
 	c := canvas{View: v, gtx: gtx, width: max(MinWidth, int(gtx.Metric.PxToDp(size.X)))}
 	if v.modalOpen() {
 		c.gtx = gtx.Disabled()
@@ -217,7 +218,7 @@ func (v *View) Layout(gtx layout.Context) layout.Dimensions {
 			v.endEdit()
 		}
 	} else {
-		v.readInputs(gtx)
+		file = v.readInputs(gtx)
 	}
 	v.nav.begin(gtx, v.modalOpen())
 	c.playInput()
@@ -276,7 +277,7 @@ func (v *View) Layout(gtx layout.Context) layout.Dimensions {
 	c.completeHeights(p, g, heights[:])
 	c.scrollbar(y, heights[:len(p.Tracks)+3], "Tracks and overview")
 
-	refresh := c.prepareDialog(gtx)
+	refresh := c.prepareDialog(gtx, file)
 	if v.session.Offer != nil {
 		modal := c
 		modal.gtx = gtx
@@ -346,9 +347,9 @@ func (v *View) Layout(gtx layout.Context) layout.Dimensions {
 // Finish local input, including a press and release between frames,
 // before Undo, Save or Quit. Register any new dialog immediately so
 // the next keystroke reaches its field.
-func (c canvas) prepareDialog(gtx layout.Context) (refresh bool) {
+func (c canvas) prepareDialog(gtx layout.Context, file key.Event) (refresh bool) {
 	if !c.modalOpen() {
-		c.shortcuts()
+		c.shortcuts(file)
 	}
 	if n := len(c.menuEvents); n != 0 || c.order.drop || c.order.keyMove != 0 {
 		before := c.session.Editor.Pattern()
@@ -367,24 +368,41 @@ func (c canvas) prepareDialog(gtx layout.Context) (refresh bool) {
 	return refresh
 }
 
-func (c canvas) shortcuts() {
+var (
+	openKey     = key.Filter{Name: "O", Required: key.ModShortcut}
+	saveKey     = key.Filter{Name: "S", Required: key.ModShortcut, Optional: key.ModShift}
+	exportKey   = key.Filter{Name: "E", Required: key.ModShortcut, Optional: key.ModShift}
+	overviewKey = key.Filter{Name: "E", Required: key.ModShortcut | key.ModAlt}
+)
+
+func (c canvas) shortcuts(file key.Event) {
+	// A file shortcut has already moved focus away from the editor.
+	// Keep any earlier Save, then leave Escape and Undo for the dialog.
+	var until key.FocusFilter
+	if file.Name != "" {
+		until.Target = fieldButton{}
+	}
 	for {
 		ev, ok := c.gtx.Event(
+			until,
 			withRelease(nil, key.NameSpace),
 			key.Filter{Name: key.NameEscape},
 			key.Filter{Name: "Z", Required: key.ModShortcut, Optional: key.ModShift},
-			key.Filter{Name: "S", Required: key.ModShortcut, Optional: key.ModShift},
-			key.Filter{Name: "O", Required: key.ModShortcut},
 			key.Filter{Name: "N", Required: key.ModShortcut},
-			key.Filter{Name: "E", Required: key.ModShortcut, Optional: key.ModShift},
-			key.Filter{Name: "E", Required: key.ModShortcut | key.ModAlt},
+			saveKey, openKey, exportKey, overviewKey,
 		)
 		if !ok {
+			break
+		}
+		if f, ok := ev.(key.FocusEvent); ok && f.Focus {
 			break
 		}
 		if k, ok := ev.(key.Event); ok {
 			c.shortcut(k)
 		}
+	}
+	if file.Name != "" {
+		c.shortcut(file)
 	}
 }
 
