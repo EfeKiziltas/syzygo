@@ -2,12 +2,14 @@ package ui
 
 import (
 	"image"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/EfeKiziltas/syzygo/internal/app"
 	"github.com/EfeKiziltas/syzygo/internal/document"
 	"github.com/EfeKiziltas/syzygo/internal/instrument"
+	"github.com/EfeKiziltas/syzygo/internal/music"
 )
 
 // Measure layout, input routing and preparation of the accessibility
@@ -22,10 +24,12 @@ func BenchmarkEditorFrame(b *testing.B) {
 		name   string
 		size   image.Point
 		tracks int
+		dense  bool
 	}{
-		{"Starter", image.Pt(1200, 820), 4},
-		{"Compact", image.Pt(820, 480), 4},
-		{"LongInspector", image.Pt(820, 480), 16},
+		{"Starter", image.Pt(1200, 820), 4, false},
+		{"Compact", image.Pt(820, 480), 4, false},
+		{"LongInspector", image.Pt(820, 480), 16, false},
+		{"AllPads", image.Pt(2100, 1700), 16, true},
 	} {
 		b.Run(tc.name, func(b *testing.B) {
 			s := app.New(kit)
@@ -33,14 +37,18 @@ func BenchmarkEditorFrame(b *testing.B) {
 			w.View = New(s, func() {})
 			w.Output(nil)
 			w.EnableAccess(true)
-			if tc.tracks > 4 {
-				for len(s.Editor.Pattern().Tracks) < tc.tracks {
-					if !s.Editor.Add(kit) {
-						b.Fatal("cannot extend the pattern")
-					}
+			for len(s.Editor.Pattern().Tracks) < tc.tracks {
+				if !s.Editor.Add(kit) {
+					b.Fatal("cannot extend the pattern")
 				}
+			}
+			if tc.tracks > 4 {
 				s.Editor.EditTrack(2, func(row *document.Track) { row.Select(kit[instrument.HiHat][2]) })
-				w.inspector = 1
+				if tc.dense {
+					s.Editor.Change(fillAllPads)
+				} else {
+					w.inspector = 1
+				}
 			}
 			s.Attach(new(app.Library))
 			b.Cleanup(w.Stop)
@@ -55,6 +63,17 @@ func BenchmarkEditorFrame(b *testing.B) {
 			if !s.Player.State().Playing || len(w.access.items) == 0 {
 				b.Fatal("missing rendered state")
 			}
+			if tc.dense {
+				pads := 0
+				for _, item := range w.access.items {
+					if item.Role == "button" && strings.Contains(item.Label, " · Change to ") {
+						pads++
+					}
+				}
+				if pads != tc.tracks*music.MaxSteps {
+					b.Fatalf("only %d pads visible", pads)
+				}
+			}
 			b.ReportAllocs()
 			for b.Loop() {
 				w.frame()
@@ -63,6 +82,16 @@ func BenchmarkEditorFrame(b *testing.B) {
 				}
 			}
 		})
+	}
+}
+
+// Eight steps per beat fit all 32 pads on a single line at this width.
+func fillAllPads(p *document.Pattern) {
+	for i := range p.Tracks {
+		row := &p.Tracks[i]
+		row.SetCell("Xg.xxxg..xxX...gXggXxx.gg..gx.gx")
+		row.Grid = music.Grid{Steps: 8, Beats: 1, Tuplet: true}
+		row.EQ = [3]int{4, 5, -2}
 	}
 }
 
