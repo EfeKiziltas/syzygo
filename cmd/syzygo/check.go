@@ -1,7 +1,8 @@
 package main
 
 import (
-	"bytes"
+	"crypto/sha256"
+	"encoding/xml"
 	"errors"
 	"fmt"
 	"os"
@@ -18,13 +19,23 @@ import (
 	"github.com/EfeKiziltas/syzygo/internal/app"
 	"github.com/EfeKiziltas/syzygo/internal/native"
 	"github.com/EfeKiziltas/syzygo/internal/player"
+	"github.com/EfeKiziltas/syzygo/internal/storage"
 	"github.com/EfeKiziltas/syzygo/internal/ui"
 )
+
+// The file panels return absolute paths, even with a relative TMPDIR.
+func checkFolder() (string, error) {
+	root, err := filepath.Abs(os.TempDir())
+	if err != nil {
+		return "", err
+	}
+	return os.MkdirTemp(root, "syzygo-check-")
+}
 
 // --check uses the installed editor, bundled sounds and normal file workers.
 // Its only input is the sequence below. It never opens an audio device.
 func checkInstall(s *app.Session) (err error) {
-	dir, err := os.MkdirTemp("", "syzygo-check-")
+	dir, err := checkFolder()
 	if err != nil {
 		return err
 	}
@@ -49,6 +60,7 @@ func checkInstall(s *app.Session) (err error) {
 		return err
 	}
 	fmt.Printf("Verified %s/%s editor, tempo, silent playback, JSON, MIDI, WAV, SVG and resume\n", runtime.GOOS, runtime.GOARCH)
+	fmt.Println("MIDI and WAV matched Syzygy v2.1.0 at 101 BPM.")
 	return nil
 }
 
@@ -92,11 +104,13 @@ type installation struct {
 
 var errCheckDialog = errors.New("unexpected dialog after choosing the destination")
 
-var trialFiles = [...]struct{ command, ext, signature string }{
-	{"saveAs", "json", `"bpm"`},
-	{"midi", "mid", "MThd"},
-	{"wav", "wav", "WAVEfmt "},
-	{"svg", "svg", "101 bpm, realigns every "},
+// The two binary files are the complete exports from Syzygy v2.1.0
+// after changing the starter tempo to 101 BPM, including the WAV tail.
+var trialFiles = [...]struct{ command, ext, digest string }{
+	{"saveAs", "json", ""},
+	{"midi", "mid", "bd4dbc923e2e31ed2c5cf2fae4f8da01b673fe7bab9d185c87a9fb9067cb1f9e"},
+	{"wav", "wav", "a620db5f46bc1bbe160e46ae6302abf11584500d0382db600b711111868f9b2e"},
+	{"svg", "svg", ""},
 }
 
 func (c *installation) stage() string {
@@ -173,13 +187,8 @@ func (c *installation) advance(s *app.Session, v *ui.View) error {
 		if !menu.Files {
 			return nil
 		}
-		f := trialFiles[c.file]
-		data, err := os.ReadFile(filepath.Join(c.dir, "Trial."+f.ext))
-		if err != nil {
+		if err := c.verifyFile(s); err != nil {
 			return err
-		}
-		if len(data) < 44 || !bytes.Contains(data[:min(len(data), 512)], []byte(f.signature)) {
-			return fmt.Errorf("invalid %s file", f.ext)
 		}
 		c.file++
 		if c.file < len(trialFiles) {
@@ -188,6 +197,51 @@ func (c *installation) advance(s *app.Session, v *ui.View) error {
 			v.WindowClose()
 			c.step = "close"
 		}
+	}
+	return nil
+}
+
+func (c *installation) verifyFile(s *app.Session) error {
+	f := trialFiles[c.file]
+	path := filepath.Join(c.dir, "Trial."+f.ext)
+	if f.ext == "json" {
+		saved, err := storage.Load(path, s.Kit)
+		if err != nil {
+			return err
+		}
+		if s.Path != path || s.Dirty() || !saved.Equal(s.Editor.Pattern()) {
+			return errors.New("saved pattern differs from the editor")
+		}
+		return nil
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	if f.ext == "svg" {
+		var sheet struct {
+			XMLName     xml.Name `xml:"svg"`
+			Title       string   `xml:"title"`
+			Description string   `xml:"desc"`
+			Lines       []struct {
+				Tracks []struct{} `xml:"g"`
+			} `xml:"g"`
+		}
+		if err := xml.Unmarshal(data, &sheet); err != nil {
+			return err
+		}
+		if sheet.Title != "Trial" || sheet.Description != "101 bpm, realigns every 42 beats" || len(sheet.Lines) != 3 {
+			return errors.New("expected the three-line overview for Trial at 101 BPM")
+		}
+		for i, line := range sheet.Lines {
+			if len(line.Tracks) != 4 {
+				return fmt.Errorf("expected four tracks on overview line %d", i+1)
+			}
+		}
+		return nil
+	}
+	if fmt.Sprintf("%x", sha256.Sum256(data)) != f.digest {
+		return fmt.Errorf("exported Trial.%s differs from Syzygy v2.1.0", f.ext)
 	}
 	return nil
 }

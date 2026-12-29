@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"image"
 	"os"
 	"path/filepath"
@@ -83,7 +84,12 @@ func runInstallation(t *testing.T, check *installation) (*app.Session, error) {
 
 // The archive jobs also run this sequence through the real native window.
 func TestInstallation(t *testing.T) {
-	dir := t.TempDir()
+	t.Chdir(t.TempDir())
+	t.Setenv("TMPDIR", ".")
+	dir, err := checkFolder()
+	if err != nil {
+		t.Fatal(err)
+	}
 	profile := filepath.Join(dir, "profile")
 	check := installation{dir: dir, step: "edit"}
 	s, err := runInstallation(t, &check)
@@ -92,6 +98,36 @@ func TestInstallation(t *testing.T) {
 	}
 	if err := checkResume(s, profile); err != nil {
 		t.Fatal(err)
+	}
+	// A recognisable header alone must not pass the installed check.
+	for i, file := range trialFiles {
+		t.Run(file.ext, func(t *testing.T) {
+			path := filepath.Join(dir, "Trial."+file.ext)
+			data, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			check := installation{dir: dir, file: i}
+			reject := func(bad []byte) {
+				t.Helper()
+				if err := os.WriteFile(path, bad, 0600); err != nil {
+					t.Fatal(err)
+				}
+				if err := check.verifyFile(s); err == nil {
+					t.Fatal("accepted a damaged file")
+				}
+			}
+			reject(data[:len(data)/2])
+			switch file.ext {
+			case "json":
+				reject(bytes.Replace(data, []byte(`"bpm": 101`), []byte(`"bpm": 100`), 1))
+			case "svg":
+				reject(bytes.Replace(data, []byte("101 bpm"), []byte("100 bpm"), 1))
+			default:
+				data[len(data)-1] ^= 1
+				reject(data)
+			}
+		})
 	}
 	if err := os.Remove(s.Path); err != nil {
 		t.Fatal(err)
