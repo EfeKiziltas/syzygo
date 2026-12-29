@@ -1081,6 +1081,17 @@ null driver each failed for the expected reason. The
 [portable tests](../cmd/syzygo/audio_test.go) cover the 20 ms boundary,
 missing timestamps, a lost output and a delayed Stop.
 
+The device can change its buffer size without changing sample rate.
+At `b372a9d` only the opening device settings entered the calculation.
+In a simulation at six rates we changed just one of the six progress
+readings. A larger period, latency or safety offset, an over-limit
+reading after an unavailable one and a switch to Bluetooth all went
+undetected. Taking a fresh reading each time caught all 180 changes.
+The [audio check](../cmd/syzygo/audio.go) still caught all 36 high
+opening readings and accepted all 72 safe cases. Keep the highest
+total for one reading. Combining the largest values from different
+readings could falsely fail a device operating at the limit.
+
 The [diagnostic player](../internal/player/output_test.go) now records
 the longest delay, missing timestamps and presence of signal across all
 playback buffers. The ordinary editor keeps only the current timing.
