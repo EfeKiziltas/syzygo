@@ -63,6 +63,10 @@ func (m *Mixer) Update(p *Plan) {
 	}
 	old := m.plan
 	m.plan = p
+	// A fader or EQ edit can arrive long after an audition has finished.
+	// Run through up to two 5 ms blends (one in flight and one pending)
+	// in silence so the next Listen starts at the selected level.
+	m.ring = max(m.ring, p.Rate/100)
 	if !p.Click.On || old.Click.Sounds != p.Click.Sounds {
 		m.click.finish()
 	}

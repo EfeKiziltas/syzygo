@@ -133,3 +133,62 @@ func TestChangedHatDoesNotChoke(t *testing.T) {
 		}
 	}
 }
+
+func TestSilentEditBeforeListen(t *testing.T) {
+	for _, master := range []bool{false, true} {
+		a := plan()
+		b := *a
+		if master {
+			b.Master = b.Master.WithGain(.25)
+		} else {
+			b.Strips[0] = b.Strips[0].WithGain(.25)
+		}
+		var p Player
+		p.Preview(a, 1, false)
+		var buf [256]float32
+		for range 100 {
+			p.Render(buf[:])
+		}
+		if buf != [256]float32{} {
+			t.Fatal("first audition did not finish")
+		}
+		p.Update(&b)
+		for range 4 {
+			p.Render(buf[:])
+		}
+		p.Preview(&b, 1, false)
+		p.Render(buf[:])
+		if buf[0] != .0625 {
+			t.Errorf("master %t, second Listen started at %g, want .0625", master, buf[0])
+		}
+	}
+}
+
+func TestEQSettlesBetweenAuditions(t *testing.T) {
+	a := plan()
+	a.Parts[0].Sound.Accent.Samples = slices.Repeat([]float32{.25, -.25}, 64)
+	b, c := *a, *a
+	b.Strips[0] = audio.NewStrip(1, [3]int{7, -4, 9})
+	b.Master = audio.NewStrip(.7, [3]int{-6, 5, -2})
+	c.Strips[0] = audio.NewStrip(.8, [3]int{-4, 9, 1})
+	c.Master = audio.NewStrip(.5, [3]int{3, 5, 0})
+	var p, fresh Player
+	var got, want [256]float32
+	p.Preview(a, 1, false)
+	for range 100 {
+		p.Render(got[:])
+	}
+	p.Update(&b)
+	p.Render(got[:17])
+	p.Update(&c)
+	for range 3 {
+		p.Render(got[:])
+	}
+	p.Preview(&c, 1, false)
+	fresh.Preview(&c, 1, false)
+	p.Render(got[:])
+	fresh.Render(want[:])
+	if got != want || got == [256]float32{} {
+		t.Fatal("an earlier EQ setting was still audible", got[:4], want[:4])
+	}
+}
