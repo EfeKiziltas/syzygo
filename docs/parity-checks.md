@@ -213,6 +213,24 @@ the deadline. The live samples and all four exports still matched in
 each loaded run. These figures describe a shared VM with variable
 scheduling, far from quiet even without the background workload.
 
+### Hosted playback timing
+
+The [three hosts at `3eef328`](https://github.com/EfeKiziltas/syzygo/actions/runs/52463043983)
+ran the [full voice pool](../internal/audio/mixer_test.go) three times
+apiece. None of the 18,000 buffers took a full 5.33 ms period to render.
+Each host then ran the paced player twice, once in each condition.
+Each late count below is out of 2,000 buffers. The figure in brackets
+counts those already late when rendering began.
+
+| Host | Mixer median range, µs | Paced quiet late | Paced load late | Load median, µs | Load p99, µs |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| [Linux](https://github.com/EfeKiziltas/syzygo/actions/runs/52463043983/job/162296308583) | 89.7–90.0 | 0 (0) | 0 (0) | 142 | 340 |
+| [Apple silicon](https://github.com/EfeKiziltas/syzygo/actions/runs/52463043983/job/162297431566) | 64.8–66.1 | 23 (23) | 3 (3) | 256 | 792 |
+| [Intel Mac](https://github.com/EfeKiziltas/syzygo/actions/runs/52463043983/job/162297431581) | 109.3–117.1 | 8 (7) | 45 (41) | 179 | 1693 |
+
+The paced tests use a simulated device clock. Core Audio supplies the
+clock for the [installed trial](#starting-the-direct-output) on both Macs.
+
 ### Quiet tracks
 
 The [sparse benchmark](../internal/audio/silent_test.go) gives each of
@@ -484,6 +502,14 @@ The [accessible readout](../internal/ui/access_test.go) keeps “Count-in 1”
 until the first hit reaches the output. A [bar change](../internal/audio/click_test.go)
 from four beats to three accents the last three-beat bar before the
 groove, preserving the original four-beat count.
+
+At `34d2b26`, a separate comparison with Syzygy v2.1.0 applied edits one
+frame before, on and one frame after the first downbeat following a
+two-beat count. The 13 cases covered master and track tempos, bar length,
+count length, click sound, volume and routing, switching off the click,
+Listen, grid, mute and a combined edit with a track move. All 51,196,080
+mono samples matched across five tempos (241, 313, 375, 399 and 400 BPM)
+and the [six output rates](#six-output-rates).
 
 The [playhead test](../internal/music/music_test.go) checks the first
 128 boundaries of every supported tuplet. It checks each boundary and
@@ -781,6 +807,14 @@ late at entry. No playing buffer missed its first sample after arriving
 on time. Both Intel diagnostics failed despite the available delay
 readings staying below 12 ms.
 
+In the [hosted playback run](#hosted-playback-timing) at `3eef328`, the
+two Apple silicon launches reported a maximum of 12.75 ms, complete
+timestamps for 564 and 569 playing buffers, and no late samples or clock
+jumps. The Intel host reported 11.47 ms in both launches, one jump before
+Play in the first launch and four during Play in the second. Three of
+539 playing buffers in that second launch arrived late. None missed
+their first sample after arriving on time.
+
 ## Menu actions and file sheets
 
 The [hosted Mac run](https://github.com/EfeKiziltas/syzygo/actions/runs/52405264193)
@@ -947,9 +981,12 @@ found the caret just after it and selected the new letter. It also read
 the full conflict text at beats 2 and 8. [Spoken feedback](macos.md#check-voiceover)
 still needs a listener.
 
-On [Intel at `978542c`](https://github.com/EfeKiziltas/syzygo/actions/runs/52461313512/job/162291877146)
-the client moved the first track down and back, reading the focused
-position as “1 of 4”, “2 of 4” and “1 of 4”. The
+On [Apple silicon](https://github.com/EfeKiziltas/syzygo/actions/runs/52463043983/job/162297431566)
+and [Intel](https://github.com/EfeKiziltas/syzygo/actions/runs/52463043983/job/162297431581)
+at `3eef328`, the client moved the first track down and back, reading
+the focused position as “1 of 4”, “2 of 4” and “1 of 4”. It obtained
+the selected stroke's screen bounds and identified the same stroke
+under their centre. The caret after the edit was at most one point wide. The
 [Gio text tests](../internal/ui/text_test.go) use the location of the
 third character to place the caret by clicking. They check a change of
 display scale, both ends of a 240-character draft and an empty field.
