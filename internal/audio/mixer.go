@@ -325,7 +325,7 @@ func (m *Mixer) schedule(running bool) {
 			}
 			l.next++
 		}
-		if !p.Audible || m.plan.Strips[i].gain <= 0 {
+		if !m.plan.CanStrike(i) {
 			continue
 		}
 		preview := m.preview & (1 << i)

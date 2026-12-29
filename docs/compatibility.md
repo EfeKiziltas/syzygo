@@ -90,6 +90,11 @@ The tightest sounding hi-hat wins across both sets of hits. When all
 Protect every written stroke through its first sample. Pressing Play
 still cancels an unheard automatic preview from an edit.
 
+Taking a track's [volume to zero](https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/audio/src/sequencer.rs)
+cancels its unheard Listen accent, even if the fader comes back up
+before the next buffer. This leaves requests for other tracks intact.
+The master fader acts on the combined signal.
+
 For a live [volume change](https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/audio/src/strip.rs),
 move at a constant rate from the current level. A full-scale change takes
 about 5 ms, a quarter-scale change about 1.25 ms. A second edit can turn the

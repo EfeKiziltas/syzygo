@@ -83,7 +83,7 @@ func (s *Session) cancelObsolete(p document.Pattern) {
 	var lanes uint16
 	for i, old := range s.sent.Tracks {
 		j := p.Index(old.ID)
-		if j < 0 || !p.Audible(j) || !sameSource(p.Tracks[j], old) {
+		if j < 0 || !p.Audible(j) || p.Tracks[j].Volume == 0 || !sameSource(p.Tracks[j], old) {
 			lanes |= 1 << i
 		}
 	}

@@ -3,18 +3,19 @@ package player
 import "github.com/EfeKiziltas/syzygo/internal/audio"
 
 // withPlan carries any unheard accents to their new lane numbers. A new
-// sound, removal or mute cancels only the corresponding request.
+// sound, removal, mute or zero level cancels only the corresponding request.
 func (old *request) withPlan(plan *audio.Plan) *request {
 	next := &request{generation: old.generation, plan: plan, playing: old.playing}
 	if old.plan.Click.Sounds == plan.Click.Sounds && plan.Click.On {
 		next.click = old.click
 	}
-	if old.plan.SameParts(plan) {
-		next.hits = old.hits
-		return next
-	}
+	same := old.plan.SameParts(plan)
 	for i, part := range plan.Parts {
-		if !part.Audible {
+		if !plan.CanStrike(i) {
+			continue
+		}
+		if same {
+			next.hits[i] = old.hits[i]
 			continue
 		}
 		for j, prev := range old.plan.Parts {
@@ -40,8 +41,8 @@ func (p *Player) Preview(plan *audio.Plan, lanes uint16, click bool) {
 		next = old.withPlan(plan)
 	}
 	p.issued++
-	for i, part := range plan.Parts {
-		if part.Audible && lanes&(1<<i) != 0 {
+	for i := range plan.Parts {
+		if lanes&(1<<i) != 0 && plan.CanStrike(i) {
 			next.hits[i] = p.issued
 		}
 	}

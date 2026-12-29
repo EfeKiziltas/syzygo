@@ -56,6 +56,12 @@ type Plan struct {
 	Click  Click
 }
 
+// CanStrike checks the requested track level, even while a ringing voice
+// is fading towards it. The master controls the combined signal later.
+func (p *Plan) CanStrike(i int) bool {
+	return p.Parts[i].Audible && p.Strips[i].gain > 0
+}
+
 // ForExport returns a finite arrangement without practice settings or
 // excluded voices. A silent track still contributed to the caller's span.
 func (p Plan) ForExport(span music.Beat) (Plan, int) {

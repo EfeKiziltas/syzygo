@@ -134,6 +134,45 @@ func TestChangedHatDoesNotChoke(t *testing.T) {
 	}
 }
 
+func TestZeroVolumeCancelsUnheardAccent(t *testing.T) {
+	a := plan()
+	second := a.Parts[0]
+	second.ID++
+	second.Sound = &synth.Sound{Accent: synth.Hit{Samples: []float32{.5}}}
+	a.Parts = append(a.Parts, second)
+	for _, moved := range []bool{false, true} {
+		quiet := *a
+		if moved {
+			quiet.Parts = []audio.Part{second, a.Parts[0]}
+			quiet.Strips[1] = quiet.Strips[1].WithGain(0)
+		} else {
+			quiet.Strips[0] = quiet.Strips[0].WithGain(0)
+		}
+		for _, atZero := range []bool{false, true} {
+			var p Player
+			if atZero {
+				p.Preview(&quiet, 3, false)
+			} else {
+				p.Preview(a, 3, false)
+				p.Update(&quiet)
+			}
+			// Restore the level and order before the first callback. Only
+			// the unrelated request on the second track should survive.
+			p.Update(a)
+			var out [4]float32
+			p.Render(out[:])
+			if out[0] != .5 {
+				t.Errorf("moved=%t requested at zero=%t: heard %v, want .5", moved, atZero, out[0])
+			}
+			p.Preview(a, 1, false)
+			p.Render(out[:])
+			if out[0] != .25 {
+				t.Fatal("fresh Listen after raising the fader was lost", out)
+			}
+		}
+	}
+}
+
 func TestSilentEditBeforeListen(t *testing.T) {
 	for _, master := range []bool{false, true} {
 		a := plan()

@@ -17,9 +17,8 @@ func (m *Mixer) Preview(lanes uint16, click bool) {
 		if i >= len(m.plan.Parts) {
 			break
 		}
-		p := &m.plan.Parts[i]
-		if p.Audible {
-			m.ring = max(m.ring, len(p.Sound.Accent.Samples)+m.plan.Rate/4)
+		if m.plan.CanStrike(i) {
+			m.ring = max(m.ring, len(m.plan.Parts[i].Sound.Accent.Samples)+m.plan.Rate/4)
 		}
 	}
 	c := m.plan.Click

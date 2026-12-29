@@ -147,6 +147,24 @@ func TestAuditionWaitsForRecording(t *testing.T) {
 	expectAudition(t, s, 1<<2|1<<3)
 }
 
+func TestLowerFaderDuringPreparation(t *testing.T) {
+	s := newSession(t)
+	s.Attach(new(Library))
+	e := s.Editor
+	first := e.Pattern().Tracks[0]
+	s.Listen(first)
+	s.Listen(e.Pattern().Tracks[1])
+	s.Flush()
+	// No buffer has run. The old plan remains in use during a load.
+	s.samples.pending = make(chan recordings)
+	e.EditTrack(first.ID, func(r *document.Track) { r.Volume = 0 })
+	s.Flush()
+	e.Undo()
+	s.samples.pending = nil
+	s.Flush()
+	expectAudition(t, s, 2)
+}
+
 func TestPlayTakesPrecedence(t *testing.T) {
 	s := newSession(t)
 	s.Attach(new(Library))

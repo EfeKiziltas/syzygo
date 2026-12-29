@@ -448,6 +448,15 @@ checks matched Syzygy v2.1.0 at the six rates. A separate 16-track run at
 375 BPM, with 32 strokes per beat, bursts of previews and edits to ringing
 tracks, also matched on all 2,510,032 frames.
 
+While stopped and while playing, request a ride and a hi-hat together.
+Set the ride level to zero and restore it before the device asks for a
+buffer. Previously the ride sounded too. The [player check](../internal/player/preview_test.go)
+also asks for Listen at zero and moves the silenced track. The
+[session check](../internal/app/preview_test.go) lowers the level while
+a worker is preparing sounds. The revised player matched Syzygy on
+2,323,984 samples across the six rates, including a fresh Listen after
+the fader came back up.
+
 ## Three-limb playback at six rates
 
 The [audible check](macos.md#check-playback-and-output-delay) uses the
