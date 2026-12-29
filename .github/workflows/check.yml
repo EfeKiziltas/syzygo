@@ -35,6 +35,7 @@ jobs:
             libvulkan-dev libegl-dev libgles-dev libffi-dev libegl-mesa0 libgl1-mesa-dri
       - &validate
         name: Check formatting and dependencies
+        id: validate
         run: |
           go version
           test -z "$(gofmt -l cmd internal)"
@@ -48,6 +49,7 @@ jobs:
         run: go mod tidy -diff
       - &test
         name: Build and test
+        if: ${{ !cancelled() && steps.validate.outcome == 'success' }}
         run: |
           go build -mod=readonly ./cmd/...
           go test -mod=readonly -count=1 ./...
@@ -125,6 +127,10 @@ jobs:
         run: |
           cd "$RUNNER_TEMP/Applications"
           ./Syzygo.app/Contents/MacOS/Syzygo --check
+      - *go
+      - *validate
+      # Exercise the independent Mac checks even if a clock or a window
+      # fails. Each failure still fails the job. Keep output use serial.
       - name: Measure three-limb playback on the hosted Mac
         if: env.TRIAL == 'true' && runner.environment == 'github-hosted'
         timeout-minutes: 1
@@ -151,14 +157,14 @@ jobs:
               exit "$result"
             fi
           done
-      - *go
-      - *validate
       - name: Exercise the editor and Sound Lab in Gio and AppKit
+        if: ${{ !cancelled() && steps.validate.outcome == 'success' }}
         run: SYZYGO_TEST_SILENCE=1 go test -mod=readonly -tags appkitcheck -count=1 -timeout=3m -v ./internal/native
       - name: Follow the three-limb pattern in the rendered editor
-        if: env.TRIAL == 'true' && runner.environment == 'github-hosted'
+        if: ${{ !cancelled() && steps.validate.outcome == 'success' && env.TRIAL == 'true' && runner.environment == 'github-hosted' }}
         run: SYZYGO_TEST_AUDIO=1 go test -mod=readonly -tags appkitcheck -count=1 -timeout=3m -v -run '^TestAppKitThreeLimbs$' ./internal/native
       - name: Check the Core Audio clock with silence when an output is present
+        if: ${{ !cancelled() && steps.validate.outcome == 'success' }}
         run: SYZYGO_TEST_SILENCE=1 go test -mod=readonly -count=1 -timeout=1m -v -run '^TestCoreAudioClock$' ./internal/device
       - *test
       - *timing
