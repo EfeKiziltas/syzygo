@@ -16,8 +16,41 @@ static OSStatus property(AudioObjectID object, AudioObjectPropertySelector name,
     return AudioObjectGetPropertyData(object, &addr, 0, NULL, &bytes, value);
 }
 
-// Query the route on the control worker. No device discovery or memory
-// allocation takes place in the Core Audio render callback.
+// Most devices report all output channels in a single buffer.
+static OSStatus outputChannels(AudioObjectID device, UInt32 *channels) {
+    AudioObjectPropertyAddress addr = {
+        kAudioDevicePropertyStreamConfiguration, kAudioDevicePropertyScopeOutput, 0
+    };
+    UInt32 bytes = 0;
+    OSStatus status = AudioObjectGetPropertyDataSize(device, &addr, 0, NULL, &bytes);
+    if (status != noErr) return status;
+    if (bytes < offsetof(AudioBufferList, mBuffers) || bytes > (1u << 20))
+        return kAudioHardwareBadPropertySizeError;
+    UInt32 capacity = bytes;
+    AudioBufferList one = {0};
+    AudioBufferList *list = bytes <= sizeof(one) ? &one : calloc(1, bytes);
+    if (!list) return kAudioHardwareUnspecifiedError;
+    status = AudioObjectGetPropertyData(device, &addr, 0, NULL, &bytes, list);
+    if (status == noErr) {
+        size_t end = offsetof(AudioBufferList, mBuffers) +
+                     (size_t)list->mNumberBuffers * sizeof(AudioBuffer);
+        if (bytes > capacity || end > bytes) {
+            status = kAudioHardwareBadPropertySizeError;
+        } else {
+            uint64_t total = 0;
+            for (UInt32 i = 0; i < list->mNumberBuffers; i++)
+                total += list->mBuffers[i].mNumberChannels;
+            if (total > UINT32_MAX) status = kAudioHardwareBadPropertySizeError;
+            else *channels = (UInt32)total;
+        }
+    }
+    if (list != &one) free(list);
+    return status;
+}
+
+// Query the route on the control worker, never in the render callback.
+// Headphones and speakers can share a device ID and differ only in the
+// selected output source. Some devices don't offer a source selector.
 OSStatus syzygoRoute(SyzygoFormat *fmt) {
     AudioObjectPropertyScope global = kAudioObjectPropertyScopeGlobal;
     OSStatus status = property(kAudioObjectSystemObject,
@@ -26,7 +59,18 @@ OSStatus syzygoRoute(SyzygoFormat *fmt) {
     if (fmt->device == kAudioObjectUnknown) return kAudioHardwareBadDeviceError;
     status = property(fmt->device, kAudioDevicePropertyNominalSampleRate, global,
                       sizeof(fmt->rate), &fmt->rate);
-    return status;
+    if (status != noErr) return status;
+    AudioObjectPropertyAddress source = {
+        kAudioDevicePropertyDataSource, kAudioDevicePropertyScopeOutput, 0
+    };
+    fmt->hasSource = AudioObjectHasProperty(fmt->device, &source) &&
+        property(fmt->device, source.mSelector, source.mScope, sizeof(fmt->source), &fmt->source) == noErr;
+    return outputChannels(fmt->device, &fmt->channels);
+}
+
+bool syzygoSameRoute(const SyzygoFormat *a, const SyzygoFormat *b) {
+    return a->device == b->device && a->rate == b->rate && a->channels == b->channels &&
+           (!a->hasSource || !b->hasSource || a->source == b->source);
 }
 
 OSStatus syzygoDefault(SyzygoFormat *fmt) {
@@ -40,27 +84,7 @@ OSStatus syzygoDefault(SyzygoFormat *fmt) {
     fmt->limits = (AudioValueRange){0};
     property(fmt->device, kAudioDevicePropertyBufferFrameSizeRange, global,
              sizeof(fmt->limits), &fmt->limits);
-    AudioObjectPropertyAddress addr = {
-        kAudioDevicePropertyStreamConfiguration, kAudioDevicePropertyScopeOutput, 0
-    };
-    UInt32 bytes = 0;
-    status = AudioObjectGetPropertyDataSize(fmt->device, &addr, 0, NULL, &bytes);
-    if (status != noErr) return status;
-    if (bytes < offsetof(AudioBufferList, mBuffers) || bytes > (1u << 20))
-        return kAudioHardwareBadPropertySizeError;
-    AudioBufferList *list = calloc(1, bytes);
-    if (!list) return kAudioHardwareUnspecifiedError;
-    status = AudioObjectGetPropertyData(fmt->device, &addr, 0, NULL, &bytes, list);
-    if (status == noErr) {
-        size_t end = offsetof(AudioBufferList, mBuffers) +
-                     (size_t)list->mNumberBuffers * sizeof(AudioBuffer);
-        fmt->channels = 0;
-        if (end > bytes) status = kAudioHardwareBadPropertySizeError;
-        else for (UInt32 i = 0; i < list->mNumberBuffers; i++)
-            fmt->channels += list->mBuffers[i].mNumberChannels;
-    }
-    free(list);
-    return status;
+    return noErr;
 }
 
 // Read the active device period, latency and safety offset together,

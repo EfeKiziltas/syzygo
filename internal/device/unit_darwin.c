@@ -121,8 +121,8 @@ void syzygoCloseUnit(AudioUnit unit, const SyzygoFormat *original, UInt32 reques
     // device or undo a different size chosen while Syzygo was running.
     SyzygoFormat current = {0};
     if (requested && original->period && original->period != requested &&
-        syzygoDefault(&current) == noErr && current.device == original->device &&
-        current.rate == original->rate && current.period == requested) {
+        syzygoDefault(&current) == noErr && syzygoSameRoute(original, &current) &&
+        current.period == requested) {
         AudioUnitSetProperty(unit, kAudioDevicePropertyBufferFrameSize,
                              kAudioUnitScope_Global, 0, &original->period, sizeof(original->period));
     }

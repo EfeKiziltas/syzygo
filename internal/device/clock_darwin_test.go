@@ -12,6 +12,43 @@ import (
 	"github.com/EfeKiziltas/syzygo/internal/player"
 )
 
+func TestCoreAudioRoute(t *testing.T) {
+	var d Device
+	d.format.device = 1
+	d.format.rate = 48000
+	d.format.channels = 2
+	d.format.period = 512
+	d.format.hasSource = 1
+	d.format.source = 4
+	current := d.format
+	current.period = 256
+	if !d.sameRoute(current) {
+		t.Fatal("buffer negotiation changed the route")
+	}
+	current.source = 5
+	if d.sameRoute(current) {
+		t.Fatal("missed a new output on the same device")
+	}
+	current.hasSource = 0
+	if !d.sameRoute(current) {
+		t.Fatal("a missing optional source interrupted playback")
+	}
+	current.channels = 6
+	if d.sameRoute(current) {
+		t.Fatal("missed a change from stereo to six channels")
+	}
+	current = d.format
+	current.rate = 44100
+	if d.sameRoute(current) {
+		t.Fatal("missed a rate change")
+	}
+	current = d.format
+	current.device = 2
+	if d.sameRoute(current) {
+		t.Fatal("missed a new device with the same format")
+	}
+}
+
 // A format failure can be followed by a well-formed buffer before the
 // control worker closes the unit. It must not restart the player's clock.
 func TestFailedOutputUnit(t *testing.T) {
@@ -94,7 +131,7 @@ func TestCoreAudioClock(t *testing.T) {
 			defer func() {
 				d.Close()
 				f, err := defaultFormat()
-				if err != nil || f.device != d.format.device || f.rate != d.format.rate {
+				if err != nil || !d.sameRoute(f) {
 					t.Log("output changed during check", err)
 					return
 				}
@@ -127,7 +164,7 @@ func TestCoreAudioClock(t *testing.T) {
 			active := d.Info()
 			t.Logf("%+v, primed with %d underruns", active, initial.Timing.Underruns)
 			f, err := defaultFormat()
-			if err != nil || f.device != d.format.device || f.rate != d.format.rate {
+			if err != nil || !d.sameRoute(f) || int(f.channels) != active.Channels {
 				t.Fatal("output changed during opening", err)
 			}
 			t.Logf("device buffer while open %d, renderer received %d", f.period, initial.Timing.Frames)

@@ -232,6 +232,10 @@ func syzygoOutputError(token C.uintptr_t, code C.int) {
 	cgo.Handle(token).Value().(*Device).status.CompareAndSwap(0, int32(code))
 }
 
+func (d *Device) sameRoute(current C.SyzygoFormat) bool {
+	return bool(C.syzygoSameRoute(&d.format, &current))
+}
+
 func (d *Device) Err() error {
 	if code := d.status.Load(); code != 0 {
 		return fmt.Errorf("Core Audio output stopped (status %d)", code)
@@ -240,8 +244,8 @@ func (d *Device) Err() error {
 	if status := C.syzygoRoute(&current); status != 0 {
 		return fmt.Errorf("default Core Audio output unavailable (status %d)", status)
 	}
-	if current.device != d.format.device || current.rate != d.format.rate {
-		return errors.New("default audio device or sample rate changed")
+	if !d.sameRoute(current) {
+		return errors.New("audio output, channel count or sample rate changed")
 	}
 	if d.unit != nil {
 		if status := C.syzygoUnitStatus(d.unit); status != 0 {
