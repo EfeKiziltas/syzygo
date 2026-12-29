@@ -235,7 +235,7 @@ Compare stored meaning, including the next edit, across reopenings.
   narrower available space and wide layouts. Include long names, count-in,
   busy mixes, EQ, an inspector, focus, notices and wrapped overview lanes.
   Record the Gio baselines separately. Check real menu shortcuts, file dialogs
-  and VoiceOver on macOS.
+  and [VoiceOver on macOS](docs/macos.md#check-voiceover).
 
 ## Performance and device tests
 

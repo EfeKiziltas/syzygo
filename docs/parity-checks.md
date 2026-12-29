@@ -463,7 +463,11 @@ At `86a86ce` both [Mac jobs](https://github.com/EfeKiziltas/syzygo/actions/runs/
 also read the complete conflict reason, steps and suggestion from an
 AppKit static text element and refused a press on that text. A saved
 slider reference could no longer edit behind a sheet or close question.
-A separate listening check with VoiceOver is still required.
+The [VoiceOver example](macos.md#check-voiceover) passed the same
+selection, increment, Undo and overview sequence in the Gio input router
+at 1000 × 736 and 820 × 480. It found the expected steps on beat 2 and
+the next conflict on beat 8. The pinned Rust reader also accepted and
+reopened this pattern. Spoken feedback still requires a VoiceOver check.
 
 At 820 × 480 with the ride set to 103 BPM, the
 [rendered frames](../internal/ui/screenshots_test.go) `cycle-wrap` and

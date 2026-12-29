@@ -1,0 +1,72 @@
+{
+  "version": 1,
+  "bpm": 100,
+  "volume": 100,
+  "eq": {
+    "low": 0,
+    "mid": 0,
+    "high": 0
+  },
+  "tracks": [
+    {
+      "instrument": "ride",
+      "cell": "X.x.x..",
+      "step": "sixteenth",
+      "own_bpm": null,
+      "sound": {
+        "builtin": 0
+      },
+      "volume": 80,
+      "eq": {
+        "low": 0,
+        "mid": 0,
+        "high": 0
+      }
+    },
+    {
+      "instrument": "hi_hat",
+      "cell": "X...",
+      "step": "sixteenth",
+      "own_bpm": null,
+      "sound": {
+        "builtin": 2
+      },
+      "volume": 100,
+      "eq": {
+        "low": 0,
+        "mid": 0,
+        "high": 0
+      }
+    },
+    {
+      "instrument": "snare",
+      "cell": "....X...",
+      "step": "sixteenth",
+      "own_bpm": null,
+      "sound": {
+        "builtin": 0
+      },
+      "volume": 100,
+      "eq": {
+        "low": 0,
+        "mid": 0,
+        "high": 0
+      }
+    },
+    {
+      "instrument": "kick",
+      "cell": "X..",
+      "step": "sixteenth",
+      "own_bpm": null,
+      "sound": {
+        "builtin": 0
+      },
+      "volume": 100,
+      "eq": {
+        "low": 0,
+        "mid": 0,
+        "high": 0
+      }
+    }
+  ]
+}

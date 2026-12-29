@@ -2,6 +2,7 @@ package ui
 
 import (
 	"image"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -10,6 +11,7 @@ import (
 	"github.com/EfeKiziltas/syzygo/internal/app"
 	"github.com/EfeKiziltas/syzygo/internal/document"
 	"github.com/EfeKiziltas/syzygo/internal/instrument"
+	"github.com/EfeKiziltas/syzygo/internal/storage"
 )
 
 func (w *testWindow) accessItem(t *testing.T, role, prefix string) AccessItem {
@@ -81,6 +83,49 @@ func TestAccessibleControls(t *testing.T) {
 	w.assisted(field.ID, "set", "x?x")
 	if row := w.session.Editor.Pattern().Tracks[0]; row.Error == "" || row.Cell != "g.x.x.." || row.Notation() != "x?x" {
 		t.Fatal("lost draft", row)
+	}
+}
+
+// Walk the same file and sequence as the Mac VoiceOver instructions.
+// The router checks the commands and the text offered for speech.
+func TestVoiceOverExample(t *testing.T) {
+	path := filepath.Join("..", "..", "docs", "examples", "VoiceOver.json")
+	for _, size := range []image.Point{image.Pt(1000, 736), image.Pt(820, 480)} {
+		t.Run(size.String(), func(t *testing.T) {
+			w := window(t, size.X, size.Y)
+			p, err := storage.Load(path, w.session.Kit)
+			if err != nil {
+				t.Fatal(err)
+			}
+			w.EnableAccess(true)
+			w.session.Open(p, path)
+			w.frame()
+			w.frame()
+			if !w.accessItem(t, "button", "Track 1 step 1: accent").Selected {
+				t.Fatal("first step not selected")
+			}
+			tempo := w.accessItem(t, "slider", "Master tempo")
+			w.assisted(tempo.ID, "increment", "")
+			if tempo.Value != "100 BPM" || w.accessItem(t, "slider", "Master tempo").Value != "101 BPM" {
+				t.Fatal("tempo change")
+			}
+			w.assisted(w.accessItem(t, "button", "Undo").ID, "press", "")
+			if w.session.Dirty() || w.accessItem(t, "slider", "Master tempo").Value != "100 BPM" {
+				t.Fatal("Undo")
+			}
+			w.assisted(w.accessItem(t, "link", "Show the overview").ID, "press", "")
+			if !w.accessItem(t, "button", "Cycle overview").Focused || len(w.session.Score.Conflicts) != 9 {
+				t.Fatal("overview")
+			}
+			note := w.accessItem(t, "text", "Beat 2 · Tracks 1, 2, 3 need more than two hands")
+			for _, detail := range []string{"Track 1 step 5", "Track 2 step 1", "Track 3 step 5", "Choose the sound Pedal · Chick on track 2."} {
+				if !strings.Contains(note.Label, detail) {
+					t.Errorf("missing %q in %q", detail, note.Label)
+				}
+			}
+			w.assisted(w.accessItem(t, "button", "Next conflict").ID, "press", "")
+			w.accessItem(t, "text", "Beat 8 · Tracks 1, 2, 3")
+		})
 	}
 }
 

@@ -51,6 +51,35 @@ session and compares it with the edited pattern. The check uses its own
 temporary folder and ignores outside input. It never uses your profile
 or speakers. Open the app normally to listen on your audio device.
 
+## Check VoiceOver
+
+Save any work first. Download [VoiceOver.json](examples/VoiceOver.json)
+using **Download raw file** on GitHub, or use the file in `docs/examples`
+in a source checkout. In Syzygo choose **File → Open…** and select it.
+This four-track pattern gives the hi-hat to a hand, creating nine
+conflicts. The check works with playback stopped.
+
+Use your VoiceOver modifier (VO, normally Control–Option) with the arrow
+keys to move. If VoiceOver announces the Syzygo group, use
+VO–Shift–Down to interact with it. Use VO–Space to press a button or
+follow a link.
+
+1. Find **Track 1 step 1**. Check that you can identify the selected
+   accent without pressing it.
+2. Find the **Master tempo** slider. Increase it once and check for a
+   change from 100 to 101 BPM. Press **Undo** and check for 100 again.
+3. Follow **Show the overview**. The focus should move to **Cycle
+   overview**. Find the conflict text. At beat 2, tracks 1, 2 and 3 need
+   more than two hands. Check for steps 5, 1 and 5 respectively, followed
+   by a suggestion to choose **Pedal · Chick** on track 2.
+4. Press **Next conflict** and return to the conflict text. Check that
+   it now describes beat 8. Open the File menu, choose **Open…** and
+   cancel. The tempo should stay at 100 while the sheet has focus.
+
+Record which controls you could find, what VoiceOver said and where
+focus went after each action. Include any skipped or repeated information
+and your macOS version. You can close the example without saving it.
+
 ## Check playback and output delay
 
 **This check makes sound.** Lower the volume first. Choose built-in
