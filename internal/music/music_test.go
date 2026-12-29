@@ -120,6 +120,20 @@ func TestNotation(t *testing.T) {
 		}
 	}
 }
+
+func TestInvisibleStep(t *testing.T) {
+	for symbol, name := range map[string]string{
+		" ": "Space", "\t": "Tab", "\r": "Line break", "\n": "Line break",
+		"\x00": "Null character", "\u00a0": "Non-breaking space", "\u200b": "Zero-width space",
+		"\u202e": "Character U+202E", "\u0301": "Character U+0301",
+	} {
+		want := name + " at position 3 is not a step. Use X accent, x stroke, g ghost or . rest"
+		if _, err := ParseCell("Xg" + symbol + "."); err == nil || err.Error() != want {
+			t.Errorf("%q: got %v, want %s", symbol, err, want)
+		}
+	}
+}
+
 func FuzzCell(f *testing.F) {
 	f.Add("X.gx")
 	f.Add("X?")

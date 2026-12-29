@@ -4,6 +4,7 @@ package music
 import (
 	"fmt"
 	"strings"
+	"unicode"
 )
 
 const (
@@ -80,15 +81,42 @@ func ParseCell(text string) (Cell, error) {
 	if text == "" {
 		return "", fmt.Errorf("enter at least one step")
 	}
-	for _, r := range text {
+	for i, r := range text {
 		if r > 127 || Step(r).index() < 0 {
-			return "", fmt.Errorf("'%c' is not a step. Use %s", r, key(", ", " or "))
+			// Every earlier character is a valid single-byte step.
+			return "", fmt.Errorf("%s is not a step. Use %s", unknownStep(r, i+1), key(", ", " or "))
 		}
 	}
 	if len(text) > MaxSteps {
 		return "", fmt.Errorf("a track can have at most %d steps", MaxSteps)
 	}
 	return Cell(text), nil
+}
+
+// Name invisible characters without letting a pasted line break or
+// direction mark change the warning. Keep the draft itself intact.
+func unknownStep(r rune, position int) string {
+	var name string
+	switch r {
+	case ' ':
+		name = "Space"
+	case '\t':
+		name = "Tab"
+	case '\r', '\n':
+		name = "Line break"
+	case '\x00':
+		name = "Null character"
+	case '\u00a0':
+		name = "Non-breaking space"
+	case '\u200b':
+		name = "Zero-width space"
+	default:
+		if unicode.IsPrint(r) && !unicode.IsMark(r) {
+			return fmt.Sprintf("'%c'", r)
+		}
+		name = fmt.Sprintf("Character %U", r)
+	}
+	return fmt.Sprintf("%s at position %d", name, position)
 }
 
 func (c Cell) At(i int) Step { return Step(c[i%len(c)]) }
