@@ -1408,6 +1408,14 @@ Cut must clear the text reported to the input method. When a draft fills
 the field, release the extra copy of the input held by Gio. Keep the 256
 characters, the selection and the field's own Undo history.
 
+The same checks send a complete phrase through the input method and
+select the last digit. In a Linux run, sending `1` followed by 16,000
+letters and `42` allocated 136 MB at `ce41a7d`. Gio rebuilt the string
+for every discarded letter. Filtering the phrase once took about 238 kB
+including four window frames. The tempo and caret were unchanged at
+142 BPM and the end of the number. The test also submits `3🥁7` followed
+by a newline and `8`. Only the first line should count, giving 37 BPM.
+
 In a Linux window on a private X display, the clipboard round trip
 returned 142 BPM and all 256 characters of a long draft ending in 🥁.
 Undo restored the original seven steps. Redo restored the clipped draft.

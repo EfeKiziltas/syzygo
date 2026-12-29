@@ -112,6 +112,11 @@ from accent through ghost, rest and stroke and back to accent. Each
 press checks the focused button's label, next action and selection.
 Only the rest should be unselected. It moves the first track down and back up,
 reading the focused track's name, position and range after each move.
+It distinguishes the volume fader from the editable number and opens
+the number. AppKit inserts `7🥁3 percent` through the text input client.
+Check for 73% and the caret after the 3. Command-Z should select `80`
+again. The accessibility client then replaces that selection with `51`
+and presses Undo.
 After closing settings it checks for focus on the same button and
 reads the warning below the track. After Undo and reopening settings,
 the client requests keyboard focus on the notation field. It checks
