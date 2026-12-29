@@ -109,8 +109,22 @@ static const char *undoByKey(NSWindow *window, NSMenu *bar) {
     return [bar performKeyEquivalent:event] ? NULL : "Command-Z did not reach the menu";
 }
 
+static void pressKey(NSView *content, NSString *key, unsigned short code) {
+    dispatch_async(dispatch_get_main_queue(), ^{
+        for (int down = 1; down >= 0; --down) {
+            NSEvent *event = [NSEvent keyEventWithType:down ? NSEventTypeKeyDown : NSEventTypeKeyUp
+                location:NSZeroPoint modifierFlags:0 timestamp:NSProcessInfo.processInfo.systemUptime
+                windowNumber:content.window.windowNumber context:nil characters:key
+                charactersIgnoringModifiers:key isARepeat:NO keyCode:code];
+            if (down) [content keyDown:event];
+            else [content keyUp:event];
+        }
+    });
+}
+
 const char *syzygoCheck(uintptr_t view, const char *step, const char *expected, const char *version, char **suggested) {
     static id<NSAccessibility> oldTempo;
+    static id<NSAccessibility> position;
     @autoreleasepool {
         if (!NSThread.isMainThread) return "not on the AppKit thread";
         NSView *content = (__bridge NSView *)(void *)view;
@@ -154,6 +168,29 @@ const char *syzygoCheck(uintptr_t view, const char *step, const char *expected, 
             if (NSApp.accessibilityApplicationFocusedUIElement != oldTempo)
                 return "application focus did not follow slider";
             return undoByKey(window,bar);
+        }
+        if ([action isEqualToString:@"move track"]) {
+            position = control(content,@"Track 1 position");
+            if (![position.accessibilityRole isEqual:NSAccessibilitySliderRole] ||
+                ![position.accessibilityValueDescription isEqual:@"1 of 4"] ||
+                [position isAccessibilitySelectorAllowed:@selector(accessibilityPerformPress)] ||
+                [position accessibilityPerformPress] || ![position accessibilityPerformIncrement])
+                return "cannot adjust track position";
+            return NULL;
+        }
+        if ([action isEqualToString:@"move back"]) {
+            if (position != control(content,@"Track 2 position") || !position.isAccessibilityFocused ||
+                NSApp.accessibilityApplicationFocusedUIElement != position ||
+                ![position.accessibilityValue isEqual:@2]) return "lost the moved track";
+            pressKey(content,@"\uF700",126); // Up Arrow
+            return NULL;
+        }
+        if ([action isEqualToString:@"check position"]) {
+            if (position != control(content,@"Track 1 position") || !position.isAccessibilityFocused ||
+                ![position.accessibilityValueDescription isEqual:@"1 of 4"])
+                return "keyboard lost the moved track";
+            position = nil;
+            return NULL;
         }
         if ([action isEqualToString:@"conflict"] || [action isEqualToString:@"next conflict"]) {
             NSString *text = [NSString stringWithUTF8String:expected];
@@ -207,16 +244,7 @@ const char *syzygoCheck(uintptr_t view, const char *step, const char *expected, 
             return invoke(choices.itemArray.firstObject.submenu.itemArray.firstObject);
         }
         if ([action isEqualToString:@"escape"]) {
-            dispatch_async(dispatch_get_main_queue(), ^{
-                for (int down = 1; down >= 0; --down) {
-                    NSEvent *event = [NSEvent keyEventWithType:down ? NSEventTypeKeyDown : NSEventTypeKeyUp
-                        location:NSZeroPoint modifierFlags:0 timestamp:NSProcessInfo.processInfo.systemUptime
-                        windowNumber:window.windowNumber context:nil characters:@"\033"
-                        charactersIgnoringModifiers:@"\033" isARepeat:NO keyCode:53];
-                    if (down) [content keyDown:event];
-                    else [content keyUp:event];
-                }
-            });
+            pressKey(content,@"\033",53);
             return NULL;
         }
         if ([action isEqualToString:@"close"]) {

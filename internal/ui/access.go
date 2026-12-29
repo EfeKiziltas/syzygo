@@ -16,11 +16,11 @@ import (
 // AccessItem is a visible part of the window, in window pixels. IDs belong
 // to the actual input targets and expire when they leave the active layer.
 type AccessItem struct {
-	ID                       uint64
-	Bounds                   image.Rectangle
-	Role, Label, Hint, Value string
-	Selected, Focused        bool
-	Min, Max, Number         float64
+	ID                          uint64
+	Bounds                      image.Rectangle
+	Role, Label, Hint, Value    string
+	Selected, Focused, CanPress bool
+	Min, Max, Number            float64
 }
 
 type AccessAction struct {
@@ -108,7 +108,7 @@ func (c canvas) exposeButton(w *control, id, name string, b box, role semantic.C
 	if c.access == nil {
 		return
 	}
-	item := AccessItem{Label: name, Role: "button", Selected: selected}
+	item := AccessItem{Label: name, Role: "button", Selected: selected, CanPress: true}
 	switch role {
 	case semantic.CheckBox, semantic.Switch:
 		item.Role = "checkbox"
@@ -129,9 +129,9 @@ func (c canvas) hideButton(tag event.Tag) {
 	}
 }
 
-func (c canvas) exposeNumber(tag event.Tag, b box, name string, n integer, scale float64, unit, help string) {
+func (c canvas) exposeNumber(tag event.Tag, b box, name string, n integer, scale float64, unit, help string) *accessTarget {
 	if c.access == nil {
-		return
+		return nil
 	}
 	value := float64(n.value) / scale
 	text := strconv.FormatFloat(value, 'f', -1, 64)
@@ -139,10 +139,12 @@ func (c canvas) exposeNumber(tag event.Tag, b box, name string, n integer, scale
 		text += " " + unit
 	}
 	item := AccessItem{Role: "slider", Label: name, Hint: help, Value: text, Number: value, Min: float64(n.low) / scale, Max: float64(n.high) / scale}
-	if t := c.expose(tag, b, item); t != nil {
+	t := c.expose(tag, b, item)
+	if t != nil {
 		t.number = n
 		t.scale = scale
 	}
+	return t
 }
 
 func (c canvas) finishAccess(top int, heights []int) {
@@ -200,11 +202,13 @@ func (a *accessState) dispatch(c canvas) {
 		}
 		for j := range a.targets {
 			t := &a.targets[j]
-			if t.item.ID != cmd.ID || t.item.Role == "text" {
+			if t.item.ID != cmd.ID || t.item.Role == "text" || cmd.Action == "press" && !t.item.CanPress {
 				continue
 			}
 			t.act(c, cmd.AccessAction)
-			if cmd.Action == "press" || (cmd.Action == "set" && t.item.Role == "editor") {
+			// A move is applied after layout. The next command must
+			// see the new row order and updated control positions.
+			if c.order.keyMove != 0 || cmd.Action == "press" || (cmd.Action == "set" && t.item.Role == "editor") {
 				a.committing = true
 				a.pending = slices.Delete(a.pending, 0, i+1)
 				return

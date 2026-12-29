@@ -8,7 +8,7 @@
 
 typedef struct {
     uint64_t serial;
-    int x, y, width, height, selected, focused;
+    int x, y, width, height, selected, focused, pressable;
     double number, low, high;
     size_t role, label, value, hint;
 } SyzygoAccessItem;

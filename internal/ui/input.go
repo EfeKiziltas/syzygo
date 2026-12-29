@@ -194,7 +194,9 @@ func (c canvas) amount(b box, id, name string, style numberStyle, n integer) {
 		return
 	}
 	units := [...]string{"", "", "BPM", "%", "dB"}
-	c.exposeNumber(&w.Clickable, b, name, n, 1, units[style], "Press to type a value")
+	if t := c.exposeNumber(&w.Clickable, b, name, n, 1, units[style], "Press to type a value"); t != nil {
+		t.item.CanPress = true
+	}
 	weight := font.Medium
 	if style == tempo {
 		weight = font.Bold

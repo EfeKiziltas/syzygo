@@ -88,7 +88,9 @@ copy with `go run ./cmd/render starter.json` and open that file.
    and ghost. Right-click to clear it. Click the BPM number to type a tempo.
 2. Click a track name to change the instrument, sound, notation, rate, tempo,
    limb or EQ. Type `X` for an accent, `x` for a stroke, `g` for a ghost and
-   `.` for a rest. Each part can have 1–32 steps.
+   `.` for a rest. Each part can have 1–32 steps. Use the handle at the
+   left to move a track. Drag it, focus it and use the up and down arrows,
+   or adjust the track position with VoiceOver.
 3. Switch the hi-hat from **Pedal · Chick** to **Bow · Open**. The overview
    flags nine places where the pattern needs a third hand. Undo with
    **⌘Z** on macOS or **Ctrl+Z** on Linux. Add Shift to redo.

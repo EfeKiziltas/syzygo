@@ -10,7 +10,7 @@
 @property (nonatomic, weak) NSView *host;
 @property (nonatomic) uint64_t serial;
 @property (nonatomic) NSRect pixels;
-@property (nonatomic) BOOL chosen, focused, adjustable, editable, readOnly;
+@property (nonatomic) BOOL chosen, focused, adjustable, editable, readOnly, pressable;
 @property (nonatomic, strong) id reading;
 @end
 
@@ -50,7 +50,7 @@
     if (self.editable && [value isKindOfClass:NSString.class]) [self send:"set" value:value];
     if (self.adjustable && [value isKindOfClass:NSNumber.class]) [self send:"set" value:[value stringValue]];
 }
-- (BOOL)accessibilityPerformPress { return [self send:"press" value:nil]; }
+- (BOOL)accessibilityPerformPress { return self.pressable && [self send:"press" value:nil]; }
 - (BOOL)accessibilityPerformIncrement { return self.adjustable && [self send:"increment" value:nil]; }
 - (BOOL)accessibilityPerformDecrement { return self.adjustable && [self send:"decrement" value:nil]; }
 
@@ -59,7 +59,9 @@
         return self.isAccessibilityEnabled && self.adjustable;
     if (action == @selector(setAccessibilityValue:))
         return self.isAccessibilityEnabled && (self.adjustable || self.editable);
-    if (action == @selector(accessibilityPerformPress) || action == @selector(setAccessibilityFocused:))
+    if (action == @selector(accessibilityPerformPress))
+        return self.isAccessibilityEnabled && self.pressable;
+    if (action == @selector(setAccessibilityFocused:))
         return self.isAccessibilityEnabled && !self.readOnly;
     return [super isAccessibilitySelectorAllowed:action];
 }
@@ -127,11 +129,13 @@ void syzygoAccessItems(const SyzygoAccessItem *items, size_t count, const char *
             if (item->focused) newFocus = node;
             id prior = node.reading;
             BOOL selected = node.chosen;
+            BOOL renamed = ![node.accessibilityLabel isEqual:label];
             node.pixels = NSMakeRect(item->x, item->y, item->width, item->height);
             node.accessibilityLabel = label;
             node.accessibilityHelp = hint.length ? hint : nil;
             node.focused = item->focused;
             node.chosen = item->selected;
+            node.pressable = item->pressable;
             if (node.adjustable) {
                 node.reading = @(item->number);
                 node.accessibilityMinValue = @(item->low);
@@ -146,6 +150,8 @@ void syzygoAccessItems(const SyzygoAccessItem *items, size_t count, const char *
             }
             if (active[key] && (selected != node.chosen || (prior && ![prior isEqual:node.reading])))
                 NSAccessibilityPostNotification(node, NSAccessibilityValueChangedNotification);
+            else if (active[key] && renamed)
+                NSAccessibilityPostNotification(node, NSAccessibilityTitleChangedNotification);
             next[key] = node;
             [children addObject:node];
         }

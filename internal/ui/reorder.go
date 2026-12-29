@@ -39,10 +39,13 @@ func (r *reorder) cancel() {
 func (c canvas) grip(g geometry, id document.ID, i int, keyID, name string) {
 	b := box{g.left - 5, g.row/2 - 19, 19, 38}
 	target := keyID + "grip"
-	c.hit(b, target, name+"move · Drag or use the up and down arrow keys", true)
+	count := len(c.session.Editor.Pattern().Tracks)
+	c.hit(b, target, name+"move · Drag or use the up and down arrow keys", count > 1)
 	r := &c.order
 	col := grey
-	if r.dragging && r.from == id {
+	if count < 2 {
+		col = subdued
+	} else if r.dragging && r.from == id {
 		col = mint
 	}
 	for row := range 3 {
@@ -50,10 +53,26 @@ func (c canvas) grip(g geometry, id document.ID, i int, keyID, name string) {
 			c.dot(b.x+5+colIndex*7, b.y+11+row*8, 1, col)
 		}
 	}
+	if count < 2 || !c.gtx.Enabled() {
+		return
+	}
 	area := clip.Rect(c.rect(b)).Push(c.gtx.Ops)
 	pointer.CursorGrab.Add(c.gtx.Ops)
 	area.Pop()
 	tag := &c.controls[target].Clickable
+	if c.access != nil {
+		c.hideButton(tag)
+		if r.from == 0 {
+			// A move is a one-based position for VoiceOver. Use the same
+			// deferred edit as the keyboard so Save sees the final order.
+			n := integer{i + 1, 1, count, func(position int) {
+				if r.from == 0 {
+					r.keyMove, r.keyTo, r.reveal = id, position-1, true
+				}
+			}}
+			c.exposeNumber(tag, b, name+"position", n, 1, fmt.Sprintf("of %d", count), "Decrease to move up. Increase to move down.")
+		}
+	}
 	if !c.gtx.Focused(tag) {
 		return
 	}

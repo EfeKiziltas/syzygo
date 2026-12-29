@@ -560,6 +560,15 @@ and [Intel](https://github.com/EfeKiziltas/syzygo/actions/runs/52426198798/job/1
 passed these focus, hit, shortcut, conflict and sheet checks. The editor
 hands focus back to AppKit when another window becomes key.
 
+The [position tests](../internal/ui/access_test.go) use the track handle
+as an adjustable position from 1 to the track count. In an 820 × 480
+window they move the first track with its inspector open to position 16,
+then back. They check identity, focus, bounds, single-track behaviour
+and Undo after two queued moves. A plain slider offers adjustments and
+the number beside it also offers a press to type a value. The
+[native test](../internal/native/check_darwin.m) moves the ride down
+through accessibility, then back up through the window's arrow key.
+
 [Batched input tests](../internal/ui/access_test.go) reproduced reversed
 Undo order, a lost notation change and a premature Save or Quit. The
 reader's requests now follow arrival order. The editor finishes a field

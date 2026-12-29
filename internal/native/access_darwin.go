@@ -30,7 +30,7 @@ func publishAccess(tree []ui.AccessItem) {
 		nodes[i] = C.SyzygoAccessItem{
 			serial: C.uint64_t(item.ID), x: C.int(b.Min.X), y: C.int(b.Min.Y),
 			width: C.int(b.Dx()), height: C.int(b.Dy()),
-			selected: flag(item.Selected), focused: flag(item.Focused),
+			selected: flag(item.Selected), focused: flag(item.Focused), pressable: flag(item.CanPress),
 			number: C.double(item.Number), low: C.double(item.Min), high: C.double(item.Max),
 			role: put(item.Role), label: put(item.Label), value: put(item.Value), hint: put(item.Hint),
 		}

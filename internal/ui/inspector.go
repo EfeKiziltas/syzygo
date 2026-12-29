@@ -212,7 +212,7 @@ func (c canvas) notation(b box, r *rowState, t document.Track, name string) {
 func (c canvas) editBox(b box, field *widget.Editor, name string, invalid bool) {
 	c.register(field, "", b, false)
 	if c.access != nil {
-		c.expose(field, b, AccessItem{Role: "editor", Label: name, Value: field.Text()})
+		c.expose(field, b, AccessItem{Role: "editor", Label: name, Value: field.Text(), CanPress: true})
 	}
 	col := edge
 	if c.gtx.Focused(field) {

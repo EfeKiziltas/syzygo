@@ -54,7 +54,7 @@ func TestAppKitWindow(t *testing.T) {
 	var sheet, proposed, writing string
 	var frames int
 	steps := []string{
-		"window", "controls", "reset tempo", "light", "dark",
+		"window", "controls", "reset tempo", "move track", "move back", "check position", "light", "dark",
 		"open", "sheet open", "saveAs", "sheet cancel", "saveAs", "sheet json", "midi", "sheet mid",
 		"wav", "sheet wav", "svg", "sheet svg", "play", "overview", "focus", "conflict", "next conflict",
 		"stop", "new", "undo", "redo", "quit", "locked", "escape",
@@ -131,8 +131,12 @@ func TestAppKitWindow(t *testing.T) {
 				if s.Editor.Pattern().BPM != 101 {
 					continue
 				}
-			case "light":
+			case "move track", "check position", "light":
 				if s.Dirty() {
+					continue
+				}
+			case "move back":
+				if s.Editor.Pattern().Index(1) != 1 {
 					continue
 				}
 			case "dark":

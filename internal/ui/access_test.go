@@ -125,6 +125,19 @@ func TestVoiceOverExample(t *testing.T) {
 			}
 			w.assisted(w.accessItem(t, "button", "Next conflict").ID, "press", "")
 			w.accessItem(t, "text", "Beat 8 · Tracks 1, 2, 3")
+			w.list.ScrollTo(0)
+			w.frame()
+			w.frame()
+			position := w.accessItem(t, "slider", "Track 1 position")
+			w.assisted(position.ID, "increment", "")
+			moved := w.accessItem(t, "slider", "Track 2 position")
+			if !moved.Focused || moved.ID != position.ID || moved.Value != "2 of 4" {
+				t.Fatal("position", moved)
+			}
+			w.shortcut(key.NameUpArrow, 0)
+			if w.session.Dirty() || !w.accessItem(t, "slider", "Track 1 position").Focused {
+				t.Fatal("lost track or focus on keyboard move")
+			}
 		})
 	}
 }
@@ -357,5 +370,87 @@ func TestAccessToOverview(t *testing.T) {
 		if !item.Focused || s.Score.Hidden == "" || !strings.Contains(item.Label, s.Score.Hidden) {
 			t.Fatal(item)
 		}
+	}
+}
+
+func TestAccessibleTrackPosition(t *testing.T) {
+	w := window(t, 820, 480)
+	s := w.session
+	for s.Editor.Add(s.Kit) {
+	}
+	w.EnableAccess(true)
+	w.frame()
+	w.activate(t, "1/sound")
+	original := s.Editor.Pattern()
+	first := w.accessItem(t, "slider", "Track 1 position")
+	if first.CanPress || first.Value != "1 of 16" || first.Min != 1 || first.Max != 16 || first.Hint == "" {
+		t.Fatal("track position", first)
+	}
+	for _, cmd := range []struct {
+		action, value, label string
+		position             int
+	}{
+		{"decrement", "", "Track 1 position", 1},
+		{"increment", "", "Track 2 position", 2},
+		{"set", "16", "Track 16 position", 16},
+		{"increment", "", "Track 16 position", 16},
+		{"decrement", "", "Track 15 position", 15},
+		{"set", "1", "Track 1 position", 1},
+	} {
+		w.assisted(first.ID, cmd.action, cmd.value)
+		row := w.accessItem(t, "slider", cmd.label)
+		if row.ID != first.ID || !row.Focused || row.Number != float64(cmd.position) ||
+			s.Editor.Pattern().Index(1) != cmd.position-1 || w.inspector != 1 {
+			t.Fatalf("lost target after %s %s: %+v", cmd.action, cmd.value, row)
+		}
+	}
+	if !original.Equal(s.Editor.Pattern()) {
+		t.Fatal("changed the pattern during a round trip")
+	}
+	w.shortcut("Z", key.ModShortcut)
+	if s.Editor.Pattern().Index(1) != 14 {
+		t.Fatal("Undo did not reverse the last move")
+	}
+}
+
+func TestAccessibleSingleTrack(t *testing.T) {
+	w := window(t, 1000, 736)
+	e := w.session.Editor
+	w.EnableAccess(true)
+	w.frame()
+	old := w.accessItem(t, "slider", "Track 1 position")
+	for _, id := range []document.ID{2, 3, 4} {
+		e.Remove(id)
+	}
+	w.assisted(old.ID, "increment", "")
+	for _, item := range w.access.items {
+		if item.ID == old.ID || strings.HasPrefix(item.Label, "Track 1 position") {
+			t.Fatal("position still available for an only track", item)
+		}
+	}
+	if len(e.Pattern().Tracks) != 1 || e.Pattern().Index(1) != 0 {
+		t.Fatal("unexpected move")
+	}
+}
+
+func TestOrderedAccessibleMoves(t *testing.T) {
+	w := window(t, 1000, 736)
+	w.EnableAccess(true)
+	w.frame()
+	one := w.accessItem(t, "slider", "Track 1 position")
+	two := w.accessItem(t, "slider", "Track 2 position")
+	w.QueueAccess(AccessAction{ID: one.ID, Action: "increment"})
+	w.assisted(two.ID, "set", "4")
+	e := w.session.Editor
+	if e.Pattern().Index(1) != 0 || e.Pattern().Index(2) != 3 {
+		t.Fatal("moves did not follow their original targets")
+	}
+	w.shortcut("Z", key.ModShortcut)
+	if e.Pattern().Index(1) != 1 || e.Pattern().Index(2) != 0 {
+		t.Fatal("first move missing after Undo")
+	}
+	w.shortcut("Z", key.ModShortcut)
+	if w.session.Dirty() {
+		t.Fatal("second Undo did not restore the starter")
 	}
 }
