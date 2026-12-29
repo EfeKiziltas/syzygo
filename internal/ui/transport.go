@@ -227,6 +227,9 @@ func (c canvas) beats(b box) {
 	} else {
 		c.underlined(link, title)
 	}
+	// Keep the link between Metronome and Master in Tab order even
+	// when its two lines sit below the centre of the transport bar.
+	c.tabLine = b.mid()
 	if clicked, _ := c.hit(link, "cycle", "Show the overview · "+detail, true); clicked {
 		c.folded = false
 		c.focusOverview = !c.controls["cycle"].pointerClick(c.gtx.Now)

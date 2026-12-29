@@ -260,6 +260,14 @@ The [native checks](#menu-actions-and-file-sheets) queried the selected
 step, slider value, link role, hint and focus and performed the actions.
 A separate listening check with VoiceOver is still required.
 
+At 820 × 480 with the ride set to 103 BPM, the
+[rendered frames](../internal/ui/screenshots_test.go) `cycle-wrap` and
+`light-cycle-wrap` showed both “1050 beats” and “262½ bars” underlined
+before hover. The [navigation check](../internal/ui/overview_test.go)
+found and fixed a jump from Metronome straight to Master volume. Tab and
+Shift-Tab now stop on the link once between them. Pressing either line
+opens the overview. The metronome has its own separate hit target.
+
 ## Sound Lab
 
 At `86f70a6` the Linux desktop commands ran under Xvfb with Mesa software

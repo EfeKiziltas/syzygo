@@ -20,7 +20,7 @@ import (
 type focusSite struct {
 	tag       event.Tag
 	id, group string
-	row       int
+	row, line int
 	b         box
 	selected  bool
 }
@@ -96,7 +96,13 @@ func (v *View) retireControls() {
 
 func (c canvas) register(tag event.Tag, id string, b box, selected bool) {
 	if c.gtx.Enabled() {
-		c.nav.sites = append(c.nav.sites, focusSite{tag, id, c.group, c.slot, b, selected})
+		line := c.tabLine
+		if line == 0 {
+			line = b.mid()
+		}
+		c.nav.sites = append(c.nav.sites, focusSite{
+			tag: tag, id: id, group: c.group, row: c.slot, line: line, b: b, selected: selected,
+		})
 	}
 }
 
@@ -219,7 +225,7 @@ func (v *View) navigate(gtx layout.Context, top int, heights []int) {
 			old = n.sites[target]
 		}
 		slices.SortStableFunc(n.sites, func(a, b focusSite) int {
-			return cmp.Or(cmp.Compare(a.row, b.row), cmp.Compare(a.b.mid(), b.b.mid()), cmp.Compare(a.b.x, b.b.x))
+			return cmp.Or(cmp.Compare(a.row, b.row), cmp.Compare(a.line, b.line), cmp.Compare(a.b.x, b.b.x))
 		})
 		target = n.find(old)
 		if k.Modifiers.Contain(key.ModShift) {

@@ -84,6 +84,11 @@ func TestScreenshots(t *testing.T) {
 	snap("standard", w)
 	w.size = image.Pt(820, 480)
 	snap("narrow", w)
+	wrapped := window(t, 820, 480)
+	wrapped.session.Editor.EditTrack(1, func(row *document.Track) { row.OwnBPM = 103 })
+	snap("cycle-wrap", wrapped)
+	wrapped.SetLight(true)
+	snap("light-cycle-wrap", wrapped)
 	w.session.WantPlay = false
 	w.size = image.Pt(1440, 900)
 	snap("wide", w)

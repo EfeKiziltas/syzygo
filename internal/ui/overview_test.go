@@ -225,6 +225,42 @@ func TestCycleLink(t *testing.T) {
 	}
 }
 
+func TestWrappedCycleLink(t *testing.T) {
+	for _, light := range []bool{false, true} {
+		w := window(t, 820, 480)
+		w.SetLight(light)
+		w.EnableAccess(true)
+		w.session.Editor.EditTrack(1, func(row *document.Track) { row.OwnBPM = 103 })
+		w.frame()
+		w.frame()
+		link := w.accessItem(t, "link", "Show the overview")
+		metro := w.accessItem(t, "checkbox", "Metronome")
+		if link.Bounds.Dy() != 32 || link.Bounds.Min.X <= metro.Bounds.Max.X || link.Hint != "Show the overview" {
+			t.Fatal("expected a separate two-line link", link, metro)
+		}
+		w.focusButton(t, "metro")
+		w.shortcut(key.NameTab, 0)
+		w.wantFocus(t, "cycle")
+		w.shortcut(key.NameTab, 0)
+		if w.nav.last.id != "master.gain" {
+			t.Fatal("expected Master volume after the link", w.nav.last.id)
+		}
+		w.shortcut(key.NameTab, key.ModShift)
+		w.wantFocus(t, "cycle")
+		for _, dy := range []int{8, 24} {
+			w.folded = true
+			w.click(link.Bounds.Min.X+5, link.Bounds.Min.Y+dy, pointer.ButtonPrimary)
+			if w.folded || w.session.Practice.Enabled {
+				t.Fatal("line did not activate link independently of metronome", dy)
+			}
+		}
+		w.click(metro.Bounds.Max.X-4, metro.Bounds.Min.Y+18, pointer.ButtonPrimary)
+		if !w.session.Practice.Enabled {
+			t.Fatal("metronome not clickable")
+		}
+	}
+}
+
 func TestPageFollowsAudibleBeat(t *testing.T) {
 	w := window(t, 1200, 820)
 	s := w.session
