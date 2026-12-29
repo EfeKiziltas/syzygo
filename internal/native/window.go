@@ -105,10 +105,17 @@ func (w *Window) requestClose() bool {
 // gone after detachment and another Event can initialise a second window.
 // Treat detachment as final only after the editor has approved closing.
 func (w *Window) translate(e event.Event) event.Event {
+	if cfg, ok := e.(app.ConfigEvent); ok && !cfg.Config.Focused {
+		w.editor.WindowBlur()
+	}
 	w.handle(e)
-	if view, ok := e.(app.ViewEvent); ok && !view.Valid() && w.closing {
-		e = app.DestroyEvent{}
-		w.handle(e)
+	if view, ok := e.(app.ViewEvent); ok {
+		if view.Valid() {
+			detectRepeat(view)
+		} else if w.closing {
+			e = app.DestroyEvent{}
+			w.handle(e)
+		}
 	}
 	return e
 }

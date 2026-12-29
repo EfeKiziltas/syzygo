@@ -12,6 +12,7 @@ import (
 	"gioui.org/op"
 	"gioui.org/op/clip"
 	"gioui.org/unit"
+	"gioui.org/widget"
 )
 
 // A list may lay out a neighbour before the first visible row. Keep row
@@ -30,7 +31,68 @@ type navigation struct {
 	last, back               focusSite
 	modal, entering, pointer bool
 	restore                  focusSite
+	space, enter             buttonKey
 	block                    struct{ marker byte }
+}
+
+// Gio reports auto-repeat as another press. Keep the key with the
+// original button until release, even if a different control takes
+// focus or the original is replaced during an output change.
+type buttonKey struct {
+	down  bool
+	owner *widget.Clickable
+}
+
+// WindowBlur forgets keys that may be released in another application.
+// The focused control and any unfinished text stay in place.
+func (v *View) WindowBlur() {
+	v.nav.space, v.nav.enter = buttonKey{}, buttonKey{}
+	v.order.held = ""
+	v.quitHeld = false
+}
+
+func (n *navigation) buttonKeys(gtx layout.Context) {
+	var focused *widget.Clickable
+	if !gtx.Focused(nil) {
+		for _, site := range n.sites {
+			if gtx.Focused(site.tag) {
+				focused, _ = site.tag.(*widget.Clickable)
+				break
+			}
+		}
+	}
+	n.space.read(gtx, key.NameSpace, focused)
+	n.enter.read(gtx, key.NameReturn, focused)
+}
+
+func (b *buttonKey) read(gtx layout.Context, name key.Name, focused *widget.Clickable) {
+	if b.owner != focused {
+		b.owner = nil
+	}
+	for b.down || focused != nil {
+		filter := key.Filter{Name: name}
+		if b.down {
+			// A modifier or a move to a text field must not hide key-up.
+			filter.Optional = ^key.Modifiers(0)
+		} else {
+			filter.Focus = focused
+		}
+		ev, ok := gtx.Event(filter)
+		if !ok {
+			return
+		}
+		k := ev.(key.Event)
+		if k.State == key.Press {
+			if !b.down {
+				b.down, b.owner = true, focused
+			}
+			continue
+		}
+		if b.owner != nil && k.Modifiers == 0 {
+			b.owner.Click()
+		}
+		*b = buttonKey{}
+	}
 }
 
 func (v *View) modalOpen() bool {

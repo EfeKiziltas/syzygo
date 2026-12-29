@@ -70,7 +70,7 @@ type View struct {
 	peakAt                            time.Time
 	pendingKnob                       *knobEdit
 	ready                             bool
-	spaceHeld, changedOutput          bool
+	changedOutput                     bool
 	outputError                       error
 	Retry                             bool
 	dialog                            *dialog
@@ -183,6 +183,7 @@ func (v *View) Layout(gtx layout.Context) layout.Dimensions {
 		return layout.Dimensions{Size: gtx.Constraints.Max}
 	}
 	gtx = fitWindow(gtx)
+	v.nav.buttonKeys(gtx)
 	v.playPressed = false
 	v.syncMenu()
 	defer v.syncMenu()
@@ -381,8 +382,8 @@ func (c canvas) shortcuts(gtx layout.Context) {
 		}
 		k, ok := ev.(key.Event)
 		if ok && k.Name == key.NameSpace {
-			was := v.spaceHeld
-			v.spaceHeld = k.State == key.Press
+			was := v.nav.space.down
+			v.nav.space.down = k.State == key.Press
 			if was || v.changedOutput {
 				continue
 			}

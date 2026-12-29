@@ -33,6 +33,29 @@ func (w *testWindow) wantFocus(t *testing.T, id string) {
 		t.Fatalf("expected focus on %q, last was %q", id, w.nav.last.id)
 	}
 }
+
+func TestActivationStaysWithButton(t *testing.T) {
+	for _, name := range []key.Name{key.NameSpace, key.NameReturn} {
+		t.Run(string(name), func(t *testing.T) {
+			w := window(t, 1000, 736)
+			w.focusButton(t, "1/mute")
+			w.router.Queue(key.Event{Name: name, State: key.Press})
+			w.frame()
+			w.shortcut(key.NameTab, 0)
+			w.wantFocus(t, "1/solo")
+			w.shortcut(name, 0) // auto-repeat and release over Solo
+			if w.session.Dirty() || w.session.WantPlay {
+				t.Fatal("a held key followed focus")
+			}
+			w.shortcut(name, 0)
+			row := w.session.Editor.Pattern().Tracks[0]
+			if !row.Solo || row.Muted || w.session.WantPlay {
+				t.Fatal("a fresh key must operate Solo once")
+			}
+		})
+	}
+}
+
 func TestHatGrid(t *testing.T) {
 	w := window(t, 820, 480)
 	w.activate(t, "2/sound")

@@ -183,6 +183,42 @@ func TestShortcutsAndFocus(t *testing.T) {
 	}
 }
 
+func TestReleaseInAnotherWindow(t *testing.T) {
+	w := window(t, 1000, 736)
+	w.router.Queue(key.Event{Name: key.NameSpace, State: key.Press})
+	w.frame()
+	if !w.session.WantPlay {
+		t.Fatal("Space did not start playback")
+	}
+	w.WindowBlur()
+	w.shortcut(key.NameSpace, 0)
+	if w.session.WantPlay {
+		t.Fatal("lost the next Space after switching back")
+	}
+}
+
+func TestHeldStopOnReplacement(t *testing.T) {
+	w := window(t, 1000, 736)
+	w.activate(t, "play")
+	w.focusButton(t, "play")
+	w.router.Queue(key.Event{Name: key.NameSpace, State: key.Press})
+	w.frame()
+	w.Output(errors.New("disconnected"))
+	w.frame()
+	w.Output(nil)
+	w.frame()
+	w.frame()
+	w.wantFocus(t, "play")
+	w.shortcut(key.NameSpace, 0)
+	if w.session.WantPlay {
+		t.Fatal("holding Stop started the new device")
+	}
+	w.shortcut(key.NameSpace, 0)
+	if !w.session.WantPlay {
+		t.Fatal("fresh Play ignored")
+	}
+}
+
 func TestHeldPlayOnReplacement(t *testing.T) {
 	w := window(t, 1000, 736)
 	press := key.Event{Name: key.NameSpace, State: key.Press}
