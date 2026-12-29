@@ -56,7 +56,7 @@ static const char *checkChange(id item, CFStringRef event, int *notice,
     return NULL;
 }
 
-static const char *checkConflict(NSArray *children, NSString *expected, int *advance) {
+static const char *checkExplanation(NSArray *children, NSString *expected, int *advance) {
     id note = nil, next = nil;
     for (id item in children) {
         id role = attribute(item, kAXRoleAttribute);
@@ -68,7 +68,7 @@ static const char *checkConflict(NSArray *children, NSString *expected, int *adv
         }
         if (note && (!advance || next)) break;
     }
-    if (!note) return "could not read the full conflict text";
+    if (!note) return "could not read the full explanation";
     if (!advance) return NULL;
     if (!next) return "could not find Next conflict";
     return checkChange(note, kAXValueChangedNotification, advance, ^const char *(void) {
@@ -93,6 +93,29 @@ static id button(NSArray *children, NSString *prefix) {
         if ([label hasPrefix:prefix]) return item;
     }
     return nil;
+}
+
+// Ask for focus the way a reader does, without a click or a selection
+// change. Observe the application, then query its focused control again.
+static const char *focusNotation(id application, id item, int *notice) {
+    NSArray *children = siblings(item);
+    if (![button(children, @"Track 1 settings") isEqual:item])
+        return "expected focus on the track settings button";
+    for (id child in children) {
+        if (![attribute(child, kAXRoleAttribute) isEqual:NSAccessibilityTextFieldRole]) continue;
+        id label = attribute(child, kAXDescriptionAttribute) ?: attribute(child, kAXTitleAttribute);
+        if (![label isEqual:@"Track 1 notation"]) continue;
+        return checkChange(application, kAXFocusedUIElementChangedNotification, notice, ^const char *(void) {
+            AXUIElementRef field = (__bridge AXUIElementRef)child;
+            Boolean writable = false;
+            if (AXUIElementIsAttributeSettable(field, kAXFocusedAttribute, &writable) != kAXErrorSuccess || !writable)
+                return "notation does not offer focus";
+            if (AXUIElementSetAttributeValue(field, kAXFocusedAttribute, kCFBooleanTrue) != kAXErrorSuccess)
+                return "could not focus the notation field";
+            return NULL;
+        });
+    }
+    return "could not find the notation field";
 }
 
 static const char *checkUndo(id item) {
@@ -271,7 +294,7 @@ const char *syzygoCheckClient(const char *action, const char *expected, int *una
         AXUIElementSetMessagingTimeout(app, 2);
         CFTypeRef focus = NULL;
         AXError status = AXUIElementCopyAttributeValue(app, kAXFocusedUIElementAttribute, &focus);
-        CFRelease(app);
+        id application = CFBridgingRelease(app);
         if (status != kAXErrorSuccess) {
             if (status == kAXErrorAPIDisabled || status == kAXErrorCannotComplete || !AXIsProcessTrusted()) {
                 *unavailable = status;
@@ -285,6 +308,21 @@ const char *syzygoCheckClient(const char *action, const char *expected, int *una
         }
         id item = CFBridgingRelease(focus);
         NSString *value = [NSString stringWithUTF8String:expected];
+        if (strcmp(action, "closed warning") == 0) {
+            NSArray *children = siblings(item);
+            if (![button(children, @"Track 1 settings") isEqual:item])
+                return "closing notation did not return focus to track settings";
+            return checkExplanation(children, value, NULL);
+        }
+        if (strcmp(action, "focus notation") == 0) return focusNotation(application, item, notice);
+        if (strcmp(action, "notation help") == 0) {
+            if (![attribute(item, kAXRoleAttribute) isEqual:NSAccessibilityTextFieldRole] ||
+                ![attribute(item, kAXFocusedAttribute) boolValue] ||
+                ![attribute(item, kAXHelpAttribute) isEqual:value] ||
+                ![attribute(item, kAXValueAttribute) isEqual:@"X.x.x.."])
+                return "missing focus, notation help or original steps";
+            return NULL;
+        }
         if (strcmp(action, "page down") == 0 || strcmp(action, "page back") == 0 ||
             strcmp(action, "page restored") == 0) return checkScroll(item, action, notice);
         if (strcmp(action, "press stop") == 0) return checkTransport(item, value, YES);
@@ -303,7 +341,7 @@ const char *syzygoCheckClient(const char *action, const char *expected, int *una
         BOOL advance = strcmp(action, "next conflict") == 0;
         if (advance || strcmp(action, "conflict") == 0) {
             if (!value.length) return "missing conflict to check";
-            return checkConflict(siblings(item), value, advance ? notice : NULL);
+            return checkExplanation(siblings(item), value, advance ? notice : NULL);
         }
         if (![attribute(item, kAXRoleAttribute) isEqual:NSAccessibilitySliderRole] ||
             ![attribute(item, kAXValueAttribute) isEqual:@(value.integerValue)] ||

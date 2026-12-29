@@ -99,9 +99,13 @@ After Command-Z it reads the focused slider at 100 BPM, adjusts it
 and reads back 101 BPM. It finds the selected accent, presses **Undo**
 and checks for 100 BPM. It moves the first track down and back up,
 reading the focused track's name, position and range after each move.
-In the notation field the client reads the selected `x`, finds its
-screen rectangle, then asks which character lies at its centre. It
-replaces the `x` with `g`, checks the caret and selects the ghost note.
+After closing settings it checks for focus on the same button and
+reads the warning below the track. After Undo and reopening settings,
+the client requests keyboard focus on the notation field. It checks
+the current steps and the help that explains each letter and the full
+stop. It reads the selected `x`, finds its screen rectangle, then asks
+which character lies at its centre. It replaces the `x` with `g`, checks
+the caret and selects the ghost note.
 AppKit then requests a change immediately after closing the settings.
 On reopening, the field should still show `X.g.x..`, even after another
 edit through the old field.
@@ -117,8 +121,9 @@ Both presses must leave the pattern unchanged.
 
 On Macs that allow observers the client listens for a value change
 after adjusting the tempo, replacing the stroke, pressing **Next
-conflict** and scrolling in each direction. It also checks for a selection
-change after selecting the ghost. Expect six `received change notification`
+conflict** and scrolling in each direction. It also checks for a focus
+change on entering the notation field and a selection change after
+selecting the ghost. Expect seven `received change notification`
 messages. If the observer is unavailable, the test logs the error and
 still tries the actions. Check [VoiceOver](docs/macos.md#check-voiceover)
 separately to hear what the reader speaks.

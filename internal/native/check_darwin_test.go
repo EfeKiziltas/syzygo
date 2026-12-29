@@ -18,6 +18,7 @@ import (
 	"github.com/EfeKiziltas/syzygo/internal/app"
 	"github.com/EfeKiziltas/syzygo/internal/document"
 	"github.com/EfeKiziltas/syzygo/internal/instrument"
+	"github.com/EfeKiziltas/syzygo/internal/music"
 	"github.com/EfeKiziltas/syzygo/internal/storage"
 	"github.com/EfeKiziltas/syzygo/internal/ui"
 )
@@ -215,13 +216,17 @@ func (d *macWindow) checkClient(action, expected string) bool {
 		d.t.Log("Accessibility client read", expected, "found the selected accent and pressed Undo")
 	case "move down", "move up", "position":
 		d.t.Log("Accessibility client read track position", expected, "for", action)
+	case "focus notation":
+		d.t.Log("Accessibility client requested focus on Track 1 notation")
+	case "notation help":
+		d.t.Log("Accessibility client read the focused field's help", expected)
 	case "replace stroke":
 		d.t.Log("Accessibility client located the selected x on screen in", expected, "and replaced it with g")
 	case "select ghost":
 		d.t.Log("Accessibility client found the caret after the g in", expected, "and selected the ghost note")
 	case "repair draft":
 		d.t.Log("Accessibility client located both pasted characters in", expected, "and replaced them with a rest")
-	case "conflict", "next conflict":
+	case "conflict", "next conflict", "closed warning":
 		d.t.Log("Accessibility client read", expected)
 	}
 	return true
@@ -414,11 +419,21 @@ func TestAppKitWindow(t *testing.T) {
 		row := s.Editor.Pattern().Tracks[0]
 		return row.Notation() == "x?x" && row.Cell == "X.x.x.." && row.Error != ""
 	})
-	d.check("notation error", s.Editor.Pattern().Tracks[0].Error)
+	issue := s.Editor.Pattern().Tracks[0].Error
+	d.check("notation error", issue)
 	d.check("press", "Close track settings")
+	d.perform("retired notation")
+	d.checkClient("closed warning", "Track 1 notation · "+issue)
 	d.perform("undo")
 	d.wait("undo notation", clean)
 	d.check("press", "Track 1 settings")
+	d.check("reopened notation", "X.x.x..")
+	if d.checkClient("focus notation", "") {
+		d.wait("notation keyboard focus", func() bool { return v.Menu().Text && clean() })
+		if !d.checkClient("notation help", music.SpokenNotationKey) {
+			t.Fatal("lost access after requesting focus on notation")
+		}
+	}
 	d.perform("select notation")
 	d.check("selected notation", "x")
 	client := d.checkClient("replace stroke", "X.x.x..")
