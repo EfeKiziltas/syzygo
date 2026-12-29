@@ -975,6 +975,17 @@ The [timing counters](../internal/device/clock_test.go) recorded one
 late arrival and two late completions, one already late at the start
 of mixing. The ordinary player made no diagnostic clock reads.
 
+On [Intel at `757bca0`](https://github.com/EfeKiziltas/syzygo/actions/runs/52482837640/job/162363366795)
+the editor delivered 265 buffers, each with a timestamp and on time,
+without a clock jump. The longest wait before mixing was 312 µs and
+the longest mix and report took 683 µs. The separate three-limb check
+on the same host recorded eight late arrivals on the first launch and
+six on the second. One more callback on the second launch missed its
+deadline between entry and the start of mixing. The available delay
+readings stayed under 11.5 ms. Both launches failed the audio check
+with clock jumps and missing readings for 8 of 505 buffers on the
+first launch and 6 of 510 on the second.
+
 ### Changing 16 faders on the Mac
 
 The [Core Audio check](../internal/device/clock_darwin_test.go) at
@@ -1176,6 +1187,20 @@ now reopen the file to check for `X.g.x..` and check that Undo restores
 followed by Undo, Redo, closing the field before Undo and stopping
 immediately with a mute still pending.
 
+Changing the fader from 80% to 50% and immediately increasing its
+number used to give 81%. The [volume test](../internal/ui/access_test.go)
+now gets 51% and checks both directions between the two controls.
+When both actions arrive together, Undo still returns to 50%.
+
+With four edits waiting, a reader's Stop could take five more frames
+to reach the player. The [editor](../internal/ui/preview_test.go) and
+[Sound Lab](../internal/ui/lab_test.go) now stop on the first frame and
+keep the pending edits. The editor check changes tempo, click sound and
+ride preset and requests Listen before Stop or an output change. It
+expects silence in the first buffer and a new accent after another Listen.
+The Sound Lab check changes the length four times. Only a fresh edit
+can schedule a preview.
+
 At `6c9e729` on [Apple silicon](https://github.com/EfeKiziltas/syzygo/actions/runs/52458732591/job/162283567419)
 and [Intel](https://github.com/EfeKiziltas/syzygo/actions/runs/52458732591/job/162283567255),
 the [window test](../internal/native/check_darwin_test.go) used the public
@@ -1186,6 +1211,14 @@ In `X.x.x..` the client read the selected `x`, replaced it with `g`,
 found the caret just after it and selected the new letter. It also read
 the full conflict text at beats 2 and 8. [Spoken feedback](macos.md#check-voiceover)
 still needs a listener.
+
+On [Apple silicon at `81cb9ac`](https://github.com/EfeKiziltas/syzygo/actions/runs/52481724396/job/162359142587)
+and [Intel at `757bca0`](https://github.com/EfeKiziltas/syzygo/actions/runs/52482837640/job/162363366795)
+the [accessibility client](../internal/native/check_darwin.m) received
+all four notifications. Three reported changes to the tempo, the
+notation and the conflict explanation. The fourth reported selection
+of the new ghost note. The client read the conflict on beat 2,
+pressed **Next conflict** and read the complete explanation on beat 8.
 
 On [Apple silicon](https://github.com/EfeKiziltas/syzygo/actions/runs/52463043983/job/162297431566)
 and [Intel](https://github.com/EfeKiziltas/syzygo/actions/runs/52463043983/job/162297431581)
