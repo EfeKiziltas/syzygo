@@ -18,23 +18,58 @@ import (
 	"github.com/EfeKiziltas/syzygo/internal/ui"
 )
 
+func TestSavePanelApproval(t *testing.T) {
+	dir := t.TempDir()
+	path, other := filepath.Join(dir, "trial.mid"), filepath.Join(dir, "trial.midi")
+	var window Window
+	window.proposeSave(1, path)
+	for _, file := range []string{path, other} {
+		if err := os.WriteFile(file, []byte("existing"), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if window.panelAnswer(1, path).replace != nil {
+		t.Fatal("approved a new arrival")
+	}
+	window.proposeSave(2, path)
+	if window.panelAnswer(2, "").replace != nil || window.panelAnswer(2, path).replace != nil {
+		t.Fatal("approval survived cancellation")
+	}
+	window.proposeSave(3, path)
+	if window.panelAnswer(3, other).replace != nil {
+		t.Fatal("approved a different extension")
+	}
+	window.proposeSave(4, path)
+	window.proposeSave(4, other)
+	if window.panelAnswer(3, other).replace != nil || window.panelAnswer(4, other).replace == nil || window.panelAnswer(4, other).replace != nil {
+		t.Fatal("expected a single approval for the final proposal on this sheet")
+	}
+}
+
 func TestDelayedSavePanelAnswer(t *testing.T) {
+	t.Run("question open", func(t *testing.T) { changeWhileSaving(t, true) })
+	t.Run("reply queued", func(t *testing.T) { changeWhileSaving(t, false) })
+}
+
+func changeWhileSaving(t *testing.T, beforeReply bool) {
 	dir := t.TempDir()
 	path, next := filepath.Join(dir, "trial.mid"), filepath.Join(dir, "new.mid")
-	if panelAnswer(1, path, true).replace != nil || panelAnswer(1, "", false).replace != nil {
-		t.Fatal("no approval for a missing file or cancelled sheet")
-	}
 	for _, file := range []string{path, next} {
 		if err := os.WriteFile(file, []byte("same size"), 0600); err != nil {
 			t.Fatal(err)
 		}
 	}
-	reply := panelAnswer(2, path, true)
-	if reply.replace == nil || panelAnswer(3, path, false).replace != nil {
-		t.Fatal("only a confirmed replacement should capture the destination")
+	var window Window
+	window.proposeSave(1, path)
+	var reply message
+	if !beforeReply {
+		reply = window.panelAnswer(1, path)
 	}
 	if err := os.Rename(next, path); err != nil {
 		t.Fatal(err)
+	}
+	if beforeReply {
+		reply = window.panelAnswer(1, path)
 	}
 	kit, err := instrument.Load()
 	if err != nil {
@@ -42,12 +77,13 @@ func TestDelayedSavePanelAnswer(t *testing.T) {
 	}
 	job := app.FileJob{Path: reply.path, Replace: reply.replace, Kit: kit, Pattern: app.New(kit).Editor.Pattern()}
 	if _, err := job.Run(); err == nil || !strings.Contains(err.Error(), "changed") {
-		t.Fatal("missed a different destination after the sheet closed", err)
+		t.Fatal("missed a different destination", err)
 	}
 	if data, err := os.ReadFile(path); err != nil || string(data) != "same size" {
 		t.Fatal("overwrote a new file", err)
 	}
-	job.Replace = panelAnswer(4, path, true).replace
+	window.proposeSave(2, path)
+	job.Replace = window.panelAnswer(2, path).replace
 	if _, err := job.Run(); err != nil {
 		t.Fatal("new confirmation", err)
 	}

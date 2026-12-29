@@ -157,7 +157,24 @@ func (d *macWindow) check(action, expected string) string {
 	d.t.Helper()
 	var result, proposed string
 	d.wait(action, func() bool {
-		d.window.Run(func() { result, proposed = checkWindow(d.handle, action, expected) })
+		d.window.Run(func() {
+			result, proposed = checkWindow(d.handle, action, expected)
+			if result != "" {
+				return
+			}
+			// Check the proposal on the AppKit thread before the queued
+			// cancellation consumes it. Only Beat 7.json already exists.
+			switch action {
+			case "sheet cancel":
+				if d.proposal.id == 0 || d.proposal.existing == nil || d.proposal.existing.Path() != filepath.Join(expected, "Beat 7.json") {
+					result = "missing the existing file behind an extensionless proposal"
+				}
+			case "sheet mid":
+				if d.proposal.id == 0 || d.proposal.existing != nil || filepath.Base(d.proposal.path) != "Beat 7.MIDI" {
+					result = "did not preserve the alternate MIDI extension"
+				}
+			}
+		})
 		return result != "wait"
 	})
 	if result != "" {
@@ -492,8 +509,8 @@ func TestAppKitWindow(t *testing.T) {
 	d.perform("dark")
 	d.wait("dark appearance", func() bool { return d.look == dark })
 	d.file(s, dir, "open", "open")
-	d.file(s, dir, "saveAs", "cancel")
 	pattern := d.file(s, dir, "saveAs", "json")
+	d.file(s, dir, "saveAs", "cancel")
 	wav := d.file(s, dir, "wav", "wav")
 	d.recording(s, dir, pattern, wav)
 	d.file(s, dir, "midi", "mid")

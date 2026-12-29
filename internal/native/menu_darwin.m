@@ -7,7 +7,7 @@
 
 // All AppKit objects below are owned by the main thread. Gio still owns
 // the application and window delegates' normal responsibilities.
-@interface SyzygoMenuController : NSObject <NSApplicationDelegate>
+@interface SyzygoMenuController : NSObject <NSApplicationDelegate, NSOpenSavePanelDelegate>
 @property (nonatomic, strong) id<NSApplicationDelegate> original;
 @property (nonatomic, weak) NSView *view;
 @property (nonatomic, copy) NSString *version;
@@ -18,6 +18,7 @@
 @property (nonatomic, strong) NSMutableDictionary<NSString *, NSMenuItem *> *items;
 @property (nonatomic, strong) NSMutableArray<NSMenuItem *> *standard;
 @property (nonatomic, strong) NSSavePanel *panel;
+@property (nonatomic) uint64_t panelRequest;
 @property (nonatomic) SyzygoMenu state;
 @end
 
@@ -44,6 +45,21 @@ static NSMenuItem *item(NSMenu *menu, NSString *title, SEL action, NSString *key
 }
 
 @implementation SyzygoMenuController
+
+// AppKit calls this before adding a required extension and before
+// asking about replacement. Never change the user's filename. If the
+// final URL differs from our prediction, Go requires a fresh decision.
+- (NSString *)panel:(id)sender userEnteredFilename:(NSString *)filename confirmed:(BOOL)confirmed {
+    if (confirmed && self == owner && self.panel == sender) {
+        NSArray<NSString *> *types = self.panel.allowedFileTypes;
+        NSString *name = filename;
+        if (types.count && ![types containsObject:name.pathExtension.lowercaseString])
+            name = [name stringByAppendingPathExtension:types.firstObject];
+        NSURL *url = [self.panel.directoryURL URLByAppendingPathComponent:name isDirectory:NO];
+        syzygoPanelProposal(self.panelRequest, (char *)url.fileSystemRepresentation);
+    }
+    return filename;
+}
 
 - (void)keyWindowChanged:(NSNotification *)note {
     syzygoAccessFocus();
@@ -337,6 +353,8 @@ void syzygoPanel(uint64_t request, int open, const char *title, const char *fold
         picker.directoryURL = [NSURL fileURLWithPath:textFrom(folder) isDirectory:YES];
         SyzygoMenuController *source = owner;
         source.panel = picker;
+        source.panelRequest = request;
+        if (!open) picker.delegate = source;
         // A sheet may generate layout or focus events synchronously. Let
         // Gio finish its current frame before entering AppKit's sheet code.
         dispatch_async(dispatch_get_main_queue(), ^{
@@ -344,17 +362,14 @@ void syzygoPanel(uint64_t request, int open, const char *title, const char *fold
             NSWindow *window = source.view.window;
             if (!window) {
                 source.panel = nil;
-                syzygoPanelAnswer(request, NULL, 0);
+                syzygoPanelAnswer(request, NULL);
                 return;
             }
             [picker beginSheetModalForWindow:window completionHandler:^(NSModalResponse result) {
                 if (source != owner || source.panel != picker) return;
                 source.panel = nil;
                 NSURL *chosen = result == NSModalResponseOK ? picker.URL : nil;
-                // NSSavePanel already asked whether to replace an existing file.
-                BOOL replace = !open && chosen &&
-                    [NSFileManager.defaultManager fileExistsAtPath:chosen.path];
-                syzygoPanelAnswer(request, (char *)chosen.fileSystemRepresentation, replace);
+                syzygoPanelAnswer(request, (char *)chosen.fileSystemRepresentation);
             }];
         });
     }

@@ -108,6 +108,17 @@ static const char *checkSheet(NSWindow *window, NSString *expected, NSString *fo
         NSLog(@"Panel %@ opened %@, expected %@",expected,panel.directoryURL.path,folder);
         return "wrong starting folder";
     }
+    // Call only our name callback. It must leave the field alone and
+    // ignore speculative names. The Save panel itself is cancelled.
+    if (cancel || [ext isEqual:@"mid"]) {
+        id<NSOpenSavePanelDelegate> delegate = panel.delegate;
+        if (![delegate respondsToSelector:@selector(panel:userEnteredFilename:confirmed:)])
+            return "missing save proposal delegate";
+        NSString *name = cancel ? @"Beat 7" : @"Beat 7.MIDI";
+        if (![[delegate panel:panel userEnteredFilename:name confirmed:YES] isEqual:name] ||
+            ![[delegate panel:panel userEnteredFilename:@"Other" confirmed:NO] isEqual:@"Other"])
+            return "changed the entered name";
+    }
     // macOS 10.15 and later prohibit programmatic confirmation. Read
     // the suggested URL for the Go test, then cancel every system sheet.
     if (!open && !cancel) {

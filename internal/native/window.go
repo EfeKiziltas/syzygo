@@ -21,6 +21,7 @@ type Window struct {
 	closing        bool
 	menu           ui.MenuState
 	stopAppearance func()
+	proposal       saveProposal // AppKit thread only
 
 	mu      sync.Mutex
 	pending []message
@@ -35,14 +36,31 @@ type message struct {
 	replace *storage.Target
 }
 
-// Capture the file when the sheet returns. A delayed message cannot
-// authorise a replacement at a different version of the same name.
-func panelAnswer(id uint64, path string, replace bool) message {
+// AppKit can alter the filename or ask whether to replace an existing
+// file. Capture the proposed destination before it asks that question.
+type saveProposal struct {
+	id       uint64
+	path     string
+	existing *storage.Target
+}
+
+func (w *Window) proposeSave(id uint64, path string) {
+	w.proposal = saveProposal{id: id, path: path}
+	if path != "" {
+		// On a failed lookup the worker may only create a new file.
+		// It handles diagnostics and any further question.
+		w.proposal.existing, _ = storage.Replacement(path)
+	}
+}
+
+func (w *Window) panelAnswer(id uint64, path string) message {
+	p := w.proposal
 	m := message{panel: id, path: path}
-	if replace {
-		// If we cannot identify it, only attempt an exclusive create.
-		// The file worker handles diagnostics and any further question.
-		m.replace, _ = storage.Replacement(path)
+	if p.id == id {
+		if p.path == path {
+			m.replace = p.existing
+		}
+		w.proposal = saveProposal{}
 	}
 	return m
 }

@@ -41,7 +41,10 @@ func (w *Window) handle(e event.Event) {
 	}
 	if w.active {
 		current.CompareAndSwap(w, nil)
-		w.window.Run(func() { C.syzygoUninstall() })
+		w.window.Run(func() {
+			C.syzygoUninstall()
+			w.proposal = saveProposal{}
+		})
 		w.editor.NativePanels(false)
 		w.editor.EnableAccess(false)
 		w.mu.Lock()
@@ -125,7 +128,16 @@ func syzygoMenuCommand(version C.uint64_t, name, family *C.char, slot C.int) {
 	deliver(message{action: ui.MenuAction{Version: uint64(version), Name: C.GoString(name), Family: instrument.Family(C.GoString(family)), Slot: int(slot)}})
 }
 
+//export syzygoPanelProposal
+func syzygoPanelProposal(request C.uint64_t, path *C.char) {
+	if w := current.Load(); w != nil {
+		w.proposeSave(uint64(request), C.GoString(path))
+	}
+}
+
 //export syzygoPanelAnswer
-func syzygoPanelAnswer(request C.uint64_t, path *C.char, replace C.int) {
-	deliver(panelAnswer(uint64(request), C.GoString(path), replace != 0))
+func syzygoPanelAnswer(request C.uint64_t, path *C.char) {
+	if w := current.Load(); w != nil {
+		w.enqueue(w.panelAnswer(uint64(request), C.GoString(path)))
+	}
 }
