@@ -116,11 +116,15 @@ jobs:
         timeout-minutes: 1
         run: |
           cd "$RUNNER_TEMP/Applications"
-          report="$RUNNER_TEMP/audio-report.txt"
-          result=0
-          ./Syzygo.app/Contents/MacOS/Syzygo --check-audio >"$report" 2>&1 || result=$?
-          cat "$report"
-          if [ "$result" -ne 0 ]; then
+          # Compare a fresh process with a relaunch on the same host.
+          # Always record the first result, including any startup jump.
+          for launch in first second; do
+            echo "Audio check on $launch launch"
+            report="$RUNNER_TEMP/audio-$launch.txt"
+            result=0
+            ./Syzygo.app/Contents/MacOS/Syzygo --check-audio >"$report" 2>&1 || result=$?
+            cat "$report"
+            if [ "$result" -eq 0 ]; then continue; fi
             # Timing on shared VMs is diagnostic. A crash, failed launch,
             # silent mix, stalled clock or failed Stop is still an error.
             if [ "$result" -eq 1 ] && grep -qx 'Stopped' "$report" &&
@@ -128,10 +132,11 @@ jobs:
               echo '::warning::Review the hosted output timing or underruns above'
             elif grep -q '^open output: no default Core Audio output' "$report"; then
               echo '::warning::No output available on this hosted Mac'
+              break
             else
               exit "$result"
             fi
-          fi
+          done
       - *go
       - *validate
       - name: Exercise the editor and Sound Lab in Gio and AppKit

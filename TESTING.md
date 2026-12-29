@@ -189,9 +189,12 @@ measurement is separate and that the number of timed callbacks matches
 the number of playback buffers. Compare [late arrivals and late renders](docs/macos.md#check-playback-and-output-delay)
 before attributing an underrun to the mixer. A host without an output skips this
 check. Neither a skip nor the silent check counts as a listening test.
-The install jobs also run `--check-audio` on the GitHub-hosted Macs only.
-They report VM timing or underruns as warnings. A stalled transport,
-silent mix, failed Stop or crash fails the job.
+The install jobs run `--check-audio` on the GitHub-hosted Macs only.
+When an output is available they run it again in a fresh process
+on the same host. Compare the first silent buffer and jumps before
+Play on both launches. Each run reports VM timing or underruns as
+warnings. A stalled transport, silent mix, failed Stop or crash
+fails the job.
 
 For an independent comparison, set `SYZYGO_REFERENCE_DIR` to an absolute
 directory containing exports from an isolated copy of the
