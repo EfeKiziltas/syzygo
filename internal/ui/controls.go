@@ -85,6 +85,10 @@ func (c canvas) target(b box, id, name string, enabled bool, role semantic.Class
 	c.register(&w.Clickable, id, b, selected)
 	c.exposeButton(w, id, name, b, role, selected)
 	pressed = c.takeClick(w)
+	if pressed && c.textButton && gtx.Focused(&w.Clickable) {
+		// Move focus before Clickable.Layout can read the first letter.
+		gtx.Execute(key.FocusCmd{Tag: fieldButton{}})
+	}
 	for {
 		ev, ok := gtx.Event(pointer.Filter{Target: &w.secondary, Kinds: pointer.Press})
 		if !ok {
@@ -117,6 +121,9 @@ func (c canvas) target(b box, id, name string, enabled bool, role semantic.Class
 			return layout.Dimensions{Size: gtx.Constraints.Min}
 		})
 	})
+	if c.textButton {
+		c.watchFieldButton(b)
+	}
 	if w.Hovered() {
 		if w.since.IsZero() {
 			w.since = gtx.Now

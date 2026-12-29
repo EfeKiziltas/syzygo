@@ -143,8 +143,9 @@ func (c canvas) askLabSave(remove bool) {
 		if remove {
 			mode = labRemove
 		}
-		c.browse(mode, row)
-		c.chooser.saved = existing
+		if d := c.browse(mode, row); d != nil {
+			d.saved = existing
+		}
 	} else if !remove {
 		c.lab.save = &labSave{s.Target(), lab.Supply}
 	}

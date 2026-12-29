@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"gioui.org/io/key"
+	"gioui.org/io/pointer"
 
 	"github.com/EfeKiziltas/syzygo/internal/document"
 	"github.com/EfeKiziltas/syzygo/internal/instrument"
@@ -21,6 +22,85 @@ func (w *testWindow) inputChoice(t *testing.T, raw string) {
 	}
 	w.typeText(t, &w.chooser.field, raw)
 	w.activate(t, "choice/accept")
+}
+
+func TestFirstInstrumentEdit(t *testing.T) {
+	for _, control := range []string{"length", "instrument", "sound", "copy"} {
+		t.Run(control, func(t *testing.T) {
+			w := window(t, 1200, 1180)
+			w.EnableAccess(true)
+			if control == "copy" {
+				w.StartHome(t.TempDir(), nil)
+				defer w.Close()
+			}
+			w.activate(t, "1/sound")
+			w.activate(t, "1/ownSound")
+			e := w.session.Editor
+			before := e.Pattern()
+			var b AccessItem
+			original, value := "My Ride", "Crash"
+			switch control {
+			case "length":
+				// The digits must not turn a selected tempo into 125 BPM.
+				w.activate(t, "tempo")
+				b = w.accessItem(t, "button", "Track 1 Bright Length ")
+				original, value = "3.31", "1.25"
+			case "instrument":
+				w.focusButton(t, "1/make/name")
+				w.queueShortcut(key.NameReturn, 0)
+			case "sound":
+				w.focusButton(t, "1/make/rename")
+				w.queueShortcut(key.NameSpace, 0)
+				original = "Bright"
+			case "copy":
+				b = w.accessItem(t, "button", "Track 1 save to my instruments")
+			}
+			if b.ID != 0 {
+				mid := b.Bounds.Min.Add(b.Bounds.Max).Div(2)
+				w.queueClick(mid.X, mid.Y, pointer.ButtonPrimary, 0)
+			}
+			span := w.router.EditorState().Selection.Range
+			at := min(span.Start, span.End) + len(value)
+			w.router.Queue(key.EditEvent{Range: span, Text: value}, key.SelectionEvent{Start: at, End: at})
+			w.frame()
+			w.frame()
+			check := func(text string, sel TextRange) {
+				t.Helper()
+				if w.chooser == nil || !e.Pattern().Equal(before) || w.session.WantPlay {
+					t.Fatal("dialog or pattern changed", e.Pattern().BPM, w.session.WantPlay)
+				}
+				f := &w.chooser.field
+				if !w.router.Source().Focused(f) || f.Text() != text || selection(f) != sel {
+					t.Fatal("expected", text, sel, "got", f.Text(), selection(f))
+				}
+			}
+			check(value, TextRange{len(value), len(value)})
+			w.shortcut("Z", key.ModShortcut)
+			check(original, TextRange{0, len(original)})
+			w.shortcut(key.NameEscape, 0)
+			if w.chooser != nil || !e.Pattern().Equal(before) {
+				t.Fatal("Cancel changed the instrument")
+			}
+		})
+	}
+}
+
+func TestKeepFirstInstrumentDialog(t *testing.T) {
+	w := window(t, 1200, 1180)
+	w.activate(t, "1/sound")
+	w.activate(t, "1/ownSound")
+	// Requests can arrive together before the first dialog hides
+	// the other controls. Only that dialog may initialise its text.
+	w.controls["1/make/name"].Click()
+	w.controls["1/make/rename"].Click()
+	id := w.session.Editor.Pattern().Tracks[0].Sound.ID
+	w.controls[fmt.Sprintf("1/make/%d/seconds/value", id)].Click()
+	w.frame()
+	w.frame()
+	d := w.chooser
+	if d == nil || d.mode != renameInstrument || d.field.Text() != "My Ride" || d.knob.ID != "" {
+		t.Fatal("a later request changed the instrument name dialog")
+	}
 }
 
 func TestMaker(t *testing.T) {

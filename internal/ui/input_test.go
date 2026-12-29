@@ -50,9 +50,6 @@ func TestOpenNumberAndType(t *testing.T) {
 			w := window(t, 1000, 736)
 			w.EnableAccess(true)
 			w.activate(t, "1/sound")
-			send := func(k key.Name) {
-				w.router.Queue(key.Event{Name: k, State: key.Press}, key.Event{Name: k, State: key.Release})
-			}
 			notes, volume := "X.x.x..", 80
 			switch start {
 			case "notation", "last note":
@@ -62,7 +59,7 @@ func TestOpenNumberAndType(t *testing.T) {
 				w.activate(t, "1/volume/value")
 			case "nudge":
 				w.focusButton(t, "1/volume/value")
-				send(key.NameDownArrow)
+				w.queueShortcut(key.NameDownArrow, 0)
 				volume--
 			case "play":
 				w.focusButton(t, "play")
@@ -85,9 +82,9 @@ func TestOpenNumberAndType(t *testing.T) {
 			tempo := w.accessItem(t, "slider", "Master tempo")
 			switch start {
 			case "Return":
-				send(key.NameReturn)
+				w.queueShortcut(key.NameReturn, 0)
 			case "Space":
-				send(key.NameSpace)
+				w.queueShortcut(key.NameSpace, 0)
 			case "reader":
 				w.QueueAccess(AccessAction{ID: tempo.ID, Action: "press"})
 				w.frame() // Deliver the reader's press to the number.
@@ -123,17 +120,14 @@ func TestCommandsOnOpeningNumber(t *testing.T) {
 	w.frame()
 	w.focusButton(t, "tempo")
 	// The first arrow changes tempo. The second moves the caret.
-	send := func(k key.Name) {
-		w.router.Queue(key.Event{Name: k, State: key.Press}, key.Event{Name: k, State: key.Release})
-	}
-	send(key.NameDownArrow)
-	send(key.NameReturn)
+	w.queueShortcut(key.NameDownArrow, 0)
+	w.queueShortcut(key.NameReturn, 0)
 	w.router.Queue(key.EditEvent{Text: "127"}, key.SelectionEvent{Start: 3, End: 3})
-	send(key.NameLeftArrow)
-	send(key.NameDeleteBackward)
+	w.queueShortcut(key.NameLeftArrow, 0)
+	w.queueShortcut(key.NameDeleteBackward, 0)
 	w.router.Queue(key.EditEvent{Range: key.Range{Start: 3, End: 3}, Text: "3"},
 		key.SelectionEvent{Start: 4, End: 4})
-	send(key.NameReturn)
+	w.queueShortcut(key.NameReturn, 0)
 	w.frame()
 	w.frame()
 	if bpm := w.session.Editor.Pattern().BPM; bpm != 137 || w.number != nil || w.session.WantPlay {

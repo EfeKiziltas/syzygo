@@ -55,6 +55,29 @@ func labWindow(t *testing.T) *testWindow {
 	return w
 }
 
+func TestLabTypeAfterReaderPress(t *testing.T) {
+	w := labWindow(t)
+	w.EnableAccess(true)
+	w.frame()
+	name := w.accessItem(t, "button", "Sound Lab rename sound Bright")
+	w.QueueAccess(AccessAction{ID: name.ID, Action: "press"})
+	w.frame()
+	w.router.Queue(key.EditEvent{Text: "Soft"}, key.SelectionEvent{Start: 4, End: 4})
+	w.queueShortcut(key.NameReturn, 0)
+	w.frame()
+	w.frame()
+	s := w.lab.work
+	if w.chooser != nil || s.Current.Row().Sound.Name != "Soft" || !s.Current.Dirty() {
+		t.Fatal("did not apply the new name", s.Current.Row().Sound.Name)
+	}
+	w.frame()
+	w.wantFocus(t, "lab/rename")
+	w.shortcut("Z", key.ModShortcut)
+	if s.Current.Row().Sound.Name != "Bright" || s.Current.Dirty() {
+		t.Fatal("Undo did not restore the clean sound")
+	}
+}
+
 func TestLabBrowseAndPark(t *testing.T) {
 	w := labWindow(t)
 	s := w.lab.work

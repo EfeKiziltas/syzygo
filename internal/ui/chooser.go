@@ -55,9 +55,9 @@ type chooser struct {
 	offered     *instrument.Made
 }
 
-func (c canvas) browse(mode choiceMode, t document.Track) {
+func (c canvas) newChoice(mode choiceMode, t document.Track) *chooser {
 	if c.chooser != nil || c.dialog != nil || c.CloseApproved {
-		return
+		return nil
 	}
 	family := instrument.Kick
 	if t.Sound != nil && t.Sound.Family != "" {
@@ -73,8 +73,16 @@ func (c canvas) browse(mode choiceMode, t document.Track) {
 	if mode == linkInstrument {
 		c.chooser.instruments = c.session.Editor.Pattern().Choices(c.shelf, c.supplied)
 	}
-	c.gtx.Execute(key.FocusCmd{})
 	c.gtx.Execute(op.InvalidateCmd{})
+	return c.chooser
+}
+
+func (c canvas) browse(mode choiceMode, t document.Track) *chooser {
+	d := c.newChoice(mode, t)
+	if d != nil {
+		c.gtx.Execute(key.FocusCmd{})
+	}
+	return d
 }
 
 func (c canvas) dismissChoice() {
@@ -83,11 +91,12 @@ func (c canvas) dismissChoice() {
 	c.gtx.Execute(op.InvalidateCmd{})
 }
 
-func (c canvas) rename(mode choiceMode, t document.Track, text string) {
-	c.browse(mode, t)
-	d := c.chooser
+func (c canvas) rename(mode choiceMode, t document.Track, text string) *chooser {
+	// Clearing focus before the field takes it would lose text
+	// entered immediately after the click.
+	d := c.newChoice(mode, t)
 	if d == nil {
-		return
+		return nil
 	}
 	d.focus = true
 	d.field.SingleLine = true
@@ -95,12 +104,12 @@ func (c canvas) rename(mode choiceMode, t document.Track, text string) {
 	d.field.MaxLen = 128
 	d.history.open(&d.field, text)
 	d.field.SetCaret(len([]rune(text)), 0)
+	return d
 }
 
 func (c canvas) editKnob(t document.Track, k instrument.Knob, text string) {
-	c.rename(setKnob, t, text)
-	if c.chooser != nil {
-		c.chooser.knob = k
+	if d := c.rename(setKnob, t, text); d != nil {
+		d.knob = k
 	}
 }
 
@@ -112,15 +121,16 @@ func (c canvas) choiceDialog(height int) {
 		title = "Load knobs"
 	}
 	width, h := 734, 326
+	closeAtTop := true
 	switch d.mode {
 	case chooseNote:
 		width, h = 792, 454
 	case linkInstrument, useSaved, labOpen:
 		h = 428
 	case labReplace, labRemove:
-		width, h = 670, 224
+		width, h, closeAtTop = 670, 224, false
 	case renameInstrument, renameSound, setKnob, saveToShelf, removeSaved:
-		width, h = 570, 232
+		width, h, closeAtTop = 570, 232, false
 	default:
 		if len(c.session.Kit[d.family]) > 12 {
 			h = 406
@@ -136,7 +146,9 @@ func (c canvas) choiceDialog(height int) {
 	x, y := b.x+22, b.y+12
 	c.text(box{x, y, b.w - 88, 40}, title, 20, font.Bold, foreground, layout.W)
 	c.expose("chooser", box{x, y, b.w - 88, 40}, AccessItem{Role: "text", Label: title + " " + d.message})
-	back := c.iconButton(box{b.x + b.w - 54, y + 4, 32, 32}, "choice/close", "Cancel", closeIcon, true)
+	// A question with its own Cancel button needs only one Tab stop
+	// and one reader action for it.
+	back := closeAtTop && c.iconButton(box{b.x + b.w - 54, y + 4, 32, 32}, "choice/close", "Cancel", closeIcon, true)
 	for {
 		e, ok := c.gtx.Event(key.Filter{Name: key.NameEscape})
 		if !ok {
@@ -285,11 +297,12 @@ func (c canvas) choiceField(b box, d *chooser) {
 	}
 	apply := false
 	if showField {
+		focus := sameField
 		if d.focus {
-			c.gtx.Execute(key.FocusCmd{Tag: &d.field})
-			d.focus = false
+			d.focus = !c.focusField(&d.field)
+			focus = enteringField
 		}
-		changed, submitted := c.readField(c.gtx, &d.field, &d.history)
+		changed, submitted := c.readKeys(c.gtx, &d.field, &d.history, focus)
 		if changed {
 			d.message = ""
 		}

@@ -208,12 +208,6 @@ func (c canvas) amount(b box, id, name string, style numberStyle, n integer) {
 		c.numberField(b, name, edit)
 		return
 	}
-	// Return, Space and a reader can activate a focused number.
-	// Open its field before Clickable.Layout consumes the next digit.
-	if w := c.controls[id]; w != nil && c.gtx.Focused(&w.Clickable) && c.takeClick(w) {
-		c.openNumber(b, id, name, n)
-		return
-	}
 	value := strconv.Itoa(n.value)
 	label, suffix := value, ""
 	size := 14
@@ -232,7 +226,7 @@ func (c canvas) amount(b box, id, name string, style numberStyle, n integer) {
 		size = 12
 	}
 	desc := name + " " + value + suffix + " · Type or use arrow keys"
-	pressed, _ := c.hit(b, id, desc, true)
+	pressed, _ := c.opensField().hit(b, id, desc, true)
 	w := c.controls[id]
 	c.hideButton(&w.Clickable)
 	if (style == plain || style == spacing || style == tempo) && c.scrub(b, w) {
@@ -246,11 +240,6 @@ func (c canvas) amount(b box, id, name string, style numberStyle, n integer) {
 	}
 	if c.gtx.Enabled() {
 		c.nav.adjustable(n)
-		area := clip.Rect(c.rect(b)).Push(c.gtx.Ops)
-		pass := pointer.PassOp{}.Push(c.gtx.Ops)
-		event.Op(c.gtx.Ops, numberPress{})
-		pass.Pop()
-		area.Pop()
 	}
 	if t := c.exposeNumber(&w.Clickable, b, name, n, 1, style.unit(), "Press to type a value"); t != nil {
 		t.item.CanPress = true
@@ -282,14 +271,8 @@ func (c canvas) openNumber(b box, id, name string, n integer) {
 	e.MaxLen = max(len(strconv.Itoa(n.high)), len(strconv.Itoa(n.low)))
 	edit.history.open(e, value)
 	e.SetCaret(0, len(value))
-	// Gio needs the glyph positions if a cursor key follows the
-	// activation before we have drawn this field for the first time.
-	measure := op.Record(c.gtx.Ops)
-	c.editorStyle(e).Layout(c.gtx.Disabled())
-	measure.Stop()
 	c.number = edit
-	c.gtx.Execute(key.FocusCmd{Tag: e})
-	if c.gtx.Focused(e) {
+	if c.focusField(e) {
 		c.readNumber(c.gtx, enteringField)
 	}
 	if c.number == edit {
@@ -319,18 +302,13 @@ func (c canvas) nudge(tag event.Tag, n integer) int {
 		}
 		k := ev.(key.Event)
 		switch k.Name {
-		case key.NameReturn:
-			if c.nav.enter.handle(k, button) {
+		case key.NameReturn, key.NameSpace:
+			if c.nav.activate(k, button) {
 				return n.value
 			}
-			continue
-		case key.NameSpace:
-			if c.nav.space.handle(k, button) {
-				return n.value
-			}
-			continue
+		default:
+			c.nudgeKey(tag, &n, k)
 		}
-		c.nudgeKey(tag, &n, k)
 	}
 }
 

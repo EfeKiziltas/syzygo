@@ -101,7 +101,7 @@ func (c canvas) maker(y int, t document.Track, w *rowState, id, name string) int
 		c.text(box{133, yy, c.width - 172, 30}, m.Name+"   ·   Kit instrument", 15, font.Medium, tint, layout.W)
 		c.expose("kit", box{133, yy, c.width - 172, 30}, AccessItem{Role: "text", Label: "Kit instrument " + m.Name})
 	} else {
-		if c.chip(box{133, yy, 152, 30}, id+"name", m.Name, name+"rename instrument "+m.Name, false, tint) {
+		if c.opensField().chip(box{133, yy, 152, 30}, id+"name", m.Name, name+"rename instrument "+m.Name, false, tint) {
 			c.rename(renameInstrument, t, m.Name)
 		}
 		for i, colour := range instrument.Tints {
@@ -169,7 +169,7 @@ func (c canvas) maker(y int, t document.Track, w *rowState, id, name string) int
 	c.label(box{31, yy, 96, 29}, "Sound name", 13, grey)
 	if locked {
 		c.labFixed(box{133, yy, 144, 29}, s.Name, "Sound name", tint)
-	} else if c.chip(box{133, yy, 144, 29}, id+"rename", s.Name, name+"rename sound "+s.Name, false, tint) {
+	} else if c.opensField().chip(box{133, yy, 144, 29}, id+"rename", s.Name, name+"rename sound "+s.Name, false, tint) {
 		c.rename(renameSound, t, s.Name)
 	}
 	label := "Load preset"
@@ -223,7 +223,7 @@ func (c canvas) maker(y int, t document.Track, w *rowState, id, name string) int
 		return height
 	}
 	c.label(box{31, yy, c.width - 296, 32}, sharedLabel(e.Pattern(), m), 13, grey)
-	if c.chip(box{c.width - 239, yy, 207, 30}, id+"save", "Save to my instruments", name+"save to my instruments", false, tint) {
+	if c.opensField().chip(box{c.width - 239, yy, 207, 30}, id+"save", "Save to my instruments", name+"save to my instruments", false, tint) {
 		c.saveInstrument(t)
 	}
 	return height
@@ -252,7 +252,7 @@ func (c canvas) knob(b box, t document.Track, k instrument.Knob, id, name string
 	c.label(box{b.x, b.y, b.w - 99, 24}, k.Label, 13, grey)
 	button := box{b.x + b.w - 94, b.y, 94, 23}
 	text := knobValue(k, value)
-	if pressed, _ := c.hit(button, key+"/value", label+" "+text+" "+k.Unit, true); pressed {
+	if pressed, _ := c.opensField().hit(button, key+"/value", label+" "+text+" "+k.Unit, true); pressed {
 		c.editKnob(t, k, text)
 	}
 	c.text(button, text+" "+k.Unit, 13, font.Medium, tint, layout.E)

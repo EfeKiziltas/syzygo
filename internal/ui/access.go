@@ -154,6 +154,7 @@ func (v *View) QueueAccess(action AccessAction) {
 }
 
 func (v *View) pressFromReader(b *widget.Clickable) {
+	v.nav.readerPress = b
 	// Play and Stop have different tags. The button changes before
 	// navigation has seen the reader's focus on the old tag.
 	if play := v.controls["play"]; play != nil && b == &play.Clickable {

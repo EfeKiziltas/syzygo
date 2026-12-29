@@ -414,6 +414,40 @@ func TestReaderInsertAndDelete(t *testing.T) {
 	}
 }
 
+func TestReaderReturnsFromDialog(t *testing.T) {
+	for _, control := range []string{"newInstrument", "1/make/name", "1/make/note", "lab/new", "lab/rename"} {
+		t.Run(control, func(t *testing.T) {
+			var w *testWindow
+			if strings.HasPrefix(control, "lab/") {
+				w = labWindow(t)
+			} else {
+				w = window(t, 1200, 1180)
+				w.activate(t, "1/sound")
+				w.activate(t, "1/ownSound")
+			}
+			w.EnableAccess(true)
+			for _, escape := range []bool{false, true} {
+				w.focusButton(t, "play")
+				// The reader moves straight to the action, without a
+				// separate request for keyboard focus before pressing.
+				id := w.access.ids[&w.controls[control].Clickable]
+				w.assisted(id, "press", "")
+				cancel := w.accessItem(t, "button", "Cancel")
+				if escape {
+					w.shortcut(key.NameEscape, 0)
+				} else {
+					w.assisted(cancel.ID, "press", "")
+				}
+				w.frame()
+				w.wantFocus(t, control)
+				if w.chooser != nil || w.session.WantPlay {
+					t.Fatal("dialog still open or playback started")
+				}
+			}
+		})
+	}
+}
+
 func TestReaderFileQuestionAndError(t *testing.T) {
 	w := window(t, 820, 480)
 	w.EnableAccess(true)

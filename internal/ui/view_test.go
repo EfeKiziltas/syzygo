@@ -77,8 +77,12 @@ func (w *testWindow) queueClick(x, y int, buttons pointer.Buttons, mods key.Modi
 		pointer.Event{Source: pointer.Mouse, Kind: pointer.Release, Position: pos, Modifiers: mods})
 }
 
-func (w *testWindow) shortcut(k key.Name, mods key.Modifiers) {
+func (w *testWindow) queueShortcut(k key.Name, mods key.Modifiers) {
 	w.router.Queue(key.Event{Name: k, Modifiers: mods, State: key.Press}, key.Event{Name: k, Modifiers: mods, State: key.Release})
+}
+
+func (w *testWindow) shortcut(k key.Name, mods key.Modifiers) {
+	w.queueShortcut(k, mods)
 	w.frame()
 	w.frame()
 }

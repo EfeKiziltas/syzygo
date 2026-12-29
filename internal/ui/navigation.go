@@ -16,12 +16,12 @@ import (
 // numbers for geometry and stable tags for identity. Only enabled controls
 // in the current dialog or main window participate.
 type focusSite struct {
-	tag        event.Tag
-	id, group  string
-	row        int
-	b          box
-	selected   bool
-	adjustment int
+	tag                  event.Tag
+	id, group            string
+	row                  int
+	b                    box
+	selected, opensField bool
+	adjustment           int
 }
 
 type navigation struct {
@@ -34,6 +34,7 @@ type navigation struct {
 	restore                  focusSite
 	tab                      tabMove
 	space, enter             buttonKey
+	readerPress              *widget.Clickable
 	block                    struct{ marker byte }
 }
 
@@ -69,19 +70,45 @@ func withRelease(tag event.Tag, name key.Name) key.Filter {
 func (n *navigation) begin(gtx layout.Context, modal bool) {
 	site := n.focused(gtx)
 	focused, _ := site.tag.(*widget.Clickable)
+	if focused != nil && n.readerPress == focused {
+		// The reader moved focus after the last navigation pass.
+		// A dialog opened by this press must return to this button.
+		n.last = site
+	}
 	n.keepPress(focused)
 	// A number reads activation alongside arrows. The same key can
 	// nudge its value before Return or move the caret afterwards.
-	if focused == nil || site.adjustment == 0 {
+	switch {
+	case !site.opensField:
 		n.space.read(gtx, key.NameSpace, focused)
 		n.enter.read(gtx, key.NameReturn, focused)
+	case n.readerPress == focused:
+		// The reader has already pressed the button. Even the first
+		// Return or arrow key should reach the field it is opening.
+		gtx.Execute(key.FocusCmd{Tag: fieldButton{}})
+	case site.adjustment == 0:
+		// Leave subsequent keys, including another Return, for the editor.
+		for {
+			ev, ok := gtx.Event(withRelease(focused, key.NameSpace), withRelease(focused, key.NameReturn))
+			if !ok || n.activate(ev.(key.Event), focused) {
+				break
+			}
+		}
 	}
+	n.readerPress = nil
 	clear(n.adjustments)
 	n.adjustments = n.adjustments[:0]
 	clear(n.sites)
 	n.sites = n.sites[:0]
 	n.pointer = false
 	n.scope(modal)
+}
+
+func (n *navigation) activate(k key.Event, button *widget.Clickable) bool {
+	if k.Name == key.NameSpace {
+		return n.space.handle(k, button)
+	}
+	return n.enter.handle(k, button)
 }
 
 func (n *navigation) keepPress(focused *widget.Clickable) {

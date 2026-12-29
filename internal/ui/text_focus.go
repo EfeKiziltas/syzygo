@@ -7,14 +7,39 @@ import (
 	"gioui.org/io/key"
 	"gioui.org/io/pointer"
 	"gioui.org/layout"
+	"gioui.org/op"
 	"gioui.org/op/clip"
 	"gioui.org/widget"
 )
 
 type fieldPress struct{ editor *widget.Editor }
 
-type numberPress struct{}
+type fieldButton struct{}
 type idleInput struct{}
+
+// Register a button that opens an editor. The pointer tag only marks
+// its position in the input queue. The original button handles clicks.
+func (c canvas) opensField() canvas {
+	c.textButton = true
+	return c
+}
+
+func (c canvas) watchFieldButton(b box) {
+	c.nav.sites[len(c.nav.sites)-1].opensField = true
+	defer clip.Rect(c.rect(b)).Push(c.gtx.Ops).Pop()
+	defer pointer.PassOp{}.Push(c.gtx.Ops).Pop()
+	event.Op(c.gtx.Ops, fieldButton{})
+}
+
+// Gio needs glyph positions when a cursor key arrives before the
+// field's first redraw. Measure without drawing or taking input.
+func (c canvas) focusField(e *widget.Editor) bool {
+	measure := op.Record(c.gtx.Ops)
+	c.editorStyle(e).Layout(c.gtx.Disabled())
+	measure.Stop()
+	c.gtx.Execute(key.FocusCmd{Tag: e})
+	return c.gtx.Focused(e)
+}
 
 // Gio drops text sent with no focus. Keep it until the window can
 // direct a click to a number or a line of notation. The target accepts
@@ -23,7 +48,7 @@ func (v *View) holdInput(gtx layout.Context) {
 	if !gtx.Enabled() || v.modalOpen() {
 		return
 	}
-	if gtx.Focused(nil) || gtx.Focused(numberPress{}) {
+	if gtx.Focused(nil) || gtx.Focused(fieldButton{}) {
 		v.releaseFocus(gtx)
 	}
 	// The idle input has no bounds or pointer actions.
@@ -48,16 +73,16 @@ func presses(target event.Tag) pointer.Filter {
 	return pointer.Filter{Target: target, Kinds: pointer.Press}
 }
 
-// A number becomes editable on release. Reserve input for it on
-// press so earlier keys stay with the control that had focus. The
+// Buttons open their fields on release. Reserve input on press
+// so earlier keys stay with the control that had focus. The
 // same handover lets Undo reach the pattern before entering notation.
 func (v *View) fieldTransfer(gtx layout.Context, r *rowState) (number, notation fieldFocus) {
 	toNotes := r != nil && !gtx.Focused(&r.notation) && firstPress(gtx, presses(fieldPress{&r.notation}))
-	if !toNotes && !firstPress(gtx, pointer.Filter{Target: numberPress{}, Kinds: pointer.Press | pointer.Release}) {
+	if !toNotes && !firstPress(gtx, pointer.Filter{Target: fieldButton{}, Kinds: pointer.Press | pointer.Release}) {
 		return sameField, sameField
 	}
 	previous := v.nav.focused(gtx)
-	gtx.Execute(key.FocusCmd{Tag: numberPress{}})
+	gtx.Execute(key.FocusCmd{Tag: fieldButton{}})
 	switch {
 	case v.number != nil && previous.tag == &v.number.field:
 		number = leavingField
@@ -95,8 +120,8 @@ func (v *View) leaveControl(gtx layout.Context, previous focusSite) {
 	filters = append(filters, leavingKeys...)
 	c := canvas{View: v, gtx: gtx}
 	button, _ := previous.tag.(*widget.Clickable)
-	// A later click takes precedence over opening another number.
-	if previous.adjustment != 0 {
+	// A later click takes precedence over opening another field.
+	if previous.opensField {
 		button = nil
 	}
 	v.nav.keepPress(button)
