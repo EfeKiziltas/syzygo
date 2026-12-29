@@ -81,6 +81,9 @@ func (c canvas) makerGrid(t document.Track) (cols, soundCols, lines, rows, heigh
 }
 
 func (c canvas) maker(y int, t document.Track, w *rowState, id, name string) int {
+	if c.lab == nil {
+		c.panel.open = &w.making
+	}
 	m, s := t.Made, t.Sound
 	c = c.bound(m.ID)
 	tint := trackTint(t)

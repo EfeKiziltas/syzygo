@@ -34,6 +34,7 @@ func (c canvas) inspectorGrid(t document.Track, n int) (per int, hats bool, line
 }
 
 func (c canvas) inspect(y int, t document.Track, w *rowState, id, name string) int {
+	c.panel.settings = t.ID
 	editor := c.session.Editor
 	change := func(edit func(*document.Track)) { editor.EditTrack(t.ID, edit) }
 	f := t.Sound.Family
@@ -278,6 +279,7 @@ func (c canvas) equalizer(y int, id document.ID) int {
 		t := p.Tracks[i]
 		tint, eq, label = trackTint(t), t.EQ, fmt.Sprintf("Track %d", i+1)
 	} else {
+		c.panel.open = &c.masterEQ
 		c.fill(box{0, y, c.width, 48}, 0, panel)
 	}
 	apply := func(v [3]int) {

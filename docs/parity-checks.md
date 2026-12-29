@@ -1201,6 +1201,13 @@ expects silence in the first buffer and a new accent after another Listen.
 The Sound Lab check changes the length four times. Only a fresh edit
 can schedule a preview.
 
+The [panel checks](../internal/ui/access_test.go) send an edit while
+closing track settings, switching tracks, pressing Escape or making
+an instrument. A delayed edit used to change the notation as soon as
+the field regained focus. The editor now retires the field before
+dispatching any more input, even if the same track reopens on the
+next frame. The checks also cover the master EQ and instrument knobs.
+
 At `6c9e729` on [Apple silicon](https://github.com/EfeKiziltas/syzygo/actions/runs/52458732591/job/162283567419)
 and [Intel](https://github.com/EfeKiziltas/syzygo/actions/runs/52458732591/job/162283567255),
 the [window test](../internal/native/check_darwin_test.go) used the public

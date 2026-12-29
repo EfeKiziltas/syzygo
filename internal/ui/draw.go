@@ -32,6 +32,7 @@ type canvas struct {
 	tabLine int
 	group   string
 	binding any
+	panel   accessPanel
 }
 
 func (c canvas) px(n int) int { return c.gtx.Dp(unit.Dp(n)) }

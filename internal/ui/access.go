@@ -11,6 +11,8 @@ import (
 	"gioui.org/io/semantic"
 	"gioui.org/op"
 	"gioui.org/widget"
+
+	"github.com/EfeKiziltas/syzygo/internal/document"
 )
 
 // AccessItem is a visible part of the window, in window pixels. IDs belong
@@ -46,9 +48,17 @@ type accessEvent struct {
 	quiet    bool
 }
 
+// A later row or Escape can close a panel after Gio has drawn it.
+// Check the owner again before publishing or acting on its controls.
+type accessPanel struct {
+	settings document.ID
+	open     *bool
+}
+
 type accessTarget struct {
 	item   AccessItem
 	tag    event.Tag
+	panel  accessPanel
 	row    int
 	area   box
 	number integer
@@ -133,7 +143,7 @@ func (c canvas) expose(tag event.Tag, b box, item AccessItem) *accessTarget {
 	if a == nil || !c.gtx.Enabled() {
 		return nil
 	}
-	a.targets = append(a.targets, accessTarget{item: item, tag: tag, row: c.slot, area: b})
+	a.targets = append(a.targets, accessTarget{item: item, tag: tag, panel: c.panel, row: c.slot, area: b})
 	return &a.targets[len(a.targets)-1]
 }
 
@@ -208,6 +218,10 @@ func (c canvas) finishAccess(top int, heights []int) {
 	}
 	for i := range a.targets {
 		target := &a.targets[i]
+		p := target.panel
+		if p.settings != 0 && p.settings != c.inspector || p.open != nil && !*p.open {
+			continue
+		}
 		item := target.item
 		r, clip := c.rect(target.area), win
 		if target.row > 0 {

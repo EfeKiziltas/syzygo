@@ -393,6 +393,7 @@ func (c canvas) shortcuts(gtx layout.Context) {
 			} else {
 				v.inspector = 0
 				v.masterEQ = false
+				gtx.Execute(op.InvalidateCmd{})
 			}
 		case key.NameSpace:
 			if !v.focused && !v.typing {

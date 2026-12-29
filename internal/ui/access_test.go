@@ -730,6 +730,76 @@ func TestDeferredTextUndoLosesFocus(t *testing.T) {
 	}
 }
 
+func TestClosedSettingsRejectLateText(t *testing.T) {
+	for _, closeBy := range []string{"reader", "switch track", "escape", "make instrument"} {
+		t.Run(closeBy, func(t *testing.T) {
+			w := window(t, 1200, 1020)
+			w.EnableAccess(true)
+			w.activate(t, "1/sound")
+			field := func() AccessItem { return w.accessItem(t, "editor", "Track 1 notation") }
+			old := field()
+			switch closeBy {
+			case "reader":
+				id := w.accessItem(t, "button", "Close track settings").ID
+				w.QueueAccess(AccessAction{ID: id, Action: "press"})
+			case "switch track":
+				w.controls["2/sound"].Click()
+			case "escape":
+				w.router.Queue(key.Event{Name: key.NameEscape, State: key.Press})
+			case "make instrument":
+				w.controls["1/ownSound"].Click()
+			}
+			w.QueueAccess(AccessAction{ID: old.ID, Action: "set", Value: "g"})
+			w.frame()
+			if closeBy == "reader" {
+				w.frame() // Deliver the reader's press.
+			}
+			if w.inspector == 1 {
+				t.Fatal("settings did not close")
+			}
+			// Reopen on the very next frame, without an idle layout.
+			w.activate(t, "1/sound")
+			if fresh := field(); fresh.ID == old.ID || fresh.Value != old.Value {
+				t.Fatal("an edit survived closing the field", fresh)
+			}
+			w.assisted(old.ID, "set", "x")
+			w.assisted(field().ID, "focus", "")
+			if w.session.Editor.Pattern().Tracks[0].Notation() != old.Value {
+				t.Fatal("focusing the field committed a hidden edit")
+			}
+			w.assisted(field().ID, "set", "x")
+			if w.session.Editor.Pattern().Tracks[0].Cell != "x" {
+				t.Fatal("new field refused a fresh edit")
+			}
+		})
+	}
+}
+
+func TestClosedPanelsRejectLateAdjustments(t *testing.T) {
+	w := window(t, 1200, 1020)
+	w.EnableAccess(true)
+	w.activate(t, "master.eq")
+	low := w.access.ids[&w.sliders["0.eq0"].tag]
+	if low == 0 {
+		t.Fatal("missing master low band")
+	}
+	w.router.Queue(key.Event{Name: key.NameEscape, State: key.Press})
+	w.assisted(low, "increment", "")
+	if w.masterEQ || w.session.Editor.Pattern().Master.EQ[0] != 0 {
+		t.Fatal("adjusted a hidden master band")
+	}
+
+	w.activate(t, "1/sound")
+	w.activate(t, "1/ownSound")
+	length := w.accessItem(t, "slider", "Track 1 Bright Length")
+	before := w.session.Editor.Pattern().Tracks[0].Sound.Design
+	w.controls["1/make/close"].Click()
+	w.assisted(length.ID, "decrement", "")
+	if w.rows[1].making || before != w.session.Editor.Pattern().Tracks[0].Sound.Design {
+		t.Fatal("adjusted a hidden knob")
+	}
+}
+
 func TestAccessRecheck(t *testing.T) {
 	w := window(t, 820, 480)
 	w.EnableAccess(true)
