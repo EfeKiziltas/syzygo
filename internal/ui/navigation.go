@@ -18,7 +18,7 @@ import (
 type focusSite struct {
 	tag       event.Tag
 	id, group string
-	row, line int
+	row       int
 	b         box
 	selected  bool
 }
@@ -169,12 +169,8 @@ func (v *View) retireControls() {
 
 func (c canvas) register(tag event.Tag, id string, b box, selected bool) {
 	if c.gtx.Enabled() {
-		line := c.tabLine
-		if line == 0 {
-			line = b.mid()
-		}
 		c.nav.sites = append(c.nav.sites, focusSite{
-			tag: tag, id: id, group: c.group, row: c.slot, line: line, b: b, selected: selected,
+			tag: tag, id: id, group: c.group, row: c.slot, b: b, selected: selected,
 		})
 	}
 }

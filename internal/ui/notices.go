@@ -183,15 +183,15 @@ func (c canvas) status(y int) int {
 		if topic == "Audio" {
 			width -= 91
 			text = n.text
-			if c.chip(box{c.width - 136, y + 2, 79, 26}, "retry", "Retry", "Retry audio output", false, mint) {
-				c.togglePlay()
-			}
 		}
 		b := box{44, y, width, 30}
 		if open, _ := c.bound(n.text).hit(b, "details."+topic, fmt.Sprintf("Read %s %s · %s", topic, n.level, n.text), true); open {
 			c.details = &noticeDetails{topic: topic, notice: n, list: layout.List{Axis: layout.Vertical}}
 		}
 		c.label(b, text, 13, col)
+		if topic == "Audio" && c.chip(box{c.width - 136, y + 2, 79, 26}, "retry", "Retry", "Retry audio output", false, mint) {
+			c.togglePlay()
+		}
 		if c.bound(n.text).iconButton(box{c.width - 46, y, 30, 30}, "dismiss."+topic, "Dismiss "+topic+" "+n.level.String(), closeIcon, true) {
 			c.alerts.dismiss(topic)
 		}

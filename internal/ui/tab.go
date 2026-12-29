@@ -14,9 +14,12 @@ type tabMove struct {
 	reverse        bool
 }
 
+// Gio can visit list rows out of order. Inside each row keep the
+// reading order used by the screen reader. Pads can wrap over several
+// lines and the note chooser runs down each column.
 func (n *navigation) readingOrder() {
 	slices.SortStableFunc(n.sites, func(a, b focusSite) int {
-		return cmp.Or(cmp.Compare(a.row, b.row), cmp.Compare(a.line, b.line), cmp.Compare(a.b.x, b.b.x))
+		return cmp.Compare(a.row, b.row)
 	})
 }
 

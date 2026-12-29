@@ -29,7 +29,6 @@ type canvas struct {
 	gtx     layout.Context
 	width   int
 	slot    int
-	tabLine int
 	group   string
 	binding any
 	panel   accessPanel

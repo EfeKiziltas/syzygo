@@ -12,6 +12,7 @@ import (
 
 	"github.com/EfeKiziltas/syzygo/internal/document"
 	"github.com/EfeKiziltas/syzygo/internal/instrument"
+	"github.com/EfeKiziltas/syzygo/internal/music"
 )
 
 func (w *testWindow) focusButton(t *testing.T, id string) {
@@ -115,6 +116,10 @@ func TestKeyboardChooser(t *testing.T) {
 	w.focusButton(t, "5/make/note")
 	w.shortcut(key.NameReturn, 0)
 	w.wantFocus(t, "choice/note/42")
+	w.shortcut(key.NameTab, 0)
+	w.wantFocus(t, "choice/note/43")
+	w.shortcut(key.NameTab, key.ModShift)
+	w.wantFocus(t, "choice/note/42")
 	w.shortcut(key.NameRightArrow, 0)
 	w.wantFocus(t, "choice/note/54")
 	w.shortcut(key.NameDownArrow, 0)
@@ -124,6 +129,41 @@ func TestKeyboardChooser(t *testing.T) {
 		t.Fatal("screen reader activation")
 	}
 	w.wantFocus(t, "5/make/note")
+}
+
+func TestTabThroughWrappedPads(t *testing.T) {
+	w := window(t, 820, 480)
+	w.EnableAccess(true)
+	w.session.Editor.EditTrack(1, func(row *document.Track) {
+		row.SetCell(row.Cell.Resize(music.MaxSteps))
+		row.Grid = music.Quarter
+	})
+	w.frame()
+	w.focusButton(t, "1/step0")
+	for i := 1; i < music.MaxSteps; i++ {
+		w.shortcut(key.NameTab, 0)
+		w.wantFocus(t, fmt.Sprintf("1/step%d", i))
+	}
+	// Increase is disabled at the maximum length.
+	for _, id := range []string{"1/length/minus", "1/length/value", "1/rate", "1/mute", "1/solo", "1/volume", "1/volume/value", "1/edit"} {
+		w.shortcut(key.NameTab, 0)
+		if got := w.nav.last.id; got != id {
+			t.Fatalf("Tab reached %s, want %s", got, id)
+		}
+	}
+}
+
+func TestTabBetweenNotationAndLimb(t *testing.T) {
+	w := window(t, 1200, 820)
+	w.activate(t, "1/edit")
+	const first = "1/limbEither hand"
+	w.focusButton(t, first)
+	w.shortcut(key.NameTab, key.ModShift)
+	if !w.router.Source().Focused(&w.rows[1].notation) {
+		t.Fatal("Shift-Tab skipped notation", w.nav.last.id)
+	}
+	w.shortcut(key.NameTab, 0)
+	w.wantFocus(t, first)
 }
 
 func TestTabAcrossHiddenRows(t *testing.T) {
