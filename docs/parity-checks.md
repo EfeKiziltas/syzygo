@@ -1363,6 +1363,16 @@ height. A wrapped or copied panel starts at its top when too tall.
 After a sound changes, a new control receives keyboard focus without
 inheriting a pending press or release.
 
+At `c02809d` Tab could jump from step 4 to the length control and
+from MIDI note 42 to 54. The [keyboard tests](../internal/ui/navigation_test.go)
+now follow all 32 wrapped steps, check note 43 after 42 and use
+Shift-Tab to reach notation from the first limb. Right Arrow still
+goes from 42 to 54. A separate Gio run across 13 scenes, four sizes
+and two scales visited 19,152 stops in both directions. Each had
+focus and a visible accessibility element. In the 27 screenshot
+scenes the order of the 1,828 visible buttons, links, fields and
+adjustable controls matched the reader's order, excluding scrollbars.
+
 The [colour checks](../internal/ui/theme_test.go) measure a contrast ratio
 of at least 4.5 to 1 for the tested text and selected instrument colours.
 The same pad keeps focus when the theme changes during playback. The
@@ -1492,6 +1502,11 @@ now apply the rate change before laying out the row. The same Linux
 run checked the three disappearing fields with local and reader
 activation, five kinds of pending input and Undo. All 30 cases
 restored the original rhythm with one Undo.
+
+At `c02809d` a separate run opened each of 21 numbers by mouse,
+Return, Space and an accessibility press at three widths and four
+display scales. All 1,008 edits selected the whole number, kept
+focus and accepted the new value without starting playback.
 
 Undoing a move from row 15 to row 1 used to leave focus on the new
 first track. The [position](../internal/ui/access_test.go) and

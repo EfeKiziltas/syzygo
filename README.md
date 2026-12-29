@@ -116,6 +116,11 @@ copy with `go run ./cmd/render starter.json` and open that file.
    Use an independent copy to edit a single track. Save a design to the
    local instrument list to use it again in other patterns.
 
+Use **Tab** to move through a track's steps in order, even when they
+wrap onto another line. **Shift-Tab** goes back. In the MIDI note
+chooser, Tab follows note numbers and the arrow keys move across or
+down the grid. Press Return on a number to select it for typing.
+
 When the tracks or Sound Lab controls extend below the window, use
 the wheel, drag the scrollbar or press Page Up and Page Down. With the
 scrollbar focused, use the arrows for small steps and Home or End to
