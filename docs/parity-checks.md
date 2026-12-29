@@ -494,6 +494,20 @@ at 1000 × 736 and 820 × 480. It found the expected steps on beat 2 and
 the next conflict on beat 8. The pinned Rust reader also accepted and
 reopened this pattern. Spoken feedback still requires a VoiceOver check.
 
+On [Intel at `488ed57`](https://github.com/EfeKiziltas/syzygo/actions/runs/52425020307/job/162170250523)
+AppKit found the selected accent by screen position, handled Command-Z
+through the menu and read two successive conflict descriptions. Its
+application focus query still returned the Gio view after a slider change.
+The [native checks](../internal/native/check_darwin.m) now require the
+specific slider and overview control, and check that focus cannot stay
+on the slider behind a file sheet.
+
+[Batched input tests](../internal/ui/access_test.go) reproduced reversed
+Undo order, a lost notation change and a premature Save or Quit. The
+reader's requests now follow arrival order. The editor finishes a field
+edit or press before using the document for the next command. Stop stays
+immediate. Opening a dialog invalidates the remaining covered targets.
+
 At 820 × 480 with the ride set to 103 BPM, the
 [rendered frames](../internal/ui/screenshots_test.go) `cycle-wrap` and
 `light-cycle-wrap` showed both “1050 beats” and “262½ bars” underlined
@@ -544,6 +558,11 @@ the inner checksum and the revision embedded in each Mach-O slice.
 This is a development build. See [installation and verification](macos.md)
 for getting a current trial. Each run has its own checksum. An ad hoc
 signature has no verified publisher identity.
+
+The [Linux job at `c8fcbf9`](https://github.com/EfeKiziltas/syzygo/actions/runs/52425918528/job/162173256452)
+passed `go mod tidy -diff` with Go 1.26, including the test fonts
+unavailable during the first milestone. The [workflow](../.github/workflows/check.yml)
+runs this separately from checking the downloaded modules.
 
 ### Installed editor
 

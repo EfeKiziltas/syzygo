@@ -72,21 +72,28 @@ go test -run '^$' -bench '^BenchmarkDelivery$' -benchmem -count=5 ./internal/app
 ## Check AppKit on a Mac
 
 Run `go test -tags appkitcheck -count=1 -timeout=3m -v ./internal/native`
-in a logged-in desktop session. It opens a Gio window and drives its own
-menus and sheets, including cancellation in a temporary directory, a
-theme change, a dirty quit and closing a clean window. Leave that test
+in a logged-in desktop session. It opens a Gio window, checks focus from
+AppKit, uses Command-Z, reads successive conflicts and drives its own
+menus and sheets. It also checks cancellation in a temporary directory,
+a theme change, a dirty quit and closing a clean window. Leave that test
 window alone while it runs. The test uses no personal session files, GPU
 renderer or physical sound device. Test the final app separately with
 VoiceOver, a recording, real output and a second display where available.
 
 For a [trial build](docs/macos.md#check-the-installed-editor), run
-`--check` from the installed executable. Both Mac installation jobs
+`--check` from the installed executable. Both Mac jobs
 download the same archive, verify it in a fresh folder and run this check
 there. The diagnostic uses the normal window renderer and file workers.
 It supplies temporary destinations to the file panels, and reads the
 mix in memory. [The portable test](cmd/syzygo/check_test.go) also removes
 the saved file to verify that falling back to an untitled session fails
 the installation check.
+
+On the hosted runners, the installed app also plays the
+[three-limb audio check](docs/macos.md#check-playback-and-output-delay).
+Look for timing warnings in each job, even if it passed. A driver can
+report a built-in route in a virtual machine. Record physical playback
+and listening separately.
 
 ## Check Sound Lab
 

@@ -7,7 +7,7 @@ keep both apps installed.
 ## Download and verify
 
 1. Sign in to GitHub and open [Check Syzygo on main](https://github.com/EfeKiziltas/syzygo/actions/workflows/check.yml?query=branch%3Amain).
-   Choose a successful run with **Install trial** passing on both Macs.
+   Choose a successful run with **Mac checks** passing on both Macs.
    Check the commit and the repository owner, `EfeKiziltas/syzygo`.
 2. In **Artifacts**, download **Syzygo-macOS-trial**. Unzip that outer
    download to find `Syzygo-0.1.0-macOS-universal.zip` and the matching
@@ -189,6 +189,9 @@ scripts/verify-macos.sh "dist/Syzygo-$(cat VERSION)-$(git rev-parse --short=8 HE
 ```
 
 The [workflow](../.github/workflows/check.yml) has read-only repository
-permissions. A push to main or a manual run can keep a downloadable trial.
-Pull requests test packaging without uploading a build. Publication and
-Developer ID signing are separate decisions.
+permissions. On main or a manual run, an Intel job makes a universal ZIP
+and attaches it before the Mac tests start. Wait for both Mac jobs to
+pass. Each downloads that same ZIP to a fresh runner and tests the
+installed app before building from source. Pull requests test packaging
+without uploading a build. Publication and Developer ID signing are
+separate decisions.

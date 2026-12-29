@@ -14,29 +14,27 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  checks:
-    name: ${{ matrix.os }} · Go 1.26
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-24.04, macos-15, macos-15-intel]
-    runs-on: ${{ matrix.os }}
+  linux:
+    name: Ubuntu · Go 1.26
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - &checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
+      - &go
+        uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
         with:
           go-version: '1.26.x'
       - name: Install Linux development libraries
-        if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y pkg-config libasound2-dev libwayland-dev \
             libxkbcommon-x11-dev libx11-xcb-dev libxcursor-dev libxfixes-dev \
             libvulkan-dev libegl-dev libgles-dev libffi-dev
-      - name: Check formatting and dependencies
+      - &validate
+        name: Check formatting and dependencies
         run: |
           go version
           test -z "$(gofmt -l cmd internal)"
@@ -47,24 +45,25 @@ jobs:
           go mod verify
           go vet -mod=readonly ./...
       - name: Confirm the module files are up to date
-        if: runner.os == 'Linux'
         run: go mod tidy -diff
-      - name: Exercise Gio and AppKit menus and file sheets
-        if: runner.os == 'macOS'
-        run: go test -mod=readonly -tags appkitcheck -count=1 -timeout=3m -v ./internal/native
-      - name: Check the Core Audio clock with silence when an output is present
-        if: runner.os == 'macOS'
-        run: SYZYGO_TEST_SILENCE=1 go test -mod=readonly -count=1 -timeout=1m -v -run '^TestCoreAudioClock$' ./internal/device
-      - name: Build and test
+      - &test
+        name: Build and test
         run: |
           go build -mod=readonly ./cmd/...
           go test -mod=readonly -count=1 ./...
           go test -mod=readonly -race -short -count=1 ./...
+
+  trial:
+    name: Package the universal Mac trial
+    runs-on: macos-15-intel
+    timeout-minutes: 20
+    steps:
+      - *checkout
+      - *go
       - name: Build, sign and verify the universal Mac trial
-        if: runner.os == 'macOS' && runner.arch == 'ARM64'
         run: scripts/package-macos.sh "$RUNNER_TEMP/trial"
       - name: Keep the trial ZIP and its checksum with this run
-        if: runner.os == 'macOS' && runner.arch == 'ARM64' && github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: Syzygo-macOS-trial
@@ -73,34 +72,38 @@ jobs:
           retention-days: 30
           compression-level: 0
 
-  install:
-    name: Install trial on ${{ matrix.os }}
-    if: github.event_name != 'pull_request'
-    needs: checks
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 10
+  mac:
+    name: Mac checks on ${{ matrix.os }}
+    needs: trial
+    # Keep testing the source when packaging fails or no archive is kept.
+    if: ${{ !cancelled() }}
     strategy:
       fail-fast: false
       matrix:
         os: [macos-15, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    env:
+      TRIAL: ${{ needs.trial.result == 'success' && github.event_name != 'pull_request' }}
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        with:
-          persist-credentials: false
-          sparse-checkout: scripts
-      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+      - *checkout
+      - name: Download the universal trial
+        if: env.TRIAL == 'true'
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
           name: Syzygo-macOS-trial
           path: ${{ runner.temp }}/trial
       - name: Verify the downloaded archive and run its native executable
+        if: env.TRIAL == 'true'
         run: scripts/verify-macos.sh "$RUNNER_TEMP/trial" "$GITHUB_SHA" "$RUNNER_TEMP/Applications"
       - name: Launch the installed editor and check an isolated session
+        if: env.TRIAL == 'true'
         timeout-minutes: 2
         run: |
           cd "$RUNNER_TEMP/Applications"
           ./Syzygo.app/Contents/MacOS/Syzygo --check
       - name: Measure three-limb playback on the hosted Mac
-        if: runner.environment == 'github-hosted'
+        if: env.TRIAL == 'true' && runner.environment == 'github-hosted'
         timeout-minutes: 1
         run: |
           cd "$RUNNER_TEMP/Applications"
@@ -120,3 +123,10 @@ jobs:
               exit "$result"
             fi
           fi
+      - *go
+      - *validate
+      - name: Exercise Gio and AppKit menus and file sheets
+        run: go test -mod=readonly -tags appkitcheck -count=1 -timeout=3m -v ./internal/native
+      - name: Check the Core Audio clock with silence when an output is present
+        run: SYZYGO_TEST_SILENCE=1 go test -mod=readonly -count=1 -timeout=1m -v -run '^TestCoreAudioClock$' ./internal/device
+      - *test
