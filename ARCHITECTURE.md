@@ -149,6 +149,9 @@ the old insertion point. Apply the command first. If the letter uses the
 previous insertion point, move it and the following caret to match the
 new selection. Honour an explicit replacement elsewhere in the text.
 Keep each command separate from adjacent typing in the field history.
+Group consecutive insertions until the next command, selection change,
+change of focus or one-second pause. A redraw alone must leave the
+group intact.
 
 A reusable Gio input router lets the editor handle its ordinary commands
 and report the resulting selection, surrounding text and clipboard writes
@@ -172,6 +175,12 @@ bindings with their Tab stops until any earlier arrow keys have reached
 the original controls. Return and Space share that input order. On
 activation, let the new field take the next digit before the old
 button can consume it. A second Return submits the value.
+
+The [length edit](internal/document/editor.go) keeps the original steps
+and any unfinished notation until the gesture ends. Typing `12` can
+briefly show a one-step part. Extend the original part to twelve even
+if there was a pause between digits. Ending the edit adopts the new
+length. A separate increase then adds rests.
 
 The [instrument editor](internal/ui/maker.go) and Sound Lab use the
 same handover when a button opens a name or knob field. Keep focus

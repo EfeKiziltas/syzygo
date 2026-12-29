@@ -11,6 +11,7 @@ import (
 	"gioui.org/widget"
 
 	"github.com/EfeKiziltas/syzygo/internal/app"
+	"github.com/EfeKiziltas/syzygo/internal/music"
 	"github.com/EfeKiziltas/syzygo/internal/storage"
 )
 
@@ -346,6 +347,61 @@ func TestLastEditBeforeAction(t *testing.T) {
 	w.shortcut("Q", key.ModShortcut)
 	if !w.confirmClose || s.Editor.Pattern().Tracks[0].Cell != "x.g" {
 		t.Fatal("lost edit before Quit")
+	}
+}
+
+// A window can draw between the 1 and the 2. Keep the notes that
+// temporarily fall outside the shortened part until the edit ends.
+func TestTypingLength(t *testing.T) {
+	w := window(t, 1200, 820)
+	e := w.session.Editor
+	original := e.Pattern()
+	w.activate(t, "1/length/value")
+	check := func(want music.Cell) {
+		t.Helper()
+		if got := e.Pattern().Tracks[0].Cell; got != want {
+			t.Fatalf("part %q, want %q", got, want)
+		}
+	}
+	for i, digit := range []string{"1", "2"} {
+		r := w.router.EditorState().Selection.Range
+		w.router.Queue(key.EditEvent{Range: r, Text: digit}, key.SelectionEvent{Start: i + 1, End: i + 1})
+		w.frame()
+		if i == 0 {
+			check("X")
+		}
+	}
+	check("X.x.x.......")
+	w.shortcut("Z", key.ModShortcut)
+	if !e.Pattern().Equal(original) {
+		t.Fatal("Undo restored the step count but lost the original notes", e.Pattern().Tracks[0].Cell)
+	}
+	w.shortcut("Z", key.ModShortcut|key.ModShift)
+	check("X.x.x.......")
+	w.typeText(t, &w.number.field, "2")
+	check("X.")
+	w.shortcut(key.NameReturn, 0)
+	w.numberText(t, "1/length/value", "7")
+	check("X......")
+}
+
+func TestDragLengthBack(t *testing.T) {
+	w := window(t, 1200, 820)
+	e := w.session.Editor
+	original := e.Pattern()
+	move := func(kind pointer.Kind, x float32, buttons pointer.Buttons) {
+		w.router.Queue(pointer.Event{Source: pointer.Mouse, Kind: kind, Position: f32.Pt(x, 203), Buttons: buttons})
+		w.frame()
+	}
+	move(pointer.Press, 733, pointer.ButtonPrimary)
+	move(pointer.Move, 703, pointer.ButtonPrimary)
+	if got := e.Pattern().Tracks[0].Cell; got != "X" {
+		t.Fatal("expected a single accent halfway through the drag", got)
+	}
+	move(pointer.Release, 733, 0)
+	w.frame()
+	if !e.Pattern().Equal(original) || e.CanUndo() || w.session.Dirty() {
+		t.Fatal("returning to seven should restore the part without a history entry", e.Pattern().Tracks[0].Cell)
 	}
 }
 

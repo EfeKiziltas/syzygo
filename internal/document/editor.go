@@ -67,6 +67,27 @@ func (e *Editor) EditTrack(id ID, edit func(*Track)) bool {
 	return e.Change(func(p *Pattern) { edit(&p.Tracks[i]) })
 }
 
+// LengthEdit keeps the original steps for the duration of a drag or
+// a number edit. A temporary reduction to one step while typing 12
+// must not discard the other strokes. A later edit starts afresh.
+type LengthEdit struct {
+	id             ID
+	original, last music.Cell
+	notation       string
+}
+
+func (l *LengthEdit) Resize(t *Track, steps int) {
+	// Start again if a pad or another editor changed the part.
+	if l.id != t.ID || l.last != t.Cell || t.Error != "" {
+		l.id, l.original, l.notation = t.ID, t.Cell, t.Notation()
+	}
+	l.last = l.original.Resize(steps)
+	t.SetCell(l.last)
+	if l.last == l.original && l.notation != string(l.original) {
+		t.Type(l.notation)
+	}
+}
+
 func (e *Editor) Add(kit instrument.Kit) bool {
 	if len(e.current.Tracks) >= MaxTracks {
 		return false

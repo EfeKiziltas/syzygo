@@ -151,8 +151,9 @@ func (c canvas) track(g geometry, p document.Pattern, i int) int {
 	if t.Grid.Tuplet {
 		c.centreLabel(box{g.length - 3, mid - 34, g.mix - g.length, 18}, "Repeats after "+countLabel(len(t.Cell), "step"), 11, grey)
 	}
+	gesture := &c.edit
 	c.stepper(lenBox, id+"length", name+"length", plain, integer{len(t.Cell), 1, music.MaxSteps, func(n int) {
-		change(func(t *document.Track) { t.SetCell(t.Cell.Resize(n)) })
+		change(func(t *document.Track) { gesture.resize(t, n) })
 	}})
 	rateBox := box{g.rate, mid - 15, g.mix - g.rate - 14, 30}
 	grid := t.Grid.String()

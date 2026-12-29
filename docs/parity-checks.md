@@ -426,6 +426,21 @@ use real Gio input events and a fake clock to reach both ends of a
 16-track pattern. These checks cover Gio's input router and semantic tree.
 VoiceOver and native menu delivery require separate tests on macOS.
 
+At `91c3c22`, typing `12` for the starter ride could leave just the
+initial accent and eleven rests. Undo in the length field restored
+the number but could lose the other strokes. Across three parts,
+eight requested lengths and four redraw schedules, 76 of 96 trials
+lost notes during the change, Undo or Redo. All 96 preserved the
+expected notes with [one length edit per gesture](../internal/document/editor.go).
+The [window tests](../internal/ui/input_test.go) drag down to one step
+and back, and check that a separate increase after shortening adds rests.
+The [history tests](../internal/ui/text_history_test.go) also cover a
+redraw between consecutive digits and between typed steps.
+In a Linux trial under Xvfb, typing `12`, `16`, `25` and `32` with
+a redraw between digits preserved all three ride strokes in the saved
+JSON. Undo restored the seven steps each time. Dragging down to one
+visible accent and back also saved `X.x.x..`.
+
 On Linux under Xvfb a click to the right of the ride notation left the
 field unfocused. Gio had reduced its input area to the width of the text.
 The [click test](../internal/ui/text_test.go) checks occupied and empty

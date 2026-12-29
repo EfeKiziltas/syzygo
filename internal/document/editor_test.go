@@ -46,6 +46,35 @@ func TestDraftAndSnapshot(t *testing.T) {
 	}
 }
 
+func TestLengthEdit(t *testing.T) {
+	e, _ := starter(t)
+	e.EditTrack(1, func(t *Track) { t.Type("") })
+	before := e.Pattern()
+	e.Begin()
+	var length LengthEdit
+	resize := func(n int) {
+		e.EditTrack(1, func(t *Track) { length.Resize(t, n) })
+	}
+	resize(1)
+	if row := e.Pattern().Tracks[0]; row.Cell != "X" || row.Error != "" {
+		t.Fatal("resizing did not repair the draft", row.Cell, row.Error)
+	}
+	resize(7)
+	e.End()
+	if !before.Equal(e.Pattern()) || !e.Undo() || e.Pattern().Tracks[0].Error != "" {
+		t.Fatal("returning to seven should restore the unfinished part without another Undo")
+	}
+	length = LengthEdit{}
+	resize(3)
+	e.EditTrack(1, func(t *Track) { t.SetCell("ggg") })
+	e.Move(1, 2)
+	resize(1)
+	resize(7)
+	if row := e.Pattern().Tracks[2]; row.ID != 1 || row.Cell != "ggg...." {
+		t.Fatal("resize used the old notes or track position", row.ID, row.Cell)
+	}
+}
+
 func TestGestureAndHistoryLimit(t *testing.T) {
 	e, _ := starter(t)
 	set := func(v int) { e.EditTrack(1, func(t *Track) { t.Volume = v }) }

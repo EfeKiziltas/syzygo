@@ -22,8 +22,9 @@ import (
 // The window owns the gesture boundary. The editor owns the snapshots.
 // Only one control can group edits at a time.
 type editGesture struct {
-	owner event.Tag
-	last  time.Time
+	owner  event.Tag
+	last   time.Time
+	length document.LengthEdit
 }
 
 const typingPause = time.Second
@@ -35,7 +36,18 @@ func (v *View) beginEdit(owner event.Tag, typedAt time.Time) {
 	} else if !typedAt.IsZero() && typedAt.Sub(v.edit.last) >= typingPause {
 		v.session.Editor.Begin()
 	}
-	v.edit = editGesture{owner, typedAt}
+	// A pause starts another Undo step. The part stays available
+	// for the rest of the same length edit until focus changes.
+	v.edit.owner, v.edit.last = owner, typedAt
+}
+
+func (g *editGesture) resize(t *document.Track, steps int) {
+	if g.owner == nil {
+		// A single click on plus or minus is a complete edit.
+		t.SetCell(t.Cell.Resize(steps))
+		return
+	}
+	g.length.Resize(t, steps)
 }
 
 func (v *View) endEdit() {
