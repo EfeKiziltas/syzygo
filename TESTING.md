@@ -191,9 +191,13 @@ whether the test used a real output. The check confirms that position advances
 and Stop takes effect. It cannot establish audible quality or latency.
 
 On macOS `SYZYGO_TEST_SILENCE=1 go test -count=1 -v -run '^TestCoreAudioClock$' ./internal/device`
-opens the default Core Audio output twice with an empty pattern, then
-exercises the queue fallback. Inspect the reported backend, route, buffer
-and delay readings. For the direct unit the test checks that the startup
+opens the default Core Audio output twice with an empty pattern. On a
+third opening [16 tracks](internal/device/edits_test.go) play overlapping
+one-second samples of silence at 290 and 300 BPM. Check all 64 fader
+edits reach the renderer in order and each track keeps its own time.
+The last opening exercises the queue fallback. Inspect the reported
+backend, route, buffer and delay readings on each opening.
+For the direct unit the test checks that the startup
 measurement is separate and that the number of timed callbacks matches
 the number of playback buffers. The first silent callback records elapsed
 time before calling Go, before mixing and after rendering. Only the

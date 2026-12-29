@@ -13,12 +13,12 @@ import (
 )
 
 // Exercise the actual Core Audio callbacks on build hosts with an output.
-// An empty arrangement has a running clock but cannot produce any sound.
+// Empty arrangements and the dense edit test both play silence.
 func TestCoreAudioClock(t *testing.T) {
 	if os.Getenv("SYZYGO_TEST_SILENCE") != "1" {
 		t.Skip("set SYZYGO_TEST_SILENCE=1 to open the default output with silence")
 	}
-	for _, name := range []string{"open", "reopen", "queue fallback"} {
+	for _, name := range []string{"open", "reopen", "16 tracks", "queue fallback"} {
 		t.Run(name, func(t *testing.T) {
 			p := player.NewMeasured()
 			d, err := openCoreAudio(p, name != "queue fallback")
@@ -65,8 +65,13 @@ func TestCoreAudioClock(t *testing.T) {
 			if initial.Requested || initial.Playing {
 				t.Fatal("output started playing")
 			}
-			p.Play(&audio.Plan{Rate: p.Rate(), BPM: 100, Master: audio.NewStripAt(1, [3]int{}, p.Rate())})
-			s := wait("play", func(s player.State) bool { return s.Playing && s.Position.Beat > .8 })
+			var s player.State
+			if name == "16 tracks" {
+				s = playSilentEdits(t, p, wait)
+			} else {
+				p.Play(&audio.Plan{Rate: p.Rate(), BPM: 100, Master: audio.NewStripAt(1, [3]int{}, p.Rate())})
+				s = wait("play", func(s player.State) bool { return s.Playing && s.Position.Beat > .8 })
+			}
 			t.Logf("clock %.3f beats, timing %+v, delay %s", s.Position.Beat, s.Timing, s.Timing.Latency())
 			p.Stop()
 			wait("stop", func(s player.State) bool { return !s.Requested && !s.Playing })
