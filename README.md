@@ -129,8 +129,10 @@ jump to the top or bottom. Escape returns Space to the transport.
 Open a message above the tracks to read it in full. Long messages have
 their own scrollbar and use the same keys. Escape closes the message.
 
-Whilst typing, Undo and Redo apply to that field. Press Escape to
-leave the field before using Undo on the whole pattern.
+Whilst typing, Undo and Redo apply to that field. If Undo restores
+unfinished notation, the last playable steps stay on the pads and in
+the mix. Press Escape to leave the field before using Undo on the whole
+pattern.
 
 ### Keep your work
 

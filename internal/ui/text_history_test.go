@@ -166,6 +166,79 @@ func TestTypingAcrossFrames(t *testing.T) {
 	}
 }
 
+// The unfinished digit was visible at 100 BPM. Undo should restore
+// that tempo as well as the digit, even if the field is then closed.
+func TestUndoIncompleteTempo(t *testing.T) {
+	w := window(t, 1000, 736)
+	w.activate(t, "tempo")
+	e := &w.number.field
+	w.router.Queue(key.EditEvent{Range: key.Range{End: 3}, Text: "9"}, key.SelectionEvent{Start: 1, End: 1})
+	w.frame()
+	w.now = w.now.Add(time.Second)
+	w.router.Queue(key.EditEvent{Range: key.Range{Start: 1, End: 1}, Text: "7"}, key.SelectionEvent{Start: 2, End: 2})
+	w.frame()
+	for range 2 {
+		if got := w.session.Editor.Pattern().BPM; got != 97 || !w.number.valid {
+			t.Fatal("expected 97 BPM", got)
+		}
+		w.shortcut("Z", key.ModShortcut)
+		if got := w.session.Editor.Pattern().BPM; got != 100 || w.number.valid || e.Text() != "9" {
+			t.Fatal("Undo left the wrong tempo", got, e.Text())
+		}
+		w.shortcut("Z", key.ModShortcut|key.ModShift)
+	}
+	w.shortcut("Z", key.ModShortcut)
+	w.shortcut(key.NameReturn, 0)
+	if w.number != nil || w.session.Dirty() || w.session.Editor.CanUndo() {
+		t.Fatal("closing the incomplete field changed the pattern")
+	}
+}
+
+func TestLastValidStepsBeforeMistake(t *testing.T) {
+	for _, via := range []string{"typed", "pasted"} {
+		t.Run(via, func(t *testing.T) {
+			w := window(t, 1000, 736)
+			w.activate(t, "1/sound")
+			e := &w.rows[1].notation
+			w.router.Source().Execute(key.FocusCmd{Tag: e})
+			w.frame()
+			w.shortcut("A", key.ModShortcut)
+			const draft = "xg?"
+			switch via {
+			case "typed":
+				// Separate keys with no redraw between them.
+				r := w.router.EditorState().Selection.Range
+				for i, note := range draft {
+					next := key.Range{Start: i + 1, End: i + 1}
+					w.router.Queue(key.EditEvent{Range: r, Text: string(note)}, key.SelectionEvent(next))
+					r = next
+				}
+			case "pasted":
+				w.shortcut("V", key.ModShortcut)
+				if !w.router.ClipboardRequested() {
+					t.Fatal("Paste did not request text")
+				}
+				w.router.Queue(transfer.DataEvent{Type: "application/text", Open: func() io.ReadCloser {
+					return io.NopCloser(strings.NewReader(draft))
+				}})
+			}
+			w.frame()
+			row := w.session.Editor.Pattern().Tracks[0]
+			want := "X.x.x.."
+			if via == "typed" {
+				want = "xg"
+			}
+			if row.Draft != draft || row.Error == "" || string(row.Cell) != want {
+				t.Fatal("wrong last valid part", row.Cell, row.Notation(), row.Error)
+			}
+			w.shortcut("Z", key.ModShortcut)
+			if w.session.Dirty() || e.Text() != "X.x.x.." {
+				t.Fatal("Undo should restore the selected part", e.Text())
+			}
+		})
+	}
+}
+
 func TestUndoTypedPart(t *testing.T) {
 	w := window(t, 1000, 736)
 	w.activate(t, "1/sound")

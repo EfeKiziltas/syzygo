@@ -98,7 +98,14 @@ type fieldUpdate struct {
 	changed, submitted, edited bool
 }
 
-func (u *fieldUpdate) read(ctx layout.Context, record bool) {
+// Dialog fields only update their text. A pattern field can also
+// commit a playable change and save it before the next keystroke.
+type fieldActions struct {
+	commit func(*fieldValue)
+	save   func(bool)
+}
+
+func (u *fieldUpdate) read(ctx layout.Context, record bool, actions fieldActions) {
 	for {
 		ev, ok := u.field.Update(ctx)
 		if !ok {
@@ -113,6 +120,11 @@ func (u *fieldUpdate) read(ctx layout.Context, record bool) {
 	}
 	if record {
 		u.history.record(u.field, u.edited, u.typed)
+		// Before another edit can inherit the playable value,
+		// record the result of this one, even within a frame.
+		if u.edited && actions.commit != nil {
+			actions.commit(u.history.current())
+		}
 		u.typed = time.Time{}
 		u.edited = false
 	}
@@ -124,13 +136,13 @@ func (c canvas) dialogField(e *widget.Editor, h *textHistory, opening *bool) (bo
 		*opening = !c.focusField(e)
 		focus = enteringField
 	}
-	return c.readKeys(c.gtx, e, h, focus, nil)
+	return c.readKeys(c.gtx, e, h, focus, fieldActions{})
 }
 
-func (v *View) readKeys(gtx layout.Context, e *widget.Editor, h *textHistory, focus fieldFocus, save func(bool)) (bool, bool) {
+func (v *View) readKeys(gtx layout.Context, e *widget.Editor, h *textHistory, focus fieldFocus, actions fieldActions) (bool, bool) {
 	u := fieldUpdate{field: e, history: h, access: v.access, desktop: selection(e), entering: focus&enteringField != 0}
 	if !gtx.Focused(e) && focus&leavingField == 0 {
-		u.read(gtx, true)
+		u.read(gtx, true, actions)
 		return u.changed, u.submitted
 	}
 	// A pad edit can replace the field's history without replacing
@@ -142,13 +154,13 @@ func (v *View) readKeys(gtx layout.Context, e *widget.Editor, h *textHistory, fo
 	}
 	k := v.textInput
 	k.seen = true
-	click := k.collect(gtx, focus, save != nil)
+	click := k.collect(gtx, focus, actions.save != nil)
 	if (click >= 0 || focus&pressedField != 0) && focus&leavingField != 0 {
 		v.finishFieldClick(gtx, e)
 	}
 	batch := k.batch
 	if click > 0 {
-		u.apply(gtx, k, batch[:click], save, true)
+		u.apply(gtx, k, batch[:click], actions, true)
 		batch = batch[click:]
 	}
 	if click >= 0 || u.entering {
@@ -157,9 +169,9 @@ func (v *View) readKeys(gtx layout.Context, e *widget.Editor, h *textHistory, fo
 	}
 	// The real window handles the pointer gestures before the keys
 	// that depend on the new selection.
-	u.read(gtx, len(batch) == 0)
+	u.read(gtx, len(batch) == 0, actions)
 	if len(batch) > 0 {
-		u.apply(gtx, k, batch, save, focus&leavingField != 0)
+		u.apply(gtx, k, batch, actions, focus&leavingField != 0)
 	}
 	clear(k.batch)
 	k.batch = k.batch[:0]
@@ -216,7 +228,7 @@ func moreInput(events []event.Event) bool {
 	return false
 }
 
-func (u *fieldUpdate) apply(gtx layout.Context, k *textKeys, batch []event.Event, save func(bool), beforeClickOrExit bool) {
+func (u *fieldUpdate) apply(gtx layout.Context, k *textKeys, batch []event.Event, actions fieldActions, beforeClickOrExit bool) {
 	e := u.field
 	in := gtx
 	in.Source = k.router.Source()
@@ -236,12 +248,12 @@ func (u *fieldUpdate) apply(gtx layout.Context, k *textKeys, batch []event.Event
 			}
 			// A cut, deletion or Undo must stay separate from the
 			// typing before and after it, even in a single frame.
-			u.read(in, true)
+			u.read(in, true, actions)
 			u.history.breakTyping()
 			command = true
 			switch msg.Name {
 			case "S":
-				save(beforeClickOrExit || moreInput(batch[i+1:]))
+				actions.save(beforeClickOrExit || moreInput(batch[i+1:]))
 				continue
 			case "Z":
 				delta := -1
@@ -255,8 +267,12 @@ func (u *fieldUpdate) apply(gtx layout.Context, k *textKeys, batch []event.Event
 				continue
 			}
 		case key.EditEvent:
+			// A later digit may be out of range. Keep the last
+			// playable value even when there was no redraw.
+			if command || shifted || !u.typed.IsZero() {
+				u.read(in, true, actions)
+			}
 			if command || shifted {
-				u.read(in, command)
 				// With deferred focus, the first letters can span
 				// two desktop selections. The old field's range is
 				// followed by the new field's initial caret. Both
@@ -301,7 +317,7 @@ func (u *fieldUpdate) apply(gtx layout.Context, k *textKeys, batch []event.Event
 				command, shifted = false, false
 			}
 		case transfer.DataEvent:
-			u.read(in, true)
+			u.read(in, true, actions)
 			u.history.breakTyping()
 			pasteField(e, msg)
 			command = true
@@ -309,7 +325,7 @@ func (u *fieldUpdate) apply(gtx layout.Context, k *textKeys, batch []event.Event
 		}
 		k.router.Queue(ev)
 	}
-	u.read(in, true)
+	u.read(in, true, actions)
 	k.finish(gtx)
 }
 

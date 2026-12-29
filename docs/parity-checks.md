@@ -441,6 +441,26 @@ a redraw between digits preserved all three ride strokes in the saved
 JSON. Undo restored the seven steps each time. Dragging down to one
 visible accent and back also saved `X.x.x..`.
 
+At `fbbe9a1` the last valid value could depend on when the window
+drew. For example, typing `x`, `g`, `?` should leave `xg` playing.
+Pasting `xg?` is one invalid edit and keeps the previous part.
+The [field tests](../internal/ui/text_history_test.go) cover both,
+plus a pause after the `9` of `97`. Undo returns to the unfinished
+digit at the original 100 BPM. After processing each replacement
+in order, 128 typing and 204 replacement trials gave the same
+results with and without redraws.
+In a private Linux trial, typing `xg?` with key delays of 1, 6, 40
+and 130 ms saved `xg` each time. Pasting the same text saved the
+original seven steps. The edited mark stayed visible in all five cases.
+
+Field Undo can also restore a draft after a correction. With the
+sequence `x.g`, `x?g`, `g`, `x?g`, Syzygy v2.1.0's document model
+kept `g` as the playable part and wrote it to disk. The
+[playback and Save test](../internal/ui/files_test.go) follows the
+same sequence through Undo, checks the live part and reopens the
+saved pattern. Redo clears the edited mark. After Escape, pattern
+Undo brings back the original ride.
+
 On Linux under Xvfb a click to the right of the ride notation left the
 field unfocused. Gio had reduced its input area to the width of the text.
 The [click test](../internal/ui/text_test.go) checks occupied and empty

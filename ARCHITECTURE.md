@@ -153,6 +153,13 @@ Group consecutive insertions until the next command, selection change,
 change of focus or one-second pause. A redraw alone must leave the
 group intact.
 
+Apply successive replacements in order, even within one frame. A
+mistyped step leaves the last valid notes playing. Field Undo restores
+the notation and selection. If the restored text is invalid, keep playing
+the most recent valid notes, just as when typing. A number outside its
+range is temporary. Keep the accepted value with its digits so that
+undoing back to an unfinished tempo also restores its previous speed.
+
 A reusable Gio input router lets the editor handle its ordinary commands
 and report the resulting selection, surrounding text and clipboard writes
 to the window. The window handles selection and dragging. The

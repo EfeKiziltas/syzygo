@@ -20,7 +20,12 @@ type textHistory struct {
 type fieldValue struct {
 	text, original string
 	caret, anchor  int
+	// A partially typed number may be out of range. Keep the last
+	// accepted value alongside the digits for Undo and Redo.
+	number int
 }
+
+func (h *textHistory) current() *fieldValue { return &h.entries[h.at] }
 
 // Gio can deliver a selection and replacement in one update. If we
 // only saw a caret, highlight the changed span on Undo. The new caret
@@ -52,13 +57,11 @@ func (h *textHistory) open(e *widget.Editor, value string) {
 
 // Gio displays line breaks as spaces in a single-line field. Focusing a
 // resumed draft or undoing back to it must preserve the original text.
-func (h *textHistory) draft(e *widget.Editor) string {
-	text := e.Text()
-	entry := &h.entries[h.at]
-	if entry.original != "" && entry.text == text {
-		return entry.original
+func (v *fieldValue) draft() string {
+	if v.original != "" {
+		return v.original
 	}
-	return text
+	return v.text
 }
 
 func (h *textHistory) breakTyping() { h.typed = time.Time{} }
@@ -67,7 +70,7 @@ func (h *textHistory) breakTyping() { h.typed = time.Time{} }
 // between them. A zero time is a separate edit, such as a cut or paste.
 func (h *textHistory) record(e *widget.Editor, changed bool, typed time.Time) {
 	caret, anchor := e.Selection()
-	last := &h.entries[h.at]
+	last := h.current()
 	if changed {
 		value := e.Text()
 		if e.Filter == "" && e.MaxLen > 0 && e.Len() == e.MaxLen {
@@ -82,11 +85,12 @@ func (h *textHistory) record(e *widget.Editor, changed bool, typed time.Time) {
 				last.text = value
 			} else {
 				last.selectRemoved(value, caret, anchor)
+				next := fieldValue{text: value, number: last.number}
 				h.entries = slices.Delete(h.entries, h.at+1, len(h.entries))
 				if len(h.entries) == textUndoLimit+1 {
 					h.entries = slices.Delete(h.entries, 0, 1)
 				}
-				h.entries = append(h.entries, fieldValue{text: value})
+				h.entries = append(h.entries, next)
 				h.at = len(h.entries) - 1
 			}
 			h.typed = typed

@@ -350,6 +350,22 @@ func TestLastEditBeforeAction(t *testing.T) {
 	}
 }
 
+func TestAdjustAfterIncompleteNumber(t *testing.T) {
+	w := window(t, 1200, 820)
+	w.activate(t, "tempo")
+	w.typeText(t, &w.number.field, "9")
+	w.click(346, 84, pointer.ButtonPrimary)
+	if got := w.session.Editor.Pattern().BPM; got != 101 || w.number != nil {
+		t.Fatal("closing the incomplete field reversed the increase", got)
+	}
+	w.activate(t, "1/volume/value")
+	w.typeText(t, &w.number.field, "999")
+	w.click(1043, 203, pointer.ButtonPrimary)
+	if got := w.session.Editor.Pattern().Tracks[0].Volume; got != 50 || w.number != nil {
+		t.Fatal("closing the incomplete field reversed the fader", got)
+	}
+}
+
 // A window can draw between the 1 and the 2. Keep the notes that
 // temporarily fall outside the shortened part until the edit ends.
 func TestTypingLength(t *testing.T) {

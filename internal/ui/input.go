@@ -70,7 +70,6 @@ type numberEdit struct {
 	id          string
 	field       widget.Editor
 	history     textHistory
-	last        string
 	valid, seen bool
 }
 
@@ -101,8 +100,8 @@ func (v *View) readInputs(gtx layout.Context) {
 	if notation&enteringField != 0 && v.nextField(gtx, v.nav.focused(gtx)) {
 		notation |= leavingField
 	}
-	v.readPatternKeys(gtx, &r.notation, &r.history, notation, func() {
-		if value := r.history.draft(&r.notation); value != r.last {
+	v.readPatternKeys(gtx, &r.notation, &r.history, notation, func(entry *fieldValue) {
+		if value := entry.draft(); value != r.last {
 			v.beginEdit(&r.notation, gtx.Now)
 			r.last = value
 			v.session.Editor.EditTrack(v.inspector, func(row *document.Track) { row.Type(value) })
@@ -114,7 +113,7 @@ func (v *View) readInputs(gtx layout.Context) {
 // Save on a named pattern leaves the field open. If the drummer keeps
 // typing, take the snapshot before that next edit. A trailing Save still
 // waits for other controls, such as a pad tapped during this frame.
-func (v *View) readPatternKeys(gtx layout.Context, e *widget.Editor, h *textHistory, focus fieldFocus, commit func()) bool {
+func (v *View) readPatternKeys(gtx layout.Context, e *widget.Editor, h *textHistory, focus fieldFocus, commit func(*fieldValue)) bool {
 	var save func(bool)
 	if v.lab == nil && !v.busy && v.session.Path != "" {
 		queued := len(v.menuEvents) != 0
@@ -122,32 +121,28 @@ func (v *View) readPatternKeys(gtx layout.Context, e *widget.Editor, h *textHist
 			// A reader press opening this field has already landed.
 			// Only earlier actions still in the queue take precedence.
 			if more && !queued && (v.access == nil || len(v.access.pending) == 0) {
-				commit()
 				v.save()
 				return
 			}
 			v.queueCommand(MenuAction{Name: "save", Version: v.menuVersion})
 		}
 	}
-	_, done := v.readKeys(gtx, e, h, focus, save)
-	commit()
+	_, done := v.readKeys(gtx, e, h, focus, fieldActions{commit: commit, save: save})
 	return done
 }
 
 func (v *View) readNumber(gtx layout.Context, focus fieldFocus) {
 	n := v.number
-	done := v.readPatternKeys(gtx, &n.field, &n.history, focus, func() {
-		s := n.field.Text()
-		if s == n.last {
-			return
-		}
-		n.last = s
-		i, err := strconv.Atoi(s)
+	done := v.readPatternKeys(gtx, &n.field, &n.history, focus, func(entry *fieldValue) {
+		i, err := strconv.Atoi(entry.text)
 		n.valid = err == nil && i >= n.low && i <= n.high
-		if n.valid && i != n.value {
+		if n.valid {
+			entry.number = i
+		}
+		if entry.number != n.value {
 			v.beginEdit(&n.field, gtx.Now)
-			n.set(i)
-			n.value = i
+			n.set(entry.number)
+			n.value = entry.number
 		}
 		gtx.Execute(op.InvalidateCmd{})
 	})
@@ -313,7 +308,7 @@ func (c canvas) amount(b box, id, name string, style numberStyle, n integer) {
 
 func (c canvas) openNumber(id string, n integer) *numberEdit {
 	value := strconv.Itoa(n.value)
-	edit := &numberEdit{integer: n, id: id, seen: true, last: value, valid: true}
+	edit := &numberEdit{integer: n, id: id, seen: true, valid: true}
 	e := &edit.field
 	e.SingleLine, e.Submit = true, true
 	e.Filter = "0123456789"
@@ -322,6 +317,7 @@ func (c canvas) openNumber(id string, n integer) *numberEdit {
 	}
 	e.MaxLen = max(len(strconv.Itoa(n.high)), len(strconv.Itoa(n.low)))
 	edit.history.open(e, value)
+	edit.history.current().number = n.value
 	e.SetCaret(0, len(value))
 	c.number = edit
 	if c.focusField(e) {

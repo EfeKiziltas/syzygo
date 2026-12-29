@@ -257,6 +257,58 @@ func TestDelayedReplaceCannotSaveADifferentPath(t *testing.T) {
 	}
 }
 
+func TestUndoCorrectionDuringPlayback(t *testing.T) {
+	w := window(t, 1000, 736)
+	s := w.session
+	s.Attach(new(app.Library))
+	s.Path = filepath.Join(t.TempDir(), "Groove.json")
+	if _, err := app.WriteFile(s.Path, s.Editor.Pattern(), s.Kit); err != nil {
+		t.Fatal(err)
+	}
+	w.activate(t, "play")
+	w.activate(t, "1/sound")
+	e := &w.rows[1].notation
+	w.router.Source().Execute(key.FocusCmd{Tag: e})
+	w.frame()
+	out := make([]float32, 256)
+	check := func(text, part string) {
+		t.Helper()
+		s.Player.Render(out)
+		live := s.Player.State()
+		row := s.Editor.Pattern().Tracks[0]
+		if !live.Playing || string(live.Plan.Parts[0].Cell) != part || string(row.Cell) != part ||
+			e.Text() != text || row.Notation() != text {
+			t.Fatal("wanted", text, "playing", part, "got", e.Text(), row.Cell, live.Playing)
+		}
+	}
+	w.typeText(t, e, "x.g")
+	w.typeText(t, e, "x?g")
+	check("x?g", "x.g")
+	w.typeText(t, e, "g")
+	check("g", "g")
+	// Field Undo restores only the text. An invalid draft still
+	// plays the latest valid correction, as in Syzygy.
+	w.shortcut("Z", key.ModShortcut)
+	check("x?g", "g")
+	w.shortcut("S", key.ModShortcut)
+	w.finishFile(t)
+	p, err := storage.Load(s.Path, s.Kit)
+	if err != nil || p.Tracks[0].Cell != "g" || !s.Dirty() {
+		t.Fatal("Save should write the last playable part and leave the draft open", err)
+	}
+	w.shortcut("Z", key.ModShortcut|key.ModShift)
+	check("g", "g")
+	if s.Dirty() {
+		t.Fatal("Redo should match the saved notes")
+	}
+	w.shortcut(key.NameEscape, 0)
+	w.shortcut("Z", key.ModShortcut)
+	s.Player.Render(out)
+	if p := s.Player.State(); !p.Playing || p.Plan.Parts[0].Cell != "X.x.x.." {
+		t.Fatal("Undo outside the field should restore the original part")
+	}
+}
+
 func TestDraftSaveAndOpen(t *testing.T) {
 	w := window(t, 1200, 820)
 	dir := t.TempDir()
