@@ -169,7 +169,7 @@ func (d *macWindow) perform(action string) {
 }
 
 // The accessibility client can wait for AppKit to answer. Keep taking
-// events whilst it reads a conflict, adjusts the tempo or presses Undo.
+// events whilst it reads the controls and makes edits.
 func (d *macWindow) checkClient(action, expected string) bool {
 	d.t.Helper()
 	done := make(chan struct{})
@@ -199,6 +199,10 @@ func (d *macWindow) checkClient(action, expected string) bool {
 		d.t.Log("Accessibility client read", expected, "and increased the tempo")
 	case "undo":
 		d.t.Log("Accessibility client read", expected, "found the selected accent and pressed Undo")
+	case "replace stroke":
+		d.t.Log("Accessibility client read the selected x in", expected, "and replaced it with g")
+	case "select ghost":
+		d.t.Log("Accessibility client found the caret after the g in", expected, "and selected the ghost note")
 	case "conflict":
 		d.t.Log("Accessibility client read", expected)
 	}
@@ -351,9 +355,19 @@ func TestAppKitWindow(t *testing.T) {
 	d.wait("undo notation", clean)
 	d.check("press", "Track 1 settings")
 	d.perform("select notation")
-	d.perform("replace notation")
+	d.check("selected notation", "x")
+	client := d.checkClient("replace stroke", "X.x.x..")
+	if !client {
+		d.perform("replace notation")
+	}
 	d.wait("ghost note", func() bool { return s.Editor.Pattern().Tracks[0].Cell == "X.g.x.." })
 	d.perform("notation caret")
+	if client {
+		if !d.checkClient("select ghost", "X.g.x..") {
+			t.Fatal("lost access to notation after replacing the selected stroke")
+		}
+		d.check("selected notation", "g")
+	}
 	d.check("press", "Close track settings")
 	d.perform("retired notation")
 	d.perform("undo")

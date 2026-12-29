@@ -48,6 +48,36 @@ static const char *checkSiblings(id focus, NSString *conflict) {
     return NULL;
 }
 
+// Read the actual range advertised to an accessibility client. On the
+// second pass the caret must have advanced past the new ghost note.
+static const char *checkNotation(id item, NSString *value, BOOL replace) {
+    if (![attribute(item, kAXRoleAttribute) isEqual:NSAccessibilityTextFieldRole] ||
+        ![attribute(item, kAXValueAttribute) isEqual:value] ||
+        ![attribute(item, kAXNumberOfCharactersAttribute) isEqual:@(value.length)])
+        return "missing notation or character count";
+    id selection = attribute(item, kAXSelectedTextRangeAttribute);
+    CFRange range;
+    if (!selection || CFGetTypeID((__bridge CFTypeRef)selection) != AXValueGetTypeID() ||
+        !AXValueGetValue((__bridge AXValueRef)selection, kAXValueCFRangeType, &range))
+        return "missing notation selection range";
+    AXUIElementRef field = (__bridge AXUIElementRef)item;
+    if (replace) {
+        if (range.location != 2 || range.length != 1 || ![attribute(item, kAXSelectedTextAttribute) isEqual:@"x"])
+            return "expected the stroke on step three to be selected";
+        if (AXUIElementSetAttributeValue(field, kAXSelectedTextAttribute, CFSTR("g")) != kAXErrorSuccess)
+            return "could not replace the selected stroke";
+    } else {
+        if (range.location != 3 || range.length != 0) return "expected the caret after the ghost note";
+        range = CFRangeMake(2, 1);
+        AXValueRef stroke = AXValueCreate(kAXValueCFRangeType, &range);
+        if (!stroke) return "could not create the notation range";
+        AXError status = AXUIElementSetAttributeValue(field, kAXSelectedTextRangeAttribute, stroke);
+        CFRelease(stroke);
+        if (status != kAXErrorSuccess) return "could not select the ghost note";
+    }
+    return NULL;
+}
+
 const char *syzygoCheckClient(const char *action, const char *expected, int *unavailable) {
     @autoreleasepool {
         AXUIElementRef app = AXUIElementCreateApplication(getpid());
@@ -69,6 +99,8 @@ const char *syzygoCheckClient(const char *action, const char *expected, int *una
         }
         id item = CFBridgingRelease(focus);
         NSString *value = [NSString stringWithUTF8String:expected];
+        if (strcmp(action, "replace stroke") == 0) return checkNotation(item, value, YES);
+        if (strcmp(action, "select ghost") == 0) return checkNotation(item, value, NO);
         if (strcmp(action, "conflict") == 0) {
             if (!value.length) return "missing conflict to check";
             return checkSiblings(item, value);
@@ -359,11 +391,14 @@ const char *syzygoCheck(uintptr_t view, const char *step, const char *expected, 
             [notation setAccessibilitySelectedTextRange:[notation accessibilityRangeForIndex:2]];
             return NULL;
         }
-        if ([action isEqualToString:@"replace notation"]) {
+        if ([action isEqualToString:@"selected notation"]) {
             if (!notation.isAccessibilityFocused ||
                 !NSEqualRanges(notation.accessibilitySelectedTextRange,NSMakeRange(2,1)) ||
-                ![notation.accessibilitySelectedText isEqual:@"x"])
+                ![notation.accessibilitySelectedText isEqual:[NSString stringWithUTF8String:expected]])
                 return "selected stroke missing";
+            return NULL;
+        }
+        if ([action isEqualToString:@"replace notation"]) {
             [notation setAccessibilitySelectedText:@"g"];
             return NULL;
         }

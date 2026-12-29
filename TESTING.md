@@ -91,8 +91,10 @@ checks the insertion point. The hidden field must refuse further edits.
 After Command-Z the test also tries macOS's accessibility client API.
 It reads the focused slider at 100 BPM, adjusts it through the client
 and reads back 101 BPM. It finds the selected accent, presses **Undo**
-and checks for 100 BPM. It later looks up the
-complete text of each conflict through the same group of controls.
+and checks for 100 BPM. In the notation field the client reads the
+selected `x`, replaces it with `g`, checks the caret and selects the
+ghost note. It also looks up the complete text of each conflict
+through the same group of controls.
 It addresses only its own process. Look for `Accessibility client read` or
 `Accessibility client unavailable` in the log. It never prompts for
 permission. Neither result verifies what VoiceOver speaks.
