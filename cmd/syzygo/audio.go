@@ -1,0 +1,128 @@
+package main
+
+import (
+	"errors"
+	"fmt"
+	"io"
+	"math"
+	"os"
+	"runtime"
+	"time"
+
+	"github.com/EfeKiziltas/syzygo/internal/app"
+	"github.com/EfeKiziltas/syzygo/internal/audio"
+	"github.com/EfeKiziltas/syzygo/internal/buildinfo"
+	"github.com/EfeKiziltas/syzygo/internal/device"
+	"github.com/EfeKiziltas/syzygo/internal/document"
+	"github.com/EfeKiziltas/syzygo/internal/instrument"
+	"github.com/EfeKiziltas/syzygo/internal/music"
+	"github.com/EfeKiziltas/syzygo/internal/player"
+)
+
+// Match the three limbs, first kit preset per stroke and unity strips
+// from Syzygy v2.1.0, crates/app/examples/smoke.rs.
+func audioPattern(kit instrument.Kit) document.Pattern {
+	unity := document.Strip{Volume: 100}
+	return document.Pattern{BPM: 100, Master: unity, Tracks: []document.Track{
+		{ID: 1, Sound: kit[instrument.Kick][0], Cell: "X...", Grid: music.Sixteenth, Strip: unity},
+		{ID: 2, Sound: kit[instrument.HiHat][9], Cell: "X..", Grid: music.Sixteenth, Strip: unity},
+		{ID: 3, Sound: kit[instrument.Ride][3], Cell: "X.xx.", Grid: music.Sixteenth, Strip: unity},
+	}}
+}
+
+// Only --check-audio opens an audible output during a diagnostic.
+// No saved pattern, recording, recovery copy or user setting is read.
+func checkAudio(kit instrument.Kit) error {
+	fmt.Printf("Syzygo %s · %s/%s\n", buildinfo.Version(), runtime.GOOS, runtime.GOARCH)
+	p := new(player.Player)
+	d, err := device.Open(p)
+	if err != nil {
+		return fmt.Errorf("open output: %w", err)
+	}
+	defer d.Close()
+	plan := app.NewLibrary(p.Rate()).Prepare(audioPattern(kit), app.DefaultPractice())
+	info := d.Info()
+	fmt.Printf("%s · channel count %d · %d Hz\n", info.Route, info.Channels, p.Rate())
+	fmt.Println("Playing kick, pedal hi-hat and ride bell at 100 BPM for three seconds")
+	start := time.Now()
+	return playCheck(os.Stdout, p, plan, info, func(dur time.Duration) (time.Duration, error) {
+		time.Sleep(dur)
+		return time.Since(start), d.Err()
+	})
+}
+
+const outputLimit = 20 * time.Millisecond
+
+// The device reports a delay to the end of the last submitted buffer.
+// Separately show the buffer, device latency and safety offset used by
+// the reference Mac backend. The two measurements can overlap.
+func playCheck(w io.Writer, p *player.Player, plan *audio.Plan, info device.Info, wait func(time.Duration) (time.Duration, error)) error {
+	if p.Requested() || p.State().Playing {
+		return errors.New("expected a stopped output")
+	}
+	var hardware time.Duration
+	if info.HasHardwareTiming {
+		total := info.BufferFrames + info.LatencyFrames + info.SafetyFrames
+		hardware = time.Duration(total) * time.Second / time.Duration(p.Rate())
+		fmt.Fprintf(w, "Device buffer %d + latency %d + safety %d frames = %s\n", info.BufferFrames, info.LatencyFrames, info.SafetyFrames, hardware)
+	}
+	var beat float64
+	var signal bool
+	var longest time.Duration
+	var missing int
+	p.Play(plan)
+	defer p.Stop()
+	for i := range 6 {
+		elapsed, err := wait(500 * time.Millisecond)
+		if err != nil {
+			return err
+		}
+		s := p.State()
+		if !s.Playing || s.Plan != plan || s.Position.Beat <= beat {
+			return fmt.Errorf("output stopped advancing at reading %d", i+1)
+		}
+		beat = s.Position.Beat
+		signal = signal || s.Peak > 0
+		delay := "unavailable"
+		if s.Timing.Measured {
+			delay = s.Timing.Latency().String()
+			longest = max(longest, s.Timing.Latency())
+		} else {
+			missing++
+		}
+		fmt.Fprintf(w, "%.2f s · %.3f beats · %d frames · output delay %s · underruns %d\n",
+			elapsed.Seconds(), beat, s.Timing.Frames, delay, s.Timing.Underruns)
+		if math.Abs(beat-elapsed.Seconds()*float64(plan.BPM)/60) > .5 {
+			return errors.New("output clock differs from elapsed time by over half a beat")
+		}
+	}
+	p.Stop()
+	if _, err := wait(300 * time.Millisecond); err != nil {
+		return err
+	}
+	end := p.State()
+	if end.Playing || end.Requested {
+		return errors.New("output still playing 300 ms after Stop")
+	}
+	fmt.Fprintln(w, "Stopped")
+	var problems []error
+	if !signal {
+		problems = append(problems, errors.New("no signal seen at the output"))
+	}
+	if end.Timing.Underruns != 0 {
+		problems = append(problems, fmt.Errorf("output underrun count %d", end.Timing.Underruns))
+	}
+	if missing > 0 {
+		problems = append(problems, fmt.Errorf("output delay unavailable for %d of 6 readings", missing))
+	}
+	if info.Wireless {
+		problems = append(problems, errors.New("use built-in speakers or a wired output for the 20 ms check"))
+	} else if max(longest, hardware) > outputLimit {
+		problems = append(problems, fmt.Errorf("reported delay exceeds the %s limit", outputLimit))
+	}
+	if err := errors.Join(problems...); err != nil {
+		return err
+	}
+	fmt.Fprintf(w, "Clock advanced and Stop worked. Longest reported queue delay %s (limit %s).\n", longest, outputLimit)
+	return nil
+}

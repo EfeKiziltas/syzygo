@@ -341,6 +341,17 @@ The above results are from Linux and simulations. Mac route changes,
 audible output, underruns and end-to-end latency still require a physical
 device.
 
+The [audible check](macos.md#check-playback-and-output-delay) was exercised
+on the [same isolated ALSA output](#underruns-at-a-virtual-output) with
+256-frame periods. At 48 kHz stereo it reached 5.013 beats and stopped.
+The longest of six measured delays was 15.96 ms. Mono at 44.1 kHz and six
+channels at 96 kHz also advanced and stopped. Other runs at 44.1 and
+48 kHz correctly failed on one and two underruns respectively. A forced
+underrun, a 1,024-frame period with about 64 ms queued and an unpaced
+null driver each failed for the expected reason. The
+[portable tests](../cmd/syzygo/audio_test.go) cover the 20 ms boundary,
+missing timestamps, a lost output and a delayed Stop.
+
 ## Menu actions and file sheets
 
 The [hosted Mac run](https://github.com/EfeKiziltas/syzygo/actions/runs/52405264193)

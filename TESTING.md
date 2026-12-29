@@ -262,7 +262,8 @@ count. Keep race detection, coverage and profiling out of timing runs.
 - On a real Mac test default and changed output, the 256-frame request and
   fallback, reconnect, Stop, accurate playheads and the
   [20 ms reported latency target](https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/app/src/app/hardware_tests.rs)
-  on built-in or wired output. Identify Bluetooth separately. Test the actual
+  on built-in or wired output. Run the [three-limb audio check](docs/macos.md#check-playback-and-output-delay)
+  at a low volume. Identify Bluetooth separately. Test the actual
   packaged app as well as the development build.
 
 ## Reporting evidence

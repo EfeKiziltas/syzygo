@@ -62,6 +62,11 @@ Use `go run ./cmd/syzygo --check` for a short [installation check](docs/macos.md
 It opens its own window, plays into memory and deletes its temporary
 pattern, exports and profile when it finishes.
 
+For the [audible output check](docs/macos.md#check-playback-and-output-delay),
+lower the volume and run `go run ./cmd/syzygo --check-audio`. This plays a
+three-second pattern on the default output and reports position, queue
+delay and underruns.
+
 The window follows the system appearance on macOS and the desktop colour
 preference on Linux. Without a preference it uses the dark theme. The
 compact layout fits 820 × 480 points. A smaller work area scales the controls

@@ -34,17 +34,23 @@ func main() {
 }
 
 type launch struct {
-	path     string
-	autoplay bool
-	check    bool
+	path       string
+	autoplay   bool
+	check      bool
+	audioCheck bool
 }
 
 func parseArgs(args []string) (launch, error) {
-	if len(args) == 1 && args[0] == "--check" {
-		return launch{check: true}, nil
+	if len(args) == 1 {
+		switch args[0] {
+		case "--check":
+			return launch{check: true}, nil
+		case "--check-audio":
+			return launch{audioCheck: true}, nil
+		}
 	}
 	var options launch
-	usage := errors.New("usage: syzygo [--autoplay] [pattern.json] | --check | --version")
+	usage := errors.New("usage: syzygo [--autoplay] [pattern.json] | --check | --check-audio | --version")
 	for _, arg := range args {
 		switch {
 		case arg == "--autoplay" && !options.autoplay:
@@ -66,6 +72,9 @@ func run(args []string) error {
 	kit, err := instrument.Load()
 	if err != nil {
 		return err
+	}
+	if options.audioCheck {
+		return checkAudio(kit)
 	}
 	s := app.New(kit)
 	if options.check {

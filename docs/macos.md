@@ -51,6 +51,39 @@ session and compares it with the edited pattern. The check uses its own
 temporary folder and ignores outside input. It never uses your profile
 or speakers. Open the app normally to listen on your audio device.
 
+## Check playback and output delay
+
+**This check makes sound.** Lower the volume first. Choose built-in
+speakers or wired headphones in **System Settings → Sound → Output**.
+Quit any other copy of Syzygo. Run the following in Terminal.
+
+```sh
+/Applications/Syzygo.app/Contents/MacOS/Syzygo --check-audio
+```
+
+From a source checkout use `go run ./cmd/syzygo --check-audio`. Both
+commands play the [same three parts as Syzygy](https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/app/examples/smoke.rs)
+at 100 BPM. Listen for kick, pedal hi-hat and ride bell at different
+intervals. There should be no count-in. The check reads no saved work.
+
+Expect six increasing beat readings about half a second apart, reaching
+about five beats, then **Stopped**. The report includes the output type,
+channel count, sample rate, actual buffer size and any underruns. The
+queue delay uses the last frame sent to Core Audio. When available, the
+separate device figure uses buffer size, latency and safety offset, as in
+the reference Mac backend. The two delays can overlap. Do not add them.
+
+The check exits with an error for a missing queue time, a delay above
+20 ms, a stuck or implausibly fast clock, a lost signal, a failed Stop or
+an underrun. Bluetooth and AirPlay need a separate wired or built-in run.
+This tests driver reports. Only a listener can confirm that the three
+parts sound right and stop cleanly.
+
+For a test report, keep the command output, the build revision, macOS
+version and the output you used. Include any gap, click or lag you heard.
+When trying another output, check that the normal app stops on a device
+change and waits for Play after reconnecting.
+
 ## If macOS warns about opening
 
 The trial has an **ad hoc signature**. This seals the app's contents but
