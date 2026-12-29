@@ -77,11 +77,12 @@ func (c canvas) grip(g geometry, id document.ID, i int, keyID, name string) {
 	if c.access != nil {
 		c.hideButton(tag)
 		if r.from == 0 {
-			// A move is a one-based position for VoiceOver. Use the same
-			// deferred edit as the keyboard so Save sees the final order.
+			// VoiceOver supplies a one-based position. The reader acts
+			// after layout, with focus already on the handle.
+			v := c.View
 			n := integer{i + 1, 1, count, func(position int) {
-				if r.from == 0 {
-					r.keyMove, r.keyTo, r.reveal = id, position-1, true
+				if v.order.from == 0 {
+					v.moveTrack(id, position-1, true)
 				}
 			}}
 			c.exposeNumber(tag, b, name+"position", n, 1, fmt.Sprintf("of %d", count), "Decrease to move up. Increase to move down.")
@@ -275,19 +276,26 @@ func (v *View) finishMove(gtx layout.Context) {
 		id, to = r.from, r.to
 	}
 	r.from, r.keyMove, r.drop, r.dragging = 0, 0, false, false
-	v.endEdit()
-	if !v.session.Editor.Move(id, to) {
+	if !v.moveTrack(id, to, keyboard && r.reveal) {
 		return
 	}
 	if keyboard {
-		// Scroll by identity so an expanded neighbour cannot bury the handle.
-		if r.reveal {
-			v.reveal = id
-		}
 		tag := v.controls[fmt.Sprintf("%d/grip", id)]
 		if tag != nil {
 			gtx.Execute(key.FocusCmd{Tag: &tag.Clickable})
 		}
 	}
 	gtx.Execute(op.InvalidateCmd{})
+}
+
+func (v *View) moveTrack(id document.ID, to int, reveal bool) bool {
+	v.endEdit()
+	if !v.session.Editor.Move(id, to) {
+		return false
+	}
+	if reveal {
+		// Scroll by identity so an expanded neighbour cannot bury the handle.
+		v.reveal = id
+	}
+	return true
 }

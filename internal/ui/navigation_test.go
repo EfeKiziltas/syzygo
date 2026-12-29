@@ -375,6 +375,7 @@ func TestSoundSurvivesNeighbourRemoval(t *testing.T) {
 
 func TestSpaceRouting(t *testing.T) {
 	w := window(t, 820, 480)
+	w.EnableAccess(true)
 	w.activate(t, "1/sound")
 	field := &w.rows[1].notation
 	w.router.Source().Execute(key.FocusCmd{Tag: field})
@@ -392,7 +393,9 @@ func TestSpaceRouting(t *testing.T) {
 		t.Fatal("space should activate button")
 	}
 	w.shortcut(key.NameEscape, 0)
-	w.shortcut(key.NameSpace, 0)
+	w.router.Queue(key.Event{Name: key.NameSpace, State: key.Press})
+	w.frame()
+	w.accessItem(t, "button", "Stop")
 	if !w.session.WantPlay {
 		t.Fatal("free Space did not play")
 	}

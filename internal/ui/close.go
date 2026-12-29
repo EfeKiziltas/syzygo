@@ -136,8 +136,9 @@ func (v *View) closeInput(gtx layout.Context) {
 	if !requested {
 		return
 	}
-	if v.access.busy() {
-		// A reader press can still be waiting for Gio to consume it.
+	if v.access.busy() || len(v.menuEvents) != 0 {
+		// Gio may still need to consume a reader press. In Sound Lab,
+		// the reader may also just have released a queued Save or Undo.
 		v.windowClose = true
 		gtx.Execute(op.InvalidateCmd{})
 		return

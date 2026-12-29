@@ -1,6 +1,8 @@
 package ui
 
 import (
+	"slices"
+
 	"gioui.org/io/key"
 	"gioui.org/layout"
 	"gioui.org/op"
@@ -73,42 +75,70 @@ func (v *View) QueueMenu(action MenuAction) {
 	if !v.currentMenu(action) || v.windowClose || v.modalOpen() || v.CloseApproved {
 		return
 	}
-	if !v.deferMenu(action) {
-		v.menuEvents = append(v.menuEvents, action)
-	}
+	v.queueCommand(action)
 }
 
 // Keyboard shortcuts share the menu's position in the reader queue.
-// Stop must remain immediate, even with buffered reader input.
-func (v *View) deferMenu(action MenuAction) bool {
-	if !v.access.busy() || action.Name == "play" && v.session.WantPlay {
-		return false
+// Stop stays immediate. Escape must retire hidden controls before
+// the reader can act on them.
+func (v *View) queueCommand(action MenuAction) {
+	if !v.access.busy() || action.Name == "escape" || action.Name == "play" && v.session.WantPlay {
+		v.menuEvents = append(v.menuEvents, action)
+		return
 	}
 	v.access.pending = append(v.access.pending, accessEvent{menu: action})
-	return true
 }
 
-func (c canvas) menuInput() {
+func (c canvas) playInput() {
 	// Read the button from the previous frame before opening a file
 	// sheet. This also paints a fresh Stop target on the Play frame.
 	if c.bound(c.session.WantPlay).takeClick(c.controls["play"]) {
 		c.command(MenuAction{Name: "play"})
 	}
-	for _, a := range c.menuEvents {
-		if c.modalOpen() || c.CloseApproved || !c.currentMenu(a) {
-			continue
-		}
-		c.command(a)
+	// With no keyboard focus we can read free Space now. Keep the
+	// shortcuts in order and give focused controls first refusal.
+	if !c.modalOpen() && c.gtx.Focused(nil) {
+		c.shortcuts(c.gtx)
 	}
-	clear(c.menuEvents)
-	c.menuEvents = c.menuEvents[:0]
+	// Never move Play ahead of an earlier command such as Open.
+	n := 0
+	for n < len(c.menuEvents) && c.menuEvents[n].Name == "play" {
+		n++
+	}
+	c.applyMenu(n)
+}
+
+// A toolbar click may complete an earlier reader action. Put it
+// before any native or keyboard commands waiting for that change.
+func (c canvas) toolbar(name string) {
+	c.menuEvents = slices.Insert(c.menuEvents, 0, MenuAction{Version: c.menuVersion, Name: name})
+}
+
+func (c canvas) applyMenu(n int) {
+	for _, a := range c.menuEvents[:n] {
+		if c.currentMenu(a) {
+			c.command(a)
+		}
+	}
+	c.menuEvents = slices.Delete(c.menuEvents, 0, n)
 }
 
 func (c canvas) command(a MenuAction) {
 	if c.modalOpen() || c.CloseApproved {
 		return
 	}
-	if a.Name == "play" {
+	switch a.Name {
+	case "escape":
+		c.order.held = ""
+		if c.focused || c.typing {
+			c.gtx.Execute(key.FocusCmd{})
+		} else {
+			c.inspector = 0
+			c.masterEQ = false
+		}
+		c.gtx.Execute(op.InvalidateCmd{})
+		return
+	case "play":
 		// The menu, Space and the button can all operate the same frame.
 		if c.changedOutput || c.playPressed {
 			return

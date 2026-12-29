@@ -107,17 +107,13 @@ func (c canvas) header() int {
 		c.ask(openFile)
 	}
 	if c.iconButton(box{x + 36, 8, 32, 32}, "save", "Save pattern", saveIcon, !c.busy) {
-		if c.session.Path == "" {
-			c.ask(saveFile)
-		} else {
-			c.saveRequested = true
-		}
+		c.toolbar("save")
 	}
 	if c.iconButton(box{x + 76, 8, 32, 32}, "undo", "Undo", undoIcon, editor.CanUndo()) {
-		editor.Undo()
+		c.toolbar("undo")
 	}
 	if c.iconButton(box{x + 112, 8, 32, 32}, "redo", "Redo", redoIcon, editor.CanRedo()) {
-		editor.Redo()
+		c.toolbar("redo")
 	}
 	export := box{w - 101, 9, 84, 30}
 	click, _ := c.hit(export, "export", "Export WAV, MIDI or SVG overview", !c.busy)

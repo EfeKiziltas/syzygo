@@ -684,6 +684,26 @@ func TestAssistedEditBeforeMenu(t *testing.T) {
 	}
 }
 
+func TestAssistedIncrementAfterUndo(t *testing.T) {
+	w := window(t, 1000, 736)
+	w.EnableAccess(true)
+	w.activate(t, "Faster")
+	s := w.session
+	s.Path = filepath.Join(t.TempDir(), "groove.json")
+	tempo := w.accessItem(t, "slider", "Master tempo")
+	w.QueueMenu(MenuAction{Version: w.Menu().Version, Name: "undo"})
+	w.QueueAccess(AccessAction{ID: tempo.ID, Action: "increment"})
+	w.menu("save")
+	for range 4 {
+		w.frame()
+	}
+	w.finishFile(t)
+	saved, err := storage.Load(s.Path, s.Kit)
+	if err != nil || saved.BPM != 101 || s.Editor.Pattern().BPM != 101 || s.Dirty() {
+		t.Fatal("increment must start at the restored 100 BPM", saved.BPM, s.Editor.Pattern().BPM, err)
+	}
+}
+
 func TestAssistedActionsAcrossMenu(t *testing.T) {
 	w := window(t, 1000, 736)
 	w.EnableAccess(true)

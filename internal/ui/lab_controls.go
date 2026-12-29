@@ -34,10 +34,10 @@ func (c canvas) labHeader() int {
 		c.labCommand(MenuAction{Name: "open"})
 	}
 	if c.iconButton(box{387, 10, 34, 34}, "undo", "Undo", undoIcon, d.Editor.CanUndo()) {
-		c.labCommand(MenuAction{Name: "undo"})
+		c.toolbar("undo")
 	}
 	if c.iconButton(box{424, 10, 34, 34}, "redo", "Redo", redoIcon, d.Editor.CanRedo()) {
-		c.labCommand(MenuAction{Name: "redo"})
+		c.toolbar("redo")
 	}
 	save := "Save to app"
 	if d.Family != "" {

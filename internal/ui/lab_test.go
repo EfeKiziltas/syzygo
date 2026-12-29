@@ -210,6 +210,60 @@ func TestLabLastDigitAndStaleDiscard(t *testing.T) {
 	}
 }
 
+func TestLabSaveBeforeClose(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		w := labWindow(t)
+		w.EnableAccess(true)
+		w.frame()
+		length := w.accessItem(t, "slider", "Sound Lab Bright Length")
+		w.QueueAccess(AccessAction{ID: length.ID, Action: "decrement"})
+		w.QueueMenu(MenuAction{Version: w.Menu().Version, Name: "save"})
+		w.WindowClose()
+		for range 3 {
+			w.frame()
+		}
+		w.finishFile(t)
+		s := w.lab.work
+		if !w.CloseApproved || w.confirmClose || len(s.Supplied) != 1 || s.Current.Dirty() {
+			t.Fatal("close overtook Save", w.CloseApproved, w.confirmClose, len(s.Supplied))
+		}
+		if got := s.Supplied[0].Sounds[0].Knobs.Seconds; got != 3.30 {
+			t.Fatal("saved the wrong length", got)
+		}
+	})
+}
+
+func TestLabSaveDuringComparisonChange(t *testing.T) {
+	w := labWindow(t)
+	w.controls["lab/groove"].Click()
+	w.menu("save")
+	w.finishFile(t)
+	s := w.lab.work
+	if !s.Groove || len(s.Supplied) != 0 || !strings.Contains(w.alerts.text("Instruments"), lab.ErrChanged.Error()) {
+		t.Fatal("Save crossed a change of comparison", w.alerts)
+	}
+}
+
+func TestLabUndoAfterQuickEdit(t *testing.T) {
+	for _, from := range []string{"menu", "button"} {
+		t.Run(from, func(t *testing.T) {
+			w := labWindow(t)
+			d := w.lab.work.Current
+			w.activate(t, "lab/duplicate")
+			before := d.Row().Made
+			w.controls["lab/duplicate"].Click()
+			if from == "menu" {
+				w.menu("undo")
+			} else {
+				w.activate(t, "undo")
+			}
+			if !d.Row().Made.Equal(before) || !d.Editor.CanRedo() {
+				t.Fatal("Undo did not reverse just the second duplication")
+			}
+		})
+	}
+}
+
 func TestLabParkDuringDrag(t *testing.T) {
 	w := labWindow(t)
 	a := w.lab.work.Current

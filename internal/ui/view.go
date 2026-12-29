@@ -85,7 +85,6 @@ type View struct {
 	busy                              bool
 	closePending, confirmClose        bool
 	openAfterSave                     string
-	saveRequested                     bool
 	CloseApproved                     bool
 	invalidate                        func()
 }
@@ -220,14 +219,7 @@ func (v *View) Layout(gtx layout.Context) layout.Dimensions {
 	} else {
 		v.readInputs(gtx)
 	}
-	c.menuInput()
-	v.closeInput(gtx)
-	if v.CloseApproved {
-		return layout.Dimensions{Size: size}
-	}
-	if v.modalOpen() {
-		c.gtx = gtx.Disabled()
-	}
+	c.playInput()
 	c.fill(box{0, 0, c.width + 1, c.dp(size.Y) + 1}, 0, background)
 
 	y := c.header()
@@ -283,7 +275,7 @@ func (v *View) Layout(gtx layout.Context) layout.Dimensions {
 	c.completeHeights(p, g, heights[:])
 	c.scrollbar(y, heights[:len(p.Tracks)+3], "Tracks and overview")
 
-	c.prepareDialog(gtx)
+	refresh := c.prepareDialog(gtx)
 	if v.session.Offer != nil {
 		modal := c
 		modal.gtx = gtx
@@ -312,18 +304,13 @@ func (v *View) Layout(gtx layout.Context) layout.Dimensions {
 	}
 	v.navigate(gtx, c.px(y), heights[:len(p.Tracks)+3], beforeScroll)
 	if v.access != nil {
-		canvas{View: v, gtx: gtx, width: c.width}.finishAccess(c.px(y), heights[:])
+		canvas{View: v, gtx: gtx, width: c.width}.finishAccess(c.px(y), heights[:], refresh)
 	}
 	v.finishScroll(heights[:len(p.Tracks)+3])
-	v.finishMove(gtx)
 	v.finishInputs(gtx)
 	if v.CloseApproved {
 		v.session.Stop()
 		return layout.Dimensions{Size: size}
-	}
-	if v.saveRequested {
-		v.saveRequested = false
-		v.save()
 	}
 	v.afterFile()
 	v.changedOutput = false
@@ -355,17 +342,28 @@ func (v *View) Layout(gtx layout.Context) layout.Dimensions {
 	return layout.Dimensions{Size: size}
 }
 
-// A shortcut can open a dialog. Draw it and register its input targets
-// in this frame so the next keystroke reaches the new field.
-func (c canvas) prepareDialog(gtx layout.Context) {
+// Finish local input, including a press and release between frames,
+// before Undo, Save or Quit. Register any new dialog immediately so
+// the next keystroke reaches its field.
+func (c canvas) prepareDialog(gtx layout.Context) (refresh bool) {
 	if !c.modalOpen() {
 		c.shortcuts(gtx)
+	}
+	if n := len(c.menuEvents); n != 0 || c.order.drop || c.order.keyMove != 0 {
+		before := c.session.Editor.Pattern()
+		c.finishMove(gtx)
+		c.applyMenu(n)
+		refresh = !c.session.Editor.Pattern().Equal(before)
+	}
+	if c.lab == nil {
+		c.closeInput(gtx)
 	}
 	if c.modalOpen() {
 		c.nav.scope(true)
 		c.access.reset()
 		c.shield(gtx)
 	}
+	return refresh
 }
 
 func (c canvas) shortcuts(gtx layout.Context) {
@@ -400,16 +398,8 @@ func (c canvas) shortcuts(gtx layout.Context) {
 		case key.NameEscape:
 			if v.order.from != 0 {
 				v.order.cancel()
-				gtx.Execute(op.InvalidateCmd{})
-				continue
-			}
-			v.order.held = ""
-			if v.focused || v.typing {
-				gtx.Execute(key.FocusCmd{})
 			} else {
-				v.inspector = 0
-				v.masterEQ = false
-				gtx.Execute(op.InvalidateCmd{})
+				action = "escape"
 			}
 		case key.NameSpace:
 			if !v.focused && !v.typing {
@@ -442,10 +432,7 @@ func (c canvas) shortcuts(gtx layout.Context) {
 			}
 		}
 		if action != "" {
-			a := MenuAction{Name: action, Version: v.menuVersion}
-			if !v.deferMenu(a) {
-				c.command(a)
-			}
+			v.queueCommand(MenuAction{Name: action, Version: v.menuVersion})
 		}
 		gtx.Execute(op.InvalidateCmd{})
 	}

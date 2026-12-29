@@ -151,6 +151,58 @@ func TestHeldNudge(t *testing.T) {
 	}
 }
 
+func TestLastEditBeforeCommand(t *testing.T) {
+	for _, action := range []string{"save", "save then quit", "undo", "toolbar undo", "quit", "shortcut quit", "close"} {
+		t.Run(action, func(t *testing.T) {
+			w := window(t, 1200, 820)
+			s := w.session
+			s.Path = filepath.Join(t.TempDir(), "groove.json")
+			if _, err := app.WriteFile(s.Path, s.Editor.Pattern(), s.Kit); err != nil {
+				t.Fatal(err)
+			}
+			if action == "undo" || action == "toolbar undo" {
+				w.activate(t, "2/solo") // The displayed Undo already has a target.
+			}
+			// A quick tap can arrive entirely between two frames.
+			pos := f32.Pt(279, 203)
+			w.router.Queue(
+				pointer.Event{Source: pointer.Mouse, Kind: pointer.Press, Position: pos, Buttons: pointer.ButtonPrimary},
+				pointer.Event{Source: pointer.Mouse, Kind: pointer.Release, Position: pos})
+			switch action {
+			case "save then quit":
+				w.controls["save"].Click()
+				w.menu("quit")
+			case "shortcut quit":
+				w.shortcut("Q", key.ModShortcut)
+			case "close":
+				w.WindowClose()
+				w.frame()
+			case "toolbar undo":
+				w.activate(t, "undo")
+			default:
+				w.menu(action)
+			}
+			w.finishFile(t)
+			p := s.Editor.Pattern()
+			switch action {
+			case "undo", "toolbar undo":
+				if p.Tracks[0].Cell != "X.x.x.." || !p.Tracks[1].Solo || !s.Editor.CanRedo() {
+					t.Fatal("Undo missed the pad or reverted Solo", p.Tracks[0].Cell, p.Tracks[1].Solo)
+				}
+			case "save", "save then quit":
+				saved, err := storage.Load(s.Path, s.Kit)
+				if err != nil || !saved.Equal(p) || p.Tracks[0].Cell != "g.x.x.." || s.Dirty() || w.CloseApproved != (action == "save then quit") {
+					t.Fatal("did not save the changed pad", err, p.Tracks[0].Cell, s.Dirty(), w.CloseApproved)
+				}
+			default:
+				if w.CloseApproved || !w.confirmClose || p.Tracks[0].Cell != "g.x.x.." {
+					t.Fatal("did not ask about the changed pad")
+				}
+			}
+		})
+	}
+}
+
 func TestLastEditBeforeAction(t *testing.T) {
 	w := window(t, 1200, 820)
 	s := w.session

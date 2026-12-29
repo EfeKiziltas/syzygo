@@ -127,6 +127,12 @@ func (c canvas) askLabSave(remove bool) {
 	if c.busy || c.modalOpen() {
 		return
 	}
+	// A knob edit belongs to the displayed sound. A switch of draft,
+	// sound or comparison retires its Save, even within this frame.
+	if s.Target() != c.lab.last {
+		c.alerts.post("Instruments", failure, lab.ErrChanged.Error())
+		return
+	}
 	if s.Current.Family != "" {
 		c.lab.save = &labSave{s.Target(), lab.SaveKit}
 		return

@@ -141,7 +141,7 @@ func (v *View) QueueAccess(action AccessAction) {
 	if a == nil || v.CloseApproved || v.windowClose || action.ID == 0 {
 		return
 	}
-	// Stop must reach menuInput on the next frame even if earlier edits
+	// Stop must reach playInput on the next frame even if earlier edits
 	// still need several layouts. The current button retires on a change
 	// of output, playback or modal state, so this cannot become a Play.
 	if action.Action == "press" && v.session.WantPlay {
@@ -240,7 +240,7 @@ func (c canvas) exposeNumber(tag event.Tag, b box, name string, n integer, scale
 	return t
 }
 
-func (c canvas) finishAccess(top int, heights []int) {
+func (c canvas) finishAccess(top int, heights []int, refresh bool) {
 	a := c.access
 	if a == nil {
 		return
@@ -291,6 +291,13 @@ func (c canvas) finishAccess(top int, heights []int) {
 		a.items = append(a.items, item)
 	}
 	a.ids, a.next = a.next, a.ids
+	// A menu command such as Undo can replace the pattern after Gio
+	// measured these controls. Read the resulting values and positions
+	// before applying the next request. A dialog already has a new layer.
+	if refresh && len(a.pending) > 0 && !c.modalOpen() {
+		c.gtx.Execute(op.InvalidateCmd{})
+		return
+	}
 	a.dispatch(c)
 }
 
@@ -303,7 +310,7 @@ func (a *accessState) dispatch(c canvas) {
 		a.quiet = cmd.quiet
 		if cmd.menu.Name != "" {
 			// The preceding change is now part of the document. Run
-			// the command at the start of the next layout as usual.
+			// the command during the next layout.
 			c.menuEvents = append(c.menuEvents, cmd.menu)
 			c.gtx.Execute(op.InvalidateCmd{})
 			a.pending = slices.Delete(a.pending, 0, i+1)

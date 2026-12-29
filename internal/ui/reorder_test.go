@@ -3,6 +3,7 @@ package ui
 import (
 	"bytes"
 	"fmt"
+	"path/filepath"
 	"testing"
 
 	"gioui.org/f32"
@@ -58,6 +59,32 @@ func TestDragMove(t *testing.T) {
 	w.handle(pointer.Release, 350)
 	if s.Dirty() {
 		t.Fatal("drop ignored the open settings")
+	}
+}
+
+func TestMoveBeforeSaveAndQuit(t *testing.T) {
+	w := window(t, 820, 480)
+	s := w.session
+	s.Path = filepath.Join(t.TempDir(), "groove.json")
+	if _, err := app.WriteFile(s.Path, s.Editor.Pattern(), s.Kit); err != nil {
+		t.Fatal(err)
+	}
+	w.handle(pointer.Press, 188)
+	w.handle(pointer.Move, 337)
+	w.router.Queue(pointer.Event{Source: pointer.Mouse, Kind: pointer.Release, Position: f32.Pt(20, 337)})
+	w.menu("save")
+	w.finishFile(t)
+	saved, err := storage.Load(s.Path, s.Kit)
+	p := s.Editor.Pattern()
+	if err != nil || p.Index(1) != 2 || !saved.SameNotes(p) || s.Dirty() {
+		t.Fatal("Save missed the drop", p.Index(1), s.Dirty(), err)
+	}
+	w.focusButton(t, "1/grip")
+	w.router.Queue(key.Event{Name: key.NameUpArrow, State: key.Press})
+	w.WindowClose()
+	w.frame()
+	if w.CloseApproved || !w.confirmClose || s.Editor.Pattern().Index(1) != 1 {
+		t.Fatal("closing lost the arrow move")
 	}
 }
 

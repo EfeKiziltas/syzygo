@@ -22,6 +22,18 @@ func (w *testWindow) menu(names ...string) {
 	w.frame()
 }
 
+func TestLastEditBeforeEscape(t *testing.T) {
+	w := window(t, 1000, 736)
+	w.activate(t, "1/sound")
+	w.router.Source().Execute(key.FocusCmd{})
+	w.frame()
+	w.controls["1/own"].Click()
+	w.shortcut(key.NameEscape, 0)
+	if w.inspector != 0 || w.session.Editor.Pattern().Tracks[0].OwnBPM != 100 {
+		t.Fatal("closing track settings lost the tempo change")
+	}
+}
+
 func TestMenuHistory(t *testing.T) {
 	w := window(t, 1000, 736)
 	e := w.session.Editor
@@ -141,7 +153,13 @@ func TestSameDisplayedCommandOnlyOnce(t *testing.T) {
 				case "assisted":
 					w.QueueAccess(AccessAction{ID: w.accessItem(t, "button", label).ID, Action: "press"})
 				}
-				for range 3 {
+				w.frame()
+				if label == "Play" {
+					w.accessItem(t, "button", "Stop")
+				} else {
+					w.accessItem(t, "button", "Play")
+				}
+				for range 2 {
 					w.frame()
 				}
 				if got := s.Player.Requested(); got != (label == "Play") {
