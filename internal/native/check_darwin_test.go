@@ -202,7 +202,7 @@ func (d *macWindow) checkClient(action, expected string) bool {
 	case "move down", "move up", "position":
 		d.t.Log("Accessibility client read track position", expected, "for", action)
 	case "replace stroke":
-		d.t.Log("Accessibility client read the selected x in", expected, "and replaced it with g")
+		d.t.Log("Accessibility client located the selected x on screen in", expected, "and replaced it with g")
 	case "select ghost":
 		d.t.Log("Accessibility client found the caret after the g in", expected, "and selected the ghost note")
 	case "conflict":

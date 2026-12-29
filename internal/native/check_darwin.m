@@ -48,6 +48,40 @@ static const char *checkSiblings(id focus, NSString *conflict) {
     return NULL;
 }
 
+// The client uses screen coordinates. Ask for the selected stroke's
+// bounds and find the character under their centre through the same API.
+static const char *checkTextBounds(id item, id selection, CFRange range) {
+    id visible = attribute(item, kAXVisibleCharacterRangeAttribute);
+    CFRange span;
+    if (!visible || CFGetTypeID((__bridge CFTypeRef)visible) != AXValueGetTypeID() ||
+        !AXValueGetValue((__bridge AXValueRef)visible, kAXValueCFRangeType, &span) ||
+        span.location != 0 || span.length != 7) return "expected all seven characters in view";
+    AXUIElementRef field = (__bridge AXUIElementRef)item;
+    CFTypeRef bounds = NULL;
+    if (AXUIElementCopyParameterizedAttributeValue(field, kAXBoundsForRangeParameterizedAttribute,
+        (__bridge CFTypeRef)selection, &bounds) != kAXErrorSuccess || !bounds)
+        return "missing bounds for the notation range";
+    CGRect box;
+    BOOL found = CFGetTypeID(bounds) == AXValueGetTypeID() &&
+        AXValueGetValue((AXValueRef)bounds, kAXValueCGRectType, &box);
+    CFRelease(bounds);
+    if (!found || CGRectIsEmpty(box)) return "empty character or caret frame";
+    if (range.length == 0) return box.size.width <= 1 ? NULL : "caret spans more than a point";
+    CGPoint middle = CGPointMake(CGRectGetMidX(box), CGRectGetMidY(box));
+    AXValueRef point = AXValueCreate(kAXValueCGPointType, &middle);
+    if (!point) return "could not create screen point";
+    CFTypeRef hit = NULL;
+    AXError status = AXUIElementCopyParameterizedAttributeValue(field, kAXRangeForPositionParameterizedAttribute,
+        point, &hit);
+    CFRelease(point);
+    if (status != kAXErrorSuccess || !hit) return "missing character at screen point";
+    found = CFGetTypeID(hit) == AXValueGetTypeID() && AXValueGetValue((AXValueRef)hit, kAXValueCFRangeType, &span);
+    CFRelease(hit);
+    if (!found || span.location != range.location || span.length != range.length)
+        return "screen point did not land on the selected stroke";
+    return NULL;
+}
+
 // Read the actual range advertised to an accessibility client. On the
 // second pass the caret must have advanced past the new ghost note.
 static const char *checkNotation(id item, NSString *value, BOOL replace) {
@@ -60,6 +94,8 @@ static const char *checkNotation(id item, NSString *value, BOOL replace) {
     if (!selection || CFGetTypeID((__bridge CFTypeRef)selection) != AXValueGetTypeID() ||
         !AXValueGetValue((__bridge AXValueRef)selection, kAXValueCFRangeType, &range))
         return "missing notation selection range";
+    const char *problem = checkTextBounds(item, selection, range);
+    if (problem) return problem;
     AXUIElementRef field = (__bridge AXUIElementRef)item;
     if (replace) {
         if (range.location != 2 || range.length != 1 || ![attribute(item, kAXSelectedTextAttribute) isEqual:@"x"])
@@ -399,6 +435,14 @@ const char *syzygoCheck(uintptr_t view, const char *step, const char *expected, 
                 ![[notation accessibilityStringForRange:NSMakeRange(1,3)] isEqual:@".x."] ||
                 [notation accessibilityStringForRange:NSMakeRange(NSNotFound,1)] != nil)
                 return "missing notation range access";
+            NSRange stroke = NSMakeRange(2, 1);
+            NSRect frame = [notation accessibilityFrameForRange:stroke];
+            NSPoint mid = NSMakePoint(NSMidX(frame), NSMidY(frame));
+            if (!NSEqualRanges(notation.accessibilityVisibleCharacterRange, NSMakeRange(0,7)) ||
+                NSIsEmptyRect(frame) || !NSContainsRect(notation.accessibilityFrame, frame) ||
+                !NSEqualRanges([notation accessibilityRangeForPosition:mid], stroke) ||
+                !NSIsEmptyRect([notation accessibilityFrameForRange:NSMakeRange(1,NSUIntegerMax)]))
+                return "missing on-screen location of the third step";
             [notation setAccessibilitySelectedTextRange:NSMakeRange(1,NSUIntegerMax)];
             [notation setAccessibilitySelectedText:@"."];
             [notation setAccessibilitySelectedTextRange:[notation accessibilityRangeForIndex:2]];

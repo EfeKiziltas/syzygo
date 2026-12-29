@@ -947,6 +947,13 @@ found the caret just after it and selected the new letter. It also read
 the full conflict text at beats 2 and 8. [Spoken feedback](macos.md#check-voiceover)
 still needs a listener.
 
+On [Intel at `978542c`](https://github.com/EfeKiziltas/syzygo/actions/runs/52461313512/job/162291877146)
+the client moved the first track down and back, reading the focused
+position as “1 of 4”, “2 of 4” and “1 of 4”. The
+[Gio text tests](../internal/ui/text_test.go) use the location of the
+third character to place the caret by clicking. They check a change of
+display scale, both ends of a 240-character draft and an empty field.
+
 At 820 × 480 with the metronome, master EQ and four notices visible,
 a [sixteen-track conflict](../internal/ui/access_test.go) was too tall
 to fit. The reader now gets the full explanation while any line is

@@ -93,10 +93,11 @@ It reads the focused slider at 100 BPM, adjusts it through the client
 and reads back 101 BPM. It finds the selected accent, presses **Undo**
 and checks for 100 BPM. It moves the first track down and back up,
 reading the focused track's name, position and range after each move.
-In the notation field the client reads the
-selected `x`, replaces it with `g`, checks the caret and selects the
-ghost note. It also looks up the complete text of each conflict
-through the same group of controls.
+In the notation field the client reads the selected `x`, finds its
+screen rectangle, then asks which character lies at its centre. It
+replaces the `x` with `g`, checks the caret and selects the ghost note.
+It also looks up the complete text of each conflict through the same
+group of controls.
 It addresses only its own process. Look for `Accessibility client read` or
 `Accessibility client unavailable` in the log. It never prompts for
 permission. Neither result verifies what VoiceOver speaks.
