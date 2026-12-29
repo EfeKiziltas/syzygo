@@ -164,6 +164,72 @@ func TestAssistedTextThenPress(t *testing.T) {
 	}
 }
 
+func TestAssistedEditBeforeMenu(t *testing.T) {
+	for _, action := range []string{"save", "quit", "close window"} {
+		t.Run(action, func(t *testing.T) {
+			w := window(t, 1000, 736)
+			w.session.Path = filepath.Join(t.TempDir(), "groove.json")
+			if _, err := app.WriteFile(w.session.Path, w.session.Editor.Pattern(), w.session.Kit); err != nil {
+				t.Fatal(err)
+			}
+			w.EnableAccess(true)
+			w.frame()
+			w.QueueAccess(AccessAction{ID: w.accessItem(t, "slider", "Master tempo").ID, Action: "increment"})
+			w.QueueAccess(AccessAction{ID: w.accessItem(t, "checkbox", "Track 1 mute").ID, Action: "press"})
+			if action == "close window" {
+				w.frame() // Gio now owns the press.
+				w.WindowClose()
+			} else {
+				w.menu(action)
+			}
+			for range 3 {
+				w.frame()
+			}
+			p := w.session.Editor.Pattern()
+			if p.BPM != 101 || !p.Tracks[0].Muted {
+				t.Fatal("lost edit", p.BPM, p.Tracks[0].Muted)
+			}
+			if action != "save" {
+				if w.CloseApproved || !w.confirmClose {
+					t.Fatal("quit did not ask about changes")
+				}
+				return
+			}
+			w.finishFile(t)
+			saved, err := storage.Load(w.session.Path, w.session.Kit)
+			if err != nil || !saved.Equal(p) || w.session.Dirty() {
+				t.Fatal("Save missed final edit", saved.BPM, err)
+			}
+		})
+	}
+}
+
+func TestAssistedActionsAcrossMenu(t *testing.T) {
+	w := window(t, 1000, 736)
+	w.EnableAccess(true)
+	w.session.Attach(new(app.Library))
+	w.menu("play")
+	w.session.Player.Render(make([]float32, 256))
+	tempo := w.accessItem(t, "slider", "Master tempo")
+	mute := w.accessItem(t, "checkbox", "Track 1 mute")
+	w.QueueAccess(AccessAction{ID: tempo.ID, Action: "increment"})
+	w.QueueMenu(MenuAction{Version: w.Menu().Version, Name: "play"})
+	w.frame()
+	if w.session.Player.Requested() || w.session.WantPlay {
+		t.Fatal("Stop waited for another frame")
+	}
+	w.QueueAccess(AccessAction{ID: tempo.ID, Action: "increment"})
+	w.QueueMenu(MenuAction{Version: w.Menu().Version, Name: "open"})
+	w.assisted(mute.ID, "press", "")
+	if w.dialog == nil || w.dialog.action != openFile {
+		t.Fatal("Open did not run")
+	}
+	w.shortcut(key.NameEscape, 0)
+	if p := w.session.Editor.Pattern(); p.BPM != 102 || p.Tracks[0].Muted {
+		t.Fatal("edit missed before Open, or action escaped the dialog")
+	}
+}
+
 func TestAccessRecheck(t *testing.T) {
 	w := window(t, 820, 480)
 	w.EnableAccess(true)

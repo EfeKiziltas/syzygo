@@ -136,6 +136,12 @@ func (v *View) closeInput(gtx layout.Context) {
 	if !requested {
 		return
 	}
+	if v.access.busy() {
+		// A reader press can still be waiting for Gio to consume it.
+		v.windowClose = true
+		gtx.Execute(op.InvalidateCmd{})
+		return
+	}
 	if d := v.chooser; v.lab != nil && d != nil && (d.mode == setKnob || d.mode == renameSound || d.mode == renameInstrument) {
 		canvas{View: v, gtx: gtx}.commitField(d)
 		if v.chooser != nil {

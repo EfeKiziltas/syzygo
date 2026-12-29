@@ -28,6 +28,13 @@ type AccessAction struct {
 	Action, Value string
 }
 
+// A native menu command can arrive between two reader actions. Preserve
+// that boundary when Gio needs a frame to consume the first action.
+type accessEvent struct {
+	AccessAction
+	menu MenuAction
+}
+
 type accessTarget struct {
 	item   AccessItem
 	tag    event.Tag
@@ -38,12 +45,16 @@ type accessTarget struct {
 }
 
 type accessState struct {
-	serial          uint64
-	ids, next       map[event.Tag]uint64
-	targets         []accessTarget
-	items, previous []AccessItem
-	pending         []AccessAction
-	changed         bool
+	serial              uint64
+	ids, next           map[event.Tag]uint64
+	targets             []accessTarget
+	items, previous     []AccessItem
+	pending             []accessEvent
+	changed, committing bool
+}
+
+func (a *accessState) busy() bool {
+	return a != nil && (a.committing || len(a.pending) > 0)
 }
 
 // EnableAccess enables a native accessibility tree on platforms where
@@ -72,8 +83,8 @@ func (v *View) TakeAccess() ([]AccessItem, bool) {
 // QueueAccess is called on the window goroutine. Recheck the target after
 // input, clipping, scrolling and modal changes before delivering the action.
 func (v *View) QueueAccess(action AccessAction) {
-	if a := v.access; a != nil && !v.CloseApproved && action.ID != 0 {
-		a.pending = append(a.pending, action)
+	if a := v.access; a != nil && !v.CloseApproved && !v.windowClose && action.ID != 0 {
+		a.pending = append(a.pending, accessEvent{AccessAction: action})
 	}
 }
 
@@ -177,14 +188,24 @@ func (c canvas) finishAccess(top int, heights []int) {
 // Gio consumes clicks and field edits during the next layout. Keep focus
 // on that edit until then and recheck any remaining targets afterwards.
 func (a *accessState) dispatch(c canvas) {
+	a.committing = false
 	for i, cmd := range a.pending {
+		if cmd.menu.Name != "" {
+			// The preceding change is now part of the document. Run
+			// the command at the start of the next layout as usual.
+			c.menuEvents = append(c.menuEvents, cmd.menu)
+			c.gtx.Execute(op.InvalidateCmd{})
+			a.pending = slices.Delete(a.pending, 0, i+1)
+			return
+		}
 		for j := range a.targets {
 			t := &a.targets[j]
 			if t.item.ID != cmd.ID || t.item.Role == "text" {
 				continue
 			}
-			t.act(c, cmd)
+			t.act(c, cmd.AccessAction)
 			if cmd.Action == "press" || (cmd.Action == "set" && t.item.Role == "editor") {
+				a.committing = true
 				a.pending = slices.Delete(a.pending, 0, i+1)
 				return
 			}

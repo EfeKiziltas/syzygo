@@ -57,6 +57,11 @@ func (v *View) QueueMenu(action MenuAction) {
 		return
 	}
 	if action.Version == v.menuVersion && !v.windowClose && !v.modalOpen() && !v.CloseApproved {
+		// Stop must remain immediate, even with buffered reader input.
+		if v.access.busy() && !(action.Name == "play" && v.session.WantPlay) {
+			v.access.pending = append(v.access.pending, accessEvent{menu: action})
+			return
+		}
 		v.menuEvents = append(v.menuEvents, action)
 	}
 }
