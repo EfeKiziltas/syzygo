@@ -159,8 +159,8 @@ func (c canvas) track(g geometry, p document.Pattern, i int) int {
 		c.pad(b, t.ID, j, w.labels.pads[j], tint, j == step)
 	}
 
-	editor := c.session.Editor
-	change := func(fn func(*document.Track)) { editor.EditTrack(t.ID, fn) }
+	editor, trackID := c.session.Editor, t.ID
+	change := func(fn func(*document.Track)) { editor.EditTrack(trackID, fn) }
 	lenBox := box{g.length, mid - 15, g.rate - g.length - 14, 30}
 	if t.Grid.Tuplet {
 		c.centreLabel(box{g.length - 3, mid - 34, g.mix - g.length, 18}, "Repeats after "+countLabel(len(t.Cell), "step"), 11, grey)
@@ -169,10 +169,11 @@ func (c canvas) track(g geometry, p document.Pattern, i int) int {
 		change(func(t *document.Track) { t.SetCell(t.Cell.Resize(n)) })
 	}})
 	rateBox := box{g.rate, mid - 15, g.mix - g.rate - 14, 30}
-	rate, _ := c.hit(rateBox, id+"rate", name+"step duration "+t.Grid.String(), true)
+	grid := t.Grid.String()
+	rate, _ := c.hit(rateBox, id+"rate", name+"step duration "+grid, true)
 	c.fill(rateBox, 5, buttonBase)
 	c.stroke(rateBox, 5, edge)
-	c.centreLabel(box{rateBox.x + 1, rateBox.y, rateBox.w - 14, 30}, t.Grid.String(), 13, foreground)
+	c.centreLabel(box{rateBox.x + 1, rateBox.y, rateBox.w - 14, 30}, grid, 13, foreground)
 	c.icon(box{rateBox.x + rateBox.w - 17, rateBox.y, 16, 30}, downIcon, 15, grey)
 	if t.OwnBPM != 0 {
 		c.centreLabel(box{rateBox.x, mid + 15, rateBox.w, 18}, fmt.Sprintf("%d BPM", t.OwnBPM), 11, tint)

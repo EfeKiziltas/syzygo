@@ -151,24 +151,25 @@ func (c canvas) amount(b box, id, name string, style numberStyle, n integer) {
 		c.numberField(b, name, edit)
 		return
 	}
-	label := strconv.Itoa(n.value)
-	desc := name + " " + label
+	value := strconv.Itoa(n.value)
+	label, suffix := value, ""
 	size := 14
 	align := layout.Center
 	switch style {
 	case tempo:
 		size = 27
-		desc += " BPM"
+		suffix = " BPM"
 	case percent:
 		label += "%"
-		desc += " percent"
+		suffix = " percent"
 		align = layout.E
 	case decibels:
 		label = fmt.Sprintf("%+d dB", n.value)
-		desc += " dB"
+		suffix = " dB"
 		size = 12
 	}
-	pressed, _ := c.hit(b, id, desc+" · Type or adjust with arrow keys", true)
+	desc := name + " " + value + suffix + " · Type or adjust with arrow keys"
+	pressed, _ := c.hit(b, id, desc, true)
 	w := c.controls[id]
 	c.hideButton(&w.Clickable)
 	c.nudge(&w.Clickable, n)
@@ -178,8 +179,7 @@ func (c canvas) amount(b box, id, name string, style numberStyle, n integer) {
 	if pressed {
 		// The field replaces this Tab stop until the edit is finished.
 		c.nav.sites = c.nav.sites[:len(c.nav.sites)-1]
-		text := strconv.Itoa(n.value)
-		edit := &numberEdit{integer: n, id: id, seen: true, last: text, valid: true}
+		edit := &numberEdit{integer: n, id: id, seen: true, last: value, valid: true}
 		e := &edit.field
 		e.SingleLine, e.Submit = true, true
 		e.Filter = "0123456789"
@@ -187,8 +187,8 @@ func (c canvas) amount(b box, id, name string, style numberStyle, n integer) {
 			e.Filter += "-+"
 		}
 		e.MaxLen = max(len(strconv.Itoa(n.high)), len(strconv.Itoa(n.low)))
-		edit.history.open(e, text)
-		e.SetCaret(0, len(text))
+		edit.history.open(e, value)
+		e.SetCaret(0, len(value))
 		c.number = edit
 		c.gtx.Execute(key.FocusCmd{Tag: e})
 		c.numberField(b, name, edit)
@@ -204,13 +204,13 @@ func (c canvas) amount(b box, id, name string, style numberStyle, n integer) {
 	}
 	if w.Hovered() {
 		c.fill(b.inset(1), 4, alpha(foreground, 15))
+		tip := spacingTip
+		if style != spacing {
+			tip = fmt.Sprintf("Type a value from %d to %d or use the arrow keys", n.low, n.high)
+		}
+		c.hint(b, id, tip)
 	}
 	c.text(b, label, size, weight, foreground, align)
-	tip := fmt.Sprintf("Type a value from %d to %d or use the arrow keys", n.low, n.high)
-	if style == spacing {
-		tip = spacingTip
-	}
-	c.hint(b, id, tip)
 }
 
 // Arrow repeat is a single history entry, even across many frames.

@@ -191,7 +191,12 @@ func (c canvas) exposeNumber(tag event.Tag, b box, name string, n integer, scale
 		return nil
 	}
 	value := float64(n.value) / scale
-	text := strconv.FormatFloat(value, 'f', -1, 64)
+	var text string
+	if scale == 1 {
+		text = strconv.Itoa(n.value)
+	} else {
+		text = strconv.FormatFloat(value, 'f', -1, 64)
+	}
 	if unit != "" {
 		text += " " + unit
 	}

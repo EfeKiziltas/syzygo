@@ -990,6 +990,33 @@ func TestAccessibleSingleTrack(t *testing.T) {
 	}
 }
 
+func TestReaderAdjustsMovedTrack(t *testing.T) {
+	w := window(t, 1200, 1000)
+	w.EnableAccess(true)
+	w.activate(t, "1/sound")
+	w.activate(t, "1/own")
+	e := w.session.Editor
+	start := e.Pattern()
+	for _, field := range []string{"length", "tempo"} {
+		move := w.accessItem(t, "slider", "Track 1 position")
+		control := w.accessItem(t, "slider", "Track 1 "+field)
+		w.QueueAccess(AccessAction{ID: move.ID, Action: "increment"})
+		w.assisted(control.ID, "increment", "")
+		after := w.accessItem(t, "slider", "Track 2 "+field)
+		if after.ID != control.ID || after.Number != control.Number+1 || e.Pattern().Tracks[0] != start.Tracks[1] {
+			t.Fatal("lost the original track", control, after)
+		}
+		w.shortcut("Z", key.ModShortcut)
+		if p := e.Pattern(); p.Tracks[1] != start.Tracks[0] {
+			t.Fatal("Undo did not restore the value on the moved track", field)
+		}
+		w.shortcut("Z", key.ModShortcut)
+		if !e.Pattern().Equal(start) {
+			t.Fatal("Undo did not restore the order", field)
+		}
+	}
+}
+
 func TestOrderedAccessibleMoves(t *testing.T) {
 	w := window(t, 1000, 736)
 	w.EnableAccess(true)

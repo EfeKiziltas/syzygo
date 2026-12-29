@@ -35,8 +35,8 @@ func (c canvas) inspectorGrid(t document.Track, n int) (per int, hats bool, line
 
 func (c canvas) inspect(y int, t document.Track, w *rowState, id, name string) int {
 	c.panel.settings = t.ID
-	editor := c.session.Editor
-	change := func(edit func(*document.Track)) { editor.EditTrack(t.ID, edit) }
+	editor, trackID := c.session.Editor, t.ID
+	change := func(edit func(*document.Track)) { editor.EditTrack(trackID, edit) }
 	f := t.Sound.Family
 	tint := trackTint(t)
 	sounds := t.Sounds(c.session.Kit)
