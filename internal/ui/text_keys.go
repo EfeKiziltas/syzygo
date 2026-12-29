@@ -3,6 +3,7 @@ package ui
 import (
 	"bytes"
 	"io"
+	"time"
 
 	"gioui.org/io/clipboard"
 	"gioui.org/io/event"
@@ -92,6 +93,7 @@ type fieldUpdate struct {
 	history                    *textHistory
 	access                     *accessState
 	desktop                    TextRange
+	typed                      time.Time
 	entering                   bool
 	changed, submitted, edited bool
 }
@@ -110,7 +112,8 @@ func (u *fieldUpdate) read(ctx layout.Context, record bool) {
 		}
 	}
 	if record {
-		u.history.record(u.field, u.edited)
+		u.history.record(u.field, u.edited, u.typed)
+		u.typed = time.Time{}
 		u.edited = false
 	}
 }
@@ -133,6 +136,7 @@ func (v *View) readKeys(gtx layout.Context, e *widget.Editor, h *textHistory, fo
 	// A pad edit can replace the field's history without replacing
 	// the widget. Either that change or a new focus needs a fresh tag.
 	if v.textInput == nil || h.clipboard != v.textInput.clipboard {
+		h.breakTyping()
 		v.textInput = newTextKeys(e)
 		h.clipboard = v.textInput.clipboard
 	}
@@ -148,6 +152,7 @@ func (v *View) readKeys(gtx layout.Context, e *widget.Editor, h *textHistory, fo
 		batch = batch[click:]
 	}
 	if click >= 0 || u.entering {
+		h.breakTyping()
 		readMargin(gtx, e)
 	}
 	// The real window handles the pointer gestures before the keys
@@ -232,6 +237,7 @@ func (u *fieldUpdate) apply(gtx layout.Context, k *textKeys, batch []event.Event
 			// A cut, deletion or Undo must stay separate from the
 			// typing before and after it, even in a single frame.
 			u.read(in, true)
+			u.history.breakTyping()
 			command = true
 			switch msg.Name {
 			case "S":
@@ -269,6 +275,14 @@ func (u *fieldUpdate) apply(gtx layout.Context, k *textKeys, batch []event.Event
 				u.entering, command = false, false
 				shifted = adjust != 0
 			}
+			// A replacement or an input method edit elsewhere starts a
+			// new step. A click may already have moved the insertion point.
+			if msg.Range.Start != msg.Range.End || !shifted && msg.Range.Start != u.desktop.Start {
+				u.history.breakTyping()
+			}
+			if msg.Text != "" {
+				u.typed = gtx.Now
+			}
 			if e.MaxLen > 0 && len(msg.Text) > e.MaxLen {
 				text, n := inputText(e, msg.Text)
 				msg.Text = text
@@ -288,6 +302,7 @@ func (u *fieldUpdate) apply(gtx layout.Context, k *textKeys, batch []event.Event
 			}
 		case transfer.DataEvent:
 			u.read(in, true)
+			u.history.breakTyping()
 			pasteField(e, msg)
 			command = true
 			continue

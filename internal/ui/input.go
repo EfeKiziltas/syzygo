@@ -26,11 +26,13 @@ type editGesture struct {
 	last  time.Time
 }
 
+const typingPause = time.Second
+
 func (v *View) beginEdit(owner event.Tag, typedAt time.Time) {
 	if v.edit.owner != owner {
 		v.endEdit()
 		v.session.Editor.Begin()
-	} else if !typedAt.IsZero() && typedAt.Sub(v.edit.last) >= time.Second {
+	} else if !typedAt.IsZero() && typedAt.Sub(v.edit.last) >= typingPause {
 		v.session.Editor.Begin()
 	}
 	v.edit = editGesture{owner, typedAt}

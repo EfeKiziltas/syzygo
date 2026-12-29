@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"gioui.org/io/key"
 	"gioui.org/io/transfer"
@@ -125,6 +126,67 @@ func TestUndoStaysWithTheField(t *testing.T) {
 	w.activate(t, "1/ownSound")
 	w.activate(t, "1/make/name")
 	check(w, &w.chooser.field, "Çin")
+}
+
+// A redraw between digits must not turn a single tempo change into
+// two Undo steps. A deliberate pause or cursor move starts a new edit.
+func TestTypingAcrossFrames(t *testing.T) {
+	for _, via := range []string{"typing", "pause", "cursor", "replace"} {
+		t.Run(via, func(t *testing.T) {
+			w := window(t, 1000, 736)
+			w.activate(t, "tempo")
+			e := &w.number.field
+			w.router.Queue(key.EditEvent{Range: key.Range{End: 3}, Text: "30"}, key.SelectionEvent{Start: 2, End: 2})
+			w.frame()
+			want := "30"
+			switch via {
+			case "typing":
+				want = "100"
+			case "pause":
+				w.now = w.now.Add(time.Second)
+			case "cursor":
+				w.shortcut(key.NameLeftArrow, 0)
+				w.shortcut(key.NameRightArrow, 0)
+			}
+			if via == "replace" {
+				w.typeText(t, e, "301")
+			} else {
+				w.router.Queue(key.EditEvent{Range: key.Range{Start: 2, End: 2}, Text: "1"}, key.SelectionEvent{Start: 3, End: 3})
+				w.frame()
+			}
+			w.shortcut("Z", key.ModShortcut)
+			if got := e.Text(); got != want || strconv.Itoa(w.session.Editor.Pattern().BPM) != want {
+				t.Fatal("Undo", got, "want", want)
+			}
+			w.shortcut("Z", key.ModShortcut|key.ModShift)
+			if e.Text() != "301" || w.session.Editor.Pattern().BPM != 301 {
+				t.Fatal("Redo lost part of the number")
+			}
+		})
+	}
+}
+
+func TestUndoTypedPart(t *testing.T) {
+	w := window(t, 1000, 736)
+	w.activate(t, "1/sound")
+	e := &w.rows[1].notation
+	w.router.Source().Execute(key.FocusCmd{Tag: e})
+	w.frame()
+	w.shortcut("A", key.ModShortcut)
+	for _, note := range []string{"g", "x", "."} {
+		span := w.router.EditorState().Selection.Range
+		next := min(span.Start, span.End) + 1
+		w.router.Queue(key.EditEvent{Range: span, Text: note}, key.SelectionEvent{Start: next, End: next})
+		w.frame()
+	}
+	w.shortcut("Z", key.ModShortcut)
+	if e.Text() != "X.x.x.." || selection(e) != (TextRange{0, 7}) || w.session.Dirty() {
+		t.Fatal("Undo should restore the selected part", e.Text(), selection(e))
+	}
+	w.shortcut("Z", key.ModShortcut|key.ModShift)
+	if e.Text() != "gx." || selection(e) != (TextRange{3, 3}) {
+		t.Fatal("Redo should restore all three steps", e.Text(), selection(e))
+	}
 }
 
 func TestRapidFieldHistory(t *testing.T) {

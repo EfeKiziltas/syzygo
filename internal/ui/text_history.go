@@ -2,6 +2,7 @@ package ui
 
 import (
 	"slices"
+	"time"
 
 	"gioui.org/widget"
 )
@@ -13,6 +14,7 @@ type textHistory struct {
 	entries   []fieldValue
 	at        int
 	clipboard *byte
+	typed     time.Time
 }
 
 type fieldValue struct {
@@ -59,9 +61,13 @@ func (h *textHistory) draft(e *widget.Editor) string {
 	return text
 }
 
-// Record typing up to the next command or the end of the frame.
-func (h *textHistory) record(e *widget.Editor, changed bool) {
+func (h *textHistory) breakTyping() { h.typed = time.Time{} }
+
+// Keep consecutive insertions together even when the window redraws
+// between them. A zero time is a separate edit, such as a cut or paste.
+func (h *textHistory) record(e *widget.Editor, changed bool, typed time.Time) {
 	caret, anchor := e.Selection()
+	last := &h.entries[h.at]
 	if changed {
 		value := e.Text()
 		if e.Filter == "" && e.MaxLen > 0 && e.Len() == e.MaxLen {
@@ -71,15 +77,22 @@ func (h *textHistory) record(e *widget.Editor, changed bool) {
 			e.SetText(value)
 			e.SetCaret(caret, anchor)
 		}
-		if value != h.entries[h.at].text {
-			h.entries[h.at].selectRemoved(value, caret, anchor)
-			h.entries = slices.Delete(h.entries, h.at+1, len(h.entries))
-			if len(h.entries) == textUndoLimit+1 {
-				h.entries = slices.Delete(h.entries, 0, 1)
+		if value != last.text {
+			if !typed.IsZero() && !h.typed.IsZero() && typed.Sub(h.typed) < typingPause {
+				last.text = value
+			} else {
+				last.selectRemoved(value, caret, anchor)
+				h.entries = slices.Delete(h.entries, h.at+1, len(h.entries))
+				if len(h.entries) == textUndoLimit+1 {
+					h.entries = slices.Delete(h.entries, 0, 1)
+				}
+				h.entries = append(h.entries, fieldValue{text: value})
+				h.at = len(h.entries) - 1
 			}
-			h.entries = append(h.entries, fieldValue{text: value})
-			h.at = len(h.entries) - 1
+			h.typed = typed
 		}
+	} else if caret != last.caret || anchor != last.anchor {
+		h.breakTyping()
 	}
 	h.entries[h.at].caret, h.entries[h.at].anchor = caret, anchor
 }
@@ -98,6 +111,7 @@ func (h *textHistory) step(e *widget.Editor, access *accessState, delta int) {
 }
 
 func (h *textHistory) move(e *widget.Editor, delta int) bool {
+	h.breakTyping()
 	next := h.at + delta
 	if next < 0 || next >= len(h.entries) {
 		return false
