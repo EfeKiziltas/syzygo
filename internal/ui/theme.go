@@ -27,6 +27,9 @@ func (v *View) resolve(c ink) color.NRGBA {
 // SetLight changes only drawing and text selection. Call on the window
 // goroutine before the next Layout, including during an edit or playback.
 func (v *View) SetLight(light bool) {
+	if light != v.light {
+		clear(v.icons)
+	}
 	v.light = light
 	v.theme.Fg, v.theme.Bg = v.resolve(foreground), v.resolve(background)
 	v.theme.ContrastFg, v.theme.ContrastBg = v.resolve(onAccent), v.resolve(mint)

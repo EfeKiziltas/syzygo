@@ -4,6 +4,7 @@ package ui
 
 import (
 	"image"
+	"image/color"
 	"math"
 
 	"gioui.org/f32"
@@ -104,8 +105,35 @@ func (c canvas) label(b box, s string, size int, col ink) {
 func (c canvas) centreLabel(b box, s string, size int, col ink) {
 	c.text(b, s, size, font.Medium, col, layout.Center)
 }
-func (c canvas) icon(b box, icon *widget.Icon, size int, col ink) {
-	c.at(box{b.centre() - size/2, b.mid() - size/2, size, size}, func(gtx layout.Context) { icon.Layout(gtx, c.resolve(col)) })
+
+// Gio retains only the last size and colour drawn by each widget.Icon.
+// The same arrow appears at three sizes in one frame. Keep a window's
+// variants separate and leave the shared source icons untouched.
+type iconKey struct {
+	source *widget.Icon
+	pixels int
+	colour color.NRGBA
+}
+
+func (c canvas) icon(b box, source *widget.Icon, size int, col ink) {
+	if c.icons == nil {
+		c.icons = make(map[iconKey]*widget.Icon)
+	}
+	if scale := c.gtx.Metric.PxPerDp; c.iconScale != scale {
+		clear(c.icons)
+		c.iconScale = scale
+	}
+	c.at(box{b.centre() - size/2, b.mid() - size/2, size, size}, func(gtx layout.Context) {
+		// Fractional scaling may round equal logical widths differently.
+		key := iconKey{source, gtx.Constraints.Min.X, c.resolve(col)}
+		icon := c.icons[key]
+		if icon == nil {
+			clone := *source
+			icon = &clone
+			c.icons[key] = icon
+		}
+		icon.Layout(gtx, key.colour)
+	})
 }
 
 func newIcon(data []byte) *widget.Icon {

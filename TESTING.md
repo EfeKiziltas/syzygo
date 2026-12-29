@@ -68,7 +68,14 @@ go test -run 'TestBurstBeforeFirstReport|TestIrregularOutput' ./internal/player
 go test -run 'TestPlayRetry|TestStopBeforeRetry|TestSupersededArrangement' ./internal/app
 go test -run 'TestSameDisplayedCommandOnlyOnce|TestIdlePlaybackAndDialogTiming' ./internal/ui
 go test -run '^$' -bench '^BenchmarkDelivery$' -benchmem -count=5 ./internal/app
+GOMAXPROCS=2 go test -run '^$' -bench '^BenchmarkEditorFrame$' -benchmem -benchtime=1400x -count=5 ./internal/ui
 ```
+
+The [editor benchmark](internal/ui/frame_test.go) uses the Gio input
+router, the accessibility tree and the same playback report for each
+frame. Compare allocation counts and time separately. To check a drawing
+change, render the same screenshot set in both revisions and compare the
+PNGs. Capture with the same Go version, fonts and graphics driver.
 
 ## Check AppKit on a Mac
 
@@ -77,7 +84,8 @@ in a logged-in desktop session. Each window runs in its own process,
 as it does when you start the two commands. The first test opens a Gio window, checks focus from
 AppKit, uses Command-Z and Up Arrow, checks that the track handle stays
 focused on a move, types unfinished notation and reads its warning.
-It reads successive conflicts and drives its own
+It reads successive conflicts, scrolls the compact window back and
+forth, rejects a reference to a step that went out of view and drives its own
 menus and sheets. It cancels each sheet, as [AppKit requires a person
 to confirm](https://developer.apple.com/documentation/appkit/nssavepanel/ok%28_%3A%29).
 For Save As and the three exports, the test also feeds the suggested

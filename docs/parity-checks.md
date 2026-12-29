@@ -385,6 +385,37 @@ the final strip in the rendered plan.
 These are application updates. Rendering a Gio frame and mixing an
 audio buffer have separate costs.
 
+### Editor layout
+
+The [frame benchmark](../internal/ui/frame_test.go) uses an in-memory
+playback report and the same Gio input router and accessibility tree
+as the window. It times layout and routing. Mixing, GPU drawing and
+AppKit publication are outside the measured loop. Rebuilding an
+unchanged accessibility tree for AppKit would fail the check.
+
+At `e3b241f` a profile showed one Gio icon repeatedly rasterised as
+an 18-point arrow, a 15-point arrow and a 21-point arrow. Each window
+now keeps the [drawings for its current scale and theme](../internal/ui/icon_test.go).
+It also reuses step descriptions until the step or track number changes.
+The [input test](../internal/ui/frame_test.go) shortens a part, moves
+it, restores the steps and presses the original pad. All 28 screenshots
+matched byte for byte before and after the change.
+
+Five runs of 1,400 frames alternated the two builds on the same Linux
+host with Go 1.27.5 and `GOMAXPROCS=2`. These are medians per frame.
+
+| Window | Bytes before → after | Allocations before → after | Layout time before → after |
+| --- | ---: | ---: | ---: |
+| Starter, 1200 × 820 | 82,883 → 8,864 | 494 → 284 | 1.49 → 1.24 ms |
+| Starter, 820 × 480 | 53,538 → 8,352 | 455 → 275 | 1.44 → 1.51 ms |
+| 16 tracks with settings open, 820 × 480 | 39,649 → 7,832 | 405 → 305 | 1.04 → 0.80 ms |
+
+Memory use fell in every run. Timings varied on the shared machine.
+For example, the compact starter took 1.22–1.96 ms before and
+1.30–1.69 ms afterwards. Total process CPU time per frame including
+setup fell from 1.76 to 1.51 ms for the large starter, 1.76 to 1.62 ms
+for the compact one and 1.40 to 1.09 ms with settings open.
+
 ## Device negotiation
 
 At `7eba3d6` the Linux adapter requested 256 frames, two channels and

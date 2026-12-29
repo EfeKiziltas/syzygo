@@ -1,0 +1,100 @@
+package ui
+
+import (
+	"image"
+	"testing"
+	"time"
+
+	"github.com/EfeKiziltas/syzygo/internal/app"
+	"github.com/EfeKiziltas/syzygo/internal/document"
+	"github.com/EfeKiziltas/syzygo/internal/instrument"
+)
+
+// Measure layout, input routing and preparation of the accessibility
+// tree. Reuse a single playback report from the in-memory mixer.
+// GPU drawing and audio rendering are outside the timed loop.
+func BenchmarkEditorFrame(b *testing.B) {
+	kit, err := instrument.Load()
+	if err != nil {
+		b.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name   string
+		size   image.Point
+		tracks int
+	}{
+		{"Starter", image.Pt(1200, 820), 4},
+		{"Compact", image.Pt(820, 480), 4},
+		{"LongInspector", image.Pt(820, 480), 16},
+	} {
+		b.Run(tc.name, func(b *testing.B) {
+			s := app.New(kit)
+			w := testWindow{size: tc.size, now: time.Unix(1, 0)}
+			w.View = New(s, func() {})
+			w.Output(nil)
+			w.EnableAccess(true)
+			if tc.tracks > 4 {
+				for len(s.Editor.Pattern().Tracks) < tc.tracks {
+					if !s.Editor.Add(kit) {
+						b.Fatal("cannot extend the pattern")
+					}
+				}
+				s.Editor.EditTrack(2, func(row *document.Track) { row.Select(kit[instrument.HiHat][2]) })
+				w.inspector = 1
+			}
+			s.Attach(new(app.Library))
+			b.Cleanup(w.Stop)
+			s.WantPlay = true
+			s.Flush()
+			s.Player.Render(make([]float32, 42000))
+			s.Player.ReportOutput(256, 608)
+			for range 4 {
+				w.frame()
+				w.TakeAccess()
+			}
+			if !s.Player.State().Playing || len(w.access.items) == 0 {
+				b.Fatal("missing rendered state")
+			}
+			b.ReportAllocs()
+			for b.Loop() {
+				w.frame()
+				if _, changed := w.TakeAccess(); changed {
+					b.Fatal("unchanged controls republished")
+				}
+			}
+		})
+	}
+}
+
+func TestPadLabelsAfterShorteningAndMoving(t *testing.T) {
+	w := window(t, 1000, 736)
+	w.EnableAccess(true)
+	w.frame()
+	labels := &w.rows[1].labels
+	if n := testing.AllocsPerRun(1000, func() {
+		labels.update(1, "X.x.x..")
+	}); n != 0 {
+		t.Fatal("rebuilt the same pad labels", n)
+	}
+	step := w.accessItem(t, "button", "Track 1 step 1: accent · Change to ghost")
+	w.assisted(step.ID, "press", "")
+	if w.accessItem(t, "button", "Track 1 step 1: ghost · Change to rest").ID != step.ID {
+		t.Fatal("new step lost its identity")
+	}
+	e := w.session.Editor
+	e.EditTrack(1, func(row *document.Track) { row.SetCell("g") })
+	w.frame()
+	w.assisted(w.accessItem(t, "slider", "Track 1 position").ID, "increment", "")
+	e.EditTrack(1, func(row *document.Track) { row.SetCell("g.x.x..") })
+	w.frame()
+	w.frame()
+	if w.accessItem(t, "button", "Track 2 step 1: ghost · Change to rest").ID != step.ID ||
+		labels.pads[2].title != "Track 2 step 3: stroke" || labels.pads[2].target != "1/step2" {
+		t.Fatal("wrong row or stale label", labels)
+	}
+	w.accessItem(t, "button", "Track 2 step 3: stroke · Change to accent")
+	w.assisted(step.ID, "press", "")
+	if p := e.Pattern(); p.Tracks[1].Cell != "..x.x.." || p.Tracks[0].ID == 1 {
+		t.Fatal("step changed the wrong track")
+	}
+}

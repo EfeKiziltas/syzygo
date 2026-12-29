@@ -12,6 +12,7 @@ import (
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/text"
+	"gioui.org/widget"
 	"gioui.org/widget/material"
 
 	"github.com/EfeKiziltas/syzygo/internal/app"
@@ -40,6 +41,8 @@ type View struct {
 	windowClose, quitHeld             bool
 	light                             bool
 	theme                             *material.Theme
+	icons                             map[iconKey]*widget.Icon
+	iconScale                         float32
 	controls                          map[string]*control
 	sliders                           map[string]*slider
 	rows                              map[document.ID]*rowState

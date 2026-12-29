@@ -49,6 +49,48 @@ type rowState struct {
 	keyHover hoverArea
 	last     string
 	making   bool
+	labels   rowLabels
+}
+
+// Targets follow a track ID. Spoken positions follow its current row.
+// Keep just the last wording for each step, including the hover hint.
+type rowLabels struct {
+	id, name string
+	position int
+	cell     music.Cell
+	pads     []padLabel
+}
+
+type padLabel struct {
+	step                  music.Step
+	target, title, action string
+}
+
+func (l *rowLabels) update(position int, cell music.Cell) {
+	if l.position == position && l.cell == cell {
+		return
+	}
+	l.cell = cell
+	if l.position != position {
+		l.position = position
+		l.name = fmt.Sprintf("Track %d ", position)
+		clear(l.pads)
+	}
+	if extra := len(cell) - len(l.pads); extra > 0 {
+		l.pads = append(l.pads, make([]padLabel, extra)...)
+	}
+	for i := range len(cell) {
+		pad := &l.pads[i]
+		if pad.step == cell.At(i) {
+			continue
+		}
+		if pad.target == "" {
+			pad.target = fmt.Sprintf("%sstep%d", l.id, i)
+		}
+		pad.step = cell.At(i)
+		pad.title = fmt.Sprintf("%sstep %d: %s", l.name, i+1, pad.step.Name())
+		pad.action = pad.title + " · Change to " + pad.step.Next().Name()
+	}
 }
 
 // A pad is a square at the default sixteenth. Spacing follows the effective
@@ -71,9 +113,9 @@ func (g geometry) pads(t document.Track, bpm int) (advance, pitch, gap, perLine,
 
 func (c canvas) track(g geometry, p document.Pattern, i int) int {
 	t := p.Tracks[i]
-	id := fmt.Sprintf("%d/", t.ID)
-	name := fmt.Sprintf("Track %d ", i+1)
 	w := c.row(t.ID)
+	w.labels.update(i+1, t.Cell)
+	id, name := w.labels.id, w.labels.name
 	advance, pitch, gap, perLine, h := g.pads(t, p.BPM)
 	mid := g.row / 2
 	tint := trackTint(t)
@@ -113,7 +155,7 @@ func (c canvas) track(g geometry, p document.Pattern, i int) int {
 	}
 	for j := range len(t.Cell) {
 		b := box{g.pattern + j%perLine*advance, mid - (pitch-gap)/2 + j/perLine*pitch, advance - gap, pitch - gap}
-		c.pad(b, t, j, id, name, tint, j == step)
+		c.pad(b, t.ID, j, w.labels.pads[j], tint, j == step)
 	}
 
 	editor := c.session.Editor
@@ -180,13 +222,11 @@ func (c canvas) track(g geometry, p document.Pattern, i int) int {
 	return h
 }
 
-func (c canvas) pad(b box, t document.Track, i int, id, name string, col ink, current bool) {
-	s := t.Cell.At(i)
-	target := fmt.Sprintf("%sstep%d", id, i)
-	title := fmt.Sprintf("%sstep %d: %s", name, i+1, s.Name())
-	click, clear := c.target(b, target, title+" · Change to "+s.Next().Name(), true, semantic.Button, s != music.Rest)
+func (c canvas) pad(b box, id document.ID, i int, label padLabel, col ink, current bool) {
+	s, target := label.step, label.target
+	click, clear := c.target(b, target, label.action, true, semantic.Button, s != music.Rest)
 	if click || clear {
-		c.session.Editor.EditTrack(t.ID, func(row *document.Track) {
+		c.session.Editor.EditTrack(id, func(row *document.Track) {
 			if i >= len(row.Cell) {
 				return
 			}
@@ -225,7 +265,7 @@ func (c canvas) pad(b box, t document.Track, i int, id, name string, col ink, cu
 		c.stroke(b.inset(2), max(2, r-2), onAccent)
 		c.stroke(b.inset(3), max(2, r-3), mint)
 	}
-	c.hint(b, target, title)
+	c.hint(b, target, label.title)
 }
 
 func (c canvas) addTrack() int {
@@ -258,6 +298,7 @@ func (v *View) row(id document.ID) *rowState {
 	w := v.rows[id]
 	if w == nil {
 		w = &rowState{}
+		w.labels.id = fmt.Sprintf("%d/", id)
 		w.notation.SingleLine = true
 		w.notation.MaxLen = 256
 		v.rows[id] = w
