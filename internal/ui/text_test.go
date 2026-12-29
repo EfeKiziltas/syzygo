@@ -1,0 +1,101 @@
+package ui
+
+import (
+	"image"
+	"strings"
+	"testing"
+
+	"gioui.org/io/pointer"
+)
+
+func TestCharacterLocations(t *testing.T) {
+	for _, size := range []image.Point{{X: 820, Y: 480}, {X: 1200, Y: 820}} {
+		w := window(t, size.X, size.Y)
+		w.EnableAccess(true)
+		w.frame()
+		w.assisted(w.accessItem(t, "button", "Track 1 settings").ID, "press", "")
+		field := func() AccessItem { return w.accessItem(t, "editor", "Track 1 notation") }
+		original := field()
+		m := original.Text
+		if m == nil || m.Visible != (TextRange{0, 7}) || len(m.Positions) != 8 {
+			t.Fatalf("missing positions at %v: %+v", size, m)
+		}
+		for i, p := range m.Positions {
+			if p.Caret.Empty() || !p.Caret.Add(original.Bounds.Min).In(original.Bounds) {
+				t.Fatalf("caret %d outside field at %v: %v", i, size, p.Caret)
+			}
+			if i == 7 {
+				break
+			}
+			if r := p.Character; r.Empty() || r.Min.X != p.Caret.Min.X || r.Max.X != m.Positions[i+1].Caret.Min.X {
+				t.Fatalf("step %d outside its caret boundaries: %v", i+1, p)
+			}
+		}
+		// Querying a glyph must give the same answer as Gio's pointer
+		// router, including the field padding and the scrolled row.
+		r := m.Positions[2].Character.Add(original.Bounds.Min)
+		w.click(r.Min.X+1, (r.Min.Y+r.Max.Y)/2, pointer.ButtonPrimary)
+		if f := field(); !f.Focused || f.Selection != (TextRange{2, 2}) || f.Text != m {
+			t.Fatalf("click at %v missed step 3 or rebuilt an unchanged map: %+v", r, f)
+		}
+		w.TakeAccess()
+		w.frame()
+		if _, ok := w.TakeAccess(); ok {
+			t.Fatal("republished unchanged field")
+		}
+		// Moving to a display with twice the pixel density leaves the
+		// same character selected at the same logical coordinates.
+		w.size = size.Mul(2)
+		w.frameAtScale(2)
+		w.frameAtScale(2)
+		f := field()
+		if f.Text == nil || f.Text == m || f.Selection != (TextRange{2, 2}) {
+			t.Fatalf("lost the caret or reused the old geometry at 2x: %+v", f)
+		}
+		scaled := f.Text.Positions[2].Character
+		base := m.Positions[2].Character
+		if d := scaled.Min.Sub(base.Min.Mul(2)); d.X < -2 || d.X > 2 || d.Y < -2 || d.Y > 2 || scaled.Dx() <= base.Dx() {
+			t.Fatalf("scaled character %v, original %v", scaled, base)
+		}
+	}
+}
+
+func TestScrolledCharacterLocations(t *testing.T) {
+	w := window(t, 820, 480)
+	w.EnableAccess(true)
+	w.frame()
+	w.assisted(w.accessItem(t, "button", "Track 1 settings").ID, "press", "")
+	field := func() AccessItem { return w.accessItem(t, "editor", "Track 1 notation") }
+	draft := strings.Repeat("X.x.", 60)
+	id := field().ID
+	w.assisted(id, "set", draft)
+	at := func(i int) *TextLayout {
+		w.QueueAccess(AccessAction{ID: id, Action: "select", Before: draft, Selection: TextRange{i, i}})
+		for range 3 {
+			w.frame()
+		}
+		f := field()
+		if f.Selection.Start != i || f.Value != draft || f.Text == nil || len(f.Text.Positions) != len(draft)+1 {
+			t.Fatalf("caret at %d: %+v", i, f)
+		}
+		if r := f.Text.Positions[i].Caret; r.Empty() || !r.Add(f.Bounds.Min).In(f.Bounds) {
+			t.Fatalf("caret %d missing, visible range %+v", i, f.Text.Visible)
+		}
+		return f.Text
+	}
+	start := at(0)
+	if start.Visible.Start != 0 || start.Visible.End >= len(draft) || !start.Positions[len(draft)-1].Character.Empty() {
+		t.Fatal("expected clipped end", start.Visible)
+	}
+	end := at(len(draft))
+	if end == start || end.Visible.End != len(draft) || end.Visible.Start <= 0 || !end.Positions[0].Character.Empty() {
+		t.Fatal("expected clipped start", end.Visible)
+	}
+	if at(0).Visible != start.Visible || start.Positions[0].Character.Empty() {
+		t.Fatal("scrolling changed an earlier snapshot")
+	}
+	w.assisted(id, "set", "")
+	if f := field(); f.Text == nil || len(f.Text.Positions) != 1 || f.Text.Positions[0].Caret.Empty() || f.Text.Visible != (TextRange{}) {
+		t.Fatalf("empty field lost insertion point: %+v", f.Text)
+	}
+}

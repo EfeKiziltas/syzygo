@@ -233,7 +233,8 @@ func (c canvas) editBox(b box, field *widget.Editor, name, help string, invalid 
 	c.fill(b, 5, fieldSurface)
 	c.stroke(b, 5, col)
 	padding := min(8, max(2, (b.w-28)/2))
-	c.at(box{b.x + padding, b.y, b.w - 2*padding, b.h}, func(gtx layout.Context) {
+	inner := box{b.x + padding, b.y, b.w - 2*padding, b.h}
+	c.at(inner, func(gtx layout.Context) {
 		defer clip.Rect(image.Rectangle{Max: gtx.Constraints.Min}).Push(gtx.Ops).Pop()
 		semantic.Editor.Add(gtx.Ops)
 		semantic.LabelOp(name).Add(gtx.Ops)
@@ -244,12 +245,20 @@ func (c canvas) editBox(b box, field *widget.Editor, name, help string, invalid 
 		style.Font.Weight = font.Medium
 		layout.W.Layout(gtx, func(ctx layout.Context) layout.Dimensions {
 			ctx.Constraints.Min.Y = 0
-			return style.Layout(ctx)
+			dims := style.Layout(ctx)
+			if c.access != nil && gtx.Enabled() {
+				area := c.rect(inner).Sub(c.rect(b).Min)
+				origin := area.Min.Add(layout.W.Position(dims.Size, area.Size()))
+				value := field.Text()
+				c.expose(field, b, AccessItem{
+					Role: "editor", Label: name, Value: value, Hint: help, CanPress: true,
+					Selection: selection(field),
+					Text:      c.access.textLayout(field, value, textView{clip: area, origin: origin, size: gtx.Sp(style.TextSize)}),
+				})
+			}
+			return dims
 		})
 	})
-	if c.access != nil {
-		c.expose(field, b, AccessItem{Role: "editor", Label: name, Value: field.Text(), Hint: help, CanPress: true, Selection: selection(field)})
-	}
 }
 
 func (c canvas) equalizer(y int, id document.ID) int {

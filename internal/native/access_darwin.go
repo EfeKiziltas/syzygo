@@ -8,6 +8,7 @@ package native
 import "C"
 
 import (
+	"image"
 	"strings"
 	"unsafe"
 
@@ -18,6 +19,7 @@ import (
 // takes copies during the call. A frame with no changes makes no call.
 func publishAccess(tree []ui.AccessItem) {
 	nodes := make([]C.SyzygoAccessItem, len(tree))
+	var positions []C.SyzygoTextPosition
 	text := make([]byte, 0, len(tree)*48)
 	put := func(s string) C.size_t {
 		offset := len(text)
@@ -37,9 +39,34 @@ func publishAccess(tree []ui.AccessItem) {
 		if item.Role == "editor" {
 			nodes[i].start = C.size_t(utf16Offset(item.Value, item.Selection.Start))
 			nodes[i].end = C.size_t(utf16Offset(item.Value, item.Selection.End))
+			if layout := item.Text; layout != nil {
+				nodes[i].visibleStart = C.size_t(utf16Offset(item.Value, layout.Visible.Start))
+				nodes[i].visibleEnd = C.size_t(utf16Offset(item.Value, layout.Visible.End))
+				nodes[i].offset = C.size_t(len(positions))
+				positions = appendPositions(positions, item.Value, layout.Positions)
+				nodes[i].positions = C.size_t(len(positions)) - nodes[i].offset
+			}
 		}
 	}
-	C.syzygoAccessItems(unsafe.SliceData(nodes), C.size_t(len(nodes)), (*C.char)(unsafe.Pointer(unsafe.SliceData(text))))
+	C.syzygoAccessItems(unsafe.SliceData(nodes), C.size_t(len(nodes)), (*C.char)(unsafe.Pointer(unsafe.SliceData(text))), unsafe.SliceData(positions))
+}
+
+// Both halves of a UTF-16 surrogate pair point to the same glyph. The
+// last entry is the insertion point after the final character.
+func appendPositions(dst []C.SyzygoTextPosition, text string, src []ui.TextPosition) []C.SyzygoTextPosition {
+	box := func(r image.Rectangle) C.SyzygoTextBox {
+		return C.SyzygoTextBox{x: C.int(r.Min.X), y: C.int(r.Min.Y), width: C.int(r.Dx()), height: C.int(r.Dy())}
+	}
+	i := 0
+	for _, r := range text {
+		p := C.SyzygoTextPosition{character: box(src[i].Character), caret: box(src[i].Caret)}
+		dst = append(dst, p)
+		if r > 0xffff {
+			dst = append(dst, p)
+		}
+		i++
+	}
+	return append(dst, C.SyzygoTextPosition{caret: box(src[i].Caret)})
 }
 
 //export syzygoAccessAction

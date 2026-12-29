@@ -53,9 +53,13 @@ func window(t *testing.T, width, height int) *testWindow {
 }
 
 func (w *testWindow) frame() {
+	w.frameAtScale(1)
+}
+
+func (w *testWindow) frameAtScale(scale float32) {
 	w.ops.Reset()
 	w.now = w.now.Add(time.Second / 60)
-	w.Layout(layout.Context{Ops: &w.ops, Metric: unit.Metric{PxPerDp: 1, PxPerSp: 1}, Constraints: layout.Exact(w.size), Now: w.now, Source: w.router.Source()})
+	w.Layout(layout.Context{Ops: &w.ops, Metric: unit.Metric{PxPerDp: scale, PxPerSp: scale}, Constraints: layout.Exact(w.size), Now: w.now, Source: w.router.Source()})
 	w.router.Frame(&w.ops)
 }
 

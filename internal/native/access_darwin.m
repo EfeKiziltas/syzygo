@@ -30,13 +30,14 @@
 }
 
 // Backing scale and screen origin may change without a new layout.
-- (NSRect)accessibilityFrame {
+- (NSRect)screenRect:(NSRect)pixels {
     NSView *view = self.host;
     if (!view.window) return NSZeroRect;
-    NSRect rect = [view convertRectFromBacking:self.pixels];
+    NSRect rect = [view convertRectFromBacking:pixels];
     if (!view.isFlipped) rect.origin.y = NSHeight(view.bounds) - NSMaxY(rect);
     return [view.window convertRectToScreen:[view convertRect:rect toView:nil]];
 }
+- (NSRect)accessibilityFrame { return [self screenRect:self.pixels]; }
 
 - (BOOL)send:(char *)action value:(NSString *)value {
     if (!self.isAccessibilityEnabled || self.readOnly) return NO;
@@ -71,8 +72,13 @@
 // the last requested range until the next publication so a reader can
 // set a selection and replace it in one turn of the event loop.
 @interface SyzygoField : SyzygoControl
-@property (nonatomic) NSRange selection, requested;
+@property (nonatomic) NSRange selection, requested, visible;
+@property (nonatomic, strong) NSData *positions;
 @end
+
+static NSRect textRect(SyzygoTextBox box) {
+    return NSMakeRect(box.x, box.y, box.width, box.height);
+}
 
 @implementation SyzygoField
 - (NSInteger)accessibilityNumberOfCharacters { return [(NSString *)self.reading length]; }
@@ -87,6 +93,35 @@
 - (BOOL)containsRange:(NSRange)range {
     NSString *text = self.reading;
     return range.location <= text.length && range.length <= text.length - range.location;
+}
+- (NSRange)accessibilityVisibleCharacterRange { return self.visible; }
+- (NSRect)accessibilityFrameForRange:(NSRange)range {
+    const SyzygoTextPosition *positions = self.positions.bytes;
+    if (!positions || ![self containsRange:range]) return NSZeroRect;
+    NSRect frame = NSZeroRect;
+    if (!range.length) frame = textRect(positions[range.location].caret);
+    for (NSUInteger i = range.location; i < NSMaxRange(range); i++)
+        frame = NSUnionRect(frame, textRect(positions[i].character));
+    if (NSIsEmptyRect(frame)) return NSZeroRect;
+    return [self screenRect:NSOffsetRect(frame, NSMinX(self.pixels), NSMinY(self.pixels))];
+}
+- (NSRange)accessibilityRangeForPosition:(NSPoint)point {
+    const SyzygoTextPosition *positions = self.positions.bytes;
+    NSView *view = self.host;
+    if (positions && view.window) {
+        NSPoint p = [view convertPoint:[view.window convertPointFromScreen:point] fromView:nil];
+        if (!view.isFlipped) p.y = NSHeight(view.bounds) - p.y;
+        p = [view convertPointToBacking:p];
+        p.x -= NSMinX(self.pixels);
+        p.y -= NSMinY(self.pixels);
+        for (NSUInteger i = self.visible.location; i < NSMaxRange(self.visible); i++) {
+            if (NSPointInRect(p, textRect(positions[i].character)))
+                return [self accessibilityRangeForIndex:i];
+        }
+        NSUInteger end = self.accessibilityNumberOfCharacters;
+        if (NSPointInRect(p, textRect(positions[end].caret))) return NSMakeRange(end, 0);
+    }
+    return NSMakeRange(NSNotFound, 0);
 }
 - (NSString *)accessibilityStringForRange:(NSRange)range {
     if (![self containsRange:range]) return nil;
@@ -153,7 +188,8 @@ void syzygoAccessHost(uintptr_t view) {
     }
 }
 
-void syzygoAccessItems(const SyzygoAccessItem *items, size_t count, const char *text) {
+void syzygoAccessItems(const SyzygoAccessItem *items, size_t count, const char *text,
+                       const SyzygoTextPosition *positions) {
     @autoreleasepool {
         if (!host) return;
         NSDictionary *roles = @{@"checkbox":NSAccessibilityCheckBoxRole,
@@ -201,6 +237,17 @@ void syzygoAccessItems(const SyzygoAccessItem *items, size_t count, const char *
             } else if (node.editable) {
                 node.reading = value;
                 SyzygoField *field = (SyzygoField *)node;
+                // Copy the field's boxes before returning to Go. The final
+                // caret has its own entry, even for an empty field.
+                field.positions = nil;
+                field.visible = NSMakeRange(0, 0);
+                if (positions && item->positions == value.length + 1 &&
+                    item->visibleStart <= item->visibleEnd && item->visibleEnd <= value.length) {
+                    field.positions = [NSData dataWithBytes:positions + item->offset
+                                                     length:item->positions * sizeof(*positions)];
+                    NSRange visible = NSMakeRange(item->visibleStart, item->visibleEnd - item->visibleStart);
+                    if (visible.length) field.visible = [value rangeOfComposedCharacterSequencesForRange:visible];
+                }
                 NSRange range = NSMakeRange(item->start, item->end - item->start);
                 BOOL moved = !NSEqualRanges(field.selection, range);
                 field.selection = range;

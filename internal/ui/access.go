@@ -22,6 +22,7 @@ type AccessItem struct {
 	Selected, Focused, CanPress bool
 	Min, Max, Number            float64
 	Selection                   TextRange
+	Text                        *TextLayout
 }
 
 // TextRange uses rune offsets, in reading order, with an exclusive end.
