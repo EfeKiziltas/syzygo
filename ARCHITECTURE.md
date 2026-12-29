@@ -144,8 +144,11 @@ typed immediately after Select All can still carry the old insertion point.
 Apply earlier edits first, then replace the selection. A reusable Gio input
 router lets the editor handle its ordinary commands and report the resulting
 selection, surrounding text and clipboard writes to the window. Pointer
-input stays with the window and Undo stays with the field history. When
-upgrading Gio, check the filters in `newTextKeys` against `widget.Editor`.
+input stays with the window and Undo stays with the field history.
+Use a distinct clipboard target for as long as that field keeps focus
+and its history is current. Changing a pad, closing the settings or
+entering another field retires the target. When upgrading Gio, check
+the filters in `newTextKeys` against `widget.Editor`.
 
 ## What survives a change
 

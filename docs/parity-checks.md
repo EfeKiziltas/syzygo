@@ -1416,6 +1416,14 @@ including four window frames. The tempo and caret were unchanged at
 142 BPM and the end of the number. The test also submits `3🥁7` followed
 by a newline and `8`. Only the first line should count, giving 37 BPM.
 
+For a delayed Paste, the Linux test window requested `gX` from a private
+clipboard. The clipboard owner waited for a press on the first pad and
+a click at the end of the new line before replying. At `ce41a7d`, Copy
+returned `g.x.x..gX`. With a separate clipboard target for each visit,
+Copy returned `g.x.x..`. A fresh Paste and Save wrote `X.g.x..` at 100 BPM.
+The [delayed reply tests](../internal/ui/paste_test.go) also move focus
+to the tempo, close and reopen settings and check that all reads close.
+
 In a Linux window on a private X display, the clipboard round trip
 returned 142 BPM and all 256 characters of a long draft ending in 🥁.
 Undo restored the original seven steps. Redo restored the clipped draft.
