@@ -63,6 +63,9 @@ func (c canvas) cancelModal() bool {
 		if !c.bound(c.question).cancelled(keepEditingID) {
 			return false
 		}
+		// Keep editing answers any repeat that arrived while this
+		// question was on screen. Still track Q until its release.
+		c.takeClose(c.gtx)
 		c.confirmClose = false
 	case c.busy:
 		return false

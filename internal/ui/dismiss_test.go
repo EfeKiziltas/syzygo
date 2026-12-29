@@ -98,3 +98,54 @@ func TestLabCancelThenNew(t *testing.T) {
 		t.Fatal("lost the next shortcut after cancelling Rename")
 	}
 }
+
+func TestCancelKeepsEditing(t *testing.T) {
+	for _, name := range []string{"editor", "Sound Lab"} {
+		t.Run(name, func(t *testing.T) {
+			var w *testWindow
+			if name == "editor" {
+				w = window(t, 1000, 736)
+				w.activate(t, "2/mute")
+			} else {
+				w = labWindow(t)
+				w.activate(t, "lab/rename")
+				w.router.Queue(key.EditEvent{Range: key.Range{End: 6}, Text: "Ghost"}, key.SelectionEvent{Start: 5, End: 5})
+				w.shortcut(key.NameReturn, 0)
+			}
+			for _, method := range []string{"window", "menu", "keyboard"} {
+				w.shortcut("Q", key.ModShortcut)
+				if !w.confirmClose {
+					t.Fatal(method, "missed fresh Quit")
+				}
+				// A repeat of the request that opened the question must not
+				// override Keep editing, including when its key is still down.
+				switch method {
+				case "window":
+					w.WindowClose()
+					w.queueShortcut(key.NameEscape, 0)
+				case "menu":
+					w.QueueMenu(MenuAction{Version: w.Menu().Version, Name: "quit"})
+					w.controls[keepEditingID].Click()
+				case "keyboard":
+					w.router.Queue(key.Event{Name: "Q", Modifiers: key.ModShortcut, State: key.Press})
+					w.queueShortcut(key.NameEscape, 0)
+				}
+				w.frame()
+				if method == "keyboard" {
+					w.keyPair("Q", key.ModShortcut, 0, true)
+				}
+				w.frame()
+				if w.modalOpen() || w.CloseApproved || w.busy {
+					t.Fatal(method, "replayed Quit after Cancel")
+				}
+			}
+			if w.lab == nil {
+				if !w.session.Dirty() || !w.session.Editor.Pattern().Tracks[1].Muted {
+					t.Fatal("lost mute edit")
+				}
+			} else if !w.lab.work.Current.Dirty() || w.lab.work.Current.Row().Sound.Name != "Ghost" {
+				t.Fatal("lost sound name")
+			}
+		})
+	}
+}

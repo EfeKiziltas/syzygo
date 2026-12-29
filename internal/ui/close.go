@@ -106,7 +106,7 @@ func (v *View) WindowClose() bool {
 	return false
 }
 
-func (v *View) closeInput(gtx layout.Context) {
+func (v *View) takeClose(gtx layout.Context) bool {
 	requested := v.windowClose
 	v.windowClose = false
 	for {
@@ -121,7 +121,11 @@ func (v *View) closeInput(gtx layout.Context) {
 			v.quitHeld = k.State == key.Press
 		}
 	}
-	if !requested {
+	return requested
+}
+
+func (v *View) closeInput(gtx layout.Context) {
+	if !v.takeClose(gtx) || v.confirmClose {
 		return
 	}
 	if v.access.busy() || len(v.menuEvents) != 0 {
