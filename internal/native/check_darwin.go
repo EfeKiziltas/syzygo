@@ -3,9 +3,11 @@
 package native
 
 /*
+#cgo LDFLAGS: -framework ApplicationServices
 #include <stdlib.h>
 #include <stdint.h>
 const char *syzygoCheck(uintptr_t view, const char *step, const char *expected, const char *version, char **suggested);
+const char *syzygoReadTempo(int *unavailable);
 */
 import "C"
 
@@ -26,4 +28,12 @@ func checkWindow(view uintptr, step, expected string) (result, proposed string) 
 	msg := C.syzygoCheck(C.uintptr_t(view), name, want, version, &suggested)
 	defer C.free(unsafe.Pointer(suggested))
 	return C.GoString(msg), C.GoString(suggested)
+}
+
+// Query only the test process. A host that disallows client access
+// still runs the AppKit checks without a privacy prompt.
+func readTempo() (string, int) {
+	var unavailable C.int
+	msg := C.syzygoReadTempo(&unavailable)
+	return C.GoString(msg), int(unavailable)
 }

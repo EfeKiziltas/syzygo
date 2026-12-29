@@ -168,6 +168,35 @@ func (d *macWindow) perform(action string) {
 	d.check(action, "")
 }
 
+// The accessibility client can wait for AppKit to answer. Keep taking
+// events whilst it reads the focused control, without sending any input.
+func (d *macWindow) checkAccessibleTempo() {
+	d.t.Helper()
+	done := make(chan struct{})
+	var problem string
+	var unavailable int
+	go func() {
+		problem, unavailable = readTempo()
+		close(done)
+	}()
+	d.wait("accessibility client", func() bool {
+		select {
+		case <-done:
+			return true
+		default:
+			return false
+		}
+	})
+	if unavailable != 0 {
+		d.t.Logf("Accessibility client unavailable (AX error %d)", unavailable)
+		return
+	}
+	if problem != "" {
+		d.t.Fatal(problem)
+	}
+	d.t.Log("Accessibility client read the focused tempo slider at 101")
+}
+
 func (d *macWindow) close() {
 	d.t.Helper()
 	d.perform("close")
@@ -286,6 +315,7 @@ func TestAppKitWindow(t *testing.T) {
 	d.wait("restore metronome", func() bool { return s.Practice == app.DefaultPractice() && clean() })
 	d.perform("controls")
 	d.wait("tempo adjustment", func() bool { return s.Editor.Pattern().BPM == 101 })
+	d.checkAccessibleTempo()
 	d.perform("reset tempo")
 	d.wait("undo tempo", clean)
 	d.perform("move track")

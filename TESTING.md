@@ -87,6 +87,12 @@ AppKit, uses Command-Z and Up Arrow, checks that the track handle stays
 focused on a move, types unfinished notation and reads its warning.
 It selects one character, replaces the stroke with a ghost note and
 checks the insertion point. The hidden field must refuse further edits.
+After a tempo adjustment the test also tries to read the focused slider
+and its value through macOS's accessibility client API. It addresses
+only its own process. Look for `Accessibility client read` or
+`Accessibility client unavailable` in the log. It never prompts for
+permission. Neither result verifies what VoiceOver speaks.
+
 It reads successive conflicts, scrolls the compact window back and
 forth, rejects a reference to a step that went out of view and drives its own
 menus and sheets. It cancels each sheet, as [AppKit requires a person

@@ -1,8 +1,45 @@
 //go:build darwin && cgo && !ios && appkitcheck
 
 #import <AppKit/AppKit.h>
+#import <ApplicationServices/ApplicationServices.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <unistd.h>
+
+// Read the public accessibility attributes as a client. Only address
+// this test process and never ask to change its accessibility privileges.
+const char *syzygoReadTempo(int *unavailable) {
+    @autoreleasepool {
+        AXUIElementRef app = AXUIElementCreateApplication(getpid());
+        if (!app) return "could not address test application";
+        AXUIElementSetMessagingTimeout(app, 2);
+        CFTypeRef focus = NULL;
+        AXError status = AXUIElementCopyAttributeValue(app, kAXFocusedUIElementAttribute, &focus);
+        CFRelease(app);
+        if (status != kAXErrorSuccess) {
+            if (status == kAXErrorAPIDisabled || status == kAXErrorCannotComplete || !AXIsProcessTrusted()) {
+                *unavailable = status;
+                return NULL;
+            }
+            return "accessibility client could not find a focused element";
+        }
+        if (!focus || CFGetTypeID(focus) != AXUIElementGetTypeID()) {
+            if (focus) CFRelease(focus);
+            return "invalid accessibility focus";
+        }
+        CFTypeRef role = NULL, value = NULL;
+        AXUIElementRef item = (AXUIElementRef)focus;
+        AXUIElementCopyAttributeValue(item, kAXRoleAttribute, &role);
+        AXUIElementCopyAttributeValue(item, kAXValueAttribute, &value);
+        CFRelease(focus);
+        id kind = CFBridgingRelease(role), reading = CFBridgingRelease(value);
+        if (![kind isEqual:NSAccessibilitySliderRole] || ![reading isEqual:@101]) {
+            NSLog(@"Expected tempo slider at 101, received %@ with value %@", kind, reading);
+            return "unexpected public accessibility role or value";
+        }
+        return NULL;
+    }
+}
 
 // Only the tagged integration test uses these helpers. All events are
 // delivered to this process's own live controls on the AppKit thread.
