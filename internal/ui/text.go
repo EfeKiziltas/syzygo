@@ -2,9 +2,65 @@ package ui
 
 import (
 	"image"
+	"math"
 
+	"gioui.org/io/event"
+	"gioui.org/io/key"
+	"gioui.org/io/pointer"
+	"gioui.org/op"
+	"gioui.org/op/clip"
 	"gioui.org/widget"
 )
+
+// Put a pointer target behind the single line. Gio handles clicks and
+// drags on the line itself. The padding also belongs to this field.
+func (c canvas) fieldMargins(b, line box, field *widget.Editor) {
+	gtx := c.gtx
+	if !gtx.Enabled() {
+		return
+	}
+	type margin struct{ editor *widget.Editor }
+	tag := margin{field}
+	for {
+		e, ok := gtx.Event(pointer.Filter{Target: tag, Kinds: pointer.Press})
+		if !ok {
+			break
+		}
+		p := e.(pointer.Event)
+		if p.Kind != pointer.Press || !p.Buttons.Contain(pointer.ButtonPrimary) {
+			continue
+		}
+		caret := nearestCaret(field, p.Position.Round().X-c.px(line.x))
+		anchor := caret
+		if p.Modifiers.Contain(key.ModShift) && gtx.Focused(field) {
+			_, anchor = field.Selection()
+		}
+		field.SetCaret(caret, anchor)
+		gtx.Execute(key.FocusCmd{Tag: field})
+		gtx.Execute(op.InvalidateCmd{})
+	}
+	defer clip.Rect(c.rect(b)).Push(gtx.Ops).Pop()
+	pointer.CursorText.Add(gtx.Ops)
+	event.Op(gtx.Ops, tag)
+}
+
+// Use the last displayed caret positions, including any horizontal scroll.
+func nearestCaret(field *widget.Editor, x int) int {
+	var one [1]widget.Region
+	best, distance := 0, math.MaxInt
+	for i := range field.Len() + 1 {
+		for _, r := range field.Regions(i, i, one[:0]) {
+			d := r.Bounds.Min.X - x
+			if d < 0 {
+				d = -d
+			}
+			if d < distance {
+				best, distance = i, d
+			}
+		}
+	}
+	return best
+}
 
 // TextLayout gives a reader the same single-line geometry Gio uses for
 // selection. Rectangles are in backing pixels relative to the field.

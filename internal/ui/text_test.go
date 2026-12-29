@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"gioui.org/f32"
 	"gioui.org/io/key"
 	"gioui.org/io/pointer"
 )
@@ -86,6 +87,46 @@ func TestClickBeyondLastNote(t *testing.T) {
 	}
 }
 
+func TestFieldMargins(t *testing.T) {
+	w := window(t, 1200, 820)
+	w.EnableAccess(true)
+	w.frame()
+	w.assisted(w.accessItem(t, "button", "Track 1 settings").ID, "press", "")
+	field := func() AccessItem { return w.accessItem(t, "editor", "Track 1 notation") }
+	f := field()
+	b := f.Bounds
+	x := b.Min.X + f.Text.Positions[2].Caret.Min.X
+	mid := (b.Min.Y + b.Max.Y) / 2
+	for _, click := range []struct{ x, y, caret int }{
+		{b.Max.X - 3, mid, 7},
+		{b.Min.X + 3, mid, 0},
+		{x, b.Min.Y + 3, 2},
+		{x, b.Max.Y - 3, 2},
+	} {
+		w.click(click.x, click.y, pointer.ButtonPrimary)
+		if f := field(); !f.Focused || f.Selection != (TextRange{click.caret, click.caret}) {
+			t.Fatalf("press at (%d,%d) missed caret %d: %+v", click.x, click.y, click.caret, f)
+		}
+		w.shortcut(key.NameEscape, 0)
+	}
+	// Start in the text, then Shift-click the right padding.
+	w.click(x, mid, pointer.ButtonPrimary)
+	pos := f32.Pt(float32(b.Max.X-3), float32(mid))
+	w.router.Queue(
+		pointer.Event{Source: pointer.Mouse, Kind: pointer.Move, Position: pos},
+		pointer.Event{Source: pointer.Mouse, Kind: pointer.Press, Position: pos, Buttons: pointer.ButtonPrimary, Modifiers: key.ModShift},
+		pointer.Event{Source: pointer.Mouse, Kind: pointer.Release, Position: pos, Modifiers: key.ModShift},
+	)
+	w.frame()
+	w.frame()
+	if f := field(); !f.Focused || f.Selection != (TextRange{2, 7}) {
+		t.Fatal("Shift-click lost the start of the selection", f)
+	}
+	if w.session.Dirty() {
+		t.Fatal("placing the caret changed the score")
+	}
+}
+
 func TestScrolledCharacterLocations(t *testing.T) {
 	w := window(t, 820, 480)
 	w.EnableAccess(true)
@@ -116,6 +157,12 @@ func TestScrolledCharacterLocations(t *testing.T) {
 	end := at(len(draft))
 	if end == start || end.Visible.End != len(draft) || end.Visible.Start <= 0 || !end.Positions[0].Character.Empty() {
 		t.Fatal("expected clipped start", end.Visible)
+	}
+	b := field().Bounds
+	near := len(draft) - 4
+	w.click(b.Min.X+end.Positions[near].Caret.Min.X, b.Min.Y+2, pointer.ButtonPrimary)
+	if f := field(); f.Selection != (TextRange{near, near}) {
+		t.Fatal("misplaced the caret on a scrolled line", f)
 	}
 	if at(0).Visible != start.Visible || start.Positions[0].Character.Empty() {
 		t.Fatal("scrolling changed an earlier snapshot")

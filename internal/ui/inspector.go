@@ -234,6 +234,7 @@ func (c canvas) editBox(b box, field *widget.Editor, name, help string, invalid 
 	c.stroke(b, 5, col)
 	padding := min(8, max(2, (b.w-28)/2))
 	inner := box{b.x + padding, b.y, b.w - 2*padding, b.h}
+	c.fieldMargins(b, inner, field)
 	c.at(inner, func(gtx layout.Context) {
 		defer clip.Rect(image.Rectangle{Max: gtx.Constraints.Min}).Push(gtx.Ops).Pop()
 		semantic.Editor.Add(gtx.Ops)

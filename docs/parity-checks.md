@@ -302,7 +302,9 @@ fields at 820 × 480 and 1200 × 820. In the 1200 × 820 trial window the
 same click now places the caret after the final rest. Select All and
 `g` replaced the seven steps. Control-Z restored them with the selection
 intact, Control-Shift-Z restored the ghost and Save wrote `g` to the
-first track of the trial JSON.
+first track of the trial JSON. The same sequence passed three pixels
+inside the right border. The tests cover all four margins, Shift-click
+and a click above the text after scrolling to the end of a long draft.
 
 ## Keyboard, notices and native title
 
