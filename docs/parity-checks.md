@@ -194,6 +194,25 @@ pressure alone), the heap ended at 5,455,776, 5,456,504, 5,458,248,
 those readings and ended at 19,144 KiB. No growth proportional to the
 discarded work appeared in that interval.
 
+**Repeat after the playhead change.** With the mixer at `f32110c` a fresh run of
+the mixer test gave medians of 64.8–67.4 µs. Five of 6,000 calls
+exceeded 5.33 ms. The longest took 69.63 ms. Alternating the paced
+players on the same host gave the following results for three runs
+of each case. Each row covers 6,000 buffers.
+
+| Player and workload | Median range, ms | p99 range, ms | Worst, ms | Late | Slow |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Rust quiet | 0.123–0.125 | 2.28–4.31 | 57.01 | 180 | 35 |
+| Go quiet | 0.134–0.158 | 2.70–5.14 | 18.53 | 106 | 30 |
+| Rust load | 0.131–0.142 | 3.16–4.08 | 32.01 | 122 | 33 |
+| Go load | 0.147–0.156 | 2.78–4.00 | 95.43 | 103 | 20 |
+
+CPU steal time ranged from 3.3 to 16.8% with no additional quota
+throttling. Of the 103 late Go buffers under load, 63 started after
+the deadline. The live samples and all four exports still matched in
+each loaded run. These figures describe a shared VM with variable
+scheduling, far from quiet even without the background workload.
+
 ### Quiet tracks
 
 The [sparse benchmark](../internal/audio/silent_test.go) gives each of
@@ -507,6 +526,26 @@ For example, the compact starter took 1.22–1.96 ms before and
 setup fell from 1.76 to 1.51 ms for the large starter, 1.76 to 1.62 ms
 for the compact one and 1.40 to 1.09 ms with settings open.
 
+### Playback redraws
+
+The [folded editor test](../internal/ui/redraw_test.go) plays the starter
+through the mixer with a simulated 48 kHz device, 256-frame buffers
+and 576 frames of delay. It follows the deadlines requested through
+Gio's input router for six seconds at 1000 × 736 with the accessibility
+tree enabled. At `c05a4e5` the window drew 361 frames for 39 playhead
+moves. With the [playback timer](../internal/ui/redraw.go) it drew 41
+for the same 39 moves. A visible moving overview cursor or master meter
+continues to request up to 60 updates per second.
+
+The [30-second simulation](../internal/ui/redraw_test.go) checks the
+[reference cases](https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/app/src/app/redraw_tests.rs)
+with buffers of 256, 512 and 1,024 frames and delays of 0, 12.3 and
+50 ms, rounded to the nearest frame. Each of the nine runs gave
+199 moves and 200 or 201 frames. The timer accounts for the next
+buffer report, a track at its own tempo, count-in and changes of
+track order. The [player](../internal/player/player_test.go) also
+distinguishes a restart with the same mix from an unchanged report.
+
 ## Device negotiation
 
 At `7eba3d6` the Linux adapter requested 256 frames, two channels and
@@ -675,6 +714,15 @@ checks the first hit at one, two, six and 256 channels. The [audio
 check](macos.md#check-playback-and-output-delay) still counts every
 clock jump, including those before Play.
 
+With the extra thread removed, both [Apple silicon launches at `f32110c`](https://github.com/EfeKiziltas/syzygo/actions/runs/52452175980/job/162261952140)
+reported 12.75 ms maximum delay and no clock jumps. All 566 and 564
+playing buffers arrived and finished on time. On [Intel](https://github.com/EfeKiziltas/syzygo/actions/runs/52452175980/job/162261952113)
+the first silent renders took 40.33 and 0.66 ms. The two launches
+reported 12 and 13 clock jumps, with eight and 14 callbacks already
+late at entry. No playing buffer missed its first sample after arriving
+on time. Both Intel diagnostics failed despite the available delay
+readings staying below 12 ms.
+
 ## Menu actions and file sheets
 
 The [hosted Mac run](https://github.com/EfeKiziltas/syzygo/actions/runs/52405264193)
@@ -838,9 +886,13 @@ both returned a slider at 101 after one increment. On
 [Intel at `dd894d8`](https://github.com/EfeKiziltas/syzygo/actions/runs/52449702137/job/162253377352)
 the client read the tempo and its description, found the selected accent
 on the first track and pressed Undo. The tempo returned to 100. It then
-read the full conflict text at beats 2 and 8. The queries stay within
-the test process. [Spoken feedback](macos.md#check-voiceover) still
-needs a listener.
+read the full conflict text at beats 2 and 8. On
+[Apple silicon at `c05a4e5`](https://github.com/EfeKiziltas/syzygo/actions/runs/52452822673/job/162263995912)
+the client also performed the increment itself. After Command-Z it
+found focus still on the tempo slider at 100 BPM, raised it to 101,
+read the new value and pressed Undo. Both conflicts were readable.
+The queries stay within the test process. [Spoken feedback](macos.md#check-voiceover)
+still needs a listener.
 
 At 820 × 480 with the metronome, master EQ and four notices visible,
 a [sixteen-track conflict](../internal/ui/access_test.go) was too tall

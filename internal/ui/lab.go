@@ -180,12 +180,9 @@ func (v *View) layoutLab(gtx layout.Context) layout.Dimensions {
 		v.session.WantPlay = false
 		gtx.Execute(op.InvalidateCmd{})
 	}
-	if v.session.WantPlay || v.busy {
-		interval := time.Second / 20
-		if v.session.WantPlay {
-			interval = time.Second / 60
-		}
-		gtx.Execute(op.InvalidateCmd{At: gtx.Now.Add(interval)})
+	v.schedulePlayback(gtx, false)
+	if v.busy {
+		gtx.Execute(op.InvalidateCmd{At: gtx.Now.Add(time.Second / 20)})
 	}
 	return layout.Dimensions{Size: size}
 }

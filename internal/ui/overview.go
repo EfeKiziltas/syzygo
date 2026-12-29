@@ -226,6 +226,7 @@ func (c canvas) overview(p document.Pattern) int {
 	}
 	if playing && position >= float64(first) && position < stop {
 		x := xAt(position)
+		c.cursorTop = c.px(y + 20)
 		c.fill(box{x - 1, y + 25, 2, floor - y - 23}, 0, foreground)
 		for j := range 6 {
 			c.fill(box{x - 6 + j, y + 20 + j, 12 - 2*j, 1}, 0, foreground)

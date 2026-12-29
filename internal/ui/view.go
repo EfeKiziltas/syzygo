@@ -50,6 +50,8 @@ type View struct {
 	scroll                            *bodyScroll
 	explanation                       conflictSize
 	state                             player.State
+	awaitingUntil                     time.Time
+	cursorTop                         int
 	output                            outputReadout
 	inspector                         document.ID
 	reveal                            document.ID
@@ -139,6 +141,7 @@ func (v *View) Stop() {
 // another Play, including when a device vanished during a count-in.
 func (v *View) Output(err error) {
 	v.output = outputReadout{}
+	v.awaitingUntil = time.Time{}
 	// Retire queued key and pointer releases from the previous stream.
 	// A focused editor elsewhere in the window remains intact.
 	if err == nil || v.ready {
@@ -249,6 +252,7 @@ func (v *View) Layout(gtx layout.Context) layout.Dimensions {
 	body := c.gtx
 	body.Constraints = layout.Exact(image.Pt(size.X, h))
 	pos := op.Offset(image.Pt(0, c.px(y))).Push(gtx.Ops)
+	v.cursorTop = 0
 	var heights [document.MaxTracks + 3]int
 	v.list.Layout(body, len(p.Tracks)+3, func(ctx layout.Context, i int) layout.Dimensions {
 		row := canvas{View: v, gtx: ctx, width: c.width, slot: i}
@@ -269,6 +273,7 @@ func (v *View) Layout(gtx layout.Context) layout.Dimensions {
 	pos.Pop()
 	c.reorderTracks(p, g, heights[:], c.px(y), size.Y)
 	c.completeHeights(p, g, heights[:])
+	cursorVisible := v.cursorTop > 0 && rowTop(v.list.Position, heights[:], len(p.Tracks)+2)+v.cursorTop < h
 	c.scrollbar(y, heights[:len(p.Tracks)+3], "Tracks and overview")
 
 	if v.modalOpen() {
@@ -343,8 +348,8 @@ func (v *View) Layout(gtx layout.Context) layout.Dimensions {
 	}
 	if !retry.IsZero() {
 		gtx.Execute(op.InvalidateCmd{At: retry})
-	} else if v.session.WantPlay || (v.state.Playing && v.ready) {
-		gtx.Execute(op.InvalidateCmd{At: gtx.Now.Add(time.Second / 60)})
+	} else {
+		v.schedulePlayback(gtx, cursorVisible || masterMeterWidth(c.width) > 0)
 	}
 	return layout.Dimensions{Size: size}
 }

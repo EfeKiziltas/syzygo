@@ -221,10 +221,7 @@ func (c canvas) transport(y int) int {
 	divider(x)
 	x += gap
 
-	meterWidth := min(108, max(0, (w-830)/4))
-	if meterWidth < 50 {
-		meterWidth = 0
-	}
+	meterWidth := masterMeterWidth(w)
 	right := w - 16 - meterWidth
 	if meterWidth != 0 {
 		for i := range 12 {
@@ -247,6 +244,14 @@ func (c canvas) transport(y int) int {
 	c.slider(box{x + 56, mid - 15, right - x - 154, 30}, "master.gain", "Master volume", master, mint, "%")
 	c.amount(box{right - 98, mid - 16, 52, 32}, "master.gain/value", "Master volume", percent, master)
 	return h
+}
+
+func masterMeterWidth(width int) int {
+	w := (width - 830) / 4
+	if w < 50 {
+		return 0
+	}
+	return min(w, 108)
 }
 
 func (c canvas) beats(b box) {

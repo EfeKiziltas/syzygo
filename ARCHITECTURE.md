@@ -98,9 +98,11 @@ exercises a mute before the first buffer, an edit during playback and Undo.
    document state. The overview keeps the written ride and dims it.
 4. Publish the current settings with Play. Stop can cancel a pending request
    without waiting for space. The first buffer must contain no ride attack.
-5. The renderer reports position. Schedule a redraw for the next visible
-   change, accounting for output latency. Undo restores the previous document
-   through the same path without restarting the other tracks.
+5. The renderer reports position. Both windows [schedule the next frame](internal/ui/redraw.go)
+   from the audible position, each track's next step and the output period.
+   A visible moving cursor or level meter needs regular updates. Recheck
+   promptly while the reported mix is behind an edit. Undo restores the
+   previous document through the same path without restarting the other tracks.
 
 Use direct calls and explicit results. Keep input ordering in one place. A
 widget has no reason to write files or notify every consumer of a mute.
