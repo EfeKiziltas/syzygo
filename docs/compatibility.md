@@ -244,6 +244,10 @@ Keep row and sound runtime identities out of JSON.
   file, including sharing. Ignore whitespace-only changes. Protect a changed,
   invalid, unreadable or newer file. A missing ordinary destination can be
   recreated. Save As is the explicit replacement path.
+- For Save As and export, apply a replacement decision only to the
+  selected name and file version. If the file changes while the question
+  is open or the export is running, preserve the change and let the
+  drummer try again.
 - Show filenames on one line. Replace control and direction-control characters
   for display only. Preserve the actual path and existing file permissions.
   Never replace a read-only destination. Protect the primary recovery path,

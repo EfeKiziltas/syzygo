@@ -132,12 +132,21 @@ The test reads successive conflicts, scrolls the compact window back and
 forth, rejects a reference to a step that went out of view and drives its own
 menus and sheets. It cancels each sheet, as [AppKit requires a person
 to confirm](https://developer.apple.com/documentation/appkit/nssavepanel/ok%28_%3A%29).
+While the panel is open, it calls Syzygo's filename delegate directly.
+Check that the delegate recognises the existing JSON file when the
+extension is omitted and leaves a typed `.MIDI` extension intact.
 For Save As and the three exports, the test also feeds the suggested
 names to the normal file workers in a temporary folder. It loads the
 exported WAV as a recording, cancels and then confirms reopening the
 saved pattern. A different file arrives at the MIDI destination before
 export. Its bytes must survive until the test presses **Replace** in
 Syzygo. It also checks a theme change, a dirty quit and a clean close.
+
+The [portable sheet tests](internal/native/window_test.go) simulate
+edits while the system question is open and after the answer is queued.
+The [Gio tests](internal/ui/menu_test.go) change the destination while
+**Replace** is visible. A stale press must leave the new bytes intact.
+Check that a fresh decision can still replace the file.
 
 The [Sound Lab test](internal/native/lab_darwin_test.go) checks the
 separate menus, starts and stops a kick in memory, saves to a temporary

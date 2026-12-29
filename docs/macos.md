@@ -98,6 +98,10 @@ save your work and use a separate folder and a copy of a pattern.
 
 Note which names and folders macOS offered, whether it asked before
 replacing the MIDI file and whether cancelling preserved your work.
+If Syzygo cannot match the final name to the file it saw before macOS
+asked, it may ask again. Check the path before clicking **Replace**.
+If the file changed during the decision, Syzygo asks you to try again.
+Choose a new name to keep both versions.
 
 ## Check VoiceOver
 

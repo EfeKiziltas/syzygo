@@ -642,6 +642,14 @@ the recorded positions, including a queue of 3,837 frames at 192 kHz.
 These comparisons exercise the display clock independently of the
 [checks against Syzygy](#live-loops-across-six-rates).
 
+At `ebcde78` the [Core Audio check](../internal/device/clock_darwin_test.go)
+halved the master tempo from 300 to 150 BPM twice while a track
+continued at 300 BPM. Both the [Intel](https://github.com/EfeKiziltas/syzygo/actions/runs/52503467931/job/162431568554)
+and [Apple silicon](https://github.com/EfeKiziltas/syzygo/actions/runs/52503467931/job/162431568624)
+jobs saw one reading at the old tempo in the first check and three in
+the second. The displayed clock followed the audio on both sides of
+the change. These checks used silent tracks on hosted Macs.
+
 At `34d2b26`, a separate comparison with Syzygy v2.1.0 applied edits one
 frame before, on and one frame after the first downbeat following a
 two-beat count. The 13 cases covered master and track tempos, bar length,
@@ -1181,6 +1189,23 @@ decisions on [Apple silicon](https://github.com/EfeKiziltas/syzygo/actions/runs/
 and [Intel](https://github.com/EfeKiziltas/syzygo/actions/runs/52443145123/job/162231923168).
 The system sheets still require a person to confirm.
 Try [the separate trial folder](macos.md#check-file-choices).
+
+At `ebcde78`, a second writer could change an existing file while
+**Replace** was visible and lose its work when the drummer agreed.
+The [Gio test](../internal/ui/menu_test.go) now rejects the old press,
+keeps the intervening edit and accepts a fresh decision. The
+[storage checks](../internal/storage/atomic_test.go) cover a redirected
+symbolic link and a same-length edit with the old modification date
+restored. The latter relies on the filesystem recording a distinct
+status change time.
+
+AppKit's [filename delegate](https://developer.apple.com/documentation/appkit/nsopensavepaneldelegate/panel%28_%3Auserenteredfilename%3Aconfirmed%3A%29)
+runs before macOS adds an extension or asks about replacement.
+Syzygo keeps the original name in the field and records the proposed
+file. The [reply tests](../internal/native/window_test.go) simulate
+a file arriving before the reply, cancellation, a different extension
+and a file changing on either side of the reply. A missing or unmatched
+proposal permits only creation of a new file without further approval.
 
 ## Appearance and small windows
 
