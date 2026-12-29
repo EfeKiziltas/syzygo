@@ -511,6 +511,15 @@ func TestAppKitWindow(t *testing.T) {
 	d.check("field history", "Undo")
 	d.wait("restore seven steps", clean)
 	d.perform("all steps selected")
+	d.perform("click notation margin")
+	d.perform("select all and type accent")
+	d.wait("replace seven steps with one accent", func() bool {
+		row := s.Editor.Pattern().Tracks[0]
+		return row.Cell == "X" && row.Error == ""
+	})
+	d.check("field history", "Undo")
+	d.wait("undo quick replacement", clean)
+	d.perform("all steps selected")
 	d.perform("type notation")
 	d.wait("notation error", func() bool {
 		row := s.Editor.Pattern().Tracks[0]

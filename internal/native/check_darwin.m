@@ -314,11 +314,21 @@ const char *syzygoCheck(uintptr_t view, const char *step, const char *expected, 
             });
             return NULL;
         }
-        if ([action isEqualToString:@"select all by key"]) {
+        if ([action isEqualToString:@"select all by key"] ||
+            [action isEqualToString:@"select all and type accent"]) {
             if (!notation.isAccessibilityFocused ||
                 !NSEqualRanges(notation.accessibilitySelectedTextRange,NSMakeRange(7,0)))
                 return "margin click missed the end of the notation";
-            pressKey(content,@"a",0,NSEventModifierFlagCommand);
+            // Deliver both keys in one turn, while AppKit can still
+            // have the old insertion point at the end of the field.
+            dispatch_async(dispatch_get_main_queue(), ^{
+                sendKey(content,@"a",0,NSEventModifierFlagCommand,YES,NO);
+                sendKey(content,@"a",0,NSEventModifierFlagCommand,NO,NO);
+                if ([action isEqualToString:@"select all and type accent"]) {
+                    sendKey(content,@"X",7,NSEventModifierFlagShift,YES,NO);
+                    sendKey(content,@"X",7,NSEventModifierFlagShift,NO,NO);
+                }
+            });
             return NULL;
         }
         if ([action isEqualToString:@"all steps selected"]) {
