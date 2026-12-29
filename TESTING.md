@@ -189,10 +189,11 @@ SYZYGO_TEST_SILENCE=1 go test -tags appkitcheck -count=1 -timeout=3m -v -run '^T
 
 The [window check](internal/native/playback_darwin_test.go) uses the
 starter at 100 BPM with each track muted and the master at zero.
-It presses Play, reads beats 2 and 3 from AppKit, compares them with
-the player’s delay-adjusted position and presses Stop through the
-accessibility client. The menu command is the fallback if that client
-is unavailable.
+It presses Play, reads beats 2 and 3 from AppKit and compares them with
+the delay-adjusted position used to draw each frame. The audio device
+can already be playing the next beat when the test reads the label.
+It presses Stop through the accessibility client, using the menu
+command if that client is unavailable.
 Look for `AppKit Beat` and a non-zero buffer count with `Signal:false`.
 Compare the underrun totals at Play and after Stop. With the direct
 output, `Editor callbacks` shows how many buffers were already late
@@ -212,8 +213,10 @@ The editor plays the same kick, pedal hi-hat and ride bell as
 [the trial](docs/macos.md#check-playback-and-output-delay) for about
 ten seconds. The parts meet again after 15 beats, on **Beat 4**.
 Look for **Beat 1** after 16 beats, then Stop and `Signal:true`.
-Each of the 16 readings checks the track positions and compares the
-live buffer's peak with the same frames in an uninterrupted render.
+The test checks every redraw for the next beat. Skipping a beat or
+reporting the wrong one fails the check. Each of the 16 readings
+checks the track positions and compares the live buffer's peak with
+the same frames in an uninterrupted render.
 At any of the six
 [reference rates](docs/parity-checks.md#three-limb-playback-at-six-rates)
 expect `Three-part mix matched Syzygy v2.1.0`. This covers the first

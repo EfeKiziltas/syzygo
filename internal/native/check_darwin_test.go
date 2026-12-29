@@ -136,6 +136,11 @@ func (d *macWindow) event() bool {
 // file workers and AppKit animations may need additional events.
 func (d *macWindow) wait(step string, ready func() bool) {
 	d.t.Helper()
+	d.waitFrames(step, 3, ready)
+}
+
+func (d *macWindow) waitFrames(step string, minimum int, ready func() bool) {
+	d.t.Helper()
 	deadline := time.Now().Add(25 * time.Second)
 	frames := 0
 	for !d.destroyed {
@@ -143,7 +148,7 @@ func (d *macWindow) wait(step string, ready func() bool) {
 		if frame {
 			frames++
 		}
-		if frame && frames >= 3 && d.handle != 0 && ready() {
+		if frame && frames >= minimum && d.handle != 0 && ready() {
 			return
 		}
 		if time.Now().After(deadline) {

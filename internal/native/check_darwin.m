@@ -206,7 +206,7 @@ const char *syzygoCheck(uintptr_t view, const char *step, const char *expected, 
         if ([action isEqualToString:@"live beat"]) {
             NSString *beat = [NSString stringWithUTF8String:expected];
             id<NSAccessibility> place = control(content,@"Beat ");
-            if (![place.accessibilityValue isEqual:beat]) return "wait";
+            if (![place.accessibilityValue isEqual:beat]) return "AppKit beat differs from the displayed clock";
             if (![place.accessibilityRole isEqual:NSAccessibilityStaticTextRole] ||
                 !find(bar,@"Stop").enabled || !control(content,@"Stop"))
                 return "missing beat or Stop during playback";

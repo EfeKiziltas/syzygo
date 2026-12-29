@@ -84,17 +84,21 @@ func checkEditorPlayback(t *testing.T, audible bool) {
 	var reports []player.State
 	for elapsed := 1; elapsed <= beats; elapsed++ {
 		label := fmt.Sprintf("Beat %d", elapsed%s.BarLength()+1)
-		d.wait(label, func() bool {
+		// Check every frame. On a slow display an entire beat can
+		// pass during the usual wait for an input to take effect.
+		d.waitFrames(label, 1, func() bool {
 			if err := output.Err(); err != nil {
 				t.Fatal(err)
 			}
-			state := p.AudibleState()
+			state := v.DisplayedPlayback()
 			pos := state.Position.Beat
 			if !state.Playing || pos < float64(elapsed) {
 				return false
 			}
 			if int(pos) > elapsed {
-				t.Fatalf("missed %s at %d beats, now at %.3f", label, elapsed, pos)
+				info := output.Info()
+				t.Fatalf("missed %s at %d beats, frame at %.3f, output %+v, callbacks %+v, clock changes %+v",
+					label, elapsed, pos, state.Timing, info.Callbacks, info.ClockJumps)
 			}
 			plan := state.Plan
 			if plan == nil || plan.BPM != pattern.BPM || len(plan.Parts) != len(pattern.Tracks) || plan.Click.On {
@@ -112,15 +116,10 @@ func checkEditorPlayback(t *testing.T, audible bool) {
 					t.Fatalf("missing accent on track %d", i+1)
 				}
 			}
-			// A callback can cross a beat boundary just after layout.
-			// Compare a published beat with a matching clock reading.
 			var result string
 			w.Run(func() { result, _ = checkWindow(d.handle, "live beat", label) })
-			if result == "wait" {
-				return false
-			}
 			if result != "" {
-				t.Fatal(result)
+				t.Fatalf("%s at %.3f beats: %s", label, pos, result)
 			}
 			reports = append(reports, state)
 			t.Logf("AppKit %s at %.3f beats, output %+v", label, pos, state.Timing)
