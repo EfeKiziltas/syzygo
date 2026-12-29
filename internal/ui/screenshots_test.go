@@ -27,6 +27,7 @@ func TestScreenshots(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Run("Pad changes", checkPadChanges)
+	t.Run("Drawing changes", checkDrawingChanges)
 	snap := func(name string, w *testWindow) {
 		t.Helper()
 		w.frame()

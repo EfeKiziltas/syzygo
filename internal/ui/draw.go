@@ -62,7 +62,8 @@ func (c canvas) gradient(b box, r int, top, bottom ink) {
 }
 
 func (c canvas) stroke(b box, r int, col ink) {
-	p := clip.UniformRRect(c.rect(b), c.px(r)).Path(c.gtx.Ops)
+	shape := clip.UniformRRect(c.rect(b), c.px(r))
+	p := c.artwork.borders.get(shape, shape.Path)
 	paint.FillShape(c.gtx.Ops, c.resolve(col), clip.Stroke{Path: p, Width: max(1, float32(c.px(10))/10)}.Op())
 }
 

@@ -41,6 +41,7 @@ type View struct {
 	windowClose, quitHeld             bool
 	light                             bool
 	theme                             *material.Theme
+	artwork                           artwork
 	icons                             map[iconKey]*widget.Icon
 	iconScale                         float32
 	controls                          map[string]*control
@@ -187,6 +188,7 @@ func (v *View) Layout(gtx layout.Context) layout.Dimensions {
 		return layout.Dimensions{Size: gtx.Constraints.Max}
 	}
 	gtx = fitWindow(gtx)
+	v.artwork.begin()
 	v.playPressed = false
 	v.syncMenu()
 	defer v.syncMenu()

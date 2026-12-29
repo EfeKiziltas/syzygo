@@ -1,11 +1,12 @@
 package ui
 
 import (
+	"image"
 	"image/color"
 	"math"
 
 	"gioui.org/f32"
-	"gioui.org/layout"
+	"gioui.org/op"
 	"gioui.org/op/clip"
 	"gioui.org/op/paint"
 
@@ -15,29 +16,32 @@ import (
 // The illustrations share an 84 × 52 drawing space. All ink, including the
 // fine rings of the cymbals, scales with the window's display density.
 type drawing struct {
-	gtx           layout.Context
+	ops           *op.Ops
 	scale, ox, oy float32
 	col           color.NRGBA
 }
 
 func (c canvas) drawing(b box, col ink) drawing {
-	r := c.rect(b)
+	return newDrawing(c.gtx.Ops, c.rect(b), c.resolve(col))
+}
+
+func newDrawing(ops *op.Ops, r image.Rectangle, col color.NRGBA) drawing {
 	s := min(float32(r.Dx())/84, float32(r.Dy())/52)
-	return drawing{c.gtx, s, float32(r.Min.X) + (float32(r.Dx())-84*s)/2, float32(r.Min.Y) + (float32(r.Dy())-52*s)/2, c.resolve(col)}
+	return drawing{ops, s, float32(r.Min.X) + (float32(r.Dx())-84*s)/2, float32(r.Min.Y) + (float32(r.Dy())-52*s)/2, col}
 }
 func (d drawing) point(x, y float32) f32.Point { return f32.Pt(d.ox+d.scale*x, d.oy+d.scale*y) }
 func (d drawing) path(w float32, xy ...float32) {
 	var p clip.Path
-	p.Begin(d.gtx.Ops)
+	p.Begin(d.ops)
 	p.MoveTo(d.point(xy[0], xy[1]))
 	for i := 2; i < len(xy); i += 2 {
 		p.LineTo(d.point(xy[i], xy[i+1]))
 	}
-	paint.FillShape(d.gtx.Ops, d.col, clip.Stroke{Path: p.End(), Width: max(.75, w*d.scale)}.Op())
+	paint.FillShape(d.ops, d.col, clip.Stroke{Path: p.End(), Width: max(.75, w*d.scale)}.Op())
 }
 func (d drawing) oval(x, y, rx, ry, w float32) {
 	var p clip.Path
-	p.Begin(d.gtx.Ops)
+	p.Begin(d.ops)
 	const k = .55228475
 	p.MoveTo(d.point(x+rx, y))
 	p.CubeTo(d.point(x+rx, y+k*ry), d.point(x+k*rx, y+ry), d.point(x, y+ry))
@@ -46,22 +50,43 @@ func (d drawing) oval(x, y, rx, ry, w float32) {
 	p.CubeTo(d.point(x+k*rx, y-ry), d.point(x+rx, y-k*ry), d.point(x+rx, y))
 	p.Close()
 	if w == 0 {
-		paint.FillShape(d.gtx.Ops, d.col, clip.Outline{Path: p.End()}.Op())
+		paint.FillShape(d.ops, d.col, clip.Outline{Path: p.End()}.Op())
 		return
 	}
-	paint.FillShape(d.gtx.Ops, d.col, clip.Stroke{Path: p.End(), Width: max(.65, w*d.scale)}.Op())
+	paint.FillShape(d.ops, d.col, clip.Stroke{Path: p.End(), Width: max(.65, w*d.scale)}.Op())
 }
 
 func (c canvas) orbit(b box) {
-	d := c.drawing(b, foreground)
+	c.drawFigure(figure{rect: c.rect(b), colour: c.resolve(foreground), logo: true})
+}
+
+func (c canvas) instrument(b box, f instrument.Family, tint ink) {
+	c.drawFigure(figure{rect: c.rect(b), colour: c.resolve(tint), family: f})
+}
+
+func (c canvas) drawFigure(key figure) {
+	c.artwork.figures.get(key, key.record).Add(c.gtx.Ops)
+}
+
+func (f figure) record(ops *op.Ops) op.CallOp {
+	m := op.Record(ops)
+	d := newDrawing(ops, f.rect, f.colour)
+	if f.logo {
+		d.orbit()
+	} else {
+		d.instrument(f.family)
+	}
+	return m.Stop()
+}
+
+func (d drawing) orbit() {
 	d.oval(42, 26, 38, 16, 2)
 	d.oval(48, 10, 4, 4, 0)
 	d.oval(27, 41, 4, 4, 0)
 	d.oval(66, 16, 2, 2, 0)
 }
 
-func (c canvas) instrument(b box, f instrument.Family, tint ink) {
-	d := c.drawing(b, tint)
+func (d drawing) instrument(f instrument.Family) {
 	dim := d
 	dim.col.A = 85
 	switch f {
