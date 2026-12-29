@@ -107,7 +107,6 @@ func (c canvas) overview(rows int, plot *cyclePlot) int {
 		position = math.Mod(c.state.Position.Beat, cycle)
 		if !c.follow && count > 1 && c.takeClick(c.controls["follow"]) {
 			c.follow = true
-			c.gtx.Execute(op.InvalidateCmd{})
 		}
 		if c.follow {
 			c.page = int(position) / per
@@ -265,7 +264,6 @@ func (c canvas) pageControls(sheet analysis.Sheet, playing bool) {
 	}
 	if c.page != before {
 		c.follow = false
-		c.gtx.Execute(op.InvalidateCmd{})
 	}
 	hasPrevious, hasNext := c.page > 0, c.page < sheet.Lines-1
 	showFollow := playing && !c.follow

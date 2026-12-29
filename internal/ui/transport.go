@@ -176,7 +176,10 @@ func (c canvas) transport(y int) int {
 	divider(x)
 	x += gap
 	e := s.Editor
-	c.amount(box{x, mid - 21, 58, 42}, "tempo", "Master tempo", tempo, integer{p.BPM, music.MinBPM, music.MaxBPM, func(n int) { e.Change(func(p *document.Pattern) { p.BPM = n }) }})
+	bpm := c.stepValue("tempo", "Slower", "Faster", integer{p.BPM, music.MinBPM, music.MaxBPM, func(n int) {
+		e.Change(func(p *document.Pattern) { p.BPM = n })
+	}})
+	c.amount(box{x, mid - 21, 58, 42}, "tempo", "Master tempo", tempo, bpm)
 	c.centreLabel(box{x + 58, mid - 20, 35, 40}, "BPM", 13, grey)
 	x += 101
 	for i, op := range []int{-1, 1} {
@@ -187,10 +190,8 @@ func (c canvas) transport(y int) int {
 		}
 		c.fill(b, 4, button)
 		c.stroke(b, 4, edge)
-		next := p.BPM + op
-		if c.iconButton(b, name, name, ic, next >= music.MinBPM && next <= music.MaxBPM) {
-			s.Editor.Change(func(p *document.Pattern) { p.BPM = next })
-		}
+		next := bpm.value + op
+		c.iconButton(b, name, name, ic, next >= music.MinBPM && next <= music.MaxBPM)
 	}
 	x += 58 + gap
 	divider(x)
@@ -240,14 +241,14 @@ func (c canvas) transport(y int) int {
 			c.fill(box{right + 9 + i*(meterWidth-9)/12, mid - 12, (meterWidth-9)/12 - 2, 24}, 1, fill)
 		}
 	}
+	c.label(box{x, mid - 18, 54, 36}, "Master", 14, foreground)
+	master := integer{p.Master.Volume, 0, 100, func(n int) { e.Change(func(p *document.Pattern) { p.Master.Volume = n }) }}
+	c.fader(box{x + 56, mid - 15, right - x - 154, 30}, box{right - 98, mid - 16, 52, 32},
+		"master.gain", "Master volume", master, mint, percent)
 	eq := box{right - 36, mid - 15, 36, 30}
 	if c.chip(eq, "master.eq", "EQ", "Master equalizer", c.masterEQ || p.Master.EQ != [3]int{}, mint) {
 		c.masterEQ = !c.masterEQ
 	}
-	c.label(box{x, mid - 18, 54, 36}, "Master", 14, foreground)
-	master := integer{p.Master.Volume, 0, 100, func(n int) { e.Change(func(p *document.Pattern) { p.Master.Volume = n }) }}
-	c.slider(box{x + 56, mid - 15, right - x - 154, 30}, "master.gain", "Master volume", master, mint, "%")
-	c.amount(box{right - 98, mid - 16, 52, 32}, "master.gain/value", "Master volume", percent, master)
 	return h
 }
 
@@ -373,8 +374,9 @@ func (c canvas) practice(y int) int {
 		p.WhilePlaying = !p.WhilePlaying
 	}
 	c.hint(play, "click.play", countOnlyTip)
-	c.slider(box{645, y + 9, c.width - 730, 30}, "click.vol", "Click volume", integer{p.Volume, 0, 100, func(n int) { p.Volume = n }}, mint, "%")
-	c.amount(box{c.width - 80, y + 9, 50, 30}, "click.vol/value", "Click volume", percent, integer{p.Volume, 0, 100, func(n int) { p.Volume = n }})
+	volume := integer{p.Volume, 0, 100, func(n int) { p.Volume = n }}
+	c.fader(box{645, y + 9, c.width - 730, 30}, box{c.width - 80, y + 9, 50, 30},
+		"click.vol", "Click volume", volume, mint, percent)
 	c.line(0, y+47, c.width, y+47, border)
 	return 48
 }

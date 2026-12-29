@@ -196,8 +196,8 @@ func (c canvas) track(g geometry, p document.Pattern, i int) int {
 		volumeEnd += 10
 	}
 	volume := integer{t.Volume, 0, 100, func(n int) { change(func(t *document.Track) { t.Volume = n }) }}
-	c.slider(box{x, mid - 15, volumeEnd - x, 30}, id+"volume", name+"volume", volume, tint, "%")
-	c.amount(box{volumeEnd + 1, mid - 16, c.width - volumeEnd - 40, 32}, id+"volume/value", name+"volume", percent, volume)
+	c.fader(box{x, mid - 15, volumeEnd - x, 30}, box{volumeEnd + 1, mid - 16, c.width - volumeEnd - 40, 32},
+		id+"volume", name+"volume", volume, tint, percent)
 	more := c.iconButton(box{c.width - 36, mid - 16, 28, 32}, id+"edit", name+"settings", moreIcon, true)
 	if t.EQ != [3]int{} {
 		c.centreLabel(box{c.width - 39, mid + 11, 34, 19}, "EQ", 11, tint)

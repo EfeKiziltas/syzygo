@@ -287,11 +287,13 @@ func (c canvas) equalizer(y int, id document.ID) int {
 		c.panel.open = &c.masterEQ
 		c.fill(box{0, y, c.width, 48}, 0, panel)
 	}
-	apply := func(v [3]int) {
+	reset := fmt.Sprintf("flat%d", id)
+	if c.takeClick(c.controls[reset]) {
+		eq = [3]int{}
 		if id == 0 {
-			e.Change(func(p *document.Pattern) { p.Master.EQ = v })
+			e.Change(func(p *document.Pattern) { p.Master.EQ = [3]int{} })
 		} else {
-			e.EditTrack(id, func(t *document.Track) { t.EQ = v })
+			e.EditTrack(id, func(t *document.Track) { t.EQ = [3]int{} })
 		}
 	}
 	c.label(box{31, y, 70, 44}, "EQ", 13, grey)
@@ -307,11 +309,9 @@ func (c canvas) equalizer(y int, id document.ID) int {
 				e.EditTrack(id, func(t *document.Track) { t.EQ[i] = n })
 			}
 		}}
-		c.slider(box{x + 36, y + 7, width - 102, 30}, key, label+" "+band, binding, tint, "dB")
-		c.amount(box{x + width - 59, y + 7, 55, 30}, key+"/value", label+" "+band, decibels, binding)
+		c.fader(box{x + 36, y + 7, width - 102, 30}, box{x + width - 59, y + 7, 55, 30},
+			key, label+" "+band, binding, tint, decibels)
 	}
-	if c.chip(box{c.width - 95, y + 8, 64, 28}, fmt.Sprintf("flat%d", id), "Reset", label+" flat EQ", false, mint) {
-		apply([3]int{})
-	}
+	c.chip(box{c.width - 95, y + 8, 64, 28}, reset, "Reset", label+" flat EQ", false, mint)
 	return 48
 }

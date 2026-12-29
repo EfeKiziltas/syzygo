@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"gioui.org/f32"
 	"gioui.org/io/key"
 	"gioui.org/io/pointer"
 
@@ -556,19 +557,12 @@ func TestAssistedVolumeOrder(t *testing.T) {
 	w := window(t, 1000, 736)
 	w.EnableAccess(true)
 	w.frame()
-	var slider, number uint64
-	for _, item := range w.access.items {
-		if item.Role == "slider" && item.Label == "Track 1 volume" {
-			if item.CanPress {
-				number = item.ID
-			} else {
-				slider = item.ID
-			}
-		}
-	}
-	if slider == 0 || number == 0 || slider == number {
+	fader := w.accessItem(t, "slider", "Track 1 volume")
+	field := w.accessItem(t, "slider", "Edit Track 1 volume")
+	if fader.CanPress || !field.CanPress || field.Value != fader.Value || field.ID == fader.ID {
 		t.Fatal("expected a fader and its editable number")
 	}
+	slider, number := fader.ID, field.ID
 	check := func(want int) {
 		t.Helper()
 		if got := w.session.Editor.Pattern().Tracks[0].Volume; got != want {
@@ -587,6 +581,52 @@ func TestAssistedVolumeOrder(t *testing.T) {
 	check(50)
 	w.shortcut("Z", key.ModShortcut)
 	check(30)
+}
+
+func TestAssistedAdjustmentAfterLocalInput(t *testing.T) {
+	w := window(t, 1200, 820)
+	w.EnableAccess(true)
+	w.frame()
+	// Deliver both events between frames. The number and its fader must
+	// already agree on the new level when the increment reaches either.
+	adjust := func(label string, value int, pair ...string) {
+		t.Helper()
+		w.QueueAccess(AccessAction{ID: w.accessItem(t, "slider", label).ID, Action: "increment"})
+		for _, want := range []int{value, value + 1} {
+			w.frame()
+			for _, name := range append(pair, label) {
+				if got := w.accessItem(t, "slider", name).Number; got != float64(want) {
+					t.Fatalf("%s reported %g, want %d", name, got, want)
+				}
+			}
+		}
+	}
+	const fader, field = "Track 1 volume", "Edit Track 1 volume"
+	pos := f32.Pt(1043, 203)
+	w.router.Queue(
+		pointer.Event{Source: pointer.Mouse, Kind: pointer.Press, Position: pos, Buttons: pointer.ButtonPrimary},
+		pointer.Event{Source: pointer.Mouse, Kind: pointer.Release, Position: pos})
+	adjust(field, 50, fader)
+	w.shortcut("Z", key.ModShortcut)
+	if got := w.session.Editor.Pattern().Tracks[0].Volume; got != 50 {
+		t.Fatal("Undo also reversed the mouse click", got)
+	}
+	w.focusButton(t, "1/volume/value")
+	w.router.Queue(key.Event{Name: key.NameUpArrow, State: key.Press}, key.Event{Name: key.NameUpArrow, State: key.Release})
+	adjust(fader, 51, field)
+
+	w.controls["Slower"].Click()
+	adjust("Master tempo", 99)
+	w.controls["1/length/plus"].Click()
+	adjust("Track 1 length", 8)
+	w.activate(t, "master.eq")
+	w.assisted(w.accessItem(t, "slider", "Master Mid").ID, "set", "7")
+	w.controls["flat0"].Click()
+	adjust("Master Mid", 0, "Edit Master Mid")
+	w.shortcut("Z", key.ModShortcut)
+	if got := w.session.Editor.Pattern().Master.EQ[1]; got != 0 {
+		t.Fatal("Undo also reversed Reset", got)
+	}
 }
 
 func TestAssistedTextThenPress(t *testing.T) {

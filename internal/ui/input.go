@@ -129,6 +129,38 @@ const (
 
 const spacingTip = "Changes step spacing. Use the length controls to change the repeat."
 
+func (s numberStyle) unit() string {
+	return [...]string{"", "", "BPM", "%", "dB"}[s]
+}
+
+// Read the number's input before drawing either it or a paired fader.
+// Both need the same starting value for the reader's next adjustment.
+func (c canvas) readAmount(id string, n integer, scrub bool) integer {
+	w := c.controls[id]
+	if w == nil || !w.enabled || !c.gtx.Enabled() || w.binding != c.binding {
+		return n
+	}
+	n.value = c.nudge(&w.Clickable, n)
+	if scrub {
+		n.value = c.trackDrag(c.gtx, &w.drag, n, 0)
+	}
+	return n
+}
+
+// The tempo and the smaller steppers share the same button behaviour.
+func (c canvas) stepValue(id, minus, plus string, n integer) integer {
+	n = c.readAmount(id, n, true)
+	if n.value > n.low && c.takeClick(c.controls[minus]) {
+		n.value--
+		n.set(n.value)
+	}
+	if n.value < n.high && c.takeClick(c.controls[plus]) {
+		n.value++
+		n.set(n.value)
+	}
+	return n
+}
+
 func (c canvas) numberField(b box, name string, edit *numberEdit) {
 	help := ""
 	if c.access != nil {
@@ -172,8 +204,7 @@ func (c canvas) amount(b box, id, name string, style numberStyle, n integer) {
 	pressed, _ := c.hit(b, id, desc, true)
 	w := c.controls[id]
 	c.hideButton(&w.Clickable)
-	c.nudge(&w.Clickable, n)
-	if (style == plain || style == spacing || style == tempo) && c.scrub(b, w, n) {
+	if (style == plain || style == spacing || style == tempo) && c.scrub(b, w) {
 		pressed = false
 	}
 	if pressed {
@@ -194,8 +225,7 @@ func (c canvas) amount(b box, id, name string, style numberStyle, n integer) {
 		c.numberField(b, name, edit)
 		return
 	}
-	units := [...]string{"", "", "BPM", "%", "dB"}
-	if t := c.exposeNumber(&w.Clickable, b, name, n, 1, units[style], "Press to type a value"); t != nil {
+	if t := c.exposeNumber(&w.Clickable, b, name, n, 1, style.unit(), "Press to type a value"); t != nil {
 		t.item.CanPress = true
 	}
 	weight := font.Medium
@@ -214,16 +244,16 @@ func (c canvas) amount(b box, id, name string, style numberStyle, n integer) {
 }
 
 // Arrow repeat is a single history entry, even across many frames.
-func (c canvas) nudge(tag event.Tag, n integer) {
+func (c canvas) nudge(tag event.Tag, n integer) int {
 	if !c.gtx.Focused(tag) {
-		return
+		return n.value
 	}
 	for {
 		ev, ok := c.gtx.Event(withRelease(tag, key.NameLeftArrow), withRelease(tag, key.NameRightArrow),
 			withRelease(tag, key.NameUpArrow), withRelease(tag, key.NameDownArrow),
 			withRelease(tag, key.NameHome), withRelease(tag, key.NameEnd))
 		if !ok {
-			return
+			return n.value
 		}
 		k, ok := ev.(key.Event)
 		if !ok {
@@ -257,8 +287,7 @@ func (c canvas) nudge(tag event.Tag, n integer) {
 
 // Dragging a tempo or step count adjusts it relative to the initial value.
 // A short click still selects the complete number for typing.
-func (c canvas) scrub(b box, w *control, n integer) bool {
-	c.trackDrag(c.gtx, &w.drag, n, 0)
+func (c canvas) scrub(b box, w *control) bool {
 	defer clip.Rect(c.rect(b)).Push(c.gtx.Ops).Pop()
 	defer pointer.PassOp{}.Push(c.gtx.Ops).Pop()
 	w.drag.Add(c.gtx.Ops)

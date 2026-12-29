@@ -60,6 +60,7 @@ func (c canvas) takeClick(w *control) bool {
 	}
 	c.nav.pointer = w.pointerClick(c.gtx.Now)
 	c.endEdit()
+	c.gtx.Execute(op.InvalidateCmd{})
 	return true
 }
 
@@ -84,9 +85,6 @@ func (c canvas) target(b box, id, name string, enabled bool, role semantic.Class
 	c.register(&w.Clickable, id, b, selected)
 	c.exposeButton(w, id, name, b, role, selected)
 	pressed = c.takeClick(w)
-	if pressed {
-		gtx.Execute(op.InvalidateCmd{})
-	}
 	for {
 		ev, ok := gtx.Event(pointer.Filter{Target: &w.secondary, Kinds: pointer.Press})
 		if !ok {
@@ -96,7 +94,10 @@ func (c canvas) target(b box, id, name string, enabled bool, role semantic.Class
 			c.nav.pointer = true
 			// A mouse action ends a text edit and frees Space for transport.
 			gtx.Execute(key.FocusCmd{})
-			c.endEdit()
+			// A press on a number may already have started its drag.
+			if c.edit.owner != &w.drag {
+				c.endEdit()
+			}
 			secondary = e.Buttons.Contain(pointer.ButtonSecondary)
 		}
 	}
@@ -192,13 +193,16 @@ func (c canvas) selectable(b box, id, label, name string, on bool, tint ink, rol
 }
 
 func (c canvas) stepper(b box, id, name string, style numberStyle, n integer) {
+	amount, decrease, increase := id+"/value", id+"/minus", id+"/plus"
+	n = c.stepValue(amount, decrease, increase, n)
 	value, low, high := n.value, n.low, n.high
 	side := min(b.h, (b.w-28)/2)
 	c.gradient(b, 5, button, buttonBase)
 	c.stroke(b, 5, edge)
 	left, right := box{b.x, b.y, side, b.h}, box{b.x + b.w - side, b.y, side, b.h}
-	lower, _ := c.hit(left, id+"/minus", "Decrease "+name, value > low)
-	raise, _ := c.hit(right, id+"/plus", "Increase "+name, value < high)
+	c.hit(left, decrease, "Decrease "+name, value > low)
+	c.amount(box{b.x + side, b.y, b.w - 2*side, b.h}, amount, name, style, n)
+	c.hit(right, increase, "Increase "+name, value < high)
 	for _, x := range []int{left.x + side, right.x} {
 		c.line(x, b.y+2, x, b.y+b.h-2, border)
 	}
@@ -211,16 +215,9 @@ func (c canvas) stepper(b box, id, name string, style numberStyle, n integer) {
 	}
 	c.icon(left, minusIcon, 16, minus)
 	c.icon(right, addIcon, 16, plus)
-	c.amount(box{b.x + side, b.y, b.w - 2*side, b.h}, id+"/value", name, style, n)
 	if style == spacing {
-		c.hint(left, id+"/minus", spacingTip)
-		c.hint(right, id+"/plus", spacingTip)
-	}
-	if lower {
-		n.set(max(low, value-1))
-	}
-	if raise {
-		n.set(min(high, value+1))
+		c.hint(left, decrease, spacingTip)
+		c.hint(right, increase, spacingTip)
 	}
 }
 
@@ -231,14 +228,16 @@ type slider struct {
 	visible, enabled bool
 }
 
-// Read the release position, even when the OS combined the last motion
-// and release in the same event. Keep the press and all moves in one edit.
-func (c canvas) slider(b box, id, name string, n integer, tint ink, unit string) {
-	c.adjust(b, id, name, n, tint, unit, "", 1)
+func (c canvas) fader(b, field box, id, name string, n integer, tint ink, style numberStyle) {
+	value := id + "/value"
+	n = c.readAmount(value, n, false)
+	n.value = c.adjust(b, id, name, n, tint, style.unit(), "", 1)
+	c.amount(field, value, "Edit "+name, style, n)
 }
 
-func (c canvas) adjust(b box, id, name string, n integer, tint ink, unit, help string, scale float64) {
-	value, low, high, change := n.value, n.low, n.high, n.set
+// Read the release position, even when the OS combined the last motion
+// and release in the same event. Keep the press and all moves in one edit.
+func (c canvas) adjust(b box, id, name string, n integer, tint ink, unit, help string, scale float64) int {
 	s := c.sliders[id]
 	if s == nil || s.enabled != c.gtx.Enabled() {
 		s = &slider{enabled: c.gtx.Enabled()}
@@ -247,11 +246,10 @@ func (c canvas) adjust(b box, id, name string, n integer, tint ink, unit, help s
 	s.visible = true
 	left, span := b.x+7, b.w-14
 	if span <= 0 {
-		return
+		return n.value
 	}
-	value = c.trackDrag(c.gtx, &s.Drag, integer{value, low, high, change}, max(1, s.span))
+	n.value = c.trackDrag(c.gtx, &s.Drag, n, max(1, s.span))
 	c.register(&s.tag, id, b, false)
-	c.exposeNumber(&s.tag, b, name, integer{value, low, high, change}, scale, unit, help)
 	if c.gtx.Focused(&s.tag) {
 		c.focused = true
 		c.stroke(b, 4, mint)
@@ -261,7 +259,9 @@ func (c canvas) adjust(b box, id, name string, n integer, tint ink, unit, help s
 			break
 		}
 	}
-	c.nudge(&s.tag, integer{value, low, high, change})
+	n.value = c.nudge(&s.tag, n)
+	c.exposeNumber(&s.tag, b, name, n, scale, unit, help)
+	value, low, high := n.value, n.low, n.high
 	c.at(box{left, b.y, span, b.h}, func(gtx layout.Context) {
 		s.span = gtx.Constraints.Min.X
 		margin := c.px(6)
@@ -276,4 +276,5 @@ func (c canvas) adjust(b box, id, name string, n integer, tint ink, unit, help s
 	c.fill(box{left, b.mid() - 3, width, 6}, 3, tint)
 	c.dot(left+width, b.mid()+1, 8, thumbShadow)
 	c.dot(left+width, b.mid(), 7, thumb)
+	return value
 }
