@@ -5,7 +5,6 @@ package device
 import (
 	"errors"
 	"os"
-	"runtime/cgo"
 	"testing"
 	"time"
 
@@ -20,8 +19,6 @@ func TestPrepareUnit(t *testing.T) {
 		t.Fatal(err)
 	}
 	d := Device{player: p}
-	d.token = cgo.NewHandle(&d)
-	defer d.token.Delete()
 	before := p.State()
 	d.format.channels = 2
 	d.prepareUnit()

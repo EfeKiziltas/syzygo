@@ -79,9 +79,13 @@ func openCoreAudio(p *player.Player, direct bool) (*Device, error) {
 	return d, nil
 }
 
-// Prepare once per opening, even if the device refuses the preferred size.
+// Exercise the unit's own callback, including its initial clock reads.
+// A private player keeps that single frame out of the device reports.
 func (d *Device) prepareUnit() {
-	d.prepared = time.Duration(C.syzygoPrepareUnit(C.uintptr_t(d.token), d.format.channels))
+	probe := &Device{player: player.NewMeasured(), format: d.format}
+	token := cgo.NewHandle(probe)
+	defer token.Delete()
+	d.prepared = time.Duration(C.syzygoPrepareUnit(C.uintptr_t(token), d.format.channels))
 }
 
 func (d *Device) startUnit(size int) error {

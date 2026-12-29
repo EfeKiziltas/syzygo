@@ -21,9 +21,11 @@ typedef struct {
 static void *prepareRenderer(void *context) {
     Preparation *p = context;
     float scratch[256];
-    // The queue's entry point renders without publishing a clock.
-    syzygoRender(p->token, scratch, (int)p->channels);
-    return NULL;
+    // Enter through the same bridge as the first hardware buffer. The
+    // token belongs only to the one-frame test on this thread.
+    int ok = syzygoUnitRender(p->token, scratch, 1, p->channels, 0, 0,
+                               AudioGetCurrentHostTime());
+    return ok ? context : NULL;
 }
 
 uint64_t syzygoPrepareUnit(uintptr_t token, UInt32 channels) {
@@ -33,7 +35,9 @@ uint64_t syzygoPrepareUnit(uintptr_t token, UInt32 channels) {
     uint64_t started = AudioGetCurrentHostTime();
     // Preparation is optional. Thread pressure must not prevent playback.
     if (pthread_create(&thread, NULL, prepareRenderer, &p) != 0) return 0;
-    pthread_join(thread, NULL);
+    void *result = NULL;
+    pthread_join(thread, &result);
+    if (!result) return 0;
     return syzygoRenderElapsed(started);
 }
 

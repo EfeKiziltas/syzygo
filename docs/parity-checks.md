@@ -631,8 +631,16 @@ and the clock skipped 1,068 frames before Play. The 518 playing renders
 all arrived and finished on time, with a longest render of 0.24 ms and
 a maximum delay of 11.50 ms. The separate device test opened the same
 virtual output twice with first renders of 0.14 and 0.18 ms. The
-[diagnostic](macos.md#check-playback-and-output-delay) now measures
+[diagnostic](macos.md#check-playback-and-output-delay) measures
 how much of the first render elapses before mixing.
+
+On [Intel at `f93bee9`](https://github.com/EfeKiziltas/syzygo/actions/runs/52445155060/job/162238500041)
+33.274 ms of the 33.278 ms first render elapsed before mixing.
+The driver skipped 1,644 frames before Play. All 519 playing callbacks
+finished on time, with a longest render of 0.41 ms and a maximum delay
+of 11.45 ms. The preparation now uses the direct unit's callback and
+its clock reads with a separate player. Only actual device callbacks
+contribute to the playback report.
 
 ## Menu actions and file sheets
 
