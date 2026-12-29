@@ -69,6 +69,7 @@ func (v *View) readInputs(gtx layout.Context) {
 	}
 	if n := v.number; n != nil {
 		n.seen = false
+		pasteNumber(gtx, &n.field)
 		_, done := n.history.read(gtx, &n.field, v.access)
 		if s := n.field.Text(); s != n.last {
 			n.last = s

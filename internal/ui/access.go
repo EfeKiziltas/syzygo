@@ -375,7 +375,7 @@ func (a *accessTarget) editSelection(action AccessAction) bool {
 	if selection(field) != r {
 		return false
 	}
-	field.Insert(action.Value)
+	field.Insert(readerText(field, action.Value))
 	return true
 }
 
@@ -392,7 +392,7 @@ func (a *accessTarget) act(c canvas, action AccessAction) bool {
 	case "set", "increment", "decrement":
 		if field, ok := a.tag.(*widget.Editor); ok && action.Action == "set" {
 			focus()
-			field.SetText(action.Value)
+			field.SetText(readerText(field, action.Value))
 			return true
 		}
 		n := &a.number
