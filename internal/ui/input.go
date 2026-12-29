@@ -68,7 +68,7 @@ func (v *View) readInputs(gtx layout.Context) {
 	}
 	if n := v.number; n != nil {
 		n.seen = false
-		done := !gtx.Focused(&n.field)
+		done := false
 		for {
 			ev, ok := n.field.Update(gtx)
 			if !ok {
@@ -89,7 +89,7 @@ func (v *View) readInputs(gtx layout.Context) {
 			}
 			gtx.Execute(op.InvalidateCmd{})
 		}
-		if done {
+		if done || !gtx.Focused(&n.field) {
 			if gtx.Focused(&n.field) {
 				gtx.Execute(key.FocusCmd{})
 			}
@@ -116,7 +116,9 @@ func (v *View) readInputs(gtx layout.Context) {
 }
 
 func (v *View) finishInputs(gtx layout.Context) {
-	if n := v.number; n != nil && (!n.seen || !gtx.Focused(&n.field)) {
+	// Gio can defer focus until the next frame when the button was
+	// already focused. Let the field consume that event in readInputs.
+	if n := v.number; n != nil && (!n.seen || v.modalOpen()) {
 		v.number = nil
 		gtx.Execute(op.InvalidateCmd{})
 	}
@@ -139,6 +141,17 @@ const (
 
 const spacingTip = "Changes step spacing. Use the length controls to change the repeat."
 
+func (c canvas) numberField(b box, name string, edit *numberEdit) {
+	help := ""
+	if c.access != nil {
+		help = fmt.Sprintf("Enter a number from %d to %d.", edit.low, edit.high)
+		if !edit.valid {
+			help = "Outside the allowed range. " + help
+		}
+	}
+	c.editBox(b, &edit.field, name, help, !edit.valid)
+}
+
 func (c canvas) amount(b box, id, name string, style numberStyle, n integer) {
 	if edit := c.number; edit != nil && edit.id == id {
 		edit.seen = true
@@ -147,7 +160,7 @@ func (c canvas) amount(b box, id, name string, style numberStyle, n integer) {
 			b.y += (b.h - 34) / 2
 			b.h = 34
 		}
-		c.editBox(b, &edit.field, name, !edit.valid)
+		c.numberField(b, name, edit)
 		return
 	}
 	label := strconv.Itoa(n.value)
@@ -190,7 +203,7 @@ func (c canvas) amount(b box, id, name string, style numberStyle, n integer) {
 		e.SetCaret(0, len(text))
 		c.number = edit
 		c.gtx.Execute(key.FocusCmd{Tag: e})
-		c.editBox(b, e, name, false)
+		c.numberField(b, name, edit)
 		return
 	}
 	units := [...]string{"", "", "BPM", "%", "dB"}

@@ -81,6 +81,9 @@ func TestNotation(t *testing.T) {
 	if NotationKey != "X accent · x stroke · g ghost · . rest" {
 		t.Fatal(NotationKey)
 	}
+	if SpokenNotationKey != "Use capital X for accent, lower-case x for stroke, lower-case g for ghost, full stop for rest." {
+		t.Fatal(SpokenNotationKey)
+	}
 	c, err := ParseCell("gX.x")
 	if err != nil || c.Resize(6) != "gX.x.." || c.Resize(2) != "gX" || c.Resize(0) != "g" || len(c.Resize(100)) != 32 {
 		t.Fatal(c, err)

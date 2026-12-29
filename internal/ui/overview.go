@@ -64,15 +64,15 @@ func (c canvas) overview(p document.Pattern) int {
 	}
 	c.page = min(max(0, c.page), count-1)
 	c.line(203, 16, 203, 37, edge)
-	c.label(box{222, 8, 95, 37}, score.Cycle.Label("beat"), 15, foreground)
+	c.readLabel("cycleLength", box{222, 8, 95, 37}, score.Cycle.Label("beat"), 15, foreground)
 	c.line(319, 16, 319, 37, edge)
 	for i := range 3 {
 		c.dot(341+i*7, 26, 2, grey)
 	}
-	c.label(box{370, 8, 151, 37}, score.MeetingLabel, 15, foreground)
+	c.readLabel("meetings", box{370, 8, 151, 37}, score.MeetingLabel, 15, foreground)
 	if n := len(score.Conflicts); n == 0 {
 		c.icon(box{519, 8, 21, 37}, checkIcon, 17, mint)
-		c.label(box{545, 8, 92, 37}, score.ConflictLabel, 14, grey)
+		c.readLabel("conflictCount", box{545, 8, 92, 37}, score.ConflictLabel, 14, grey)
 	} else {
 		label := score.ConflictLabel
 		c.navigateConflicts(per)

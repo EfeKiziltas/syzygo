@@ -174,11 +174,7 @@ func (c canvas) inspect(y int, t document.Track, w *rowState, id, name string) i
 		}
 	}
 	yy += 31
-	info, col := music.NotationKey, grey
-	if t.Error != "" {
-		info, col = t.Error, warning
-	}
-	c.label(box{116, yy, c.width - 303, 21}, info, 12, col)
+	c.notationInfo(box{116, yy, c.width - 303, 21}, id, name, t.Error)
 	if !t.Grid.Tuplet {
 		c.label(box{c.width - 190, yy, 166, 21}, "Repeats after "+countLabel(len(t.Cell), "step"), 12, grey)
 	}
@@ -201,7 +197,11 @@ func (c canvas) notation(b box, r *rowState, t document.Track, name string) {
 		r.last = t.Notation()
 		field.SetText(r.last)
 	}
-	c.editBox(b, field, name+"notation", t.Error != "")
+	help := music.SpokenNotationKey
+	if t.Error != "" && c.access != nil {
+		help = t.Error + " " + help
+	}
+	c.editBox(b, field, name+"notation", help, t.Error != "")
 	c.trackHover(b, &r.keyHover)
 	if r.keyHover.inside && c.gtx.Enabled() {
 		// Keep the notation key above the field and the diagnostic below it.
@@ -209,10 +209,21 @@ func (c canvas) notation(b box, r *rowState, t document.Track, name string) {
 	}
 }
 
-func (c canvas) editBox(b box, field *widget.Editor, name string, invalid bool) {
+func (c canvas) notationInfo(b box, id, name, issue string) {
+	if issue == "" {
+		c.label(b, music.NotationKey, 12, grey)
+		return
+	}
+	c.label(b, issue, 12, warning)
+	if c.access != nil {
+		c.expose(id+"notationIssue", b, AccessItem{Role: "text", Label: name + "notation · " + issue})
+	}
+}
+
+func (c canvas) editBox(b box, field *widget.Editor, name, help string, invalid bool) {
 	c.register(field, "", b, false)
 	if c.access != nil {
-		c.expose(field, b, AccessItem{Role: "editor", Label: name, Value: field.Text(), CanPress: true})
+		c.expose(field, b, AccessItem{Role: "editor", Label: name, Value: field.Text(), Hint: help, CanPress: true})
 	}
 	col := edge
 	if c.gtx.Focused(field) {

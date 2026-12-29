@@ -86,6 +86,86 @@ func TestAccessibleControls(t *testing.T) {
 	}
 }
 
+func TestReaderNotationHelpAndDraft(t *testing.T) {
+	for _, size := range []image.Point{image.Pt(1000, 736), image.Pt(820, 480)} {
+		t.Run(size.String(), func(t *testing.T) {
+			w := window(t, size.X, size.Y)
+			w.EnableAccess(true)
+			w.frame()
+			w.assisted(w.accessItem(t, "button", "Track 1 settings").ID, "press", "")
+			field := w.accessItem(t, "editor", "Track 1 notation")
+			for _, symbol := range []string{"capital X", "lower-case x", "full stop"} {
+				if !strings.Contains(field.Hint, symbol) {
+					t.Errorf("missing %s from %q", symbol, field.Hint)
+				}
+			}
+			w.assisted(field.ID, "set", "x?x")
+			row := w.session.Editor.Pattern().Tracks[0]
+			edited := w.accessItem(t, "editor", "Track 1 notation")
+			if row.Error == "" || row.Cell != "X.x.x.." || edited.Value != "x?x" || !edited.Focused || !strings.Contains(edited.Hint, row.Error) {
+				t.Fatal("lost draft or diagnostic", edited, row.Error)
+			}
+			warning := w.accessItem(t, "text", "Track 1 notation")
+			if !strings.Contains(warning.Label, row.Error) || warning.CanPress || warning.Bounds.Min.Y < edited.Bounds.Max.Y {
+				t.Fatal(warning)
+			}
+			w.assisted(w.accessItem(t, "button", "Close track settings").ID, "press", "")
+			w.accessItem(t, "text", "Track 1 notation")
+			w.assisted(field.ID, "set", "xxx")
+			if w.session.Editor.Pattern().Tracks[0].Notation() != "x?x" {
+				t.Fatal("old field changed the draft")
+			}
+			w.assisted(w.accessItem(t, "button", "Undo").ID, "press", "")
+			for _, item := range w.access.items {
+				if strings.Contains(item.Label, row.Error) || strings.Contains(item.Hint, row.Error) {
+					t.Fatal("obsolete warning after Undo", item)
+				}
+			}
+		})
+	}
+}
+
+func TestReaderNumberLimits(t *testing.T) {
+	w := window(t, 820, 480)
+	w.EnableAccess(true)
+	w.frame()
+	w.assisted(w.accessItem(t, "slider", "Master tempo").ID, "press", "")
+	field := w.accessItem(t, "editor", "Master tempo")
+	if !strings.Contains(field.Hint, "20 to 400") {
+		t.Fatal("missing range", field)
+	}
+	w.assisted(field.ID, "set", "401")
+	if w.session.Editor.Pattern().BPM != 100 || !strings.Contains(w.accessItem(t, "editor", "Master tempo").Hint, "Outside") {
+		t.Fatal("invalid tempo")
+	}
+	w.assisted(field.ID, "set", "101")
+	if w.session.Editor.Pattern().BPM != 101 || w.accessItem(t, "editor", "Master tempo").Hint != field.Hint {
+		t.Fatal("tempo correction")
+	}
+}
+
+func TestReaderFileQuestionAndError(t *testing.T) {
+	w := window(t, 820, 480)
+	w.EnableAccess(true)
+	w.activate(t, "1/mute")
+	w.ask(openFile)
+	w.frame()
+	w.accessItem(t, "text", "Opening a pattern discards")
+	w.assisted(w.accessItem(t, "editor", "File path").ID, "set", filepath.Join(t.TempDir(), "song.wav"))
+	w.assisted(w.accessItem(t, "button", "Discard and open").ID, "press", "")
+	if w.dialog == nil || w.dialog.message == "" || w.busy || !w.session.Dirty() {
+		t.Fatal("expected an extension error")
+	}
+	w.accessItem(t, "text", w.dialog.message)
+	if path := w.accessItem(t, "editor", "File path"); path.Hint != w.dialog.message {
+		t.Fatal("missing error", path)
+	}
+	w.assisted(w.accessItem(t, "button", "Cancel").ID, "press", "")
+	if w.dialog != nil || !w.session.Dirty() {
+		t.Fatal("lost unsaved changes")
+	}
+}
+
 // Walk the same file and sequence as the Mac VoiceOver instructions.
 // The router checks the commands and the text offered for speech.
 func TestVoiceOverExample(t *testing.T) {

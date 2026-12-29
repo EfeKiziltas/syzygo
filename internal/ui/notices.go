@@ -131,17 +131,17 @@ func (c canvas) activity() string {
 // even with both practice and master EQ expanded at the minimum height.
 func (c canvas) status(y int) int {
 	start := y
-	progress := func(s string) {
+	progress := func(id, s string) {
 		c.fill(box{0, y, c.width, 30}, 0, panel)
-		c.label(box{18, y, c.width - 36, 30}, s, 13, grey)
+		c.readLabel(id, box{18, y, c.width - 36, 30}, s, 13, grey)
 		y += 30
 	}
 	if !c.ready && c.outputError == nil {
-		progress("Preparing kit and audio output…")
+		progress("preparing", "Preparing kit and audio output…")
 	}
 	working := c.activity()
 	if working != "" {
-		progress(working)
+		progress("activity", working)
 	}
 	var active [len(topics)]string
 	visible := active[:0]
@@ -160,7 +160,7 @@ func (c canvas) status(y int) int {
 		pages := (len(visible) + count - 1) / count
 		c.noticePage = min(c.noticePage, pages-1)
 		c.fill(box{0, y, c.width, 30}, 0, panel)
-		c.label(box{18, y, c.width - 160, 30}, fmt.Sprintf("%d notices   ·   Page %d of %d", len(visible), c.noticePage+1, pages), 13, foreground)
+		c.readLabel("notices", box{18, y, c.width - 160, 30}, fmt.Sprintf("%d notices   ·   Page %d of %d", len(visible), c.noticePage+1, pages), 13, foreground)
 		if c.iconButton(box{c.width - 92, y, 30, 30}, "alerts.prev", "Previous notices", leftIcon, c.noticePage > 0) {
 			c.noticePage--
 		}

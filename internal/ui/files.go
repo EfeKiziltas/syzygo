@@ -160,7 +160,7 @@ func (c canvas) fileDialog(height int) {
 	if warn {
 		col = warning
 	}
-	c.label(box{x, y + 41, 540, 27}, detail, 14, col)
+	c.readLabel("file.detail", box{x, y + 41, 540, 27}, detail, 14, col)
 	if d.focus {
 		c.gtx.Execute(key.FocusCmd{Tag: &d.path})
 		d.focus = false
@@ -183,12 +183,13 @@ func (c canvas) fileDialog(height int) {
 		d.original = ""
 		d.message = ""
 	}
-	c.editBox(box{x, y + 75, 544, 34}, &d.path, "File path", d.message != "")
+	help := "Enter or paste a path ending in " + d.action.ext()
+	col = grey
 	if d.message != "" {
-		c.label(box{x, y + 115, 544, 26}, d.message, 13, warning)
-	} else {
-		c.label(box{x, y + 115, 544, 26}, "Enter or paste a path ending in "+d.action.ext(), 13, grey)
+		help, col = d.message, warning
 	}
+	c.editBox(box{x, y + 75, 544, 34}, &d.path, "File path", help, d.message != "")
+	c.readLabel("file.help", box{x, y + 115, 544, 26}, help, 13, col)
 
 	if d.replacePath != "" {
 		okLabel = "Replace"

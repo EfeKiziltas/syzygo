@@ -24,15 +24,16 @@ const (
 
 var steps = [...]struct {
 	symbol   Step
+	spoken   string
 	name     string
 	next     Step
 	velocity uint8
 	gain     float32
 }{
-	{Accent, "accent", Ghost, 120, 1},
-	{Stroke, "stroke", Accent, 80, .55},
-	{Ghost, "ghost", Rest, 30, .2},
-	{Rest, "rest", Stroke, 0, 0},
+	{Accent, "capital X", "accent", Ghost, 120, 1},
+	{Stroke, "lower-case x", "stroke", Accent, 80, .55},
+	{Ghost, "lower-case g", "ghost", Rest, 30, .2},
+	{Rest, "full stop", "rest", Stroke, 0, 0},
 }
 
 func (s Step) Name() string    { return steps[s.index()].name }
@@ -65,6 +66,15 @@ func key(sep, last string) string {
 }
 
 var NotationKey = key(" · ", " · ")
+
+// Spell out case and punctuation even if the screen reader skips them.
+var SpokenNotationKey = func() string {
+	var parts []string
+	for _, step := range steps {
+		parts = append(parts, step.spoken+" for "+step.name)
+	}
+	return "Use " + strings.Join(parts, ", ") + "."
+}()
 
 func ParseCell(text string) (Cell, error) {
 	if text == "" {

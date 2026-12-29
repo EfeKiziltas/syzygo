@@ -122,6 +122,13 @@ func (c canvas) exposeButton(w *control, id, name string, b box, role semantic.C
 	c.expose(&w.Clickable, b, item)
 }
 
+// Keep instructions and warnings readable even when the drawn label
+// has to shorten them. Static text never receives input.
+func (c canvas) readLabel(id string, b box, text string, size int, col ink) {
+	c.label(b, text, size, col)
+	c.expose(id, b, AccessItem{Role: "text", Label: text})
+}
+
 // Replace the preceding press target when a field opens in its place.
 func (c canvas) hideButton(tag event.Tag) {
 	if a := c.access; a != nil && len(a.targets) > 0 && a.targets[len(a.targets)-1].tag == tag {

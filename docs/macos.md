@@ -79,6 +79,11 @@ follow a link.
    check for **1 of 4**. Increase it once. The ride should move down to
    track 2, keeping focus with it. Decrease it once to restore the
    original order. You can also use Up Arrow or Down Arrow on the handle.
+6. Open **Track 1 settings** and find **Track 1 notation**. The field’s
+   help distinguishes capital X from lower-case x. Replace the text with
+   `x?x`. Check for an explanation of the question mark. The pads should
+   still show the original steps. Close track settings and find the
+   warning again. Press **Undo** to clear the warning.
 
 Record which controls you could find, what VoiceOver said and where
 focus went after each action. Include any skipped or repeated information

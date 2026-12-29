@@ -169,7 +169,7 @@ func (c canvas) track(g geometry, p document.Pattern, i int) int {
 	if c.inspector == t.ID {
 		h += c.inspect(h, t, w, id, name)
 	} else if t.Error != "" {
-		c.label(box{g.pattern, h - 6, c.width - g.pattern - 15, 22}, t.Error, 12, warning)
+		c.notationInfo(box{g.pattern, h - 6, c.width - g.pattern - 15, 22}, id, name, t.Error)
 		h += notationHeight
 	}
 	if w.making && t.Made != nil {

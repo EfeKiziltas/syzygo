@@ -115,5 +115,5 @@ func (c canvas) exportFormats(height int) {
 			return
 		}
 	}
-	c.label(box{b.x + 24, b.y + 111, b.w - 48, 30}, "Audio and MIDI use the mix. The score includes muted tracks.", 13, grey)
+	c.readLabel("file.scope", box{b.x + 24, b.y + 111, b.w - 48, 30}, "Audio and MIDI use the mix. The score includes muted tracks.", 13, grey)
 }

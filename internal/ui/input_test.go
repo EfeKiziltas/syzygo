@@ -27,6 +27,21 @@ func (w *testWindow) numberText(t *testing.T, id, text string) {
 	}
 }
 
+func TestFocusedQuantityOpensForTyping(t *testing.T) {
+	w := window(t, 820, 480)
+	w.router.Source().Execute(key.FocusCmd{Tag: &w.controls["tempo"].Clickable})
+	w.frame()
+	w.shortcut(key.NameReturn, 0)
+	if w.number == nil || !w.router.Source().Focused(&w.number.field) {
+		t.Fatal("Return failed to move focus from the number to its text field")
+	}
+	w.typeText(t, &w.number.field, "121")
+	w.shortcut(key.NameReturn, 0)
+	if w.number != nil || w.session.Editor.Pattern().BPM != 121 {
+		t.Fatal("lost typed tempo")
+	}
+}
+
 func TestNumberFields(t *testing.T) {
 	w := window(t, 820, 1120)
 	s := w.session

@@ -307,7 +307,7 @@ func (c canvas) choiceField(b box, d *chooser) {
 				label = "Replace"
 			}
 		}
-		c.editBox(box{x, y + 34, b.w - 44, 35}, &d.field, title, d.message != "")
+		c.editBox(box{x, y + 34, b.w - 44, 35}, &d.field, title, d.message, d.message != "")
 	}
 	c.label(box{x, y, b.w - 44, 27}, title, 14, grey)
 	if c.chip(box{x + b.w - 300, y + 84, 120, 33}, "choice/cancel", "Cancel", "Cancel", false, mint) {

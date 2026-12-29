@@ -60,13 +60,15 @@ func (c canvas) instrumentList(b box, d *chooser) {
 			return
 		}
 	}
-	c.label(box{x, y, b.w - 157, 28}, detail, 14, grey)
+	c.readLabel("shelf.detail", box{x, y, b.w - 157, 28}, detail, 14, grey)
 	if len(list) == 0 {
 		msg := "Use Make my own in a track’s settings to create an instrument."
 		if d.mode == useSaved {
 			msg = "Save an instrument from its editor to use it in another pattern."
 		}
-		c.centreLabel(box{x, y + 75, b.w - 44, 67}, msg, 15, grey)
+		bounds := box{x, y + 75, b.w - 44, 67}
+		c.centreLabel(bounds, msg, 15, grey)
+		c.expose("shelf.empty", bounds, AccessItem{Role: "text", Label: msg})
 	}
 	const pageSize = 10
 	if len(list) > pageSize {
