@@ -315,10 +315,21 @@ To inspect real layout output with a working graphics backend, run
 `SYZYGO_SCREENSHOTS="$PWD/screenshots" go test -count=1 -run '^TestScreenshots$' ./internal/ui`.
 On a headless Linux machine with Mesa, also set `EGL_PLATFORM=surfaceless`
 and `LIBGL_ALWAYS_SOFTWARE=1`. Linux CI runs this check. It compares
-reused pad drawings with a fresh render after changes to steps, tint,
-theme, line wrapping and display scale. Inspect the default, narrow,
-expanded, playing, conflict and export views. The PNG files are local
-review material.
+reused pad, border and instrument drawings with fresh paths after
+changes to steps, sound family, tint, theme, geometry and display scale.
+Inspect the default, narrow, expanded, playing, conflict and export
+views. The PNG files are local review material.
+
+Measure the [same four layouts](internal/ui/frame_test.go) with and
+without drawing. For the second command use a working graphics backend
+as above. It waits for the full picture to be read back after each
+frame, so include the backend and screen size when reporting results.
+Neither benchmark opens an audio device.
+
+```sh
+go test -run '^$' -bench '^BenchmarkEditorFrame$' -benchmem ./internal/ui
+SYZYGO_MEASURE_DRAWING=1 go test -run '^$' -bench '^BenchmarkDrawFrame$' -benchtime=9x -benchmem ./internal/ui
+```
 
 **The device check can make sound.** Lower the output level before running
 `SYZYGO_TEST_AUDIO=1 go test -count=1 -v ./internal/device`. On Linux, an

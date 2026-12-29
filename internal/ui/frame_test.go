@@ -2,10 +2,13 @@ package ui
 
 import (
 	"image"
+	"os"
 	"slices"
 	"strings"
 	"testing"
 	"time"
+
+	"gioui.org/gpu/headless"
 
 	"github.com/EfeKiziltas/syzygo/internal/app"
 	"github.com/EfeKiziltas/syzygo/internal/document"
@@ -110,6 +113,37 @@ func TestAccessUpdatesDuringPlayback(t *testing.T) {
 // tree. Reuse a single playback report from the in-memory mixer.
 // GPU drawing and audio rendering are outside the timed loop.
 func BenchmarkEditorFrame(b *testing.B) {
+	benchmarkFrame(b, false)
+}
+
+// Include Gio's path processing, drawing and a full readback. The
+// readback makes each iteration wait for its own picture to finish.
+func BenchmarkDrawFrame(b *testing.B) {
+	if os.Getenv("SYZYGO_MEASURE_DRAWING") != "1" {
+		b.Skip("set SYZYGO_MEASURE_DRAWING=1 with a graphics backend")
+	}
+	benchmarkFrame(b, true)
+}
+
+func (w *testWindow) renderer(b *testing.B) func() {
+	b.Helper()
+	gpu, err := headless.NewWindow(w.size.X, w.size.Y)
+	if err != nil {
+		b.Fatal(err)
+	}
+	b.Cleanup(gpu.Release)
+	img := image.NewRGBA(image.Rectangle{Max: w.size})
+	return func() {
+		if err := gpu.Frame(&w.ops); err != nil {
+			b.Fatal(err)
+		}
+		if err := gpu.Screenshot(img); err != nil {
+			b.Fatal(err)
+		}
+	}
+}
+
+func benchmarkFrame(b *testing.B, draw bool) {
 	kit, err := instrument.Load()
 	if err != nil {
 		b.Fatal(err)
@@ -150,9 +184,14 @@ func BenchmarkEditorFrame(b *testing.B) {
 			s.Flush()
 			s.Player.Render(make([]float32, 42000))
 			s.Player.ReportOutput(256, 608)
+			render := func() {}
+			if draw {
+				render = w.renderer(b)
+			}
 			for range 4 {
 				w.frame()
 				w.TakeAccess()
+				render()
 			}
 			if !s.Player.State().Playing || len(w.access.items) == 0 {
 				b.Fatal("missing rendered state")
@@ -174,6 +213,7 @@ func BenchmarkEditorFrame(b *testing.B) {
 				if _, changed := w.TakeAccess(); changed {
 					b.Fatal("unchanged controls republished")
 				}
+				render()
 			}
 		})
 	}
