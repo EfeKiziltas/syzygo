@@ -149,6 +149,15 @@ func (s *Session) RefreshScore() {
 	}
 }
 
+// Stop bypasses preparation, including any outstanding Play retry.
+func (s *Session) Stop() {
+	s.WantPlay = false
+	s.Player.Stop()
+	s.retryPlay = time.Time{}
+	s.previews = previews{}
+	s.samples.playing = false
+}
+
 func (s *Session) Flush() { s.FlushAt(time.Now()) }
 
 // FlushAt returns the next transport retry, or zero when none is due.

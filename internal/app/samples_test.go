@@ -17,7 +17,7 @@ import (
 	"github.com/EfeKiziltas/syzygo/internal/synth"
 )
 
-func writeRecording(t *testing.T, path string, sample byte) {
+func writeRecording(t testing.TB, path string, sample byte) {
 	t.Helper()
 	b := []byte("RIFF\x28\x00\x00\x00WAVEfmt \x10\x00\x00\x00\x01\x00\x01\x00\x80\xbb\x00\x00\x80\xbb\x00\x00\x01\x00\x08\x00data\x04\x00\x00\x00")
 	b = append(b, sample, sample, sample, sample)

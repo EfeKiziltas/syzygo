@@ -1,6 +1,7 @@
 package player
 
 import (
+	"runtime"
 	"testing"
 
 	"github.com/EfeKiziltas/syzygo/internal/audio"
@@ -56,6 +57,39 @@ func TestDelivery(t *testing.T) {
 		t.Fatal(n)
 	}
 }
+
+// Retire real buffers on successive edits while collection runs.
+// The callback must observe Stop without waiting for any old resources.
+func TestStopDuringRetirement(t *testing.T) {
+	var p Player
+	var out [256]float32
+	p.Play(plan())
+	p.Render(out[:])
+	collected := make(chan struct{})
+	go func() {
+		defer close(collected)
+		for range 3 {
+			runtime.GC()
+		}
+	}()
+	for i := range 2048 {
+		next := plan()
+		next.Parts[0].Sound.Accent.Samples = make([]float32, 1024)
+		next.Parts[0].Sound.Accent.Samples[0] = .75
+		p.Preview(next, 1, false)
+		if i%4 == 0 {
+			p.Render(out[:])
+		}
+	}
+	p.Stop()
+	p.Update(plan())
+	p.Render(out[:])
+	<-collected
+	if out != [256]float32{} || p.Requested() || p.active != nil || p.status.active.Load() != nil {
+		t.Fatal("Stop was blocked by the previous sounds")
+	}
+}
+
 func TestConcurrentReports(t *testing.T) {
 	var p Player
 	a, b := plan(), plan()

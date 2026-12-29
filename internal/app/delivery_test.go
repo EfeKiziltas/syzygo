@@ -22,7 +22,7 @@ type blockedRead struct {
 	reads   atomic.Int32
 }
 
-func blockRead(t *testing.T, s *Session) *blockedRead {
+func blockRead(t testing.TB, s *Session) *blockedRead {
 	t.Helper()
 	gate := make(chan struct{})
 	b := &blockedRead{release: sync.OnceFunc(func() { close(gate) }), wake: make(chan struct{}, 10)}
@@ -36,7 +36,7 @@ func blockRead(t *testing.T, s *Session) *blockedRead {
 	return b
 }
 
-func (b *blockedRead) wait(t *testing.T) {
+func (b *blockedRead) wait(t testing.TB) {
 	t.Helper()
 	select {
 	case <-b.wake:
@@ -189,5 +189,69 @@ func TestStopBeforeRetry(t *testing.T) {
 	if s.Player.Requested() || s.Player.State().Playing || b.reads.Load() != 1 ||
 		len(s.plan.Parts) != 3 || slices.Min(buf[:]) != 0 || slices.Max(buf[:]) != 0 {
 		t.Fatal("late recording restored playback, an accent or a deleted part")
+	}
+}
+
+// Compare the work done on the window thread while a WAV is in use,
+// including the first accepted Play before its initial audio callback.
+func BenchmarkDelivery(b *testing.B) {
+	kit, err := instrument.Load()
+	if err != nil {
+		b.Fatal(err)
+	}
+	for _, state := range []string{"busy", "retry", "accepted", "playing", "fader"} {
+		b.Run(state, func(b *testing.B) {
+			path := filepath.Join(b.TempDir(), "hit.wav")
+			writeRecording(b, path, 192)
+			s := New(kit)
+			s.Attach(NewLibrary(audio.Rate))
+			s.Editor.EditTrack(4, func(r *document.Track) { r.File = path })
+			worker := blockRead(b, s)
+			now := time.Unix(1, 0)
+			s.WantPlay = true
+			s.FlushAt(now)
+			s.FlushAt(now)
+			now = now.Add(50 * time.Millisecond)
+			var buf [256]float32
+			if state != "busy" && state != "retry" {
+				worker.release()
+				worker.wait(b)
+				s.FlushAt(now)
+				if state != "accepted" {
+					s.Player.Render(buf[:])
+				}
+			} else if state == "busy" {
+				now = now.Add(-time.Millisecond)
+			}
+			original := s.plan
+			b.ReportAllocs()
+			for b.Loop() {
+				if state == "fader" {
+					s.Editor.EditTrack(4, func(r *document.Track) { r.Volume = (r.Volume + 1) % 101 })
+				} else if state == "retry" {
+					now = now.Add(50 * time.Millisecond)
+				}
+				s.FlushAt(now)
+			}
+			if state == "busy" || state == "retry" {
+				if s.Player.Requested() || !s.Loading() {
+					b.Fatal("started before the read finished")
+				}
+				worker.release()
+				worker.wait(b)
+				s.FlushAt(now.Add(50 * time.Millisecond))
+			}
+			s.Player.Render(buf[:])
+			last := s.Player.State()
+			if !last.Playing || last.Plan != s.plan || worker.reads.Load() != 1 || len(s.library.presets) != 3 {
+				b.Fatal("missed delivery or repeated preparation")
+			}
+			if original != nil && (!last.Plan.SameParts(original) || state != "fader" && original != last.Plan) {
+				b.Fatal("rebuilt the arrangement")
+			}
+			if row := s.Editor.Pattern().Tracks[3]; last.Plan.Strips[3] != audio.NewStrip(row.Gain(), row.EQ) {
+				b.Fatal("lost a fader update")
+			}
+		})
 	}
 }

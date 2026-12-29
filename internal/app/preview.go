@@ -1,10 +1,6 @@
 package app
 
-import (
-	"time"
-
-	"github.com/EfeKiziltas/syzygo/internal/document"
-)
+import "github.com/EfeKiziltas/syzygo/internal/document"
 
 // A request stays with the intended row and sound until preparation finishes.
 // It is discarded if the drummer changes the selection in the meantime.
@@ -17,14 +13,6 @@ type audition struct {
 type previews struct {
 	tracks map[document.ID]audition
 	click  bool
-}
-
-func (s *Session) Stop() {
-	s.WantPlay = false
-	s.Player.Stop()
-	s.retryPlay = time.Time{}
-	s.previews = previews{}
-	s.samples.playing = false
 }
 
 // Listen asks for one accent. A second request for the same track in this
