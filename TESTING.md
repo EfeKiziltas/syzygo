@@ -92,7 +92,9 @@ focused on a move, types unfinished notation and reads its warning.
 It clicks at the right edge of the notation and types `g` immediately,
 both on entering the field and with seven steps selected. The ghost
 note should follow the last rest. Undo should restore the seven steps
-and put the caret at the end. The test also types `X` in the same turn
+and put the caret at the end. With all seven steps selected, the test
+clicks tempo and enters `127` immediately. Undo should select `100` again
+and the part must still read `X.x.x..`. The test also types `X` in the same turn
 as a cursor move. Left Arrow inserts an accent before the last rest. Shift-Left
 replaces that rest. Command-A replaces all seven steps, even immediately
 after Command-Z. Undo should restore the original part and its selection.
@@ -340,6 +342,9 @@ Play on both launches. Each run reports VM timing or underruns as
 warnings. A stalled transport, failed Stop or crash fails the job.
 A silent, incomplete or incorrect mix also fails the job, even if the
 same run reports an underrun.
+After the source checks pass, a failure in one playback or AppKit step
+still leaves the others and the Go tests running. Inspect each result.
+The Mac job uses its output for one check at a time.
 
 For an independent comparison, set `SYZYGO_REFERENCE_DIR` to an absolute
 directory containing exports from an isolated copy of the

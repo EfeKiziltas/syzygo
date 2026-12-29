@@ -1455,6 +1455,22 @@ only the eighth step. Reading the current pattern before the edit
 corrected 24 mismatches, including a change from seven to four steps,
 Undo and Redo. All 40 then agreed on text, selection and Undo.
 
+In the other direction, clicking tempo and typing `7` from notation
+at `7942635` could put the digit in the part. With the
+[number field changes](../internal/ui/input.go), all twelve private
+Linux window trials at delays from 1 to 8 ms put `7` in tempo and left
+`X.x.x..` alone. Six started with no field active and six in notation.
+The [opening tests](../internal/ui/input_test.go) also cover entering
+`127` with all seven steps selected, finishing a ghost note before the
+click, nudging the volume and pressing Return twice with an edit between.
+
+In a separate Gio check, 21 number controls each opened with the mouse,
+Return, Space and a reader press. The first digits arrived before the
+open field had been drawn. For the reader this was just after delivery
+of its press. At widths of 820, 1,000 and 1,280 and scales of 1, 1.25,
+1.5 and 2, all 1,008 cases retained the new value and caret, then
+accepted Return without starting playback.
+
 The [paste checks](../internal/ui/paste_test.go) cover a failed clipboard
 read, a signed gain, extra text between digits, a partial selection and
 Undo. Limit the recognised digits and signs in one pass. A clipboard
