@@ -678,6 +678,21 @@ const char *syzygoCheck(uintptr_t view, const char *step, const char *expected, 
                 return "insertion point missing after replacement";
             return NULL;
         }
+        if ([action isEqualToString:@"close then edit"]) {
+            if (notation != control(content,@"Track 1 notation") ||
+                ![control(content,@"Close track settings") accessibilityPerformPress])
+                return "could not close the settings with notation active";
+            // Both requests leave AppKit before Gio consumes the press.
+            [notation setAccessibilityValue:@"g"];
+            return NULL;
+        }
+        if ([action isEqualToString:@"reopened notation"]) {
+            id<NSAccessibility> field = control(content,@"Track 1 notation");
+            if (field == notation || !field.isAccessibilityEnabled ||
+                ![field.accessibilityValue isEqual:[NSString stringWithUTF8String:expected]])
+                return "old edit reached the reopened field";
+            return NULL;
+        }
         if ([action isEqualToString:@"retired notation"]) {
             if (notation.isAccessibilityEnabled ||
                 [notation isAccessibilitySelectorAllowed:@selector(setAccessibilitySelectedTextRange:)] ||

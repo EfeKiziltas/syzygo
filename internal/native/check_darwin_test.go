@@ -431,8 +431,12 @@ func TestAppKitWindow(t *testing.T) {
 		}
 		d.check("selected notation", "g")
 	}
-	d.check("press", "Close track settings")
+	d.perform("close then edit")
+	d.check("press", "Track 1 settings")
+	d.check("reopened notation", "X.g.x..")
 	d.perform("retired notation")
+	d.check("reopened notation", "X.g.x..")
+	d.check("press", "Close track settings")
 	d.perform("undo")
 	d.wait("undo ghost note", clean)
 

@@ -100,8 +100,11 @@ reading the focused track's name, position and range after each move.
 In the notation field the client reads the selected `x`, finds its
 screen rectangle, then asks which character lies at its centre. It
 replaces the `x` with `g`, checks the caret and selects the ghost note.
-It also looks up the complete text of each conflict through the same
-group of controls. It addresses only its own process and never prompts
+AppKit then requests a change immediately after closing the settings.
+On reopening, the field should still show `X.g.x..`, even after another
+edit through the old field.
+The client also looks up the complete text of each conflict through
+the editor group. It addresses only its own process and never prompts
 for permission. Look for `Accessibility client read` or `Accessibility
 client unavailable` in the log.
 
@@ -178,8 +181,10 @@ and listening separately.
 
 Run `go test -count=1 ./internal/lab` and `go test -count=1 -run TestLab ./internal/ui`.
 The tests copy the kit into temporary folders. The full tests include real
-six-rate synthesis. The Gio save tests use `testing/synctest` so their
-notification deadlines advance only when the workers are blocked.
+six-rate synthesis. The Gio [save](internal/ui/lab_test.go),
+[knob and output change](internal/ui/preview_test.go) checks use
+`testing/synctest` so their notification deadlines advance only when
+the workers are blocked.
 The competing-writer tests control the check results to exercise more
 file histories without waiting for each synthesis pass.
 
