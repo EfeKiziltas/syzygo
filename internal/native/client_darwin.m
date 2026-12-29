@@ -175,6 +175,30 @@ static const char *checkUndo(id item) {
     return NULL;
 }
 
+// A fader and its editable number both support increments. Only the
+// number can open a field, and both must describe the same level.
+static const char *openVolume(id focus, NSString *value) {
+    BOOL found = NO;
+    for (id item in siblings(focus)) {
+        if (![attribute(item, kAXRoleAttribute) isEqual:NSAccessibilitySliderRole]) continue;
+        NSString *label = attribute(item, kAXDescriptionAttribute) ?: attribute(item, kAXTitleAttribute);
+        BOOL field = [label isEqual:@"Edit Track 1 volume"];
+        if (!field && ![label isEqual:@"Track 1 volume"]) continue;
+        if (![attribute(item, kAXValueAttribute) isEqual:@(value.integerValue)] ||
+            ![attribute(item, kAXValueDescriptionAttribute) isEqual:value])
+            return "track volume and its number disagree";
+        if (field) {
+            if (!found || ![attribute(item, kAXHelpAttribute) isEqual:@"Press to type a value"])
+                return "expected the volume fader followed by its editable number";
+            if (AXUIElementPerformAction((__bridge AXUIElementRef)item, kAXPressAction) != kAXErrorSuccess)
+                return "could not open the volume field";
+            return NULL;
+        }
+        found = YES;
+    }
+    return "missing the editable volume";
+}
+
 // The scrollbar is focused in the compact editor. Keep the client's
 // first pad across a page change, including the return to the same row.
 static const char *checkScroll(id item, const char *action, int *notice) {
@@ -352,6 +376,20 @@ const char *syzygoCheckClient(const char *action, const char *expected, int *una
         }
         id item = CFBridgingRelease(focus);
         NSString *value = [NSString stringWithUTF8String:expected];
+        if (strcmp(action, "open volume") == 0) return openVolume(item, value);
+        if (strcmp(action, "type volume") == 0 || strcmp(action, "undo volume") == 0) {
+            NSString *label = attribute(item, kAXDescriptionAttribute) ?: attribute(item, kAXTitleAttribute);
+            if (![attribute(item, kAXRoleAttribute) isEqual:NSAccessibilityTextFieldRole] ||
+                ![label isEqual:@"Edit Track 1 volume"] || ![attribute(item, kAXValueAttribute) isEqual:value])
+                return "expected focus on the track volume field";
+            if (strcmp(action, "undo volume") == 0) return checkUndo(item);
+            if (![attribute(item, kAXSelectedTextAttribute) isEqual:value])
+                return "opening volume did not select the whole number";
+            if (AXUIElementSetAttributeValue((__bridge AXUIElementRef)item, kAXSelectedTextAttribute,
+                                             CFSTR("51")) != kAXErrorSuccess)
+                return "could not replace the selected volume";
+            return NULL;
+        }
         if (strcmp(action, "closed warning") == 0) {
             NSArray *children = siblings(item);
             if (![button(children, @"Track 1 settings") isEqual:item])

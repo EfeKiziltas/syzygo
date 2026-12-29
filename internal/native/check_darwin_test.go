@@ -231,6 +231,12 @@ func (d *macWindow) checkClient(action, expected string) bool {
 		d.t.Log("Accessibility client read", expected, "and increased the tempo")
 	case "undo":
 		d.t.Log("Accessibility client read", expected, "found the selected accent and pressed Undo")
+	case "open volume":
+		d.t.Log("Accessibility client read the volume fader and pressed its editable number at", expected)
+	case "type volume":
+		d.t.Log("Accessibility client replaced the selected volume", expected, "with 51")
+	case "undo volume":
+		d.t.Log("Accessibility client read the new volume", expected, "and pressed Undo")
 	case "move down", "move up", "position":
 		d.t.Log("Accessibility client read track position", expected, "for", action)
 	case "focus notation":
@@ -445,6 +451,25 @@ func TestAppKitWindow(t *testing.T) {
 		if !d.checkClient("position", "1 of 4") {
 			t.Fatal("lost access to the restored track")
 		}
+		if !d.checkClient("open volume", "80 %") {
+			t.Fatal("lost access to track volume")
+		}
+		d.wait("volume field", func() bool {
+			for _, item := range v.AccessItems() {
+				if item.Focused && item.Role == "editor" && item.Label == "Edit Track 1 volume" {
+					return true
+				}
+			}
+			return false
+		})
+		if !d.checkClient("type volume", "80") {
+			t.Fatal("lost access to the selected volume")
+		}
+		d.wait("replace volume", func() bool { return s.Editor.Pattern().Tracks[0].Volume == 51 })
+		if !d.checkClient("undo volume", "51") {
+			t.Fatal("lost access to the edited volume")
+		}
+		d.wait("undo volume", clean)
 	}
 	d.check("press", "Track 1 settings")
 	d.perform("click notation margin")
