@@ -1287,6 +1287,21 @@ down and back, entered and undid an invalid notation, replaced one
 stroke with a ghost note and undid the edit. The Gio router processed
 the input. The test did not run VoiceOver.
 
+The [Intel accessibility client at `b3b68c1`](https://github.com/EfeKiziltas/syzygo/actions/runs/52509414973/job/162451702885)
+followed the link, received the focus change and read the first two
+explanations and their positions. The Apple silicon job was cancelled
+before it started.
+
+While playing, turning a page at `ab0d415` replaced the beat range with
+**Follow**. The arrows could also show their previous state for one
+frame. The [playback test](../internal/ui/access_test.go) checks the
+arrows and the range on each page, then returns to the audible beat.
+With the same VoiceOver example, a separate Linux run used the mouse,
+Return and accessibility presses at 12 sizes and four scales. Each
+method turned three pages, resumed following, wrapped through two
+conflicts and resumed following again. All 1,008 actions kept the
+range visible and separate from the controls.
+
 On [Intel at `488ed57`](https://github.com/EfeKiziltas/syzygo/actions/runs/52425020307/job/162170250523)
 AppKit found the selected accent by screen position, handled Command-Z
 through the menu and read two successive conflict descriptions. Its

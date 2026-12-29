@@ -964,6 +964,48 @@ func TestAccessToOverview(t *testing.T) {
 	}
 }
 
+func TestReaderPagesDuringPlayback(t *testing.T) {
+	for _, size := range []image.Point{{820, 480}, {1000, 736}} {
+		t.Run(size.String(), func(t *testing.T) {
+			w := window(t, size.X, size.Y)
+			w.EnableAccess(true)
+			w.session.Attach(new(app.Library))
+			w.frame()
+			w.assisted(w.accessItem(t, "link", "Show the overview").ID, "press", "")
+			w.activate(t, "play")
+			w.session.Player.Render(make([]float32, 256))
+			w.frame()
+			for _, turn := range []struct {
+				button, beats string
+				page          int
+			}{
+				{"Next beats", "Beats 15–28 of 42", 1},
+				{"Next beats", "Beats 29–42 of 42", 2},
+				{"Previous beats", "Beats 15–28 of 42", 1},
+				{"Follow playhead", "Beats 1–14 of 42", 0},
+			} {
+				item := w.accessItem(t, "button", turn.button)
+				w.QueueAccess(AccessAction{ID: item.ID, Action: "press"})
+				w.frame() // deliver the action
+				w.frame() // first layout that consumes the click
+				label := w.accessItem(t, "text", turn.beats)
+				if w.page != turn.page || w.controls["prevPage"].enabled != (w.page > 0) ||
+					w.controls["nextPage"].enabled != (w.page < 2) {
+					t.Fatal("arrows and range must match the new page", turn)
+				}
+				if turn.button != "Follow playhead" {
+					follow := w.accessItem(t, "button", "Follow playhead")
+					if w.follow || label.Bounds.Overlaps(follow.Bounds) {
+						t.Fatal("lost the beat range while browsing", label, follow)
+					}
+				} else if !w.follow || w.controls["follow"] != nil {
+					t.Fatal("expected to follow the audible beat again")
+				}
+			}
+		})
+	}
+}
+
 func TestAccessibleTrackPosition(t *testing.T) {
 	w := window(t, 820, 480)
 	s := w.session

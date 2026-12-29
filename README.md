@@ -103,8 +103,10 @@ copy with `go run ./cmd/render starter.json` and open that file.
    left to move a track. Drag it, focus it and use the up and down arrows,
    or adjust the track position with VoiceOver.
 3. Switch the hi-hat from **Pedal · Chick** to **Bow · Open**. The overview
-   flags nine places where the pattern needs a third hand. Undo with
-   **⌘Z** on macOS or **Ctrl+Z** on Linux. Add Shift to redo.
+   flags nine places where the pattern needs a third hand. Whilst playing,
+   use the arrows beside the beat range to inspect a different page.
+   Choose **Follow** to return to the playhead. Undo the hi-hat change
+   with **⌘Z** on macOS or **Ctrl+Z** on Linux. Add Shift to redo.
 4. Press **⌘O** to open, **⌘S** to save, **⇧⌘S** for Save As,
    **⌘E** to export MIDI, **⇧⌘E** for WAV or **⌥⌘E** for the score.
    On macOS, use the File menu or the system file sheet. Linux uses Ctrl

@@ -100,11 +100,15 @@ func (c canvas) overview(rows int, plot *cyclePlot) int {
 	}
 	cycle := score.Cycle.Float64()
 	sheet := score.Layout(c.width, 14)
-	total, per, count := sheet.Beats, sheet.PerLine, sheet.Lines
+	per, count := sheet.PerLine, sheet.Lines
 	position := float64(0)
 	playing := c.session.WantPlay && c.state.Playing && c.state.Position.CountLeft == 0
 	if playing {
 		position = math.Mod(c.state.Position.Beat, cycle)
+		if !c.follow && count > 1 && c.takeClick(c.controls["follow"]) {
+			c.follow = true
+			c.gtx.Execute(op.InvalidateCmd{})
+		}
 		if c.follow {
 			c.page = int(position) / per
 		}
@@ -118,10 +122,10 @@ func (c canvas) overview(rows int, plot *cyclePlot) int {
 	for i := range 3 {
 		c.dot(341+i*7, 26, 2, grey)
 	}
-	c.readLabel("meetings", box{370, 8, 151, 37}, score.MeetingLabel, 15, foreground)
+	c.readLabel("meetings", box{370, 8, 145, 37}, score.MeetingLabel, 15, foreground)
 	if n := len(score.Conflicts); n == 0 {
 		c.icon(box{519, 8, 21, 37}, checkIcon, 17, mint)
-		c.readLabel("conflictCount", box{545, 8, 92, 37}, score.ConflictLabel, 14, grey)
+		c.readLabel("conflictCount", box{545, 8, 84, 37}, score.ConflictLabel, 14, grey)
 	} else {
 		label := score.ConflictLabel
 		c.navigateConflicts(per)
@@ -133,32 +137,7 @@ func (c canvas) overview(rows int, plot *cyclePlot) int {
 		c.label(box{520, 8, 110, 37}, label+" ›", 14, warning)
 	}
 	if count > 1 {
-		prev, next := box{c.width - 188, 12, 30, 29}, box{c.width - 46, 12, 30, 29}
-		for _, b := range []box{prev, next} {
-			c.fill(b, 5, button)
-			c.stroke(b, 5, edge)
-		}
-		if c.iconButton(prev, "prevPage", "Previous beats", leftIcon, c.page > 0) {
-			c.page--
-			c.follow = false
-		}
-		if c.iconButton(next, "nextPage", "Next beats", rightIcon, c.page < count-1) {
-			c.page++
-			c.follow = false
-		}
-		if playing && !c.follow {
-			if c.chip(box{c.width - 150, 12, 95, 28}, "follow", "Follow", "Follow playhead", false, mint) {
-				c.follow = true
-			}
-		} else {
-			line := sheet.Line(c.page)
-			label := fmt.Sprintf("%d–%d of %d", line.First+1, line.Last, total)
-			area := box{c.width - 158, 8, 112, 37}
-			c.centreLabel(area, label, 13, foreground)
-			if c.access != nil {
-				c.expose("cyclePage", area, AccessItem{Role: "text", Label: "Beats " + label})
-			}
-		}
+		c.pageControls(sheet, playing)
 	}
 	if c.folded {
 		return h
@@ -272,6 +251,49 @@ func (c canvas) drawPlot(plot cyclePlot, p document.Pattern, offset, height int)
 		return true
 	}
 	return false
+}
+
+// Apply a page turn before deciding which arrows are available. The
+// range stays visible while the player follows a different page.
+func (c canvas) pageControls(sheet analysis.Sheet, playing bool) {
+	before := c.page
+	if c.page > 0 && c.takeClick(c.controls["prevPage"]) {
+		c.page--
+	}
+	if c.page < sheet.Lines-1 && c.takeClick(c.controls["nextPage"]) {
+		c.page++
+	}
+	if c.page != before {
+		c.follow = false
+		c.gtx.Execute(op.InvalidateCmd{})
+	}
+	prev, next := box{c.width - 188, 12, 30, 29}, box{c.width - 46, 12, 30, 29}
+	for _, b := range []box{prev, next} {
+		c.fill(b, 5, button)
+		c.stroke(b, 5, edge)
+	}
+	area := box{c.width - 158, 8, 112, 37}
+	if playing && !c.follow {
+		follow := box{prev.x - 84, 12, 72, 29}
+		// Leave room for the conflict count in a compact window.
+		if follow.x < 637 {
+			area.y, area.h = 3, 19
+			follow = box{area.centre() - 36, 24, 72, 24}
+		}
+		c.chip(follow, "follow", "Follow", "Follow playhead", false, mint)
+	}
+	c.iconButton(prev, "prevPage", "Previous beats", leftIcon, c.page > 0)
+	line := sheet.Line(c.page)
+	label := fmt.Sprintf("%d–%d of %d", line.First+1, line.Last, sheet.Beats)
+	size := 13
+	if sheet.Beats >= 1000 {
+		size = 12
+	}
+	c.centreLabel(area, label, size, foreground)
+	if c.access != nil {
+		c.expose("cyclePage", area, AccessItem{Role: "text", Label: "Beats " + label})
+	}
+	c.iconButton(next, "nextPage", "Next beats", rightIcon, c.page < sheet.Lines-1)
 }
 
 func (c canvas) stepConflict(delta, per int) {
