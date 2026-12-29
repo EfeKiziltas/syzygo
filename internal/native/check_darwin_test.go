@@ -207,6 +207,8 @@ func (d *macWindow) checkClient(action, expected string) bool {
 		d.t.Log("Accessibility client found focus on Stop and pressed it")
 	case "retired stop":
 		d.t.Log("Accessibility client found focus on Play and tried the retired Stop")
+	case "page down", "page back", "page restored":
+		d.t.Log("Accessibility client checked the compact scrollbar and first step for", action)
 	case "increment":
 		d.t.Log("Accessibility client read", expected, "and increased the tempo")
 	case "undo":
@@ -526,6 +528,11 @@ func TestAppKitWindow(t *testing.T) {
 	d.perform("scroll down")
 	d.perform("scroll back")
 	d.perform("scroll restored")
+	if d.checkClient("page down", "") {
+		if !d.checkClient("page back", "") || !d.checkClient("page restored", "") {
+			t.Fatal("lost access to the compact scrollbar")
+		}
+	}
 	d.wait("clean after scrolling", clean)
 	d.close()
 }

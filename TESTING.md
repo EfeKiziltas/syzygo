@@ -110,13 +110,18 @@ the editor group. It addresses only its own process and never prompts
 for permission. Look for `Accessibility client read` or `Accessibility
 client unavailable` in the log.
 
+In the compact window the client checks the scrollbar's orientation,
+range and initial reading of 0%. It scrolls down and back up, trying
+the original first pad both out of view and when the row returns.
+Both presses must leave the pattern unchanged.
+
 On Macs that allow observers the client listens for a value change
-after adjusting the tempo, replacing the stroke and pressing **Next
-conflict**. It also checks for a selection change after selecting the
-ghost. Expect four `received change notification` messages. If the
-observer is unavailable, the test logs the error and still tries the
-actions. Check [VoiceOver](docs/macos.md#check-voiceover) separately
-to hear what the reader speaks.
+after adjusting the tempo, replacing the stroke, pressing **Next
+conflict** and scrolling in each direction. It also checks for a selection
+change after selecting the ghost. Expect six `received change notification`
+messages. If the observer is unavailable, the test logs the error and
+still tries the actions. Check [VoiceOver](docs/macos.md#check-voiceover)
+separately to hear what the reader speaks.
 
 The test reads successive conflicts, scrolls the compact window back and
 forth, rejects a reference to a step that went out of view and drives its own
@@ -146,7 +151,9 @@ SYZYGO_TEST_SILENCE=1 go test -tags appkitcheck -count=1 -timeout=3m -v -run '^T
 The [window check](internal/native/playback_darwin_test.go) uses the
 starter at 100 BPM with each track muted and the master at zero.
 It presses Play, reads beats 2 and 3 from AppKit, compares them with
-the player’s delay-adjusted position and uses the Stop menu command.
+the player’s delay-adjusted position and presses Stop through the
+accessibility client. The menu command is the fallback if that client
+is unavailable.
 Look for `AppKit Beat` and a non-zero buffer count with `Signal:false`.
 Compare the underrun totals at Play and after Stop. With the direct
 output, `Editor callbacks` shows how many buffers were already late

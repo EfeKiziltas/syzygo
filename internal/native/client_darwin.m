@@ -78,33 +78,74 @@ static const char *checkConflict(NSArray *children, NSString *expected, int *adv
     });
 }
 
-static const char *checkSiblings(id focus, NSString *conflict, int *advance) {
+static NSArray *siblings(id focus) {
     id parent = attribute(focus, kAXParentAttribute);
-    if (!parent || CFGetTypeID((__bridge CFTypeRef)parent) != AXUIElementGetTypeID())
-        return "missing accessibility parent";
-    if (![attribute(parent, kAXRoleAttribute) isEqual:NSAccessibilityGroupRole])
-        return "expected the editor group";
+    if (!parent || CFGetTypeID((__bridge CFTypeRef)parent) != AXUIElementGetTypeID() ||
+        ![attribute(parent, kAXRoleAttribute) isEqual:NSAccessibilityGroupRole]) return nil;
     NSArray *children = attribute(parent, kAXChildrenAttribute);
-    if (![children isKindOfClass:NSArray.class]) return "missing published controls";
-    if (conflict) return checkConflict(children, conflict, advance);
-    BOOL accent = NO;
-    id undo = nil;
+    return [children isKindOfClass:NSArray.class] ? children : nil;
+}
+
+static id button(NSArray *children, NSString *prefix) {
     for (id item in children) {
-        id role = attribute(item, kAXRoleAttribute);
-        if (![role isEqual:NSAccessibilityButtonRole]) continue;
+        if (![attribute(item, kAXRoleAttribute) isEqual:NSAccessibilityButtonRole]) continue;
         NSString *label = attribute(item, kAXDescriptionAttribute) ?: attribute(item, kAXTitleAttribute);
-        if ([label hasPrefix:@"Track 1 step 1: accent"]) {
-            accent = [attribute(item, kAXSelectedAttribute) boolValue];
-            if (!accent) return "accent did not expose its selection";
-        }
-        if ([label isEqual:@"Undo"]) undo = item;
-        if (accent && undo) break;
+        if ([label hasPrefix:prefix]) return item;
     }
-    if (!accent) return "could not find the first accent";
+    return nil;
+}
+
+static const char *checkUndo(id item) {
+    NSArray *children = siblings(item);
+    if (!children) return "missing published controls";
+    id accent = button(children, @"Track 1 step 1: accent");
+    if (!accent || ![attribute(accent, kAXSelectedAttribute) boolValue])
+        return "could not find the selected accent";
+    id undo = button(children, @"Undo");
     if (!undo) return "could not find Undo";
     if (AXUIElementPerformAction((__bridge AXUIElementRef)undo, kAXPressAction) != kAXErrorSuccess)
         return "accessibility press on Undo failed";
     return NULL;
+}
+
+// The scrollbar is focused in the compact editor. Keep the client's
+// first pad across a page change, including the return to the same row.
+static const char *checkScroll(id item, const char *action, int *notice) {
+    static id oldPad;
+    if (![attribute(item, kAXRoleAttribute) isEqual:NSAccessibilityScrollBarRole] ||
+        ![attribute(item, kAXOrientationAttribute) isEqual:(__bridge NSString *)kAXVerticalOrientationValue] ||
+        ![attribute(item, kAXMinValueAttribute) isEqual:@0] ||
+        ![attribute(item, kAXMaxValueAttribute) isEqual:@1])
+        return "expected focus on the vertical scrollbar with range zero to one";
+
+    NSArray *children = siblings(item);
+    if (!children) return "could not read controls beside the scrollbar";
+    id pad = button(children, @"Track 1 step 1:");
+    NSNumber *position = attribute(item, kAXValueAttribute);
+    BOOL back = strcmp(action, "page back") == 0;
+    if (back) {
+        if (pad || position.doubleValue <= 0 || !oldPad)
+            return "first step still on screen after scrolling";
+        if ([attribute(oldPad, kAXEnabledAttribute) boolValue]) return "hidden step still enabled";
+        AXUIElementPerformAction((__bridge AXUIElementRef)oldPad, kAXPressAction);
+    } else {
+        if (!pad || ![attribute(pad, kAXSelectedAttribute) boolValue] || ![position isEqual:@0] ||
+            ![attribute(item, kAXValueDescriptionAttribute) isEqual:@"0%"])
+            return "expected the selected accent at the top";
+        if (strcmp(action, "page restored") == 0) {
+            if (!oldPad || [oldPad isEqual:pad]) return "reused a hidden step";
+            AXUIElementPerformAction((__bridge AXUIElementRef)oldPad, kAXPressAction);
+            oldPad = nil;
+            return NULL;
+        }
+        oldPad = pad;
+    }
+    return checkChange(item, kAXValueChangedNotification, notice, ^const char *(void) {
+        CFStringRef change = back ? kAXDecrementAction : kAXIncrementAction;
+        if (AXUIElementPerformAction((__bridge AXUIElementRef)item, change) != kAXErrorSuccess)
+            return "accessibility scrollbar action failed";
+        return NULL;
+    });
 }
 
 // The client uses screen coordinates. Ask for the selected stroke's
@@ -244,6 +285,8 @@ const char *syzygoCheckClient(const char *action, const char *expected, int *una
         }
         id item = CFBridgingRelease(focus);
         NSString *value = [NSString stringWithUTF8String:expected];
+        if (strcmp(action, "page down") == 0 || strcmp(action, "page back") == 0 ||
+            strcmp(action, "page restored") == 0) return checkScroll(item, action, notice);
         if (strcmp(action, "press stop") == 0) return checkTransport(item, value, YES);
         if (strcmp(action, "retired stop") == 0) return checkTransport(item, value, NO);
         if (strcmp(action, "replace stroke") == 0) {
@@ -260,7 +303,7 @@ const char *syzygoCheckClient(const char *action, const char *expected, int *una
         BOOL advance = strcmp(action, "next conflict") == 0;
         if (advance || strcmp(action, "conflict") == 0) {
             if (!value.length) return "missing conflict to check";
-            return checkSiblings(item, value, advance ? notice : NULL);
+            return checkConflict(siblings(item), value, advance ? notice : NULL);
         }
         if (![attribute(item, kAXRoleAttribute) isEqual:NSAccessibilitySliderRole] ||
             ![attribute(item, kAXValueAttribute) isEqual:@(value.integerValue)] ||
@@ -286,7 +329,7 @@ const char *syzygoCheckClient(const char *action, const char *expected, int *una
                 return NULL;
             });
         }
-        if (strcmp(action, "undo") == 0) return checkSiblings(item, nil, NULL);
+        if (strcmp(action, "undo") == 0) return checkUndo(item);
         return "unknown accessibility check";
     }
 }
