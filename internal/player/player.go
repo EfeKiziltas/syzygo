@@ -22,7 +22,7 @@ type request struct {
 type Player struct {
 	rate       int // selected before the first callback
 	desired    atomic.Pointer[request]
-	resting    atomic.Pointer[audio.Plan] // edits to a sound still ringing after Stop
+	resting    atomic.Pointer[audio.Plan] // strip changes and ringing sounds while stopped
 	generation uint64                     // window only
 	issued     uint64                     // monotonically increasing preview number, window only
 

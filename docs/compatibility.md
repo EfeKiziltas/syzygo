@@ -98,7 +98,9 @@ The master fader acts on the combined signal.
 For a live [volume change](https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/audio/src/strip.rs),
 move at a constant rate from the current level. A full-scale change takes
 about 5 ms, a quarter-scale change about 1.25 ms. A second edit can turn the
-ramp around before it reaches its target. Apply EQ before volume on each
+ramp around before it reaches its target. The first plan sets levels
+immediately. Later fader and EQ changes continue in silence, even before
+the first Play. Apply EQ before volume on each
 track and the master. Only the final output passes through the
 [limiter](https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/audio/src/limiter.rs).
 Through ±0.9 it leaves samples unchanged. Above that the curve approaches

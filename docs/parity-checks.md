@@ -439,6 +439,15 @@ first sample after turning down a fader in silence. Previously a hit
 at 0.25 started at 0.24896 even after the 5 ms ramp should have finished.
 With the track or master slider at 50% the sample is now 0.0625.
 
+After a long Stop or before the first Play, the mixer used to jump
+straight to the new settings. The [idle test](../internal/player/idle_test.go)
+changes both faders and both EQs, then presses Play or Listen after 0,
+48, 239, 240 or 512 frames at 48 kHz. A separate comparison with Syzygy
+used the kick alone, on opening, two seconds after Stop or two seconds
+after a preview. Edits to the track, the master or both took effect
+immediately before the next hit, about 1 ms earlier or just over 5 ms
+earlier. All 94,707,144 samples matched across the six rates.
+
 [Listen on a written stroke](../internal/audio/contacts_test.go) used to
 lose the requested accent. At 150 BPM, press Listen exactly one sixteenth
 after Play (one tenth of the sample rate in frames). Try an accent, stroke,

@@ -24,18 +24,7 @@ type Mixer struct {
 // Start rewinds the clocks and the choice of attack on each drum. A hit
 // already on its way to the speakers can ring into the next count or bar.
 func (m *Mixer) Start(p *Plan) {
-	if m.plan == nil || m.plan.Rate != p.Rate {
-		// Use whole milliseconds, as in the released fade at 44.1 kHz.
-		length := p.Rate / 1000 * 3
-		*m = Mixer{plan: p}
-		m.voices.tails.length, m.click.length = length, length
-		for i := range p.Parts {
-			m.lanes[i].strip.snap(p.Strips[i])
-		}
-		m.master.snap(p.Master)
-	} else {
-		m.Update(p)
-	}
+	m.Update(p)
 	m.cancelPreviews()
 	m.stopped = false
 	m.ticks, m.nextBeat, m.countTicks = 0, 0, 0
@@ -80,7 +69,20 @@ func (m *Mixer) cancelPreviews() {
 // Update adopts a complete edit at the start of a buffer. Reordered tracks
 // keep clocks, filter memories and attack rotation by identity.
 func (m *Mixer) Update(p *Plan) {
-	if m.plan == nil || p == m.plan {
+	if p == m.plan {
+		return
+	}
+	if m.plan == nil || m.plan.Rate != p.Rate {
+		// Set up the idle mix before Play. A fader or EQ change can
+		// already be partway through its ramp when the first hit lands.
+		*m = Mixer{plan: p, stopped: true}
+		// Use whole milliseconds, as in the released fade at 44.1 kHz.
+		length := p.Rate / 1000 * 3
+		m.voices.tails.length, m.click.length = length, length
+		for i := range p.Parts {
+			m.lanes[i].strip.snap(p.Strips[i])
+		}
+		m.master.snap(p.Master)
 		return
 	}
 	old := m.plan
@@ -216,10 +218,9 @@ func (m *Mixer) Render(out []float32) {
 		return
 	}
 	if m.stopped {
+		// Once the last tail settles this only clears the output.
+		// Keep the current strips for the next edit in silence.
 		m.RenderPreviews(out)
-		if m.ring == 0 {
-			*m = Mixer{}
-		}
 		return
 	}
 	m.renderDry(out)
