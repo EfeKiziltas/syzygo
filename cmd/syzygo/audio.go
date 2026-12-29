@@ -27,6 +27,11 @@ func checkAudio(kit instrument.Kit) error {
 	}
 	defer d.Close()
 	plan := app.NewLibrary(p.Rate()).Prepare(document.ThreeLimbs(kit), app.DefaultPractice())
+	// Preparing the three sounds takes time. Check the original route
+	// again before sending the first note.
+	if err := d.Err(); err != nil {
+		return fmt.Errorf("check output before playback: %w", err)
+	}
 	var start time.Time
 	err = playCheck(os.Stdout, p, plan, d.Info, func(dur time.Duration) (time.Duration, error) {
 		if start.IsZero() {
