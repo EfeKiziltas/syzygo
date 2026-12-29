@@ -5,6 +5,16 @@
 #import "access_darwin.h"
 #import "_cgo_export.h"
 
+// Keep the editor's shortcut even if the user assigns a different key
+// to this menu item in System Settings.
+@interface SyzygoCommand : NSObject
+@property (nonatomic, copy) NSString *name;
+@property (nonatomic, copy) NSString *key;
+@property (nonatomic) NSEventModifierFlags modifiers;
+@end
+@implementation SyzygoCommand
+@end
+
 // All AppKit objects below are owned by the main thread. Gio still owns
 // the application and window delegates' normal responsibilities.
 @interface SyzygoMenuController : NSObject <NSApplicationDelegate, NSOpenSavePanelDelegate>
@@ -133,31 +143,36 @@ static NSMenuItem *item(NSMenu *menu, NSString *title, SEL action, NSString *key
     [NSWorkspace.sharedWorkspace openURL:url];
 }
 
-// Menu equivalents are consumed before keyDown:. Send the same shortcut
-// to the Gio text editor as it would receive from the keyboard.
-- (void)textHistory:(BOOL)redo {
+// AppKit consumes menu equivalents before keyDown:. Whilst editing,
+// keep the command in the same queue as the typing on either side of
+// it. Gio can then finish the part before opening a file sheet.
+- (BOOL)sendTextShortcut:(SyzygoCommand *)command {
+    NSString *key = command.key;
+    unsigned short code;
+    if ([key isEqual:@"z"]) code = 6;
+    else if (self.lab || !self.state.files) return NO;
+    else if ([key isEqual:@"o"]) code = 31;
+    else if ([key isEqual:@"s"]) code = 1;
+    else if ([key isEqual:@"e"]) code = 14;
+    else return NO;
     NSWindow *window = self.view.window;
-    NSEventModifierFlags flags = NSEventModifierFlagCommand;
-    if (redo) flags |= NSEventModifierFlagShift;
     for (int down = 1; down >= 0; --down) {
         NSEvent *event = [NSEvent keyEventWithType:down ? NSEventTypeKeyDown : NSEventTypeKeyUp
-            location:NSZeroPoint modifierFlags:flags timestamp:NSProcessInfo.processInfo.systemUptime
-            windowNumber:window.windowNumber context:nil characters:@"z"
-            charactersIgnoringModifiers:@"z" isARepeat:NO keyCode:6];
+            location:NSZeroPoint modifierFlags:command.modifiers timestamp:NSProcessInfo.processInfo.systemUptime
+            windowNumber:window.windowNumber context:nil characters:key
+            charactersIgnoringModifiers:key isARepeat:NO keyCode:code];
         if (down) [self.view keyDown:event];
         else [self.view keyUp:event];
     }
+    return YES;
 }
 
 - (void)command:(NSMenuItem *)sender {
-    if (!sender.enabled) return;
-    NSString *name = sender.representedObject;
-    if (self.state.text && ([name isEqualToString:@"undo"] || [name isEqualToString:@"redo"])) {
-        [self textHistory:[name isEqualToString:@"redo"]];
-        return;
-    }
+    if (self != owner || !sender.enabled) return;
+    SyzygoCommand *command = sender.representedObject;
+    if (self.state.text && [self sendTextShortcut:command]) return;
     if (!self.state.locked)
-        syzygoMenuCommand(self.state.version, (char *)name.UTF8String, NULL, 0);
+        syzygoMenuCommand(self.state.version, (char *)command.name.UTF8String, NULL, 0);
 }
 
 - (void)newTrack:(NSMenuItem *)sender {
@@ -170,7 +185,11 @@ static NSMenuItem *item(NSMenu *menu, NSString *title, SEL action, NSString *key
        mods:(NSEventModifierFlags)mods {
     NSMenuItem *entry = item(menu, title, @selector(command:), key, mods);
     entry.target = self;
-    entry.representedObject = action;
+    SyzygoCommand *command = [SyzygoCommand new];
+    command.name = action;
+    command.key = key;
+    command.modifiers = mods;
+    entry.representedObject = command;
     self.items[action] = entry;
 }
 
