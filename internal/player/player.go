@@ -46,6 +46,13 @@ func (p *Player) Requested() bool {
 	return r != nil && r.playing
 }
 
+// TransportReports counts completed reports and indicates whether the
+// device owes another one. This includes the first Play and final Stop.
+// Idle output and one-shot previews do not publish transport positions.
+func (p *Player) TransportReports() (completed uint64, expected bool) {
+	return p.status.sequence.Load() / 2, p.Requested() || p.status.active.Load() != nil
+}
+
 // Update publishes the latest complete edit. It can never start playback.
 func (p *Player) Update(plan *audio.Plan) {
 	if old := p.desired.Load(); old != nil {

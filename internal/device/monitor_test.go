@@ -4,6 +4,7 @@ import (
 	"errors"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/EfeKiziltas/syzygo/internal/audio"
@@ -95,5 +96,70 @@ func TestCloseDuringOpen(t *testing.T) {
 	m.Close()
 	if d.closes != 1 {
 		t.Fatal("leaked or repeated open")
+	}
+}
+
+func TestMissingOutputCallbacks(t *testing.T) {
+	for _, stage := range []string{"before first report", "playing", "stopping", "large period"} {
+		t.Run(stage, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				// The driver keeps claiming it is running. Nothing after
+				// the last Render will advance the transport.
+				var streams []*testStream
+				var wakes atomic.Int32
+				m := NewMonitor(func(*player.Player) (Stream, error) {
+					d := new(testStream)
+					streams = append(streams, d)
+					return d, nil
+				}, func() { wakes.Add(1) })
+				defer m.Close()
+				poll := func() Connection {
+					synctest.Wait()
+					c, _ := m.Poll(time.Now(), false)
+					return c
+				}
+				poll()
+				p := poll().Player
+				if p == nil {
+					t.Fatal("output did not open")
+				}
+				synctest.Wait()
+				time.Sleep(time.Minute)
+				plan := &audio.Plan{Rate: audio.Rate, BPM: 100}
+				p.Play(plan)
+				p.Stop()
+				time.Sleep(3 * time.Second)
+				p.Play(plan)
+				if stage != "before first report" {
+					// Even an underrun isn't fatal if rendering continues.
+					p.Underrun()
+					var buf [256]float32
+					for range 10 {
+						p.Render(buf[:])
+						p.ReportOutput(len(buf), -1)
+						time.Sleep(250 * time.Millisecond)
+					}
+				}
+				switch stage {
+				case "stopping":
+					p.Stop()
+				case "large period":
+					p.ReportOutput(p.Rate()/2, -1)
+					time.Sleep(1500 * time.Millisecond)
+				}
+				time.Sleep(500 * time.Millisecond)
+				if c := poll(); c.Err != nil || c.Player != nil || wakes.Load() != 1 {
+					t.Fatal("idle output or temporary gap treated as loss", c, wakes.Load())
+				}
+				time.Sleep(time.Second)
+				if c := poll(); c.Err == nil || c.Player != nil {
+					t.Fatal("silent stream did not report loss", c)
+				}
+				replacement := poll()
+				if replacement.Player == nil || replacement.Player == p || replacement.Player.Requested() || len(streams) != 2 || streams[0].closes != 1 || wakes.Load() != 3 {
+					t.Fatal("replacement must be fresh and silent", replacement, wakes.Load())
+				}
+			})
+		})
 	}
 }

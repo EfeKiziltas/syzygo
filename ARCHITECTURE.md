@@ -12,7 +12,9 @@ The [parity checklist](docs/parity.md) links each verified result to its evidenc
 
 - [The desktop entry point](cmd/syzygo/main.go) owns the Gio window and
   device lifetime. The [monitor](internal/device/monitor.go) opens a fresh,
-  silent player for each connection. A [worker](internal/app/load.go)
+  silent player for each connection. It checks the driver's status and
+  the player's existing report counter away from the render thread.
+  Silence during an idle period needs no playback report. A [worker](internal/app/load.go)
   prepares selected sounds on demand at that player's rate. The window
   remains usable without an output.
 - [The editor](internal/document/editor.go) copies at most 16 rows per

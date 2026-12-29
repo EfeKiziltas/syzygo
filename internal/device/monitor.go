@@ -1,6 +1,7 @@
 package device
 
 import (
+	"errors"
 	"time"
 
 	"github.com/EfeKiziltas/syzygo/internal/player"
@@ -56,7 +57,7 @@ func (m *Monitor) Poll(now time.Time, retry bool) (Connection, time.Time) {
 			m.active = result.stream
 			m.stop = make(chan struct{})
 			m.lost = make(chan error, 1)
-			go watch(result.stream, m.stop, m.lost, m.wake)
+			go watch(result, m.stop, m.lost, m.wake)
 			return result, time.Time{}
 		default:
 			return Connection{}, time.Time{}
@@ -83,20 +84,36 @@ func (m *Monitor) Poll(now time.Time, retry bool) (Connection, time.Time) {
 
 // Check the device without forcing idle frames or calling into Gio from
 // the audio callback. Only a genuine loss wakes the window.
-func watch(d Stream, stop <-chan struct{}, lost chan<- error, wake func()) {
+func watch(c Connection, stop <-chan struct{}, lost chan<- error, wake func()) {
 	ticker := time.NewTicker(checkInterval)
 	defer ticker.Stop()
 	defer close(lost)
+	var previous uint64
+	var waiting time.Duration
 	for {
 		select {
 		case <-stop:
 			return
 		case <-ticker.C:
-			if err := d.Err(); err != nil {
-				lost <- err
-				wake()
-				return
+			err := c.stream.Err()
+			if err == nil {
+				// A driver can still report "running" long after its
+				// callbacks stop. Count observations, so a sleeping Mac
+				// or a single delayed tick cannot cause a reconnection.
+				n, expected := c.Player.TransportReports()
+				if !expected || n != previous {
+					previous, waiting = n, 0
+					continue
+				}
+				waiting += checkInterval
+				if waiting <= max(time.Second, 5*c.Player.Timing().Buffer()) {
+					continue
+				}
+				err = errors.New("audio output stopped requesting buffers")
 			}
+			lost <- err
+			wake()
+			return
 		}
 	}
 }

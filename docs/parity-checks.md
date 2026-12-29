@@ -63,6 +63,16 @@ mono and multichannel buffers, and check the transition to silence. A
 replacement. None of these runs measures physical output latency or tests
 Core Audio on macOS.
 
+A simulated stream that kept reporting a healthy device after callbacks
+stopped left Play or Stop waiting indefinitely. The monitor now checks
+the [player's reports](../internal/player/player_test.go) every 125 ms
+alongside the driver status. After more than one second or five buffer
+periods without progress, whichever is longer, it reports a lost output.
+Only observed intervals count. The [fake clock](../internal/device/monitor_test.go)
+covers a minute of idle time, Play cancelled before its first report,
+recoverable underruns, a half-second period and stalls before, during
+and at the end of playback. The replacement waits for a new Play.
+
 ## Mixer timing
 
 On x86-64 Linux with Go 1.27.5, `SYZYGO_MEASURE_BUFFERS=1 go test -count=3 -v ./internal/audio -run BufferTiming` rendered the
