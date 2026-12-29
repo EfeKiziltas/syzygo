@@ -276,6 +276,44 @@ converted reference. The shorter queue exposed more Go underruns under
 pressure on this shared host. These are software device results. The
 Mac output, driver latency and audible effects require separate checks.
 
+### Starting and following the Linux output
+
+The [ALSA writer](../internal/device/device_linux.go) used to show the
+next position before it could write the corresponding samples. With a
+full queue the displayed clock led the last submitted frame by one
+period. The writer now [publishes position and delay together](../internal/player/output_test.go)
+after the last frame is accepted. When idle it waits for space first,
+so a Play or Listen arriving during the wait can use the next period.
+
+The [same virtual device](#underruns-at-a-virtual-output) recorded
+transfer times and frame numbers for a single accent at 120 BPM. Each
+run started and stopped 24 times. The table gives median times from
+Play to the first accent on the software clock. It compares `36ad159`
+with the change on the same host, using a three-period queue.
+
+| Rate | Frames | Before | With the change |
+| --- | ---: | ---: | ---: |
+| 44.1 kHz | 256 | 19.34 ms | 13.54 ms |
+| 48 kHz | 128 | 9.45 ms | 6.33 ms |
+| 48 kHz | 256 | 18.07 ms | 12.21 and 14.24 ms |
+| 48 kHz | 512 | 35.83 ms | 25.12 ms |
+
+Across all sizes the median lead over submitted frames fell to zero.
+Between submissions the playhead holds the last reported position.
+At 48 kHz with 256 frames the median error against continuous playback
+went from 2.63 ms ahead to 2.68 and 2.74 ms behind. A 512-frame period
+still gave more than 20 ms from Play to the accent. These tests measure
+the software clock, with no speakers or Mac hardware involved.
+
+Waiting for space before mixing *every* buffer gave 187 and 248
+underruns in two single-processor runs of the 667-edit workload.
+Preparing ahead during playback gave 59 and 70 in a fresh comparison
+against 80 and 126 before the change. With four processors the new
+writer reported 3, 14 and 6 against 11, 4 and 27. The host withheld
+15–29% of CPU time in these comparisons. The results vary too much
+to infer a drop in underruns. The 40 exports from the ten comparison
+runs matched the Rust reference.
+
 ## Editor input and focus
 
 The [Gio offscreen test](../internal/ui/screenshots_test.go) rendered the

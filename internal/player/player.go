@@ -75,17 +75,18 @@ func (p *Player) Stop() {
 
 // Render fills the mono mix for one callback.
 func (p *Player) Render(out []float32) {
-	if len(out) == 0 {
-		return
-	}
+	p.RenderChannels(out, 1)
+}
+
+// Only the render thread sees the new clock until the device takes
+// the buffer. A blocking write may still be a whole period away.
+func (p *Player) render(out []float32) float32 {
 	req := p.desired.Load()
 	if req != p.active {
 		switch {
 		case req == nil:
-			p.recentPeak.Store(0)
 			p.mixer.Stop()
 		case p.active == nil || p.active.generation != req.generation:
-			p.recentPeak.Store(0)
 			if !req.playing {
 				p.mixer.Stop()
 			}
@@ -103,29 +104,18 @@ func (p *Player) Render(out []float32) {
 			p.mixer.Update(edit)
 		}
 		p.mixer.Render(out)
-		if p.status.active.Load() != nil {
-			p.status.publish(nil, audio.Clock{}, 0)
-		}
-		return
+		return 0
 	}
 	if !req.playing {
 		p.mixer.RenderPreviews(out)
-		if p.status.active.Load() != nil {
-			p.status.publish(nil, audio.Clock{}, 0)
-		}
-		return
+		return 0
 	}
 	p.mixer.Render(out)
 	var peak float32
 	for _, x := range out {
 		peak = max(peak, x, -x)
 	}
-	// Only the renderer raises this value. The window can only clear
-	// it, so a larger peak can be stored without a retry loop.
-	if peak > math.Float32frombits(p.recentPeak.Load()) {
-		p.recentPeak.Store(math.Float32bits(peak))
-	}
-	p.status.publish(req, p.mixer.Clock(), peak)
+	return peak
 }
 
 // TakePeak returns the highest level since the window last read the
@@ -164,7 +154,26 @@ type report struct {
 	lanes             [music.MaxTracks]atomic.Uint64
 }
 
-func (s *report) publish(r *request, pos audio.Clock, peak float32) {
+// A non-zero frame count includes the driver's delay in the same report.
+// Callback devices supply their timing separately after rendering.
+func (p *Player) publish(peak float32, frames, queued int) {
+	s := &p.status
+	prev, r := s.active.Load(), p.active
+	var pos audio.Clock
+	if r == nil || !r.playing {
+		if prev == nil {
+			p.ReportOutput(frames, queued)
+			return // no transport report for idle output or a preview
+		}
+		r = nil
+	} else {
+		pos = p.mixer.Clock()
+	}
+	// Only the renderer raises this value. Reset it on Stop and Play.
+	reset := prev == nil || r == nil || prev.generation != r.generation
+	if reset || peak > math.Float32frombits(p.recentPeak.Load()) {
+		p.recentPeak.Store(math.Float32bits(peak))
+	}
 	s.sequence.Add(1)
 	s.active.Store(r)
 	s.ticks.Store(pos.Ticks)
@@ -176,10 +185,11 @@ func (s *report) publish(r *request, pos audio.Clock, peak float32) {
 			s.lanes[i].Store(pos.Lanes[i])
 		}
 	}
+	p.ReportOutput(frames, queued)
 	s.sequence.Add(1)
 }
 
-// State reports what the renderer has completed, including queued frames.
+// State reports the last buffer delivered, including queued frames.
 func (p *Player) State() State { return p.state(false) }
 
 // AudibleState follows the sound when the output delay is known.

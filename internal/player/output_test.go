@@ -45,6 +45,82 @@ func TestIrregularOutput(t *testing.T) {
 	}
 }
 
+func TestBlockingWrite(t *testing.T) {
+	p := NewMeasured()
+	a, b := plan(), plan()
+	b.BPM = 200
+	var out [512]float32
+	p.Play(a)
+	first := p.PrepareChannels(out[:], 2)
+	if out[0] != .25 || out[1] != .25 {
+		t.Fatal("first hit missing from the writer's buffer")
+	}
+	if s := p.State(); !s.Requested || s.Playing || s.Timing.Measured || p.TakePeak() != 0 || p.MeasuringPlayback() {
+		t.Fatal("reported before the write finished", s)
+	}
+	if n, due := p.TransportReports(); n != 0 || !due {
+		t.Fatal("premature transport report", n, due)
+	}
+	// A control can change while the writer is waiting for space.
+	p.Update(b)
+	first.Submit(96)
+	heard := p.AudibleState()
+	if heard.Plan != a || !p.Awaiting(heard) || heard.Timing.Frames != 256 ||
+		math.Abs(heard.Position.Beat-160.0/28800) > 1e-12 || p.TakePeak() != .25 {
+		t.Fatal("first submission", heard)
+	}
+	next := p.PrepareChannels(out[:], 2)
+	if s := p.AudibleState(); s != heard || p.Measurements().Buffers != 1 {
+		t.Fatal("playhead ran ahead of the driver", s)
+	}
+	p.Stop()
+	next.Submit(-1)
+	if s := p.State(); s.Requested || !s.Playing || s.Plan != b || s.Timing.Measured || !p.Awaiting(s) {
+		t.Fatal("Stop hid the last delivered buffer", s)
+	}
+	stopped := p.PrepareChannels(out[:], 2)
+	if !p.State().Playing || !p.MeasuringPlayback() {
+		t.Fatal("reported Stop too early")
+	}
+	stopped.Submit(0)
+	if n, due := p.TransportReports(); n != 3 || due || p.State().Playing || p.MeasuringPlayback() {
+		t.Fatal("missing Stop report", n, due)
+	}
+	if m := p.Measurements(); m.Buffers != 2 || m.Missing != 1 || !m.Signal || m.Longest != 2*time.Millisecond {
+		t.Fatal(m)
+	}
+	p.Play(a)
+	if n := testing.AllocsPerRun(100, func() { p.PrepareChannels(out[:], 2).Submit(384) }); n != 0 {
+		t.Fatal("blocking output allocated", n)
+	}
+}
+
+// With every submitted frame still queued, both playheads must stay
+// at zero even if a reader samples the middle of a submission.
+func TestPositionAndDelayMoveTogether(t *testing.T) {
+	var p Player
+	p.Play(plan())
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		var out [32]float32
+		for i := 1; i <= 1024; i++ {
+			p.PrepareChannels(out[:], 1).Submit(i * len(out))
+		}
+	}()
+	for range 1024 {
+		s := p.AudibleState()
+		if s.Position.Beat != 0 || s.Position.Lanes[0] != 0 {
+			t.Errorf("clock and queue disagree: %+v", s)
+			break
+		}
+	}
+	<-done
+	if s := p.State(); s.Position.Beat <= 1 || s.Timing.LatencyFrames != 32768 {
+		t.Fatal("writer stalled", s)
+	}
+}
+
 // A stopped device gets silence without changing the first hit or its time.
 func TestSilenceBeforePlay(t *testing.T) {
 	for _, channels := range []int{1, 2, 6, 256} {

@@ -106,19 +106,26 @@ func (d *Device) run(p *player.Player) {
 	defer close(d.done)
 	samples := make([]float32, d.channels*d.period)
 	for !d.closing.Load() {
-		p.RenderChannels(samples, d.channels)
+		// Avoid preparing a whole extra period of silence just before
+		// Play or Listen. During playback keep the next buffer ready.
+		if !p.Requested() && !d.wait(p) {
+			return
+		}
+		buffer := p.PrepareChannels(samples, d.channels)
 		sent := 0
-		for sent < d.period && !d.closing.Load() {
+		for sent < d.period {
+			if d.closing.Load() {
+				return
+			}
 			n := C.snd_pcm_writei(d.handle, unsafe.Pointer(&samples[sent*d.channels]), C.snd_pcm_uframes_t(d.period-sent))
 			if d.closing.Load() {
 				return
 			}
 			if n == 0 || n == -C.EAGAIN {
-				result := C.snd_pcm_wait(d.handle, 100)
-				if result >= 0 || d.closing.Load() {
-					continue
+				if !d.wait(p) {
+					return
 				}
-				n = C.snd_pcm_sframes_t(result)
+				continue
 			}
 			if n < 0 {
 				code := C.snd_pcm_recover(d.handle, C.int(n), 1)
@@ -129,8 +136,29 @@ func (d *Device) run(p *player.Player) {
 			}
 			sent += int(n)
 		}
-		p.ReportOutput(sent, int(C.frames_queued(d.handle)))
+		buffer.Submit(int(C.frames_queued(d.handle)))
 	}
+}
+
+// Sleep in the driver until at least one period fits. Stop waiting on
+// Close even if the driver returns only timeouts.
+func (d *Device) wait(p *player.Player) bool {
+	for !d.closing.Load() {
+		n := C.snd_pcm_wait(d.handle, 100)
+		if d.closing.Load() {
+			return false
+		}
+		if n > 0 {
+			return true
+		}
+		if n < 0 && n != -C.EAGAIN {
+			code := C.snd_pcm_recover(d.handle, n, 1)
+			if !d.recovered(p, int32(n), int32(code)) {
+				return false
+			}
+		}
+	}
+	return false
 }
 
 // Writes and waits can both report a recoverable underrun. A successful

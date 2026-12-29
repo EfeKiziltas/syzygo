@@ -31,22 +31,46 @@ func (p *Player) Rate() int {
 }
 
 // RenderChannels duplicates the mono mix without allocating per callback.
-// Render all frames once, then expand in reverse in the device's buffer.
 func (p *Player) RenderChannels(out []float32, channels int) {
-	if channels < 1 || len(out)%channels != 0 {
+	b := p.PrepareChannels(out, channels)
+	if b.frames > 0 {
+		p.publish(b.peak, 0, 0)
+	}
+}
+
+// PendingBuffer belongs to the single writer until the device accepts
+// the samples. Submit it once before preparing another buffer.
+type PendingBuffer struct {
+	player *Player
+	frames int
+	peak   float32
+}
+
+// PrepareChannels fills a blocking writer's buffer without moving the
+// reported playheads. Render once, then expand in reverse in place.
+func (p *Player) PrepareChannels(out []float32, channels int) PendingBuffer {
+	if channels < 1 || len(out) == 0 || len(out)%channels != 0 {
 		clear(out)
-		return
+		return PendingBuffer{}
 	}
 	frames := len(out) / channels
-	p.Render(out[:frames])
+	b := PendingBuffer{p, frames, p.render(out[:frames])}
 	if channels == 1 {
-		return
+		return b
 	}
 	for i := frames - 1; i >= 0; i-- {
 		value := out[i]
 		for j := range channels {
 			out[i*channels+j] = value
 		}
+	}
+	return b
+}
+
+// Submit publishes the delivered position and its delay together.
+func (b PendingBuffer) Submit(queued int) {
+	if b.frames > 0 {
+		b.player.publish(b.peak, b.frames, queued)
 	}
 }
 
