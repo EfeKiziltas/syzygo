@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"io"
 	"strings"
+	"unicode/utf8"
 
 	"gioui.org/io/transfer"
 	"gioui.org/widget"
@@ -37,6 +38,20 @@ func readerText(field *widget.Editor, value string) string {
 	}
 	text, _ := readFieldText(field, strings.NewReader(value))
 	return text
+}
+
+// An input method can send a whole phrase in one edit. Bound it before
+// Gio stores it, just as for a paste. The following selection still
+// counts all the original runes. On a newline in a Submit field Gio
+// submits the first line and resets its selection adjustment.
+func inputText(field *widget.Editor, value string) (text string, dropped int) {
+	if field.Submit {
+		if line, _, ok := strings.Cut(value, "\n"); ok {
+			return readerText(field, line) + "\n", 0
+		}
+	}
+	text = readerText(field, value)
+	return text, utf8.RuneCountInString(value) - utf8.RuneCountInString(text)
 }
 
 // Insert at the selection in effect when the clipboard reply arrived.

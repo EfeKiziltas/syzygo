@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 	"testing/iotest"
+	"unicode/utf8"
 
 	"gioui.org/io/key"
 	"gioui.org/io/transfer"
@@ -101,6 +102,38 @@ func TestPasteTempo(t *testing.T) {
 	check("172", 172, TextRange{2, 2})
 	w.shortcut("Z", key.ModShortcut)
 	check("142", 142, TextRange{1, 2})
+}
+
+func TestTempoInputMethod(t *testing.T) {
+	w := window(t, 820, 480)
+	w.activate(t, "tempo")
+	e := &w.number.field
+	insert := func(s string, selected int) {
+		t.Helper()
+		n := utf8.RuneCountInString(s)
+		w.router.Queue(
+			key.EditEvent{Range: key.Range{End: 3}, Text: s},
+			key.CompositionEvent{Start: -1, End: -1},
+			key.SelectionEvent{Start: n - selected, End: n},
+		)
+		w.frame()
+		w.frame()
+	}
+	// The input method selects the last digit, counting every rune it
+	// sent. The editor must count only the digits that fit.
+	input := "1" + strings.Repeat("x", 16000) + "🥁42"
+	insert(input, 1)
+	if e.Text() != "142" || e.SelectedText() != "2" || w.session.Editor.Pattern().BPM != 142 {
+		t.Fatal("lost tempo or last digit", e.Text(), selection(e))
+	}
+	w.shortcut("Z", key.ModShortcut)
+	if e.SelectedText() != "100" || w.session.Dirty() {
+		t.Fatal("lost original tempo", e.SelectedText())
+	}
+	insert("3🥁7\n8", 0)
+	if w.number != nil || w.session.Editor.Pattern().BPM != 37 {
+		t.Fatal("did not submit the first line alone", e.Text())
+	}
 }
 
 func TestReaderText(t *testing.T) {

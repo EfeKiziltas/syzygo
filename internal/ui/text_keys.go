@@ -96,6 +96,7 @@ func (h *textHistory) readField(gtx layout.Context, e *widget.Editor) (changed, 
 	in.Execute(key.SelectionCmd{Tag: e, Range: none})
 	in.Execute(key.SnippetCmd{Tag: e, Snippet: key.Snippet{Range: none}})
 	selecting := false
+	dropped := 0
 	for _, ev := range k.batch {
 		switch v := ev.(type) {
 		case key.Event:
@@ -116,6 +117,12 @@ func (h *textHistory) readField(gtx layout.Context, e *widget.Editor) (changed, 
 				continue
 			}
 		case key.EditEvent:
+			if e.MaxLen > 0 && len(v.Text) > e.MaxLen {
+				text, n := inputText(e, v.Text)
+				v.Text = text
+				dropped += n
+				ev = v
+			}
 			if selecting {
 				v.Range = key.Range{End: e.Len()}
 				ev = v
@@ -123,6 +130,12 @@ func (h *textHistory) readField(gtx layout.Context, e *widget.Editor) (changed, 
 			}
 		case key.SelectionEvent:
 			selecting = false
+			if dropped != 0 {
+				v.Start -= dropped
+				v.End -= dropped
+				ev = v
+				dropped = 0
+			}
 		case transfer.DataEvent:
 			read(in)
 			pasteField(e, v)
