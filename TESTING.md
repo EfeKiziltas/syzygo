@@ -220,7 +220,7 @@ the same frames in an uninterrupted render.
 At any of the six
 [reference rates](docs/parity-checks.md#three-limb-playback-at-six-rates)
 expect `Three-part mix matched Syzygy v2.1.0`. This covers the first
-two seconds. Listen for each part on the Mac you use to play.
+three seconds. Listen for each part on the Mac you use to play.
 
 Test the final app separately with
 VoiceOver, a recording, real output and a second display where available.

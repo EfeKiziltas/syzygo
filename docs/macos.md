@@ -181,12 +181,14 @@ values are normal. The pedal sounds every 450 ms, so **peak silent** in
 any interval fails the check.
 
 After **Stopped**, look for **Three-part mix matched Syzygy v2.1.0**.
-At 48 kHz this covers the first 96,000 frames. Syzygo compares the
-first two seconds it sent to the output with the [reference mix](parity-checks.md#three-limb-playback-at-six-rates)
+At 48 kHz this covers 144,000 frames. Syzygo compares the
+first three seconds it sent to the output with the [reference mix](parity-checks.md#three-limb-playback-at-six-rates)
 at 44.1, 48, 88.2, 96, 176.4 and 192 kHz. A missing or changed part
 fails this comparison even when every level reading showed sound. At
 other rates the report says **No reference mix**. The check uses no
 microphone and saves no audio. Listen for all three parts throughout.
+If the last buffer is still due at the sixth reading, the check waits
+up to 300 ms for it before requesting Stop. An incomplete mix fails.
 
 The check measures every playback buffer, including those between
 readings. Look below **Stopped** for the

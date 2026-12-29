@@ -691,13 +691,25 @@ an isolated copy, use a fresh `syzygy_audio::Mixer` per rate. Set the
 arrangement and call `play` on its sequencer. Render exactly three seconds
 in 256-frame buffers, shortening the last one if needed. Take SHA-256
 of the little-endian mono float32 bytes with no header. The Go test uses
-256, 1, 511, 127 and 2,049 frames in turn and compares each extra channel
-with the first.
+256, 1, 511, 127 and 2,049 frames in turn and compares each channel
+with the mono samples used for [the check after Stop](../internal/app/smoke.go).
+Count only buffers accepted during playback, skipping initial silence.
 
-The device can be part-way through a buffer at the last reading.
-For [the check after Stop](../internal/app/smoke.go), take SHA-256 of
-the first two seconds of the same reference bytes (384,000 at 48 kHz).
-Skip initial silence and count only buffers accepted during playback.
+The last reading can fall part-way through a buffer. For example, at
+48 kHz with 256 frames per buffer, the first 562 buffers give 143,872
+of the 144,000 frames. The command allows one more wait for the missing
+frames plus one period, capped at 300 ms. The [last buffer test](../cmd/syzygo/audio_test.go)
+covers a late arrival, a stall, a lost device and a missing kick at
+2.4 seconds. Across six rates, seven buffer sizes from 64 to 2,048
+frames and three starting positions, all 126 simulated outputs matched
+the three-second reference. The check flagged all 18 combinations
+with a simulated output delay above 20 ms.
+
+At `b9617a3`, muting one or two tracks between readings in the last
+second went undetected in all 36 combinations of parts and rates.
+The earlier comparison stopped at two seconds. Comparing all three
+seconds caught all 36 changes.
+
 At 48 kHz, all six ways of muting one or two of the three tracks still
 passed the peak checks at `b3b68c1`. The comparison caught each of
 those six omissions at all six rates in a simulated output. The full

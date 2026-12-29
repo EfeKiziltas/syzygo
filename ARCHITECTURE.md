@@ -51,10 +51,10 @@ The [parity checklist](docs/parity.md) links each verified result to its evidenc
   plans. For older positions the window uses the earliest retained tempo.
   Physical output latency still needs measuring on a Mac.
 - A [diagnostic player](internal/player/output.go) reserves space for
-  two seconds of mono samples at configuration time. It copies them
+  three seconds of mono samples at configuration time. It copies them
   before channel expansion and exposes only the prefix accepted by the
   driver. The [three-part check](internal/app/smoke.go) compares that
-  prefix with Syzygy after Stop. At 192 kHz the storage costs 1,536,000
+  prefix with Syzygy after Stop. At 192 kHz the storage costs 2,304,000
   bytes. Ordinary playback keeps no such copy.
 - Each [prepared mix](internal/app/prepare.go) has an immutable list of
   parts and a fixed set of strip settings. A fader edit reuses all parts,
