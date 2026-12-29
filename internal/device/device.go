@@ -10,6 +10,16 @@ import (
 
 const frames = 256
 
+// Info describes the selected output without exposing a device name or ID.
+// The hardware buffer and delays are separate from the live queue timing.
+type Info struct {
+	Route                                     string
+	Channels                                  int
+	Wireless                                  bool
+	HasHardwareTiming                         bool
+	BufferFrames, LatencyFrames, SafetyFrames int
+}
+
 // A missing range means the driver will choose the nearest value or
 // refuse the request. With a contradictory range use its default directly.
 func requestFrames(low, high int) int {

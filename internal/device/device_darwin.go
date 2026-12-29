@@ -28,9 +28,14 @@ type Device struct {
 	status atomic.Int32
 }
 
+var errNoDevice = errors.New("no default Core Audio output")
+
 func Open(p *player.Player) (*Device, error) {
 	d := &Device{player: p}
 	if status := C.syzygoDefault(&d.format); status != 0 {
+		if status == C.kAudioHardwareBadDeviceError && d.format.device == C.kAudioObjectUnknown {
+			return nil, errNoDevice
+		}
 		return nil, fmt.Errorf("read default Core Audio output (status %d)", status)
 	}
 	rate := int(math.Round(float64(d.format.rate)))
@@ -58,10 +63,40 @@ func Open(p *player.Player) (*Device, error) {
 	return d, nil
 }
 
+func (d *Device) Info() Info {
+	f := d.format
+	info := Info{
+		Route: "Core Audio default", Channels: int(f.channels),
+		HasHardwareTiming: f.hardwareTiming != 0, BufferFrames: int(f.period),
+		LatencyFrames: int(f.latency), SafetyFrames: int(f.safety),
+	}
+	switch f.transport {
+	case C.kAudioDeviceTransportTypeBuiltIn:
+		info.Route = "Built-in"
+	case C.kAudioDeviceTransportTypeUSB:
+		info.Route = "USB"
+	case C.kAudioDeviceTransportTypeThunderbolt:
+		info.Route = "Thunderbolt"
+	case C.kAudioDeviceTransportTypeHDMI:
+		info.Route = "HDMI"
+	case C.kAudioDeviceTransportTypeBluetooth, C.kAudioDeviceTransportTypeBluetoothLE:
+		info.Route, info.Wireless = "Bluetooth", true
+	case C.kAudioDeviceTransportTypeAirPlay:
+		info.Route, info.Wireless = "AirPlay", true
+	case C.kAudioDeviceTransportTypeVirtual:
+		info.Route = "Virtual"
+	case C.kAudioDeviceTransportTypeAggregate:
+		info.Route = "Aggregate"
+	}
+	return info
+}
+
 //export syzygoRender
-func syzygoRender(token C.uintptr_t, data unsafe.Pointer, n, channels C.int) {
+func syzygoRender(token C.uintptr_t, data unsafe.Pointer, samples C.int) C.int {
 	d := cgo.Handle(token).Value().(*Device)
-	d.player.RenderChannels(unsafe.Slice((*float32)(data), int(n)*int(channels)), int(channels))
+	channels := int(d.format.channels)
+	d.player.RenderChannels(unsafe.Slice((*float32)(data), int(samples)), channels)
+	return C.int(int(samples) / channels)
 }
 
 //export syzygoTiming

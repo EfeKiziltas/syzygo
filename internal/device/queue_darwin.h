@@ -13,6 +13,8 @@ typedef struct {
     UInt32 channels;
     UInt32 period;
     AudioValueRange limits;
+    UInt32 transport, latency, safety;
+    int hardwareTiming;
 } SyzygoFormat;
 
 OSStatus syzygoRoute(SyzygoFormat *format);

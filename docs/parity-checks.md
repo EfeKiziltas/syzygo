@@ -332,10 +332,14 @@ interruption and a failed recovery. Simulated format and buffer tests
 also exercise mono, six channels, a 512-frame lower bound, a 64-frame
 upper bound, rejected formats and fallback to a default period.
 
-The Core Audio adapter asks macOS for its default device, rate, output
-channels, buffer range and current period. The above results are from
-Linux and simulations. Mac route changes, audible output, underruns and
-end-to-end latency still require a physical device.
+The Core Audio adapter asks macOS for its default device, transport, rate,
+output channels, buffer range and current period. The three queue buffers
+share a [timeline](https://developer.apple.com/documentation/audiotoolbox/audioqueuetimelineref).
+Without that object Core Audio cannot report discontinuities. A jump
+invalidates the delay reading for that buffer and increments the counter.
+The above results are from Linux and simulations. Mac route changes,
+audible output, underruns and end-to-end latency still require a physical
+device.
 
 ## Menu actions and file sheets
 

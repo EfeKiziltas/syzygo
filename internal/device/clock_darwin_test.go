@@ -1,0 +1,64 @@
+//go:build darwin && cgo
+
+package device
+
+import (
+	"errors"
+	"os"
+	"testing"
+	"time"
+
+	"github.com/EfeKiziltas/syzygo/internal/audio"
+	"github.com/EfeKiziltas/syzygo/internal/player"
+)
+
+// Exercise the actual Core Audio callbacks on build hosts with an output.
+// An empty arrangement has a running clock but cannot produce any sound.
+func TestCoreAudioClock(t *testing.T) {
+	if os.Getenv("SYZYGO_TEST_SILENCE") != "1" {
+		t.Skip("set SYZYGO_TEST_SILENCE=1 to open the default output with silence")
+	}
+	for _, name := range []string{"open", "reopen"} {
+		t.Run(name, func(t *testing.T) {
+			p := new(player.Player)
+			d, err := Open(p)
+			if errors.Is(err, errNoDevice) {
+				t.Skip(err)
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer d.Close()
+			t.Logf("%+v", d.Info())
+			deadline := time.Now().Add(5 * time.Second)
+			wait := func(stage string, done func(player.State) bool) player.State {
+				t.Helper()
+				for {
+					if err := d.Err(); err != nil {
+						t.Fatal(stage, err)
+					}
+					s := p.State()
+					if s.Peak != 0 {
+						t.Fatal("unexpected output", s.Peak)
+					}
+					if done(s) {
+						return s
+					}
+					if time.Now().After(deadline) {
+						t.Fatal(stage, s)
+					}
+					time.Sleep(10 * time.Millisecond)
+				}
+			}
+			initial := wait("priming", func(s player.State) bool { return s.Timing.Frames > 0 })
+			if initial.Requested || initial.Playing {
+				t.Fatal("output started playing")
+			}
+			p.Play(&audio.Plan{Rate: p.Rate(), BPM: 100, Master: audio.NewStripAt(1, [3]int{}, p.Rate())})
+			s := wait("play", func(s player.State) bool { return s.Playing && s.Position.Beat > .8 })
+			t.Logf("clock %.3f beats, timing %+v", s.Position.Beat, s.Timing)
+			p.Stop()
+			wait("stop", func(s player.State) bool { return !s.Requested && !s.Playing })
+		})
+	}
+}

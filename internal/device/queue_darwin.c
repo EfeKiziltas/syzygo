@@ -6,6 +6,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 #include <limits.h>
+#include <math.h>
 #include <string.h>
 #include "_cgo_export.h"
 
@@ -39,6 +40,16 @@ OSStatus syzygoDefault(SyzygoFormat *fmt) {
     fmt->limits = (AudioValueRange){0};
     property(fmt->device, kAudioDevicePropertyBufferFrameSizeRange, global,
              sizeof(fmt->limits), &fmt->limits);
+    // Diagnostics are optional. A virtual device can play audio even
+    // if it does not expose a transport type or hardware delays.
+    property(fmt->device, kAudioDevicePropertyTransportType, global,
+             sizeof(fmt->transport), &fmt->transport);
+    AudioObjectPropertyScope output = kAudioDevicePropertyScopeOutput;
+    fmt->hardwareTiming =
+        property(fmt->device, kAudioDevicePropertyLatency, output,
+                 sizeof(fmt->latency), &fmt->latency) == noErr &&
+        property(fmt->device, kAudioDevicePropertySafetyOffset, output,
+                 sizeof(fmt->safety), &fmt->safety) == noErr;
 
     AudioObjectPropertyAddress addr = {
         kAudioDevicePropertyStreamConfiguration, kAudioDevicePropertyScopeOutput, 0
@@ -72,9 +83,8 @@ static void runningChanged(void *context, AudioQueueRef queue, AudioQueuePropert
 
 static void fill(void *context, AudioQueueRef queue, AudioQueueBufferRef buffer) {
     buffer->mAudioDataByteSize = buffer->mAudioDataBytesCapacity;
-    int channels = (int)(uintptr_t)buffer->mUserData;
-    int frames = (int)(buffer->mAudioDataByteSize / (sizeof(float) * channels));
-    syzygoRender((uintptr_t)context, buffer->mAudioData, frames, channels);
+    int frames = syzygoRender((uintptr_t)context, buffer->mAudioData,
+                              (int)(buffer->mAudioDataByteSize / sizeof(float)));
     AudioTimeStamp start = {0}, playing = {0};
     OSStatus status = AudioQueueEnqueueBufferWithParameters(
         queue, buffer, 0, NULL, 0, 0, 0, NULL, NULL, &start);
@@ -86,13 +96,14 @@ static void fill(void *context, AudioQueueRef queue, AudioQueueBufferRef buffer)
     // change can temporarily invalidate that clock.
     int queued = -1;
     Boolean jumped = false;
-    if ((start.mFlags & kAudioTimeStampSampleTimeValid) &&
-        AudioQueueGetCurrentTime(queue, NULL, &playing, &jumped) == noErr &&
-        !jumped && (playing.mFlags & kAudioTimeStampSampleTimeValid)) {
+    AudioQueueTimelineRef timeline = buffer->mUserData;
+    status = AudioQueueGetCurrentTime(queue, timeline, &playing, &jumped);
+    if (status == noErr && !jumped &&
+        (start.mFlags & playing.mFlags & kAudioTimeStampSampleTimeValid)) {
         double delay = start.mSampleTime + frames - playing.mSampleTime;
-        if (delay >= 0 && delay < INT_MAX) queued = (int)delay;
+        if (delay >= 0 && delay < INT_MAX) queued = (int)ceil(delay);
     }
-    syzygoTiming((uintptr_t)context, frames, queued, jumped);
+    syzygoTiming((uintptr_t)context, frames, queued, status == noErr && jumped);
 }
 
 // Prime with silence. Core Audio serialises the callbacks on its own thread.
@@ -112,11 +123,16 @@ OSStatus syzygoOpen(uintptr_t token, int frames, int rate, int channels, AudioQu
     if (status != noErr) return status;
     status = AudioQueueAddPropertyListener(*queue, kAudioQueueProperty_IsRunning,
                                            runningChanged, (void *)token);
+    // AudioQueueGetCurrentTime can only report a discontinuity when
+    // given a timeline. All three buffers share it. AudioQueueDispose
+    // releases it after the last callback, including on a failed start.
+    AudioQueueTimelineRef timeline = NULL;
+    if (status == noErr) status = AudioQueueCreateTimeline(*queue, &timeline);
     for (int i = 0; status == noErr && i < 3; ++i) {
         AudioQueueBufferRef buffer;
         status = AudioQueueAllocateBuffer(*queue, frames * frameBytes, &buffer);
         if (status != noErr) break;
-        buffer->mUserData = (void *)(uintptr_t)channels;
+        buffer->mUserData = timeline;
         buffer->mAudioDataByteSize = frames * frameBytes;
         memset(buffer->mAudioData, 0, buffer->mAudioDataByteSize);
         status = AudioQueueEnqueueBuffer(*queue, buffer, 0, NULL);

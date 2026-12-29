@@ -132,6 +132,11 @@ ALSA null device can exercise the writer without producing sound. Record
 whether the test used a real output. The check confirms that position advances
 and Stop takes effect. It cannot establish audible quality or latency.
 
+On macOS `SYZYGO_TEST_SILENCE=1 go test -count=1 -v -run '^TestCoreAudioClock$' ./internal/device`
+opens the default Core Audio output twice with an empty pattern. Inspect
+the route, buffer and delay readings. A host without an output skips this
+check. Neither a skip nor the silent check counts as a listening test.
+
 For an independent comparison, set `SYZYGO_REFERENCE_DIR` to an absolute
 directory containing exports from an isolated copy of the
 [pinned Rust revision](docs/compatibility.md#reference). Run

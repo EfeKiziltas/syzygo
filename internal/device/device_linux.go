@@ -98,6 +98,10 @@ func alsaError(code C.int) error {
 	return fmt.Errorf("audio output: %s", C.GoString(C.snd_strerror(code)))
 }
 
+func (d *Device) Info() Info {
+	return Info{Route: "ALSA default", Channels: d.channels}
+}
+
 func (d *Device) run(p *player.Player) {
 	defer close(d.done)
 	samples := make([]float32, d.channels*d.period)

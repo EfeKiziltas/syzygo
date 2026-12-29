@@ -49,6 +49,9 @@ jobs:
       - name: Exercise Gio and AppKit menus and file sheets
         if: runner.os == 'macOS'
         run: go test -mod=readonly -tags appkitcheck -count=1 -timeout=3m -v ./internal/native
+      - name: Check the Core Audio clock with silence when an output is present
+        if: runner.os == 'macOS'
+        run: SYZYGO_TEST_SILENCE=1 go test -mod=readonly -count=1 -timeout=1m -v -run '^TestCoreAudioClock$' ./internal/device
       - name: Build and test
         run: |
           go build -mod=readonly ./cmd/...
