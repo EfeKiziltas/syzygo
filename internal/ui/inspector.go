@@ -237,7 +237,6 @@ func (r *rowState) syncNotation(value string, keepLayout bool) {
 
 func (c canvas) notation(b box, r *rowState, t document.Track, name string) {
 	field := &r.notation
-	holdInput(c.gtx, field)
 	r.syncNotation(t.Notation(), false)
 	help := music.SpokenNotationKey
 	if t.Error != "" && c.access != nil {
@@ -260,6 +259,13 @@ func (c canvas) notationInfo(b box, id, name, issue string) {
 	if c.access != nil {
 		c.expose(id+"notationIssue", b, AccessItem{Role: "text", Label: name + "notation · " + issue})
 	}
+}
+
+func (c canvas) editorStyle(field *widget.Editor) material.EditorStyle {
+	style := material.Editor(c.theme, field, "")
+	style.TextSize = unit.Sp(14)
+	style.Font.Weight = font.Medium
+	return style
 }
 
 func (c canvas) editBox(b box, field *widget.Editor, name, help string, invalid bool) {
@@ -289,9 +295,7 @@ func (c canvas) editBox(b box, field *widget.Editor, name, help string, invalid 
 		semantic.LabelOp(name).Add(gtx.Ops)
 		semantic.DescriptionOp(field.Text()).Add(gtx.Ops)
 		semantic.EnabledOp(gtx.Enabled()).Add(gtx.Ops)
-		style := material.Editor(c.theme, field, "")
-		style.TextSize = unit.Sp(14)
-		style.Font.Weight = font.Medium
+		style := c.editorStyle(field)
 		layout.W.Layout(gtx, func(ctx layout.Context) layout.Dimensions {
 			// W drops the minimum width. Keep the whole line clickable
 			// past the last character, including when the field is empty.

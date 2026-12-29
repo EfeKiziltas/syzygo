@@ -260,6 +260,9 @@ func (c canvas) adjust(b box, id, name string, n integer, tint ink, unit, help s
 		}
 	}
 	n.value = c.nudge(&s.tag, n)
+	if c.gtx.Enabled() {
+		c.nav.adjustable(n)
+	}
 	c.exposeNumber(&s.tag, b, name, n, scale, unit, help)
 	value, low, high := n.value, n.low, n.high
 	c.at(box{left, b.y, span, b.h}, func(gtx layout.Context) {

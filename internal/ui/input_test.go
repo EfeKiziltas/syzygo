@@ -42,6 +42,109 @@ func TestFocusedQuantityOpensForTyping(t *testing.T) {
 	}
 }
 
+// A digit can arrive before the first redraw of the new field. Its
+// replacement range still describes whatever had focus before the click.
+func TestOpenNumberAndType(t *testing.T) {
+	for _, start := range []string{"idle", "notation", "last note", "volume", "nudge", "play", "Return", "Space", "reader"} {
+		t.Run(start, func(t *testing.T) {
+			w := window(t, 1000, 736)
+			w.EnableAccess(true)
+			w.activate(t, "1/sound")
+			send := func(k key.Name) {
+				w.router.Queue(key.Event{Name: k, State: key.Press}, key.Event{Name: k, State: key.Release})
+			}
+			notes, volume := "X.x.x..", 80
+			switch start {
+			case "notation", "last note":
+				w.assisted(w.accessItem(t, "editor", "Track 1 notation").ID, "focus", "")
+				w.shortcut("A", key.ModShortcut)
+			case "volume":
+				w.activate(t, "1/volume/value")
+			case "nudge":
+				w.focusButton(t, "1/volume/value")
+				send(key.NameDownArrow)
+				volume--
+			case "play":
+				w.focusButton(t, "play")
+			case "Return", "Space", "reader":
+				w.focusButton(t, "tempo")
+			}
+			previous := w.router.EditorState().Selection.Range
+			typeText := func(text string) {
+				at := min(previous.Start, previous.End) + len(text)
+				w.router.Queue(key.EditEvent{Range: previous, Text: text},
+					key.SelectionEvent{Start: at, End: at})
+				previous = key.Range{Start: at, End: at}
+			}
+			if start == "last note" {
+				w.shortcut(key.NameEnd, 0)
+				previous = w.router.EditorState().Selection.Range
+				typeText("g")
+				notes += "g"
+			}
+			tempo := w.accessItem(t, "slider", "Master tempo")
+			switch start {
+			case "Return":
+				send(key.NameReturn)
+			case "Space":
+				send(key.NameSpace)
+			case "reader":
+				w.QueueAccess(AccessAction{ID: tempo.ID, Action: "press"})
+				w.frame() // Deliver the reader's press to the number.
+			default:
+				mid := tempo.Bounds.Min.Add(tempo.Bounds.Max).Div(2)
+				w.queueClick(mid.X, mid.Y, pointer.ButtonPrimary, 0)
+			}
+			typeText("127")
+			w.frame()
+			w.frame()
+			check := func(bpm int, value string, selection TextRange) {
+				t.Helper()
+				p := w.session.Editor.Pattern()
+				f := w.accessItem(t, "editor", "Master tempo")
+				if !f.Focused || f.Value != value || f.Selection != selection || p.BPM != bpm {
+					t.Fatal("tempo", f.Focused, f.Value, f.Selection, p.BPM)
+				}
+				row := p.Tracks[0]
+				if row.Notation() != notes || row.Volume != volume || w.session.WantPlay {
+					t.Fatal("previous control", row.Notation(), row.Volume, w.session.WantPlay)
+				}
+			}
+			check(127, "127", TextRange{3, 3})
+			w.shortcut("Z", key.ModShortcut)
+			check(100, "100", TextRange{0, 3})
+		})
+	}
+}
+
+func TestCommandsOnOpeningNumber(t *testing.T) {
+	w := window(t, 1000, 736)
+	w.EnableAccess(true)
+	w.frame()
+	w.focusButton(t, "tempo")
+	// The first arrow changes tempo. The second moves the caret.
+	send := func(k key.Name) {
+		w.router.Queue(key.Event{Name: k, State: key.Press}, key.Event{Name: k, State: key.Release})
+	}
+	send(key.NameDownArrow)
+	send(key.NameReturn)
+	w.router.Queue(key.EditEvent{Text: "127"}, key.SelectionEvent{Start: 3, End: 3})
+	send(key.NameLeftArrow)
+	send(key.NameDeleteBackward)
+	w.router.Queue(key.EditEvent{Range: key.Range{Start: 3, End: 3}, Text: "3"},
+		key.SelectionEvent{Start: 4, End: 4})
+	send(key.NameReturn)
+	w.frame()
+	w.frame()
+	if bpm := w.session.Editor.Pattern().BPM; bpm != 137 || w.number != nil || w.session.WantPlay {
+		t.Fatal("expected 137 BPM and a closed field", bpm, w.number != nil, w.session.WantPlay)
+	}
+	w.shortcut("Z", key.ModShortcut)
+	if bpm := w.session.Editor.Pattern().BPM; bpm != 99 {
+		t.Fatal("the earlier arrow belongs to its own edit", bpm)
+	}
+}
+
 func TestNumberFields(t *testing.T) {
 	w := window(t, 820, 1120)
 	s := w.session

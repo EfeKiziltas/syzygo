@@ -104,10 +104,6 @@ func (v *View) layoutLab(gtx layout.Context) layout.Dimensions {
 	v.focused, v.typing = false, false
 	v.state = v.session.Player.AudibleState()
 	c := canvas{View: v, gtx: gtx, width: max(MinWidth, int(gtx.Metric.PxToDp(size.X)))}
-	clear(v.nav.sites)
-	v.nav.sites = v.nav.sites[:0]
-	v.nav.pointer = false
-	v.nav.scope(v.modalOpen())
 	if v.modalOpen() {
 		c.gtx = gtx.Disabled()
 		v.endEdit()
@@ -115,6 +111,7 @@ func (v *View) layoutLab(gtx layout.Context) layout.Dimensions {
 		v.readInputs(gtx)
 		s.Observe()
 	}
+	v.nav.begin(gtx, v.modalOpen())
 	c.playInput()
 	c.fill(box{0, 0, c.width + 1, c.dp(size.Y) + 1}, 0, background)
 	y := c.labHeader()

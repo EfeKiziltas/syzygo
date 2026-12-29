@@ -3,7 +3,6 @@ package ui
 import (
 	"bytes"
 	"io"
-	"slices"
 
 	"gioui.org/io/clipboard"
 	"gioui.org/io/event"
@@ -32,18 +31,11 @@ type textKeys struct {
 
 // Match Gio's single-line editor commands. Undo and Redo belong to
 // textHistory. Leave pointer input and window shortcuts with the window.
-func newTextKeys(e *widget.Editor) *textKeys {
-	// Clipboard replies go to this edit alone. Gio can retain the tag
-	// until the reply arrives, so keep it independent of the editor.
-	k := &textKeys{field: e, clipboard: new(byte)}
-	k.filters = []event.Filter{
-		key.FocusFilter{Target: e},
-		presses(e),
-		transfer.TargetFilter{Target: k.clipboard, Type: "application/text"},
-	}
+var editCommands = func() []event.Filter {
+	var filters []event.Filter
 	add := func(required, optional key.Modifiers, names ...key.Name) {
 		for _, name := range names {
-			k.filters = append(k.filters, key.Filter{Focus: e, Name: name, Required: required, Optional: optional})
+			filters = append(filters, key.Filter{Name: name, Required: required, Optional: optional})
 		}
 	}
 	add(key.ModShortcut, 0, "X", "A", "V", "C")
@@ -52,6 +44,27 @@ func newTextKeys(e *widget.Editor) *textKeys {
 	add(0, key.ModShortcut|key.ModShift, key.NameHome, key.NameEnd)
 	add(0, key.ModShortcutAlt|key.ModShift, key.NameDeleteForward, key.NameDeleteBackward)
 	add(0, key.ModShortcutAlt|key.ModShift|key.ModCtrl, key.NameUpArrow, key.NameDownArrow, key.NameLeftArrow, key.NameRightArrow)
+	return filters
+}()
+
+// A change of focus supersedes earlier Tab and Escape presses.
+// Space in a text field arrives with a separate edit event.
+var leavingKeys = []event.Filter{
+	withRelease(nil, key.NameTab),
+	withRelease(nil, key.NameEscape),
+	withRelease(nil, key.NameSpace),
+}
+
+func newTextKeys(e *widget.Editor) *textKeys {
+	// Clipboard replies go to this edit alone. Gio can retain the tag
+	// until the reply arrives, so keep it independent of the editor.
+	k := &textKeys{field: e, clipboard: new(byte)}
+	k.filters = []event.Filter{
+		key.FocusFilter{Target: e},
+		presses(fieldPress{e}),
+		transfer.TargetFilter{Target: k.clipboard, Type: "application/text"},
+	}
+	k.filters = append(k.filters, editCommands...)
 
 	// Reuse a single Gio target for this field. Only actual changes of
 	// focus from the window should reset the input method.
@@ -140,21 +153,12 @@ func (v *View) readKeys(gtx layout.Context, e *widget.Editor, h *textHistory, fo
 }
 
 func (k *textKeys) collect(gtx layout.Context, focus fieldFocus) int {
-	// Key commands have no fixed target in Gio. A click changes
-	// the focus used to match even the keys before it. Collect
-	// those for the previous field up to its loss of focus.
-	filters := k.filters
-	if focus == leavingField {
-		filters = slices.Clone(filters)
-		for i, filter := range filters {
-			if f, ok := filter.(key.Filter); ok {
-				f.Focus = nil
-				filters[i] = f
-			}
-		}
-	}
 	// The clipboard needs a filter only. Registering a hit area here
 	// would cover the window and interfere with dragging a track.
+	filters := k.filters
+	if focus == leavingField {
+		filters = append(filters, leavingKeys...)
+	}
 	click := -1
 	for {
 		ev, ok := gtx.Event(filters...)

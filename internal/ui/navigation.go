@@ -16,15 +16,17 @@ import (
 // numbers for geometry and stable tags for identity. Only enabled controls
 // in the current dialog or main window participate.
 type focusSite struct {
-	tag       event.Tag
-	id, group string
-	row       int
-	b         box
-	selected  bool
+	tag        event.Tag
+	id, group  string
+	row        int
+	b          box
+	selected   bool
+	adjustment int
 }
 
 type navigation struct {
 	sites                    []focusSite
+	adjustments              []integer
 	viewport                 image.Point
 	scale                    float32
 	last, back               focusSite
@@ -61,24 +63,51 @@ func withRelease(tag event.Tag, name key.Name) key.Filter {
 	return key.Filter{Focus: tag, Name: name, Optional: ^key.Modifiers(0)}
 }
 
-func (n *navigation) buttonKeys(gtx layout.Context) {
-	var focused *widget.Clickable
+// A mouse press may just have transferred focus from a button
+// to an editor. Give that field Return and Space before retiring
+// the previous frame's keyboard targets.
+func (n *navigation) begin(gtx layout.Context, modal bool) {
+	site := n.focused(gtx)
+	focused, _ := site.tag.(*widget.Clickable)
+	n.keepPress(focused)
+	// A number reads activation alongside arrows. The same key can
+	// nudge its value before Return or move the caret afterwards.
+	if focused == nil || site.adjustment == 0 {
+		n.space.read(gtx, key.NameSpace, focused)
+		n.enter.read(gtx, key.NameReturn, focused)
+	}
+	clear(n.adjustments)
+	n.adjustments = n.adjustments[:0]
+	clear(n.sites)
+	n.sites = n.sites[:0]
+	n.pointer = false
+	n.scope(modal)
+}
+
+func (n *navigation) keepPress(focused *widget.Clickable) {
+	if n.space.owner != focused {
+		n.space.owner = nil
+	}
+	if n.enter.owner != focused {
+		n.enter.owner = nil
+	}
+}
+
+func (n *navigation) focused(gtx layout.Context) focusSite {
+	if gtx.Focused(idleInput{}) {
+		return focusSite{tag: idleInput{}}
+	}
 	if !gtx.Focused(nil) {
 		for _, site := range n.sites {
 			if gtx.Focused(site.tag) {
-				focused, _ = site.tag.(*widget.Clickable)
-				break
+				return site
 			}
 		}
 	}
-	n.space.read(gtx, key.NameSpace, focused)
-	n.enter.read(gtx, key.NameReturn, focused)
+	return focusSite{}
 }
 
 func (b *buttonKey) read(gtx layout.Context, name key.Name, focused *widget.Clickable) {
-	if b.owner != focused {
-		b.owner = nil
-	}
 	for b.down || focused != nil {
 		filter := withRelease(nil, name)
 		if !b.down {
@@ -88,21 +117,26 @@ func (b *buttonKey) read(gtx layout.Context, name key.Name, focused *widget.Clic
 		if !ok {
 			return
 		}
-		k := ev.(key.Event)
-		if k.State == key.Press {
-			if !b.down {
-				b.down = true
-				if k.Modifiers == 0 {
-					b.owner = focused
-				}
-			}
-			continue
-		}
-		if b.owner != nil && k.Modifiers == 0 {
-			b.owner.Click()
-		}
-		*b = buttonKey{}
+		b.handle(ev.(key.Event), focused)
 	}
+}
+
+func (b *buttonKey) handle(k key.Event, focused *widget.Clickable) bool {
+	if k.State == key.Press {
+		if !b.down {
+			b.down = true
+			if k.Modifiers == 0 {
+				b.owner = focused
+			}
+		}
+		return false
+	}
+	click := b.owner != nil && k.Modifiers == 0
+	if click {
+		b.owner.Click()
+	}
+	*b = buttonKey{}
+	return click
 }
 
 func (v *View) modalOpen() bool {
@@ -175,6 +209,13 @@ func (c canvas) register(tag event.Tag, id string, b box, selected bool) {
 	}
 }
 
+// Keep the displayed bindings alongside their Tab stops until the
+// next frame can deliver the final arrow key before a click.
+func (n *navigation) adjustable(value integer) {
+	n.adjustments = append(n.adjustments, value)
+	n.sites[len(n.sites)-1].adjustment = len(n.adjustments)
+}
+
 func (n *navigation) find(site focusSite) int {
 	if site.tag == nil {
 		return -1
@@ -240,6 +281,7 @@ func (n *navigation) nearby(last focusSite) int {
 // Tab follows reading order. Direction keys stay inside a choice grid
 // and find the nearest column in an incomplete final row.
 func (v *View) navigate(gtx layout.Context, top int, heights []int, before layout.Position) {
+	v.holdInput(gtx)
 	n := &v.nav
 	if n.modal && n.pointer {
 		n.back = focusSite{}

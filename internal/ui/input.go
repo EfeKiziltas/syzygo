@@ -67,21 +67,13 @@ func (v *View) readInputs(gtx layout.Context) {
 	if d := v.drag; d != nil {
 		v.trackDrag(gtx, d.tag, d.integer, d.span)
 	}
-	// Change focus at the press so digits before it go to the
-	// number and notes after it go to the new insertion point.
 	r := v.rows[v.inspector]
-	number, notation := sameField, sameField
-	if r != nil && !gtx.Focused(&r.notation) && firstPress(gtx, &r.notation) {
-		if n := v.number; n != nil && gtx.Focused(&n.field) {
-			number = leavingField
-		}
-		gtx.Execute(key.FocusCmd{Tag: &r.notation})
-		notation = enteringField
-	}
+	number, notation := v.fieldTransfer(gtx, r)
 	if v.number != nil {
+		v.number.seen = false
 		v.readNumber(gtx, number)
 	}
-	if r == nil || !gtx.Focused(&r.notation) {
+	if r == nil || (notation != leavingField && !gtx.Focused(&r.notation)) {
 		return
 	}
 	// The last pad press, Undo or length edit can still be waiting
@@ -103,7 +95,6 @@ func (v *View) readInputs(gtx layout.Context) {
 
 func (v *View) readNumber(gtx layout.Context, focus fieldFocus) {
 	n := v.number
-	n.seen = false
 	_, done := v.readKeys(gtx, &n.field, &n.history, focus)
 	if s := n.field.Text(); s != n.last {
 		n.last = s
@@ -127,6 +118,9 @@ func (v *View) readNumber(gtx layout.Context, focus fieldFocus) {
 }
 
 func (v *View) finishInputs(gtx layout.Context) {
+	// Keep commands sent just after a click. Gio checks the previous
+	// frame's filters before delivering them to a new field.
+	gtx.Event(editCommands...)
 	// Never deliver an outstanding Paste after leaving a field, even
 	// when the same editor regains focus before the clipboard replies.
 	if k := v.textInput; k != nil {
@@ -214,6 +208,12 @@ func (c canvas) amount(b box, id, name string, style numberStyle, n integer) {
 		c.numberField(b, name, edit)
 		return
 	}
+	// Return, Space and a reader can activate a focused number.
+	// Open its field before Clickable.Layout consumes the next digit.
+	if w := c.controls[id]; w != nil && c.gtx.Focused(&w.Clickable) && c.takeClick(w) {
+		c.openNumber(b, id, name, n)
+		return
+	}
 	value := strconv.Itoa(n.value)
 	label, suffix := value, ""
 	size := 14
@@ -241,21 +241,16 @@ func (c canvas) amount(b box, id, name string, style numberStyle, n integer) {
 	if pressed {
 		// The field replaces this Tab stop until the edit is finished.
 		c.nav.sites = c.nav.sites[:len(c.nav.sites)-1]
-		edit := &numberEdit{integer: n, id: id, seen: true, last: value, valid: true}
-		e := &edit.field
-		e.SingleLine, e.Submit = true, true
-		e.Filter = "0123456789"
-		if n.low < 0 {
-			e.Filter += "-+"
-		}
-		e.MaxLen = max(len(strconv.Itoa(n.high)), len(strconv.Itoa(n.low)))
-		edit.history.open(e, value)
-		e.SetCaret(0, len(value))
-		c.number = edit
-		c.nav.restore = focusSite{tag: e}
-		c.gtx.Execute(key.FocusCmd{Tag: e})
-		c.numberField(b, name, edit)
+		c.openNumber(b, id, name, n)
 		return
+	}
+	if c.gtx.Enabled() {
+		c.nav.adjustable(n)
+		area := clip.Rect(c.rect(b)).Push(c.gtx.Ops)
+		pass := pointer.PassOp{}.Push(c.gtx.Ops)
+		event.Op(c.gtx.Ops, numberPress{})
+		pass.Pop()
+		area.Pop()
 	}
 	if t := c.exposeNumber(&w.Clickable, b, name, n, 1, style.unit(), "Press to type a value"); t != nil {
 		t.item.CanPress = true
@@ -275,46 +270,96 @@ func (c canvas) amount(b box, id, name string, style numberStyle, n integer) {
 	c.text(b, label, size, weight, foreground, align)
 }
 
+func (c canvas) openNumber(b box, id, name string, n integer) {
+	value := strconv.Itoa(n.value)
+	edit := &numberEdit{integer: n, id: id, seen: true, last: value, valid: true}
+	e := &edit.field
+	e.SingleLine, e.Submit = true, true
+	e.Filter = "0123456789"
+	if n.low < 0 {
+		e.Filter += "-+"
+	}
+	e.MaxLen = max(len(strconv.Itoa(n.high)), len(strconv.Itoa(n.low)))
+	edit.history.open(e, value)
+	e.SetCaret(0, len(value))
+	// Gio needs the glyph positions if a cursor key follows the
+	// activation before we have drawn this field for the first time.
+	measure := op.Record(c.gtx.Ops)
+	c.editorStyle(e).Layout(c.gtx.Disabled())
+	measure.Stop()
+	c.number = edit
+	c.gtx.Execute(key.FocusCmd{Tag: e})
+	if c.gtx.Focused(e) {
+		c.readNumber(c.gtx, enteringField)
+	}
+	if c.number == edit {
+		c.nav.restore = focusSite{tag: e}
+	}
+	c.numberField(b, name, edit)
+}
+
 // Arrow repeat is a single history entry, even across many frames.
 func (c canvas) nudge(tag event.Tag, n integer) int {
 	if !c.gtx.Focused(tag) {
 		return n.value
 	}
+	button, opens := tag.(*widget.Clickable)
+	filters := []event.Filter{
+		withRelease(tag, key.NameLeftArrow), withRelease(tag, key.NameRightArrow),
+		withRelease(tag, key.NameUpArrow), withRelease(tag, key.NameDownArrow),
+		withRelease(tag, key.NameHome), withRelease(tag, key.NameEnd),
+	}
+	if opens {
+		filters = append(filters, withRelease(tag, key.NameReturn), withRelease(tag, key.NameSpace))
+	}
 	for {
-		ev, ok := c.gtx.Event(withRelease(tag, key.NameLeftArrow), withRelease(tag, key.NameRightArrow),
-			withRelease(tag, key.NameUpArrow), withRelease(tag, key.NameDownArrow),
-			withRelease(tag, key.NameHome), withRelease(tag, key.NameEnd))
+		ev, ok := c.gtx.Event(filters...)
 		if !ok {
 			return n.value
 		}
-		k, ok := ev.(key.Event)
-		if !ok {
+		k := ev.(key.Event)
+		switch k.Name {
+		case key.NameReturn:
+			if c.nav.enter.handle(k, button) {
+				return n.value
+			}
 			continue
-		}
-		if k.State == key.Release {
-			if c.edit.owner == tag {
-				c.endEdit()
+		case key.NameSpace:
+			if c.nav.space.handle(k, button) {
+				return n.value
 			}
 			continue
 		}
-		if k.Modifiers != 0 {
-			continue
-		}
-		switch k.Name {
-		case key.NameLeftArrow, key.NameDownArrow:
-			n.value--
-		case key.NameRightArrow, key.NameUpArrow:
-			n.value++
-		case key.NameHome:
-			n.value = n.low
-		case key.NameEnd:
-			n.value = n.high
-		}
-		n.value = min(n.high, max(n.low, n.value))
-		c.beginEdit(tag, time.Time{})
-		n.set(n.value)
-		c.gtx.Execute(op.InvalidateCmd{})
+		c.nudgeKey(tag, &n, k)
 	}
+}
+
+func (c canvas) nudgeKey(tag event.Tag, n *integer, k key.Event) {
+	if k.State == key.Release {
+		if c.edit.owner == tag {
+			c.endEdit()
+		}
+		return
+	}
+	if k.Modifiers != 0 {
+		return
+	}
+	switch k.Name {
+	case key.NameLeftArrow, key.NameDownArrow:
+		n.value--
+	case key.NameRightArrow, key.NameUpArrow:
+		n.value++
+	case key.NameHome:
+		n.value = n.low
+	case key.NameEnd:
+		n.value = n.high
+	default:
+		return
+	}
+	n.value = min(n.high, max(n.low, n.value))
+	c.beginEdit(tag, time.Time{})
+	n.set(n.value)
+	c.gtx.Execute(op.InvalidateCmd{})
 }
 
 // Dragging a tempo or step count adjusts it relative to the initial value.

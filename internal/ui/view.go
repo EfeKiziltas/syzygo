@@ -187,7 +187,6 @@ func (v *View) Layout(gtx layout.Context) layout.Dimensions {
 		return layout.Dimensions{Size: gtx.Constraints.Max}
 	}
 	gtx = fitWindow(gtx)
-	v.nav.buttonKeys(gtx)
 	v.playPressed = false
 	v.syncMenu()
 	defer v.syncMenu()
@@ -212,10 +211,6 @@ func (v *View) Layout(gtx layout.Context) layout.Dimensions {
 	v.state = v.session.Player.AudibleState()
 	v.updatePeak(gtx.Now)
 	c := canvas{View: v, gtx: gtx, width: max(MinWidth, int(gtx.Metric.PxToDp(size.X)))}
-	clear(v.nav.sites)
-	v.nav.sites = v.nav.sites[:0]
-	v.nav.pointer = false
-	v.nav.scope(v.modalOpen())
 	if v.modalOpen() {
 		c.gtx = gtx.Disabled()
 		if v.drag != nil {
@@ -224,6 +219,7 @@ func (v *View) Layout(gtx layout.Context) layout.Dimensions {
 	} else {
 		v.readInputs(gtx)
 	}
+	v.nav.begin(gtx, v.modalOpen())
 	c.playInput()
 	c.fill(box{0, 0, c.width + 1, c.dp(size.Y) + 1}, 0, background)
 
@@ -352,7 +348,7 @@ func (v *View) Layout(gtx layout.Context) layout.Dimensions {
 // the next keystroke reaches its field.
 func (c canvas) prepareDialog(gtx layout.Context) (refresh bool) {
 	if !c.modalOpen() {
-		c.shortcuts(gtx)
+		c.shortcuts()
 	}
 	if n := len(c.menuEvents); n != 0 || c.order.drop || c.order.keyMove != 0 {
 		before := c.session.Editor.Pattern()
@@ -371,10 +367,9 @@ func (c canvas) prepareDialog(gtx layout.Context) (refresh bool) {
 	return refresh
 }
 
-func (c canvas) shortcuts(gtx layout.Context) {
-	v := c.View
+func (c canvas) shortcuts() {
 	for {
-		ev, ok := gtx.Event(
+		ev, ok := c.gtx.Event(
 			withRelease(nil, key.NameSpace),
 			key.Filter{Name: key.NameEscape},
 			key.Filter{Name: "Z", Required: key.ModShortcut, Optional: key.ModShift},
@@ -387,58 +382,65 @@ func (c canvas) shortcuts(gtx layout.Context) {
 		if !ok {
 			break
 		}
-		k, ok := ev.(key.Event)
-		if ok && k.Name == key.NameSpace {
-			was := v.nav.space.down
-			v.nav.space.down = k.State == key.Press
-			if was || v.changedOutput || k.Modifiers != 0 {
-				continue
-			}
+		if k, ok := ev.(key.Event); ok {
+			c.shortcut(k)
 		}
-		if !ok || k.State != key.Press {
-			continue
-		}
-		var action string
-		switch k.Name {
-		case key.NameEscape:
-			if v.order.from != 0 {
-				v.order.cancel()
-			} else {
-				action = "escape"
-			}
-		case key.NameSpace:
-			if !v.focused && !v.typing {
-				action = "play"
-			}
-		case "Z":
-			if !v.typing {
-				action = "undo"
-				if k.Modifiers.Contain(key.ModShift) {
-					action = "redo"
-				}
-			}
-		case "O":
-			action = "open"
-		case "N":
-			if v.lab != nil {
-				action = "new"
-			}
-		case "S":
-			action = "save"
-			if k.Modifiers.Contain(key.ModShift) {
-				action = "saveAs"
-			}
-		case "E":
-			action = "midi"
-			if k.Modifiers.Contain(key.ModAlt) {
-				action = "svg"
-			} else if k.Modifiers.Contain(key.ModShift) {
-				action = "wav"
-			}
-		}
-		if action != "" {
-			v.queueCommand(MenuAction{Name: action, Version: v.menuVersion})
-		}
-		gtx.Execute(op.InvalidateCmd{})
 	}
+}
+
+func (c canvas) shortcut(k key.Event) {
+	v := c.View
+	gtx := c.gtx
+	if k.Name == key.NameSpace {
+		was := v.nav.space.down
+		v.nav.space.down = k.State == key.Press
+		if was || v.changedOutput || k.Modifiers != 0 {
+			return
+		}
+	}
+	if k.State != key.Press {
+		return
+	}
+	var action string
+	switch k.Name {
+	case key.NameEscape:
+		if v.order.from != 0 {
+			v.order.cancel()
+		} else {
+			action = "escape"
+		}
+	case key.NameSpace:
+		if !v.focused && !v.typing {
+			action = "play"
+		}
+	case "Z":
+		if !v.typing {
+			action = "undo"
+			if k.Modifiers.Contain(key.ModShift) {
+				action = "redo"
+			}
+		}
+	case "O":
+		action = "open"
+	case "N":
+		if v.lab != nil {
+			action = "new"
+		}
+	case "S":
+		action = "save"
+		if k.Modifiers.Contain(key.ModShift) {
+			action = "saveAs"
+		}
+	case "E":
+		action = "midi"
+		if k.Modifiers.Contain(key.ModAlt) {
+			action = "svg"
+		} else if k.Modifiers.Contain(key.ModShift) {
+			action = "wav"
+		}
+	}
+	if action != "" {
+		v.queueCommand(MenuAction{Name: action, Version: v.menuVersion})
+	}
+	gtx.Execute(op.InvalidateCmd{})
 }

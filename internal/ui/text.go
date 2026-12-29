@@ -14,52 +14,6 @@ import (
 )
 
 type fieldMargin struct{ editor *widget.Editor }
-type fieldPress struct{ editor *widget.Editor }
-
-// Gio drops text sent with no focus. While notation is visible,
-// let its press target keep input until a click moves focus. It
-// accepts no edits and leaves Space and Tab free.
-func holdInput(gtx layout.Context, field *widget.Editor) {
-	if gtx.Enabled() {
-		tag := fieldPress{field}
-		if gtx.Focused(nil) {
-			gtx.Execute(key.FocusCmd{Tag: tag})
-		}
-		gtx.Event(key.FocusFilter{Target: tag})
-	}
-}
-
-// A deferred focus change can take effect just before the next
-// pointer press. Avoid a frame without an input target on Escape,
-// Return or a mouse click outside an open notation field.
-func (v *View) releaseFocus(gtx layout.Context) {
-	var target event.Tag
-	if row := v.rows[v.inspector]; row != nil && !v.modalOpen() {
-		target = fieldPress{&row.notation}
-	}
-	gtx.Execute(key.FocusCmd{Tag: target})
-}
-
-func (v *View) keysFree(gtx layout.Context) bool {
-	row := v.rows[v.inspector]
-	return gtx.Focused(nil) || row != nil && gtx.Focused(fieldPress{&row.notation})
-}
-
-func presses(field *widget.Editor) pointer.Filter {
-	return pointer.Filter{Target: fieldPress{field}, Kinds: pointer.Press}
-}
-
-func firstPress(gtx layout.Context, field *widget.Editor) bool {
-	for {
-		ev, ok := gtx.Event(presses(field))
-		if !ok {
-			return false
-		}
-		if p := ev.(pointer.Event); p.Kind == pointer.Press && p.Buttons.Contain(pointer.ButtonPrimary) {
-			return true
-		}
-	}
-}
 
 // Put a pointer target behind the single line. Gio handles clicks and
 // drags on the line itself. The padding also belongs to this field.

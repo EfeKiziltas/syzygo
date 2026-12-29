@@ -210,6 +210,7 @@ func TestClickAfterDocumentEdit(t *testing.T) {
 	for _, tc := range []struct{ edit, before string }{
 		{"pad", "g.x.x.."},
 		{"undo pad", "X.x.x.."},
+		{"undo then click", "X.x.x.."},
 		{"length", "X.x."},
 	} {
 		t.Run(tc.edit, func(t *testing.T) {
@@ -225,11 +226,13 @@ func TestClickAfterDocumentEdit(t *testing.T) {
 				pos := w.accessItem(t, "button", "Track 1 step 1:").Bounds
 				w.queueClick((pos.Min.X+pos.Max.X)/2, (pos.Min.Y+pos.Max.Y)/2, pointer.ButtonPrimary, 0)
 				w.frame()
-				if tc.edit == "undo pad" {
+				if tc.edit == "undo pad" || tc.edit == "undo then click" {
 					w.frame()
 					w.router.Queue(key.Event{Name: "Z", Modifiers: key.ModShortcut, State: key.Press},
 						key.Event{Name: "Z", Modifiers: key.ModShortcut, State: key.Release})
-					w.frame()
+					if tc.edit == "undo pad" {
+						w.frame()
+					}
 				}
 			}
 			// Start editing before the line has caught up with the pattern.
