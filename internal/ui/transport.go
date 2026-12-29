@@ -255,6 +255,7 @@ func (c canvas) beats(b box) {
 	beat := int(position.Beat) % n
 	status := fmt.Sprintf("Beat %d", beat+1)
 	if position.CountLeft > 0 {
+		beat = (n - position.CountLeft%n) % n
 		status = fmt.Sprintf("In %d", position.CountLeft)
 	}
 	if !c.session.WantPlay {

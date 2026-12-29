@@ -133,16 +133,18 @@ func TestConcurrentReports(t *testing.T) {
 	p.Play(a)
 	go func() {
 		buf := make([]float32, 64)
-		for range 500 {
+		for i := range 500 {
 			p.Render(buf)
+			p.ReportOutput(len(buf), len(buf)+i%128)
 		}
 		close(done)
 	}()
 	for i := range 500 {
 		p.Update(b)
-		s := p.State()
-		if s.Playing && s.Position.Beat != s.Position.Lanes[0] {
-			t.Fatal("torn report", s)
+		for _, s := range []State{p.State(), p.AudibleState()} {
+			if s.Playing && s.Position.Beat != s.Position.Lanes[0] {
+				t.Fatal("torn report", s)
+			}
 		}
 		if i%20 == 0 {
 			p.Stop()

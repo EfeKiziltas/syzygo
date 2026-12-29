@@ -62,6 +62,13 @@ the overview is unavailable. A live tempo change can invalidate the original
 alignment of independent clocks until the next Play. Muting does not shorten
 the cycle or erase written strokes.
 
+During a [count-in](https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/audio/src/sequencer.rs),
+count backwards from the first beat of the groove. Changing the bar length
+can move the accents. Keep the original number of beats until the next
+Play. Switching the metronome off starts the tracks immediately. Use the
+[output delay](https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/document/src/model/position.rs)
+to keep the last click visible whilst the first hit is still queued.
+
 For a live [volume change](https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/audio/src/strip.rs),
 move at a constant rate from the current level. A full-scale change takes
 about 5 ms, a quarter-scale change about 1.25 ms. A second edit can turn the

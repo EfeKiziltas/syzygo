@@ -199,8 +199,7 @@ func (v *View) Layout(gtx layout.Context) layout.Dimensions {
 	size := gtx.Constraints.Max
 	v.focused, v.typing = false, false
 	v.markText = ""
-	v.state = v.session.Player.State()
-	v.state.Position = v.state.AudiblePosition()
+	v.state = v.session.Player.AudibleState()
 	if v.session.WantPlay && v.state.Playing {
 		v.peak = max(v.peak*.85, v.state.Peak)
 	} else {

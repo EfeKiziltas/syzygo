@@ -140,26 +140,3 @@ func (t Timing) Buffer() time.Duration {
 func (t Timing) Latency() time.Duration {
 	return time.Duration(t.LatencyFrames) * time.Second / time.Duration(max(1, t.Rate))
 }
-
-// AudiblePosition projects the report back over the queued frames in each
-// clock's own tempo. It never advances an unreported or stopped transport.
-func (s State) AudiblePosition() audio.Position {
-	pos := s.Position
-	if !s.Playing || !s.Timing.Measured || s.Plan == nil {
-		return pos
-	}
-	delay := float64(s.Timing.LatencyFrames) / (60 * float64(s.Plan.Rate))
-	pos.Beat = max(0, pos.Beat-delay*float64(s.Plan.BPM))
-	if pos.CountLeft > 0 {
-		pos.CountLeft += int(s.Position.Beat) - int(pos.Beat)
-		return pos
-	}
-	for i, part := range s.Plan.Parts {
-		bpm := part.OwnBPM
-		if bpm == 0 {
-			bpm = s.Plan.BPM
-		}
-		pos.Lanes[i] = max(0, pos.Lanes[i]-delay*float64(bpm))
-	}
-	return pos
-}

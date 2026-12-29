@@ -102,8 +102,7 @@ func (v *View) layoutLab(gtx layout.Context) layout.Dimensions {
 		return layout.Dimensions{Size: size}
 	}
 	v.focused, v.typing = false, false
-	v.state = v.session.Player.State()
-	v.state.Position = v.state.AudiblePosition()
+	v.state = v.session.Player.AudibleState()
 	c := canvas{View: v, gtx: gtx, width: max(MinWidth, int(gtx.Metric.PxToDp(size.X)))}
 	clear(v.nav.sites)
 	v.nav.sites = v.nav.sites[:0]

@@ -90,6 +90,29 @@ func TestCountInMasterClock(t *testing.T) {
 	}
 }
 
+func TestChangeBarDuringCount(t *testing.T) {
+	p := testPlan()
+	p.Click = clicks(4, 1)
+	p.Click.WhilePlaying = true
+	var m Mixer
+	m.Start(&p)
+	const beat = ticksPerBeat / 100
+	out := make([]float32, 4*beat+1)
+	m.Render(out[:beat/2])
+	q := p
+	q.Click.BeatsPerBar = 3
+	m.Update(&q)
+	m.Render(out[beat/2:])
+	// Count four beats as originally requested. Align the new accents
+	// with the first downbeat, three beats after the second click.
+	quiet := float32(.1) * music.Stroke.Gain()
+	for i, want := range []float32{.25, .25, quiet, quiet, .25} {
+		if got := out[i*beat]; got != want {
+			t.Errorf("click %d was %v, want %v", i, got, want)
+		}
+	}
+}
+
 func TestJoinAtNextBeatAndChangeTone(t *testing.T) {
 	p := testPlan()
 	var m Mixer

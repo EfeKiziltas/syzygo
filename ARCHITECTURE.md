@@ -28,7 +28,10 @@ The [parity checklist](docs/parity.md) links each verified result to its evidenc
   the generation and Stop clears the pointer. The single renderer adopts
   changes at a buffer boundary and publishes position, peak and the plan it
   actually used. The UI can distinguish a request from a rendered buffer.
-  [Reported latency](internal/player/output.go) adjusts the visible position.
+  The renderer publishes [integer clocks](internal/audio/clock.go).
+  `State` reports the end of the last rendered buffer. Both windows use
+  `AudibleState`, which subtracts the [reported delay](internal/player/output.go)
+  at each track's tempo before converting to beats.
   Physical output latency still needs measuring on a Mac.
 - Each [prepared mix](internal/app/prepare.go) has an immutable list of
   parts and a fixed set of strip settings. A fader edit reuses all parts,

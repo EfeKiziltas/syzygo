@@ -92,7 +92,7 @@ func TestLatencyAndReorder(t *testing.T) {
 	buf := make([]float32, 14400)
 	p.Render(buf)
 	p.ReportOutput(256, -1)
-	if s := p.State(); s.Timing.Measured || s.Position != s.AudiblePosition() {
+	if s := p.State(); s.Timing.Measured || s.Position != p.AudibleState().Position {
 		t.Fatal("estimated unavailable latency")
 	}
 	p.ReportOutput(240, 480)
@@ -101,7 +101,7 @@ func TestLatencyAndReorder(t *testing.T) {
 	if !stamp.Measured || stamp.Buffer() != 5*time.Millisecond || stamp.Latency() != 10*time.Millisecond || stamp.Underruns != 1 {
 		t.Fatal(stamp)
 	}
-	pos := p.State().AudiblePosition()
+	pos := p.AudibleState().Position
 	if math.Abs(pos.Beat-29.0/60) > 1e-10 || pos.Lanes[0] != pos.Beat || pos.Lanes[1] != 2*pos.Beat {
 		t.Fatal(pos)
 	}
@@ -118,7 +118,7 @@ func TestLatencyAndReorder(t *testing.T) {
 	}
 	p.Stop()
 	p.Render(buf[:1])
-	if s := p.State(); s.Playing || s.AudiblePosition() != (audio.Position{}) {
+	if s := p.State(); s.Playing || p.AudibleState().Position != (audio.Position{}) {
 		t.Fatal("stale stopped position")
 	}
 	p.ReportOutput(256, 0)
@@ -135,8 +135,106 @@ func TestDelayedCount(t *testing.T) {
 	p.Render(make([]float32, 28801))
 	p.ReportOutput(256, 512)
 	s := p.State()
-	if s.Position.CountLeft != 2 || s.AudiblePosition().CountLeft != 3 || s.AudiblePosition().Lanes[0] != 0 {
-		t.Fatal(s.Position, s.AudiblePosition())
+	heard := p.AudibleState().Position
+	if s.Position.CountLeft != 2 || heard.CountLeft != 3 || heard.Lanes[0] != 0 {
+		t.Fatal(s.Position, heard)
+	}
+}
+
+func TestCountAcrossQueuedDownbeat(t *testing.T) {
+	const beat = 60 * audio.Rate / 100
+	a := plan()
+	a.Click = audio.Click{On: true, CountBars: 1, BeatsPerBar: 3, Sounds: &[2]synth.Hit{}}
+	a.Parts[0].OwnBPM = 200
+	var p Player
+	p.Play(a)
+	buf := make([]float32, 3*beat)
+	p.Render(buf[:beat])
+	// A count length chosen during playback only applies on the next Play.
+	b := *a
+	b.Click.CountBars = 2
+	p.Update(&b)
+	p.Render(buf[:2*beat])
+	p.ReportOutput(256, 512)
+	check := func(left int, beat float64) {
+		t.Helper()
+		pos := p.AudibleState().Position
+		if pos.CountLeft != left || math.Abs(pos.Beat-beat) > 1e-12 || pos.Lanes[0] != 0 {
+			t.Errorf("audible %v, want %d left at %.9f with stationary tracks", pos, left, beat)
+		}
+	}
+	check(1, 3-512.0/beat)
+	p.Render(buf[:256])
+	check(1, 3-256.0/beat)
+	p.ReportOutput(256, 4*beat)
+	check(3, 0)
+	p.ReportOutput(256, 512)
+	p.Render(buf[:256])
+	check(0, 0)
+	p.Render(buf[:256])
+	if pos := p.AudibleState().Position; pos.CountLeft != 0 || math.Abs(pos.Lanes[0]-512.0/beat) > 1e-12 {
+		t.Fatal("own tempo did not start with the groove", pos)
+	}
+	p.Play(&b)
+	p.Render(buf[:1])
+	check(6, 0)
+	noClick := b
+	noClick.Click = audio.Click{}
+	p.Update(&noClick)
+	p.Render(buf[:1])
+	check(0, 0)
+}
+
+func TestExactAudibleBoundary(t *testing.T) {
+	const beat = 60 * audio.Rate / 100
+	a := plan()
+	var p Player
+	out := make([]float32, 4*beat+256)
+	p.Play(a)
+	p.Render(out)
+	p.ReportOutput(256, 256)
+	if pos := p.AudibleState().Position; pos.Beat != 4 || pos.Lanes[0] != 4 {
+		t.Errorf("missed the bar line: %+v", pos)
+	}
+	if n := testing.AllocsPerRun(100, func() { _ = p.AudibleState() }); n != 0 {
+		t.Fatal("allocated while reading the playhead", n)
+	}
+	b := *a
+	b.Click = audio.Click{On: true, CountBars: 2, BeatsPerBar: 4, Sounds: &[2]synth.Hit{}}
+	p.Play(&b)
+	p.Render(out)
+	if pos := p.AudibleState().Position; pos.Beat != 4 || pos.CountLeft != 4 {
+		t.Errorf("missed the second bar of the count-in: %+v", pos)
+	}
+}
+
+// Compare the projected position with the same renderer just before
+// it fills the queued frames. No estimate of the elapsed time is needed.
+func TestQueuedFramesAtEveryRate(t *testing.T) {
+	for _, rate := range synth.ReferenceRates() {
+		a := plan()
+		a.Rate, a.BPM = rate, 137
+		b := a.Parts[0]
+		b.ID, b.OwnBPM = 8, 217
+		b.Grid = music.Grid{Steps: 7, Beats: 5, Tuplet: true}
+		a.Parts = append(a.Parts, b)
+		a.Click = audio.Click{On: true, CountBars: 1, BeatsPerBar: 2, Sounds: &[2]synth.Hit{}}
+		var p Player
+		if err := p.Configure(rate); err != nil {
+			t.Fatal(err)
+		}
+		p.Play(a)
+		var buf [1024]float32
+		p.Render(buf[:1])
+		for i := 1; i < 500; i++ {
+			earlier := p.State().Position
+			n := 1 + i*251%len(buf)
+			p.Render(buf[:n])
+			p.ReportOutput(n, n)
+			if got := p.AudibleState().Position; got != earlier {
+				t.Fatalf("%d Hz, buffer %d: got %+v, want %+v", rate, i, got, earlier)
+			}
+		}
 	}
 }
 
@@ -160,7 +258,7 @@ func TestConfiguredOutput(t *testing.T) {
 	p.Render(make([]float32, 4410))
 	p.ReportOutput(441, 882)
 	got := p.State()
-	if got.Timing.Buffer() != 10*time.Millisecond || got.Timing.Latency() != 20*time.Millisecond || math.Abs(got.AudiblePosition().Beat-.16) > 1e-10 {
+	if got.Timing.Buffer() != 10*time.Millisecond || got.Timing.Latency() != 20*time.Millisecond || math.Abs(p.AudibleState().Position.Beat-.16) > 1e-10 {
 		t.Fatal(got)
 	}
 }

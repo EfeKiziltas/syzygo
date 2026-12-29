@@ -86,14 +86,14 @@ func (p *Player) Render(out []float32) {
 	if req == nil {
 		p.mixer.Render(out)
 		if p.status.active.Load() != nil {
-			p.status.publish(nil, audio.Position{}, 0)
+			p.status.publish(nil, audio.Clock{}, 0)
 		}
 		return
 	}
 	if !req.playing {
 		p.mixer.RenderPreviews(out)
 		if p.status.active.Load() != nil {
-			p.status.publish(nil, audio.Position{}, 0)
+			p.status.publish(nil, audio.Clock{}, 0)
 		}
 		return
 	}
@@ -102,7 +102,7 @@ func (p *Player) Render(out []float32) {
 	for _, x := range out {
 		peak = max(peak, x, -x)
 	}
-	p.status.publish(req, p.mixer.Position(), peak)
+	p.status.publish(req, p.mixer.Clock(), peak)
 }
 
 type State struct {
@@ -116,28 +116,37 @@ type State struct {
 // An odd sequence means a report is in progress. Readers can retry, the
 // renderer can always publish without allocating or taking a lock.
 type report struct {
-	sequence    atomic.Uint64
-	active      atomic.Pointer[request]
-	beat        atomic.Uint64
-	count, peak atomic.Uint32
-	lanes       [music.MaxTracks]atomic.Uint64
+	sequence          atomic.Uint64
+	active            atomic.Pointer[request]
+	ticks, countTicks atomic.Uint64
+	counting          atomic.Bool
+	peak              atomic.Uint32
+	lanes             [music.MaxTracks]atomic.Uint64
 }
 
-func (s *report) publish(r *request, pos audio.Position, peak float32) {
+func (s *report) publish(r *request, pos audio.Clock, peak float32) {
 	s.sequence.Add(1)
 	s.active.Store(r)
-	s.beat.Store(math.Float64bits(pos.Beat))
-	s.count.Store(uint32(pos.CountLeft))
+	s.ticks.Store(pos.Ticks)
+	s.countTicks.Store(pos.CountTicks)
+	s.counting.Store(pos.Counting)
 	s.peak.Store(math.Float32bits(peak))
 	if r != nil {
 		for i := range r.plan.Parts {
-			s.lanes[i].Store(math.Float64bits(pos.Lanes[i]))
+			s.lanes[i].Store(pos.Lanes[i])
 		}
 	}
 	s.sequence.Add(1)
 }
 
-func (p *Player) State() State {
+// State reports what the renderer has completed, including queued frames.
+func (p *Player) State() State { return p.state(false) }
+
+// AudibleState follows the sound when the output delay is known.
+// Before the first measurement the rendered position is all we have.
+func (p *Player) AudibleState() State { return p.state(true) }
+
+func (p *Player) state(audible bool) State {
 	s := &p.status
 	for {
 		seq := s.sequence.Load()
@@ -146,17 +155,25 @@ func (p *Player) State() State {
 		}
 		r := s.active.Load()
 		out := State{Requested: p.Requested(), Playing: r != nil, Timing: p.Timing()}
+		var clock audio.Clock
 		if r != nil {
 			out.Plan = r.plan
-			out.Position.Beat = math.Float64frombits(s.beat.Load())
-			out.Position.CountLeft = int(s.count.Load())
 			out.Peak = math.Float32frombits(s.peak.Load())
+			clock.Ticks = s.ticks.Load()
+			clock.CountTicks = s.countTicks.Load()
+			clock.Counting = s.counting.Load()
 			for i := range r.plan.Parts {
-				out.Position.Lanes[i] = math.Float64frombits(s.lanes[i].Load())
+				clock.Lanes[i] = s.lanes[i].Load()
 			}
 		}
-		if seq == s.sequence.Load() {
-			return out
+		if seq != s.sequence.Load() {
+			continue
 		}
+		var delay int
+		if audible && out.Timing.Measured {
+			delay = out.Timing.LatencyFrames
+		}
+		out.Position = clock.Position(out.Plan, delay)
+		return out
 	}
 }

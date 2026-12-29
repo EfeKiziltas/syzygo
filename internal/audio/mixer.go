@@ -9,15 +9,16 @@ import (
 
 // Mixer belongs to one renderer. Its zero value is stopped.
 type Mixer struct {
-	buses                  [music.MaxTracks][blockFrames]float32
-	plan                   *Plan
-	lanes                  [music.MaxTracks]lane
-	master                 channel
-	voices                 voices
-	click                  clickVoice
-	preview                uint16
-	ring                   int
-	ticks, nextBeat, count uint64
+	buses                       [music.MaxTracks][blockFrames]float32
+	plan                        *Plan
+	lanes                       [music.MaxTracks]lane
+	master                      channel
+	voices                      voices
+	click                       clickVoice
+	preview                     uint16
+	ring                        int
+	ticks, nextBeat, countTicks uint64
+	counting                    bool
 }
 
 func (m *Mixer) Start(p *Plan) {
@@ -30,7 +31,8 @@ func (m *Mixer) Start(p *Plan) {
 	*m = Mixer{plan: p, click: m.click}
 	m.voices.tails.length = length
 	if p.Click.On {
-		m.count = uint64(p.Click.CountBars * p.Click.BeatsPerBar)
+		m.countTicks = uint64(p.Click.CountBars*p.Click.BeatsPerBar) * p.ticksPerBeat()
+		m.counting = m.countTicks != 0
 	}
 	for i, part := range p.Parts {
 		m.lanes[i].align(part, p, 0, false)
@@ -64,8 +66,9 @@ func (m *Mixer) Update(p *Plan) {
 	if !p.Click.On || old.Click.Sounds != p.Click.Sounds {
 		m.click.finish()
 	}
-	if m.count > 0 && !p.Click.On {
-		m.ticks, m.nextBeat, m.count = 0, 0, 0
+	if m.counting && !p.Click.On {
+		m.ticks, m.nextBeat, m.countTicks = 0, 0, 0
+		m.counting = false
 	}
 	m.master.set(p.Master)
 	if old.BPM == p.BPM && old.SameParts(p) {
@@ -92,7 +95,7 @@ func (m *Mixer) Update(p *Plan) {
 		}
 		l := &m.lanes[i]
 		start := m.ticks
-		if m.count > 0 {
+		if m.counting {
 			start = 0
 		}
 		if prev < 0 {
@@ -176,29 +179,6 @@ func (t *tails) move(dest [music.MaxTracks]int, previous *[music.MaxTracks]lane,
 	}
 }
 
-// Position is measured in beats. During the count, the tracks stay at zero.
-type Position struct {
-	Beat      float64
-	CountLeft int
-	Lanes     [music.MaxTracks]float64
-}
-
-func (m *Mixer) Position() Position {
-	if m.plan == nil {
-		return Position{}
-	}
-	ticksPerBeat := m.plan.ticksPerBeat()
-	out := Position{Beat: float64(m.ticks) / float64(ticksPerBeat)}
-	if m.count > 0 {
-		out.CountLeft = max(1, int(m.count)-int(m.ticks/ticksPerBeat))
-		return out
-	}
-	for i := range m.plan.Parts {
-		out.Lanes[i] = float64(m.lanes[i].ticks) / float64(ticksPerBeat)
-	}
-	return out
-}
-
 const blockFrames = 128
 
 func (m *Mixer) Render(out []float32) {
@@ -222,7 +202,7 @@ func (m *Mixer) renderDry(out []float32) {
 		if 2*m.ticks+tempo > 2*m.nextBeat*ticksPerBeat {
 			m.beat()
 		}
-		running := m.count == 0
+		running := !m.counting
 		if running || m.preview != 0 {
 			m.schedule(running)
 		}
@@ -269,13 +249,22 @@ func until(distance, perFrame uint64) int {
 }
 
 func (m *Mixer) beat() {
-	if m.count > 0 && m.nextBeat == m.count {
-		m.ticks, m.count, m.nextBeat = 0, 0, 0
+	beat := m.nextBeat
+	if m.counting {
+		// Count back from the first hit so a change of bar length
+		// moves the accents without moving the start of the groove.
+		beat = m.countTicks/m.plan.ticksPerBeat() - m.nextBeat
+		if beat == 0 {
+			// This boundary can fall between frames. Keep the actual
+			// duration for the playhead whilst the last click is queued.
+			m.countTicks = m.ticks
+			m.ticks, m.nextBeat, m.counting = 0, 0, false
+		}
 	}
 	c := m.plan.Click
-	if c.On && (m.count > 0 || c.CountBars == 0 || c.WhilePlaying) {
+	if c.On && (m.counting || c.CountBars == 0 || c.WhilePlaying) {
 		pick, gain := 0, c.Gain
-		if m.nextBeat%uint64(c.BeatsPerBar) != 0 {
+		if beat%uint64(c.BeatsPerBar) != 0 {
 			pick = 1
 			gain *= music.Stroke.Gain()
 		}

@@ -386,6 +386,29 @@ hit and a one-second tail, a counting writer and no sample decoding.
 The ordinary tests include a writer failing on its third call, excessive
 and overflowing spans and invalid rates before the first byte.
 
+## Count-in and playheads
+
+At 100 BPM with 256 queued frames at 48 kHz, subtracting two rounded
+beat positions put the start of bar two at 3.9999999999999996 beats.
+The [player](../internal/player/player.go) now publishes whole ticks.
+The [clock](../internal/audio/clock.go) subtracts the delay first,
+including across the boundary between the count and the groove. At
+137 BPM that boundary can fall between frames. The clock keeps the
+actual number of ticks played during the count.
+
+The [position tests](../internal/player/output_test.go) compare each
+displayed position with the renderer one buffer earlier, across 499
+buffer sizes at each of six rates with a separate track at 217 BPM.
+The [accessible readout](../internal/ui/access_test.go) keeps “Count-in 1”
+until the first hit reaches the output. A [bar change](../internal/audio/click_test.go)
+from four beats to three accents the last three-beat bar before the
+groove, preserving the original four-beat count.
+
+The [playhead test](../internal/music/music_test.go) checks the first
+128 boundaries of every supported tuplet. It checks each boundary and
+the nearest representable position on either side. For instance, the old
+3:1 calculation could move a step early just before beat 1⅔.
+
 ## Playback delivery
 
 At `6b22811` the [delivery test](../internal/player/player_test.go)
