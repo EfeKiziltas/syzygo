@@ -102,13 +102,14 @@ for permission. Look for `Accessibility client read` or `Accessibility
 client unavailable` in the log.
 
 On Macs that allow observers the client listens for a value change
-after adjusting the tempo and replacing the stroke. It also checks for
-a selection change after selecting the ghost. Expect three `received
-change notification` messages. If the observer is unavailable, the test
-logs the error and still tries the actions. A separate VoiceOver check
-is needed to find out what the reader speaks.
+after adjusting the tempo, replacing the stroke and pressing **Next
+conflict**. It also checks for a selection change after selecting the
+ghost. Expect four `received change notification` messages. If the
+observer is unavailable, the test logs the error and still tries the
+actions. Check [VoiceOver](docs/macos.md#check-voiceover) separately
+to hear what the reader speaks.
 
-It reads successive conflicts, scrolls the compact window back and
+The test reads successive conflicts, scrolls the compact window back and
 forth, rejects a reference to a step that went out of view and drives its own
 menus and sheets. It cancels each sheet, as [AppKit requires a person
 to confirm](https://developer.apple.com/documentation/appkit/nssavepanel/ok%28_%3A%29).

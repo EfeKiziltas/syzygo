@@ -215,7 +215,7 @@ func (d *macWindow) checkClient(action, expected string) bool {
 		d.t.Log("Accessibility client found the caret after the g in", expected, "and selected the ghost note")
 	case "repair draft":
 		d.t.Log("Accessibility client located both pasted characters in", expected, "and replaced them with a rest")
-	case "conflict":
+	case "conflict", "next conflict":
 		d.t.Log("Accessibility client read", expected)
 	}
 	return true
@@ -461,9 +461,16 @@ func TestAppKitWindow(t *testing.T) {
 			return s.Conflict == i && s.Advice.Reason != "" && s.Advice.Steps != "" && s.Advice.Suggestion != ""
 		})
 		text := s.Advice.Reason + " " + s.Advice.Steps + " " + s.Advice.Suggestion
-		d.checkClient("conflict", text)
-		d.check(step, text)
+		d.check("conflict", text)
+		if i == 0 {
+			if !d.checkClient("next conflict", text) {
+				d.check("press", "Next conflict")
+			}
+		} else {
+			d.checkClient("conflict", text)
+		}
 	}
+	d.perform("undo")
 	d.wait("undo conflict", func() bool { return v.Menu().Playing && clean() })
 	d.perform("stop")
 	d.wait("stop playback", func() bool { return !v.Menu().Playing })

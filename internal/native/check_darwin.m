@@ -15,7 +15,71 @@ static id attribute(id item, CFStringRef key) {
     return CFBridgingRelease(value);
 }
 
-static const char *checkSiblings(id focus, NSString *conflict) {
+static void receivedChange(AXObserverRef observer, AXUIElementRef element,
+                           CFStringRef name, void *context) {
+    *(bool *)context = true;
+}
+
+// Listen on the client thread while the main thread continues to draw.
+// Register for one event on one control in this process only. Some hosts
+// permit actions but deny observers. Still exercise the action there.
+static const char *checkChange(id item, CFStringRef event, int *notice,
+                               const char *(^apply)(void)) {
+    AXUIElementRef control = (__bridge AXUIElementRef)item;
+    AXObserverRef observer = NULL;
+    bool received = false;
+    AXError status = AXObserverCreate(getpid(), receivedChange, &observer);
+    if (status == kAXErrorSuccess)
+        status = AXObserverAddNotification(observer, control, event, &received);
+    if (status != kAXErrorSuccess) {
+        if (observer) CFRelease(observer);
+        if (status == kAXErrorInvalidUIElement || status == kAXErrorIllegalArgument)
+            return "invalid accessibility observer target";
+        *notice = status;
+        return apply();
+    }
+
+    CFRunLoopRef loop = CFRunLoopGetCurrent();
+    CFRunLoopSourceRef source = AXObserverGetRunLoopSource(observer);
+    CFRunLoopAddSource(loop, source, kCFRunLoopDefaultMode);
+    const char *problem = apply();
+    NSTimeInterval deadline = NSProcessInfo.processInfo.systemUptime + 4;
+    while (!problem && !received && NSProcessInfo.processInfo.systemUptime < deadline) {
+        SInt32 result = CFRunLoopRunInMode(kCFRunLoopDefaultMode, 0.05, true);
+        if (result == kCFRunLoopRunFinished || result == kCFRunLoopRunStopped) break;
+    }
+    CFRunLoopRemoveSource(loop, source, kCFRunLoopDefaultMode);
+    AXObserverRemoveNotification(observer, control, event);
+    CFRelease(observer);
+    if (problem) return problem;
+    if (!received) return "no change notification reached the accessibility client";
+    *notice = 1;
+    return NULL;
+}
+
+static const char *checkConflict(NSArray *children, NSString *expected, int *advance) {
+    id note = nil, next = nil;
+    for (id item in children) {
+        id role = attribute(item, kAXRoleAttribute);
+        if ([role isEqual:NSAccessibilityStaticTextRole] && [attribute(item, kAXValueAttribute) isEqual:expected])
+            note = item;
+        if (advance && [role isEqual:NSAccessibilityButtonRole]) {
+            NSString *label = attribute(item, kAXDescriptionAttribute) ?: attribute(item, kAXTitleAttribute);
+            if ([label isEqual:@"Next conflict"]) next = item;
+        }
+        if (note && (!advance || next)) break;
+    }
+    if (!note) return "could not read the full conflict text";
+    if (!advance) return NULL;
+    if (!next) return "could not find Next conflict";
+    return checkChange(note, kAXValueChangedNotification, advance, ^const char *(void) {
+        if (AXUIElementPerformAction((__bridge AXUIElementRef)next, kAXPressAction) != kAXErrorSuccess)
+            return "accessibility press on Next conflict failed";
+        return NULL;
+    });
+}
+
+static const char *checkSiblings(id focus, NSString *conflict, int *advance) {
     id parent = attribute(focus, kAXParentAttribute);
     if (!parent || CFGetTypeID((__bridge CFTypeRef)parent) != AXUIElementGetTypeID())
         return "missing accessibility parent";
@@ -23,15 +87,11 @@ static const char *checkSiblings(id focus, NSString *conflict) {
         return "expected the editor group";
     NSArray *children = attribute(parent, kAXChildrenAttribute);
     if (![children isKindOfClass:NSArray.class]) return "missing published controls";
+    if (conflict) return checkConflict(children, conflict, advance);
     BOOL accent = NO;
     id undo = nil;
     for (id item in children) {
         id role = attribute(item, kAXRoleAttribute);
-        if (conflict.length) {
-            if ([role isEqual:NSAccessibilityStaticTextRole] && [attribute(item, kAXValueAttribute) isEqual:conflict])
-                return NULL;
-            continue;
-        }
         if (![role isEqual:NSAccessibilityButtonRole]) continue;
         NSString *label = attribute(item, kAXDescriptionAttribute) ?: attribute(item, kAXTitleAttribute);
         if ([label hasPrefix:@"Track 1 step 1: accent"]) {
@@ -41,7 +101,6 @@ static const char *checkSiblings(id focus, NSString *conflict) {
         if ([label isEqual:@"Undo"]) undo = item;
         if (accent && undo) break;
     }
-    if (conflict.length) return "could not read the full conflict text";
     if (!accent) return "could not find the first accent";
     if (!undo) return "could not find Undo";
     if (AXUIElementPerformAction((__bridge AXUIElementRef)undo, kAXPressAction) != kAXErrorSuccess)
@@ -141,48 +200,6 @@ static const char *checkDraft(id item, NSString *value) {
     return NULL;
 }
 
-static void receivedChange(AXObserverRef observer, AXUIElementRef element,
-                           CFStringRef name, void *context) {
-    *(bool *)context = true;
-}
-
-// Listen on the client thread while the main thread continues to draw.
-// Register for one event on one control in this process only. Some hosts
-// permit actions but deny observers. Still exercise the action there.
-static const char *checkChange(id item, CFStringRef event, int *notice,
-                               const char *(^apply)(void)) {
-    AXUIElementRef control = (__bridge AXUIElementRef)item;
-    AXObserverRef observer = NULL;
-    bool received = false;
-    AXError status = AXObserverCreate(getpid(), receivedChange, &observer);
-    if (status == kAXErrorSuccess)
-        status = AXObserverAddNotification(observer, control, event, &received);
-    if (status != kAXErrorSuccess) {
-        if (observer) CFRelease(observer);
-        if (status == kAXErrorInvalidUIElement || status == kAXErrorIllegalArgument)
-            return "invalid accessibility observer target";
-        *notice = status;
-        return apply();
-    }
-
-    CFRunLoopRef loop = CFRunLoopGetCurrent();
-    CFRunLoopSourceRef source = AXObserverGetRunLoopSource(observer);
-    CFRunLoopAddSource(loop, source, kCFRunLoopDefaultMode);
-    const char *problem = apply();
-    NSTimeInterval deadline = NSProcessInfo.processInfo.systemUptime + 4;
-    while (!problem && !received && NSProcessInfo.processInfo.systemUptime < deadline) {
-        SInt32 result = CFRunLoopRunInMode(kCFRunLoopDefaultMode, 0.05, true);
-        if (result == kCFRunLoopRunFinished || result == kCFRunLoopRunStopped) break;
-    }
-    CFRunLoopRemoveSource(loop, source, kCFRunLoopDefaultMode);
-    AXObserverRemoveNotification(observer, control, event);
-    CFRelease(observer);
-    if (problem) return problem;
-    if (!received) return "no change notification reached the accessibility client";
-    *notice = 1;
-    return NULL;
-}
-
 const char *syzygoCheckClient(const char *action, const char *expected, int *unavailable, int *notice) {
     @autoreleasepool {
         AXUIElementRef app = AXUIElementCreateApplication(getpid());
@@ -215,9 +232,10 @@ const char *syzygoCheckClient(const char *action, const char *expected, int *una
             });
         }
         if (strcmp(action, "repair draft") == 0) return checkDraft(item, value);
-        if (strcmp(action, "conflict") == 0) {
+        BOOL advance = strcmp(action, "next conflict") == 0;
+        if (advance || strcmp(action, "conflict") == 0) {
             if (!value.length) return "missing conflict to check";
-            return checkSiblings(item, value);
+            return checkSiblings(item, value, advance ? notice : NULL);
         }
         if (![attribute(item, kAXRoleAttribute) isEqual:NSAccessibilitySliderRole] ||
             ![attribute(item, kAXValueAttribute) isEqual:@(value.integerValue)] ||
@@ -243,7 +261,7 @@ const char *syzygoCheckClient(const char *action, const char *expected, int *una
                 return NULL;
             });
         }
-        if (strcmp(action, "undo") == 0) return checkSiblings(item, nil);
+        if (strcmp(action, "undo") == 0) return checkSiblings(item, nil, NULL);
         return "unknown accessibility check";
     }
 }
@@ -667,19 +685,14 @@ const char *syzygoCheck(uintptr_t view, const char *step, const char *expected, 
             position = nil;
             return NULL;
         }
-        if ([action isEqualToString:@"conflict"] || [action isEqualToString:@"next conflict"]) {
+        if ([action isEqualToString:@"conflict"]) {
             NSString *text = [NSString stringWithUTF8String:expected];
             id<NSAccessibility> note = control(content,text);
             if (![note.accessibilityRole isEqual:NSAccessibilityStaticTextRole] ||
                 ![note.accessibilityValue isEqual:text] || NSIsEmptyRect(note.accessibilityFrame))
                 return "missing conflict reason, steps or suggestion";
             if ([note accessibilityPerformPress]) return "conflict text accepted a press";
-            if ([action isEqualToString:@"conflict"]) {
-                if (![control(content,@"Next conflict") accessibilityPerformPress])
-                    return "next conflict not available";
-                return NULL;
-            }
-            return invoke(find(bar,@"Undo"));
+            return NULL;
         }
         if ([action isEqualToString:@"overview"]) {
             id<NSAccessibility> link = control(content,@"Show the overview");
