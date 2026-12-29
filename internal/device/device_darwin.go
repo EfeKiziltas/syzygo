@@ -87,6 +87,21 @@ func (d *Device) startUnit(size int) error {
 	if n := C.syzygoOpenUnit(C.uintptr_t(d.token), &d.format, C.UInt32(size), &unit); n != 0 {
 		return fmt.Errorf("start Core Audio output unit (status %d)", n)
 	}
+	// Keep the window disconnected while the opening worker waits for
+	// the initial silent callbacks. The renderer never waits or signals
+	// through a channel. A stalled unit gets the normal fallback path.
+	period := time.Second * time.Duration(size) / time.Duration(d.player.Rate())
+	deadline := time.Now().Add(min(3*time.Second, max(time.Second, 5*period)))
+	for !d.clock.primed.Load() {
+		if code := d.status.Load(); code != 0 || time.Now().After(deadline) {
+			C.syzygoCloseUnit(unit, &d.format, C.UInt32(size))
+			if code != 0 {
+				return fmt.Errorf("prime Core Audio output (status %d)", code)
+			}
+			return errors.New("Core Audio output clock did not settle")
+		}
+		time.Sleep(time.Millisecond)
+	}
 	d.unit = unit
 	d.requested = C.UInt32(size)
 	return nil

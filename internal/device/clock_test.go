@@ -54,6 +54,29 @@ func TestRenderClock(t *testing.T) {
 	}
 }
 
+func TestPrimeAfterInitialClockJump(t *testing.T) {
+	var p player.Player
+	var c renderClock
+	// The hosted Intel device skipped 1,840 frames after the first 256.
+	// Two contiguous intervals must follow. A later jump stays visible
+	// without parking a running device or concealing the initial gap.
+	for i, pos := range []float64{0, 2096, 2352, 2608, 3200} {
+		c.report(&p, 256, pos, 5*time.Millisecond)
+		if c.primed.Load() != (i >= 3) || p.Requested() != (i > 3) {
+			t.Fatal("priming at callback", i, p.Timing())
+		}
+		if i == 3 {
+			p.Play(&audio.Plan{Rate: p.Rate(), BPM: 100})
+		}
+	}
+	if got := c.changes(); !slices.Equal(got, []ClockJump{
+		{AfterFrames: 256, Delta: 1840},
+		{AfterFrames: 1024, Delta: 336, Requested: true},
+	}) || p.Timing().Underruns != 2 {
+		t.Fatal(got)
+	}
+}
+
 func TestClockJumpLimit(t *testing.T) {
 	var p player.Player
 	var c renderClock

@@ -15,9 +15,15 @@ type renderClock struct {
 	next      float64
 	valid     bool
 	frames    uint64
+	startup   int
+	primed    atomic.Bool
 	jumps     [4]ClockJump
 	published atomic.Uint32
 }
+
+// Initialising the device can move its sample clock after the very
+// first callback. Wait for two successive buffer intervals before Play.
+const primeBuffers = 3
 
 // Each slot is written once. Copy only published entries on the control
 // thread. The player keeps counting even after the four examples fill.
@@ -27,7 +33,8 @@ func (c *renderClock) changes() []ClockJump {
 
 func (c *renderClock) report(p *player.Player, frames int, position float64, ahead time.Duration) {
 	valid := !math.IsNaN(position) && !math.IsInf(position, 0)
-	if valid && c.valid && math.Abs(position-c.next) > .5 {
+	jump := valid && c.valid && math.Abs(position-c.next) > .5
+	if jump {
 		if i := c.published.Load(); i < uint32(len(c.jumps)) {
 			c.jumps[i] = ClockJump{AfterFrames: c.frames, Delta: int64(math.Round(position - c.next)), Requested: p.Requested()}
 			c.published.Store(i + 1)
@@ -44,4 +51,13 @@ func (c *renderClock) report(p *player.Player, frames int, position float64, ahe
 		queued = frames + int((ahead*time.Duration(p.Rate())+time.Second-1)/time.Second)
 	}
 	p.ReportOutput(frames, queued)
+	if c.startup < primeBuffers {
+		if jump {
+			c.startup = 0
+		}
+		c.startup++
+		if c.startup == primeBuffers {
+			c.primed.Store(true)
+		}
+	}
 }
