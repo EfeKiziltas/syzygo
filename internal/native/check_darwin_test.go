@@ -407,7 +407,14 @@ func TestAppKitFileInput(t *testing.T) {
 	d.perform("window")
 	path := d.file(s, dir, "saveAs", "json")
 	d.check("press", "Track 1 settings")
-	d.perform("click notation margin")
+	// The click, the ghost and Open may all arrive while the
+	// menu still describes the previous, unfocused part.
+	d.perform("click type and open")
+	checkDestination(t, dir, "open", d.check("sheet open", dir))
+	d.cancelSheet("Track 1 notation")
+	d.check("notation after Cancel", "X.x.x..g")
+	d.check("field history", "Undo")
+	d.wait("undo the click and edit", func() bool { return !s.Dirty() })
 	d.perform("select all by key")
 	d.perform("all steps selected")
 	for _, step := range []struct{ title, sheet string }{
@@ -420,7 +427,7 @@ func TestAppKitFileInput(t *testing.T) {
 		if got := s.Editor.Pattern().Tracks[0].Notation(); got != "g" {
 			t.Fatalf("notation after cancelling %s was %q", step.title, got)
 		}
-		d.perform("notation after Cancel")
+		d.check("notation after Cancel", "g")
 		d.check("field history", "Undo")
 		d.wait("restore seven steps", func() bool { return !s.Dirty() })
 		d.perform("all steps selected")

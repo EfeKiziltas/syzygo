@@ -183,10 +183,14 @@ its text and target alone.
 
 For a [file shortcut](internal/ui/text_focus.go), use the same change
 of focus to separate a final stroke from the first filename character.
-Finish earlier edits and commands before opening the dialog. Let the
-portable path field handle the following typing, Escape and Undo. A
-native sheet owns its input once macOS displays it. Ordinary Save on
-a named pattern leaves keyboard input with the editor.
+A field can open and close within one frame. Stop at each change so
+Return, a new value and Save As take effect in that order. Finish the
+old field's focus events before a pending click can reclaim focus.
+Gio may then deliver the rest of the input on the next frame. The
+portable path field accepts that typing, Escape and Undo. Retire
+keystrokes intended for a native sheet even if it closes before
+the next redraw. Ordinary Save on a named pattern leaves keyboard
+input with the editor.
 
 Use a distinct clipboard target for as long as that field keeps focus
 and its history is current. Changing a pad, closing the settings or
@@ -257,12 +261,16 @@ Keep platform code small enough to test the rest without a Mac.
 The native adapter queues appearance changes, menu actions and file sheet
 answers for the window goroutine. When a text field is active,
 [AppKit](internal/native/menu_darwin.m) sends Undo and Redo to Gio as
-keystrokes. The pattern editor also uses this route for its File commands.
-This keeps the command between the last stroke and the typing that follows
-it. The menu definition supplies the binding even if macOS displays a
-different shortcut. AppKit sends the press and release together. If text
-input consumes the Command–Option–E press, the [focused text field](internal/ui/text_focus.go)
-can still recognise Export Overview from its release.
+keystrokes. The active pattern window uses the same route for File
+commands, including on the first click into a field. A menu update can
+lag behind that click. Keep the command between the last stroke and the
+typing that follows. The menu definition supplies the binding even if
+macOS displays a different shortcut. AppKit sends the press and release
+together. For Command–Option–E, the adapter also calls the standard
+`noop:` selector. Gio v0.10.3 delivers the pending key once through
+`doCommandBySelector:` if the input method consumed the press as an
+accent. A [focused field](internal/ui/text_focus.go) also recognises
+Export Overview from the release if the press never reached it.
 
 Each view holds its own theme. Choose
 both light and dark colours where a drawing style is defined. The Linux

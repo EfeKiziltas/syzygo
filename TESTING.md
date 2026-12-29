@@ -182,8 +182,11 @@ the test presses Play, increments the tempo, chooses Save and requests
 a window close together. It reads the temporary pattern back after the
 window has closed and checks for 101 BPM.
 
-`TestAppKitFileInput` uses a fresh temporary pattern. With all seven
-steps selected, it types `g`, invokes a File menu item and types `x`
+`TestAppKitFileInput` uses a fresh temporary pattern. It clicks the
+end of the unfocused part, types `g`, invokes Open and types `x`.
+After Cancel it should read `X.x.x..g` with the caret at the end.
+It undoes the ghost note. With all seven steps selected, it then
+types `g`, invokes a File menu item and types `x`
 before the next redraw. It cancels Open, Save As and each of the three
 export sheets. The first update after each cancellation must focus
 **Track 1 notation**. Only the ghost note should remain, with the caret

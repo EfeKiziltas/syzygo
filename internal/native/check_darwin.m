@@ -310,15 +310,23 @@ const char *syzygoCheck(uintptr_t view, const char *step, const char *expected, 
                 return "application focus did not follow slider";
             return undoByKey(window,bar);
         }
-        BOOL typeGhost = [action isEqualToString:@"click and type ghost"];
+        BOOL openAfterClick = [action isEqualToString:@"click type and open"];
+        BOOL typeGhost = openAfterClick || [action isEqualToString:@"click and type ghost"];
         if (typeGhost || [action isEqualToString:@"click notation margin"]) {
             notation = control(content,@"Track 1 notation");
             NSRect frame = notation.accessibilityFrame;
             if (NSIsEmptyRect(frame)) return "missing notation bounds";
+            NSMenuItem *open = find(bar,@"Open…");
+            if (openAfterClick && (!open.enabled || notation.isAccessibilityFocused))
+                return "expected an unfocused part and an enabled Open command";
             NSPoint point = [window convertPointFromScreen:NSMakePoint(NSMaxX(frame)-3,NSMidY(frame))];
             dispatch_async(dispatch_get_main_queue(), ^{
                 clickPoint(content,point);
                 if (typeGhost) sendPress(content,@"g",5,0);
+                if (openAfterClick) {
+                    invoke(open);
+                    sendPress(content,@"x",7,0);
+                }
             });
             return NULL;
         }
@@ -437,8 +445,9 @@ const char *syzygoCheck(uintptr_t view, const char *step, const char *expected, 
         if ([action isEqualToString:@"notation after Cancel"]) {
             if (window.attachedSheet || !window.keyWindow) return "wait";
             notation = control(content,@"Track 1 notation");
-            if (!notation.isAccessibilityFocused || ![notation.accessibilityValue isEqual:@"g"] ||
-                !NSEqualRanges(notation.accessibilitySelectedTextRange,NSMakeRange(1,0)))
+            NSString *notes = [NSString stringWithUTF8String:expected];
+            if (!notation.isAccessibilityFocused || ![notation.accessibilityValue isEqual:notes] ||
+                !NSEqualRanges(notation.accessibilitySelectedTextRange,NSMakeRange(notes.length,0)))
                 return "lost the last stroke or its caret after Cancel";
             return NULL;
         }
@@ -734,9 +743,13 @@ const char *syzygoCheck(uintptr_t view, const char *step, const char *expected, 
             if (![control(content,@"Play") accessibilityPerformPress] ||
                 ![control(content,@"Master tempo") accessibilityPerformIncrement])
                 return "could not start playback and adjust the tempo";
-            const char *problem = invoke(find(bar,@"Save"));
-            if (problem) return problem;
-            action = @"close";
+            NSMenuItem *save = find(bar,@"Save");
+            if (!save.enabled) return "Save unavailable before close";
+            dispatch_async(dispatch_get_main_queue(), ^{
+                invoke(save);
+                [window performClose:nil];
+            });
+            return NULL;
         }
         if ([action isEqualToString:@"close"]) {
             dispatch_async(dispatch_get_main_queue(), ^{ [window performClose:nil]; });
@@ -768,6 +781,15 @@ const char *syzygoCheck(uintptr_t view, const char *step, const char *expected, 
             @"midi":@"Export MIDI…", @"wav":@"Export WAV…", @"svg":@"Export Overview…",
             @"play":@"Play", @"stop":@"Stop", @"undo":@"Undo", @"redo":@"Redo",
             @"quit":@"Quit Syzygo", @"lab quit":@"Quit Sound Lab", @"save":@"Save"};
-        return invoke(find(bar,items[action]));
+        NSMenuItem *entry = find(bar,items[action]);
+        // A File command enters Gio through keyDown:. Run it after
+        // the window thread has returned to the event loop.
+        if ([@[@"open",@"save",@"saveAs",@"midi",@"wav",@"svg"] containsObject:action] &&
+            [content.accessibilityLabel isEqual:@"Syzygo"]) {
+            if (!entry.enabled) return "file command unavailable";
+            dispatch_async(dispatch_get_main_queue(), ^{ invoke(entry); });
+            return NULL;
+        }
+        return invoke(entry);
     }
 }

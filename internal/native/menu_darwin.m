@@ -143,14 +143,16 @@ static NSMenuItem *item(NSMenu *menu, NSString *title, SEL action, NSString *key
     [NSWorkspace.sharedWorkspace openURL:url];
 }
 
-// AppKit consumes menu equivalents before keyDown:. Whilst editing,
-// keep the command in the same queue as the typing on either side of
-// it. Gio can then finish the part before opening a file sheet.
-- (BOOL)sendTextShortcut:(SyzygoCommand *)command {
+// A click can open a field before the next menu update. Keep File
+// commands between the keystrokes on either side of them even when
+// the previous frame still showed a button with focus.
+- (BOOL)sendShortcut:(SyzygoCommand *)command {
     NSString *key = command.key;
     unsigned short code;
-    if ([key isEqual:@"z"]) code = 6;
-    else if (self.lab || !self.state.files) return NO;
+    if ([key isEqual:@"z"]) {
+        if (!self.state.text) return NO;
+        code = 6;
+    } else if (self.lab || !self.state.files || !self.view.window.keyWindow) return NO;
     else if ([key isEqual:@"o"]) code = 31;
     else if ([key isEqual:@"s"]) code = 1;
     else if ([key isEqual:@"e"]) code = 14;
@@ -161,8 +163,16 @@ static NSMenuItem *item(NSMenu *menu, NSString *title, SEL action, NSString *key
             location:NSZeroPoint modifierFlags:command.modifiers timestamp:NSProcessInfo.processInfo.systemUptime
             windowNumber:window.windowNumber context:nil characters:key
             charactersIgnoringModifiers:key isARepeat:NO keyCode:code];
-        if (down) [self.view keyDown:event];
-        else [self.view keyUp:event];
+        if (down) {
+            [self.view keyDown:event];
+            // Option-E may be handled as an accent. Give Gio a command
+            // selector for any remaining key. If the interpreter sent
+            // one already, Gio has cleared the key and noop: does nothing.
+            if ([command.name isEqual:@"svg"])
+                [self.view doCommandBySelector:@selector(noop:)];
+        } else {
+            [self.view keyUp:event];
+        }
     }
     return YES;
 }
@@ -170,7 +180,7 @@ static NSMenuItem *item(NSMenu *menu, NSString *title, SEL action, NSString *key
 - (void)command:(NSMenuItem *)sender {
     if (self != owner || !sender.enabled) return;
     SyzygoCommand *command = sender.representedObject;
-    if (self.state.text && [self sendTextShortcut:command]) return;
+    if ([self sendShortcut:command]) return;
     if (!self.state.locked)
         syzygoMenuCommand(self.state.version, (char *)command.name.UTF8String, NULL, 0);
 }
