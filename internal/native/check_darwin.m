@@ -360,6 +360,31 @@ const char *syzygoCheck(uintptr_t view, const char *step, const char *expected, 
             [notation setAccessibilityValue:[NSString stringWithUTF8String:expected]];
             return NULL;
         }
+        if ([action isEqualToString:@"fill notation"]) {
+            notation = control(content,@"Track 1 notation");
+            NSString *steps = [@"" stringByPaddingToLength:255 withString:@"x" startingAtIndex:0];
+            [notation setAccessibilityValue:[steps stringByAppendingString:@"🥁g"]];
+            return NULL;
+        }
+        if ([action isEqualToString:@"select last character"]) {
+            NSRange drum = NSMakeRange(255,2);
+            if (notation.accessibilityNumberOfCharacters != 257 ||
+                !NSEqualRanges([notation accessibilityRangeForIndex:256],drum) ||
+                ![[notation accessibilityStringForRange:drum] isEqual:@"🥁"])
+                return "missing the last complete character at the draft limit";
+            [notation setAccessibilitySelectedTextRange:drum];
+            return NULL;
+        }
+        if ([action isEqualToString:@"last character visible"]) {
+            NSRange visible = notation.accessibilityVisibleCharacterRange;
+            NSRange drum = NSMakeRange(255,2);
+            if (!notation.isAccessibilityFocused || visible.location == 0 || NSMaxRange(visible) != 257 ||
+                !NSEqualRanges(notation.accessibilitySelectedTextRange,drum) ||
+                ![notation.accessibilitySelectedText isEqual:@"🥁"] ||
+                NSIsEmptyRect([notation accessibilityFrameForRange:drum]))
+                return "missing selection or bounds at the scrolled end of a full draft";
+            return NULL;
+        }
         if ([action isEqualToString:@"select draft"]) {
             if (notation.accessibilityNumberOfCharacters != 6 ||
                 !NSEqualRanges([notation accessibilityRangeForIndex:2], NSMakeRange(1,2)) ||

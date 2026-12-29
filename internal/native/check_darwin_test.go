@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -583,9 +584,28 @@ func TestAppKitWindow(t *testing.T) {
 	d.perform("undo")
 	d.wait("undo repair", clean)
 
+	// A full field releases Gio's copy of the input. The reader must
+	// still be able to select the final character, including after Redo.
+	d.check("press", "Track 1 settings")
+	full := strings.Repeat("x", 255) + "🥁"
+	fullDraft := func() bool {
+		row := s.Editor.Pattern().Tracks[0]
+		return row.Notation() == full && row.Cell == "X.x.x.." && row.Error != ""
+	}
+	d.perform("fill notation")
+	d.wait("clipped draft", fullDraft)
+	d.perform("select last character")
+	d.perform("last character visible")
+	d.check("field history", "Undo")
+	d.wait("undo full draft", clean)
+	d.check("field history", "Redo")
+	d.wait("redo full draft", fullDraft)
+	d.perform("last character visible")
+	d.check("field history", "Undo")
+	d.wait("original steps", clean)
+
 	// Preserve both sides of a null character on paste and replacement.
 	// Deleting just that character restores the original seven steps.
-	d.check("press", "Track 1 settings")
 	for _, step := range []struct{ action, draft string }{
 		{"paste null", "X.\x00x.."}, {"replace null", "X.x\x00.x.."},
 	} {
