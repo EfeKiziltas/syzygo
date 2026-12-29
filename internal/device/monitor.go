@@ -19,7 +19,6 @@ type Stream interface {
 type Connection struct {
 	Player *player.Player
 	Err    error
-	stream Stream
 }
 
 // Monitor is driven by the window clock. One opener at a time may be in
@@ -46,31 +45,29 @@ func (m *Monitor) Poll(now time.Time, retry bool) (Connection, time.Time) {
 	if m.closed.Load() {
 		return Connection{}, time.Time{}
 	}
+	var result Connection
 	if m.pending != nil {
 		select {
-		case result := <-m.pending:
+		case result = <-m.pending:
 			m.pending = nil
 			if result.Err != nil {
+				m.stop, m.lost = nil, nil
 				m.next = now.Add(time.Second)
 				return result, m.next
 			}
-			m.stop = make(chan struct{})
-			m.lost = make(chan error, 1)
-			waitForTiming := !result.Player.Timing().Measured
-			go watch(result, waitForTiming, m.stop, m.lost, m.wake)
-			return result, time.Time{}
 		default:
 			return Connection{}, time.Time{}
 		}
 	}
 	if m.stop != nil {
+		// If the window was hidden during opening, the stream may
+		// already be lost. Never install it ahead of the failure.
 		select {
 		case err := <-m.lost:
 			m.start(m.lost)
-			m.stop, m.lost = nil, nil
 			return Connection{Err: err}, time.Time{}
 		default:
-			return Connection{}, time.Time{}
+			return result, time.Time{}
 		}
 	}
 	if !retry && now.Before(m.next) {
@@ -80,71 +77,80 @@ func (m *Monitor) Poll(now time.Time, retry bool) (Connection, time.Time) {
 	return Connection{}, time.Time{}
 }
 
-// Check the device without forcing idle frames or calling into Gio from
-// the audio callback. The first measured delay and a loss can each
-// wake an idle window once.
-func watch(c Connection, waitForTiming bool, stop <-chan struct{}, lost chan<- error, wake func()) {
-	ticker := time.NewTicker(checkInterval)
-	defer ticker.Stop()
-	// A minimised window might not draw another frame. Notify it of
-	// the loss promptly, then release the stream here regardless.
-	defer close(lost)
-	defer c.stream.Close()
-	var previous uint64
-	var waiting time.Duration
-	for {
-		select {
-		case <-stop:
-			return
-		case <-ticker.C:
-			err := c.stream.Err()
-			if err == nil {
-				if waitForTiming && c.Player.Timing().Measured {
-					waitForTiming = false
-					wake()
-				}
-				// A driver can still report "running" long after its
-				// callbacks stop. Count observations, so a sleeping Mac
-				// or a single delayed tick cannot cause a reconnection.
-				n, expected := c.Player.OutputReports()
-				if !expected || n != previous {
-					previous, waiting = n, 0
-					continue
-				}
-				waiting += checkInterval
-				if waiting <= max(time.Second, 5*c.Player.Timing().Buffer()) {
-					continue
-				}
-				err = errors.New("audio output stopped requesting buffers")
-			}
-			lost <- err
-			wake()
-			return
-		}
-	}
-}
-
+// One worker owns the stream from opening to disposal. Even the first
+// window frame after opening can be delayed indefinitely.
 func (m *Monitor) start(previous <-chan error) {
-	done := make(chan Connection, 1)
-	m.pending = done
+	ready := make(chan Connection, 1)
+	stop := make(chan struct{})
+	lost := make(chan error, 1)
+	m.pending, m.stop, m.lost = ready, stop, lost
 	go func() {
+		defer close(lost)
 		if previous != nil {
 			// Poll took the error. Wait for Close to finish before
 			// touching the device again.
 			<-previous
 			if m.closed.Load() {
-				close(done)
 				return
 			}
 		}
 		p := new(player.Player)
 		d, err := m.open(p)
-		if err != nil {
-			p = nil
+		if err == nil {
+			// Priming can take long enough for the route to change.
+			if err = d.Err(); err != nil {
+				d.Close()
+			}
 		}
-		done <- Connection{Player: p, Err: err, stream: d}
+		if err != nil {
+			ready <- Connection{Err: err}
+			m.wake()
+			return
+		}
+		defer d.Close()
+		waitForTiming := !p.Timing().Measured
+		ready <- Connection{Player: p}
 		m.wake()
+		if err := m.watch(d, p, waitForTiming, stop); err != nil {
+			lost <- err
+			m.wake()
+		}
 	}()
+}
+
+// Check the device without forcing idle frames or calling into Gio from
+// the audio callback. The first measured delay can wake an idle window once.
+func (m *Monitor) watch(d Stream, p *player.Player, waitForTiming bool, stop <-chan struct{}) error {
+	ticker := time.NewTicker(checkInterval)
+	defer ticker.Stop()
+	var previous uint64
+	var waiting time.Duration
+	for {
+		select {
+		case <-stop:
+			return nil
+		case <-ticker.C:
+			if err := d.Err(); err != nil {
+				return err
+			}
+			if waitForTiming && p.Timing().Measured {
+				waitForTiming = false
+				m.wake()
+			}
+			// A driver can still report "running" long after its
+			// callbacks stop. Count observations, so a sleeping Mac
+			// or a single delayed tick cannot cause a reconnection.
+			n, expected := p.OutputReports()
+			if !expected || n != previous {
+				previous, waiting = n, 0
+				continue
+			}
+			waiting += checkInterval
+			if waiting > max(time.Second, 5*p.Timing().Buffer()) {
+				return errors.New("audio output stopped requesting buffers")
+			}
+		}
+	}
 }
 
 func (m *Monitor) Close() {
@@ -156,11 +162,6 @@ func (m *Monitor) Close() {
 		// The worker may already have sent a failure. Wait for the
 		// channel to close even in that case.
 		for range m.lost {
-		}
-	}
-	if m.pending != nil {
-		if result, opened := <-m.pending; opened && result.Err == nil {
-			result.stream.Close()
 		}
 	}
 }

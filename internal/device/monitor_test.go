@@ -101,6 +101,52 @@ func TestCloseDuringOpen(t *testing.T) {
 	}
 }
 
+func TestLossBeforeFirstFrame(t *testing.T) {
+	for _, stage := range []string{"during opening", "waiting for window"} {
+		t.Run(stage, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				old, replacement := new(testStream), new(testStream)
+				var first *player.Player
+				m := NewMonitor(func(p *player.Player) (Stream, error) {
+					if first == nil {
+						first = p
+						old.failed.Store(stage == "during opening")
+						return old, nil
+					}
+					return replacement, nil
+				}, func() {})
+				defer m.Close()
+				m.Poll(time.Now(), false)
+				synctest.Wait()
+				if stage == "waiting for window" {
+					old.failed.Store(true)
+					time.Sleep(2 * checkInterval)
+					synctest.Wait()
+				}
+				if old.closes != 1 {
+					t.Fatal("waiting for a window frame to release the lost stream")
+				}
+				c, retry := m.Poll(time.Now(), false)
+				if c.Player != nil || c.Err == nil {
+					t.Fatal("offered a failed player for autoplay", c)
+				}
+				if stage == "during opening" {
+					if !retry.Equal(time.Now().Add(time.Second)) {
+						t.Fatal("missing delay after failed opening", retry)
+					}
+					time.Sleep(time.Second)
+					m.Poll(time.Now(), false)
+				}
+				synctest.Wait()
+				c, _ = m.Poll(time.Now(), false)
+				if c.Player == nil || c.Player == first || c.Player.Requested() || c.Err != nil {
+					t.Fatal("expected a fresh silent player", c)
+				}
+			})
+		})
+	}
+}
+
 type slowStream struct {
 	testStream
 	release chan struct{}

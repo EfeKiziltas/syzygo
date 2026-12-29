@@ -12,8 +12,10 @@ The [parity checklist](docs/parity.md) links each verified result to its evidenc
 
 - [The desktop entry point](cmd/syzygo/main.go) owns the Gio window and
   device lifetime. The [monitor](internal/device/monitor.go) opens a fresh,
-  silent player for each connection. It checks the driver's status and
-  the player's report counter away from the render thread. A stopped
+  silent player for each connection. One worker opens, monitors and
+  closes the stream. It checks the route after opening and watches for
+  errors before the next window frame can collect the player. A loss
+  takes precedence over a connection waiting for that frame. A stopped
   preview needs one delivery without moving the playhead. Idle silence
   needs none. On loss, the monitor releases the stream even if the
   window is minimised. Reopening waits for the old stream to close.

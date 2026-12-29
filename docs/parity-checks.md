@@ -140,6 +140,20 @@ reference rates closed the stream after 4–117 ms. Six ended there.
 The other six resumed the window and connected a fresh, silent output.
 The time depends on where the change falls between 125 ms checks.
 
+At `83dfd0a` the monitor still waited for a window frame to **start**
+checking a newly opened stream. The window could receive a failed
+player for autoplay. [TestLossBeforeFirstFrame](../internal/device/monitor_test.go)
+now changes the route during opening or before the window collects
+the player. Both cases must report the loss first. A failed opening
+waits a second before retrying. Loss of an open stream allows an
+immediate retry once the old device closes.
+
+With the same virtual ALSA device, the test signalled a route change
+80 ms after opening and withheld the next frame. Both 48 kHz runs at
+`83dfd0a` still had the device open after 750 ms. The revised monitor
+closed it in 38–51 ms across 12 runs at the six reference rates.
+Six runs then resumed the window. All six replacements stayed silent.
+
 At `81cb9ac` the same stalled device could silently lose **Listen** or
 a click preview while the transport was stopped. The [preview check](../internal/device/monitor_test.go)
 now stops delivery before a hit or click, and after filling a buffer
