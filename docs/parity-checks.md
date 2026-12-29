@@ -478,6 +478,21 @@ now press a pad on the next frame, type over three selected steps and
 undo the change, and open a new Sound Lab draft straight after cancelling
 Rename. The sheet reply in this test comes from the test window.
 
+In a Linux window at `b601f0f`, typing `g` immediately after the portable
+dialog disappeared put it in the right place in twelve trials, including
+over a partial selection. Undo restored the notes. When Quit arrived
+again during **Keep editing**, the question could immediately reopen.
+The [same checks](../internal/ui/dismiss_test.go) now repeat Quit from
+the keyboard, menu and window in both the editor and Sound Lab.
+
+At that revision, 192 of 208 simulated returns from a dialog lacked a
+focused control in the first reader update. A previous press could
+also take effect if a system sheet came and went between frames. After
+retiring the covered controls when the sheet opens and restoring focus
+as each control returns, all 208 updates had focus. The
+[conflict test](../internal/ui/access_test.go) checks the first update
+and rejects an old press. A fresh press must still work.
+
 In the [instrument editor](../internal/ui/maker_test.go) at `b987635`,
 clicking **Length** with the tempo selected and typing `1.25` before
 the next redraw could change tempo to 125 BPM. The first edit now
@@ -1472,6 +1487,12 @@ same 54 comparisons agreed with the slower sequence when the command
 went through the keyboard queue. They covered Open, first Save, Save As
 and all three exports. The [AppKit file test](../internal/native/check_darwin_test.go)
 also checks the selected part, caret and saved file through the Mac menu.
+
+On [Intel at `b601f0f`](https://github.com/EfeKiziltas/syzygo/actions/runs/52618294383/job/162826538031)
+all five sheets returned to the ghost note after Cancel. Both saves
+to the named pattern reopened with the expected part, first the ghost
+and then the original seven steps. The hosted check cancels AppKit
+sheets. A person still needs to confirm Save and Replace on a Mac.
 
 A tap between frames could leave the old pattern on disk after Save,
 or let Quit close a clean document without asking about the new stroke.

@@ -149,3 +149,36 @@ func TestCancelKeepsEditing(t *testing.T) {
 		})
 	}
 }
+
+func TestCancelSheetBeforeRedraw(t *testing.T) {
+	w := window(t, 820, 480)
+	w.EnableAccess(true)
+	w.NativePanels(true)
+	w.focusButton(t, "play")
+	play := w.controls["play"]
+	previous := w.accessItem(t, "button", "Play")
+	w.queueShortcut("O", key.ModShortcut)
+	w.frame()
+	sheet, ok := w.TakePanel()
+	if !ok || len(w.AccessItems()) != 0 {
+		t.Fatal("missing sheet or uncovered controls")
+	}
+	// No idle frame while the sheet was on screen. Neither the old
+	// button nor its reader ID may start playback when it disappears.
+	play.Click()
+	w.AnswerPanel(sheet.ID, "", nil)
+	w.QueueAccess(AccessAction{ID: previous.ID, Action: "press"})
+	w.frame()
+	fresh := w.accessItem(t, "button", "Play")
+	if fresh.ID == previous.ID || !fresh.Focused || w.session.WantPlay {
+		t.Fatal("restored a stale action or lost focus", fresh.ID, fresh.Focused, w.session.WantPlay)
+	}
+	w.frame()
+	if w.session.WantPlay {
+		t.Fatal("delivered a late reader press")
+	}
+	w.shortcut(key.NameReturn, 0)
+	if !w.session.WantPlay {
+		t.Fatal("missed fresh Play")
+	}
+}

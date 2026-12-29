@@ -163,7 +163,8 @@ Check [VoiceOver](docs/macos.md#check-voiceover)
 separately to hear what the reader speaks.
 
 The test reads successive conflicts and cancels an Open sheet on the
-second one. Focus must return to **Next conflict**. A press on the old
+second one. The first update sent to AppKit must already focus
+**Next conflict**. The client then checks it too. A press on the old
 button must leave the explanation at beat 8. The test also scrolls the
 compact window back and forth and rejects a reference to a step that
 went out of view. It cancels each sheet, as [AppKit requires a person
@@ -184,8 +185,9 @@ window has closed and checks for 101 BPM.
 `TestAppKitFileInput` uses a fresh temporary pattern. With all seven
 steps selected, it types `g`, invokes a File menu item and types `x`
 before the next redraw. It cancels Open, Save As and each of the three
-export sheets. Only the ghost note should remain, with the caret after
-it. Undo should restore the selected seven steps. The test then saves
+export sheets. The first update after each cancellation must focus
+**Track 1 notation**. Only the ghost note should remain, with the caret
+after it. Undo should restore the selected seven steps. The test then saves
 a ghost and immediately after Undo saves the original part. It reopens
 both versions from disk and checks the selection.
 

@@ -375,6 +375,27 @@ func (d *macWindow) recording(s *app.Session, dir, pattern, wav string) {
 	}
 }
 
+// Inspect the very first set of controls sent back to AppKit. A later
+// redraw could hide one frame without a focused control.
+func (d *macWindow) cancelSheet(focus string) {
+	d.t.Helper()
+	d.sheet = func(*message) {}
+	d.waitFrames("Cancel "+focus, 1, func() bool { return d.sheet == nil })
+	if !d.editor.Menu().Files {
+		d.t.Fatal("file commands still locked after Cancel")
+	}
+	var focused []string
+	for _, item := range d.editor.AccessItems() {
+		if item.Focused {
+			focused = append(focused, item.Label)
+		}
+	}
+	if len(focused) != 1 || focused[0] != focus {
+		d.t.Fatalf("first focus after Cancel was %q, wanted %q", focused, focus)
+	}
+	d.t.Log("First focus after Cancel", focus)
+}
+
 // The g belongs to the selected part. The x arrives after the menu
 // command, before AppKit can display the sheet. Cancel every sheet.
 func TestAppKitFileInput(t *testing.T) {
@@ -395,10 +416,7 @@ func TestAppKitFileInput(t *testing.T) {
 	} {
 		d.check("file whilst typing", step.title)
 		d.check("sheet "+step.sheet, dir)
-		d.sheet = func(*message) {}
-		d.wait("cancel "+step.title, func() bool {
-			return d.sheet == nil && d.editor.Menu().Files
-		})
+		d.cancelSheet("Track 1 notation")
 		if got := s.Editor.Pattern().Tracks[0].Notation(); got != "g" {
 			t.Fatalf("notation after cancelling %s was %q", step.title, got)
 		}
@@ -781,7 +799,9 @@ func TestAppKitWindow(t *testing.T) {
 		} else {
 			d.check("focus", "Next conflict")
 			client := d.checkClient("conflict", text)
-			d.file(s, dir, "open", "open")
+			d.perform("open")
+			checkDestination(t, dir, "open", d.check("sheet open", dir))
+			d.cancelSheet("Next conflict")
 			d.check("focus", "Next conflict")
 			if client && !d.checkClient("conflict after cancel", text) {
 				t.Fatal("lost access to Next conflict after Cancel")

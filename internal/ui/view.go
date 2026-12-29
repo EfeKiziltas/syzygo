@@ -362,7 +362,13 @@ func (c canvas) prepareDialog(gtx layout.Context, file key.Event) (refresh bool)
 		c.closeInput(gtx)
 	}
 	if !c.nav.modal && c.modalOpen() {
-		c.cancelModal()
+		if c.cancelModal() {
+			return refresh
+		}
+		// A sheet can close before the next layout. Retire presses
+		// on the covered controls as soon as the sheet opens.
+		clear(c.controls)
+		clear(c.sliders)
 	}
 	if c.modalOpen() {
 		c.nav.scope(true)

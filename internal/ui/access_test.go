@@ -538,6 +538,10 @@ func TestVoiceOverExample(t *testing.T) {
 			}
 			w.assisted(tempo.ID, "increment", "")
 			w.AnswerPanel(panel.ID, "", nil)
+			w.frame()
+			if first := w.accessItem(t, "button", "Next conflict"); !first.Focused || first.ID == old.ID {
+				t.Fatal("the first reader update after Cancel lost Next conflict")
+			}
 			w.assisted(old.ID, "press", "")
 			next := w.accessItem(t, "button", "Next conflict")
 			if !next.Focused || next.ID == old.ID || w.session.Conflict != 1 || w.session.Dirty() {

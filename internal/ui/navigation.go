@@ -230,6 +230,13 @@ func (v *View) retireControls() {
 
 func (c canvas) register(tag event.Tag, id string, b box, selected bool) {
 	if c.gtx.Enabled() {
+		// After a dialog the same button can have a new input tag.
+		// Restore focus before it reads events so the focus ring,
+		// reader and text selection all return on the first frame.
+		n := &c.nav
+		if !n.pointer && n.restore.matches(tag, id) && !c.gtx.Focused(tag) {
+			c.gtx.Execute(key.FocusCmd{Tag: tag})
+		}
 		c.nav.sites = append(c.nav.sites, focusSite{
 			tag: tag, id: id, group: c.group, row: c.slot, b: b, selected: selected,
 		})
@@ -243,12 +250,16 @@ func (n *navigation) adjustable(value integer) {
 	n.sites[len(n.sites)-1].adjustment = len(n.adjustments)
 }
 
+func (s focusSite) matches(tag event.Tag, id string) bool {
+	return s.tag != nil && (s.tag == tag || s.id != "" && s.id == id)
+}
+
 func (n *navigation) find(site focusSite) int {
 	if site.tag == nil {
 		return -1
 	}
 	for i, other := range n.sites {
-		if other.tag == site.tag || site.id != "" && other.id == site.id {
+		if site.matches(other.tag, other.id) {
 			return i
 		}
 	}

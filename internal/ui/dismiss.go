@@ -43,10 +43,6 @@ func (c canvas) beginControls() canvas {
 		c.nav.back = focusSite{}
 	}
 	c.nav.scope(false)
-	// A dialog can be cancelled immediately after opening, before the
-	// controls behind it have had a chance to retire their pending clicks.
-	clear(c.controls)
-	clear(c.sliders)
 	return c
 }
 
