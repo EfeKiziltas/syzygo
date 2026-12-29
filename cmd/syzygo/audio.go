@@ -45,10 +45,15 @@ func checkAudio(kit instrument.Kit) error {
 	fmt.Printf("%s · %s · channel count %d · %d Hz\n", info.Backend, info.Route, info.Channels, p.Rate())
 	fmt.Println("Playing kick, pedal hi-hat and ride bell at 100 BPM for three seconds")
 	start := time.Now()
-	return playCheck(os.Stdout, p, plan, info, func(dur time.Duration) (time.Duration, error) {
+	err = playCheck(os.Stdout, p, plan, info, func(dur time.Duration) (time.Duration, error) {
 		time.Sleep(dur)
 		return time.Since(start), d.Err()
 	})
+	for _, jump := range d.Info().ClockJumps {
+		fmt.Printf("Sample clock moved by %+d frames after %d output frames, Play requested %t\n",
+			jump.Delta, jump.AfterFrames, jump.Requested)
+	}
+	return err
 }
 
 const outputLimit = 20 * time.Millisecond
@@ -123,6 +128,6 @@ func playCheck(w io.Writer, p *player.Player, plan *audio.Plan, info device.Info
 	if err := errors.Join(problems...); err != nil {
 		return err
 	}
-	fmt.Fprintf(w, "Clock advanced and Stop worked. Longest reported queue delay %s (limit %s).\n", longest, outputLimit)
+	fmt.Fprintf(w, "Clock advanced and Stop worked. Longest reported output delay %s (limit %s).\n", longest, outputLimit)
 	return nil
 }

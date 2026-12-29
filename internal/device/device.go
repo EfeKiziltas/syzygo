@@ -16,9 +16,18 @@ type Info struct {
 	Backend, Route string
 	Channels       int
 	Wireless       bool
+	ClockJumps     []ClockJump
 
 	HasHardwareTiming                         bool
 	BufferFrames, LatencyFrames, SafetyFrames int
+}
+
+// ClockJump describes a break between successive device sample timestamps.
+// Delta is positive for skipped frames and negative for a repeated position.
+type ClockJump struct {
+	AfterFrames uint64
+	Delta       int64
+	Requested   bool
 }
 
 // A missing range means the driver will choose the nearest value or

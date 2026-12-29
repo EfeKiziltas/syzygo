@@ -100,15 +100,21 @@ about five beats, then **Stopped**. The report includes the backend, output type
 channel count, sample rate, actual buffer size and any underruns. The
 delay uses the last frame sent to Core Audio. The direct audio unit uses
 the presentation timestamp and the queue fallback uses its sample clock.
-When available, the
-separate device figure uses buffer size, latency and safety offset, as in
+When available, the separate device figure uses buffer size, latency
+and safety offset, as in
 the reference Mac backend. The two delays can overlap. Do not add them.
 
-The check exits with an error for a missing queue time, a delay above
+The check exits with an error for a missing timestamp, a delay above
 20 ms, a stuck or implausibly fast clock, a lost signal, a failed Stop or
 an underrun. Bluetooth and AirPlay need a separate wired or built-in run.
 This tests driver reports. Only a listener can confirm that the three
 parts sound right and stop cleanly.
+
+If the direct unit reports a jump, the report shows up to four examples.
+A positive number means the sample clock skipped frames. A negative one
+means it went backwards relative to the expected position. Each line
+gives the number of frames sent since opening and whether Play was
+requested at the time. The underrun count includes all such jumps.
 
 For a test report, keep the command output, the build revision, macOS
 version and the output you used. Include any gap, click or lag you heard.

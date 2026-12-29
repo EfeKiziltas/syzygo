@@ -115,6 +115,7 @@ func (d *Device) Info() Info {
 	}
 	if d.unit != nil {
 		info.Backend = "Core Audio unit"
+		info.ClockJumps = d.clock.changes()
 		if n := d.player.Timing().Frames; n > 0 {
 			info.BufferFrames = n
 		}

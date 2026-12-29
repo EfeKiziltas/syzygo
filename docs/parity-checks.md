@@ -393,6 +393,21 @@ period before opening and after closing. The unit asks to restore the
 original period only when the device, sample rate and requested period
 still match. This covers failed initialisation as well as a normal close.
 
+At `7f77daa`, both macOS 15 hosts opened a 256-frame direct unit twice,
+each time restoring the original 512 frames on close. The silent checks
+reported the following delays to the end of one buffer.
+
+| Hosted output | First opening | Reopening | Queue fallback |
+| --- | ---: | ---: | ---: |
+| [Apple silicon](https://github.com/EfeKiziltas/syzygo/actions/runs/52424386524/job/162168099696), 48 kHz, reported built-in | 11.19 ms | 12.60 ms | 35.25 ms |
+| [Intel](https://github.com/EfeKiziltas/syzygo/actions/runs/52424386524/job/162168099286), 44.1 kHz, virtual | 11.27 ms | 11.43 ms | 39.86 ms |
+
+Both Intel unit openings reported one clock discontinuity each. All other
+readings were free of discontinuities. The [installed Intel trial](https://github.com/EfeKiziltas/syzygo/actions/runs/52424386524/job/162171589067)
+played the three-limb test to 4.992 beats in 3.01 seconds and stopped.
+Its longest reported delay was 11.41 ms, with two underruns. The timing
+check flagged those even though the installation job passed.
+
 The [audible check](macos.md#check-playback-and-output-delay) was exercised
 on the [same isolated ALSA output](#underruns-at-a-virtual-output) with
 256-frame periods. At 48 kHz stereo it reached 5.013 beats and stopped.

@@ -70,6 +70,9 @@ func TestCoreAudioClock(t *testing.T) {
 			t.Logf("clock %.3f beats, timing %+v, delay %s", s.Position.Beat, s.Timing, s.Timing.Latency())
 			p.Stop()
 			wait("stop", func(s player.State) bool { return !s.Requested && !s.Playing })
+			if changes := d.Info().ClockJumps; len(changes) > 0 {
+				t.Logf("sample clock changes %+v", changes)
+			}
 		})
 	}
 }

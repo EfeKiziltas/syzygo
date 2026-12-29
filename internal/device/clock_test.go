@@ -2,9 +2,11 @@ package device
 
 import (
 	"math"
+	"slices"
 	"testing"
 	"time"
 
+	"github.com/EfeKiziltas/syzygo/internal/audio"
 	"github.com/EfeKiziltas/syzygo/internal/player"
 )
 
@@ -37,11 +39,46 @@ func TestRenderClock(t *testing.T) {
 			t.Fatal("buffer", i, s)
 		}
 	}
+	if got := c.changes(); !slices.Equal(got, []ClockJump{
+		{AfterFrames: 896, Delta: 512},
+		{AfterFrames: 1280, Delta: -2128},
+	}) {
+		t.Fatal(got)
+	}
 	var next float64 = 256
 	if n := testing.AllocsPerRun(1000, func() {
 		c.report(&p, 256, next, 5*time.Millisecond)
 		next += 256
 	}); n != 0 || p.Timing().Underruns != 2 {
 		t.Fatal(n, p.Timing())
+	}
+}
+
+func TestClockJumpLimit(t *testing.T) {
+	var p player.Player
+	var c renderClock
+	var before uint64
+	p.Play(&audio.Plan{Rate: p.Rate(), BPM: 100})
+	if n := testing.AllocsPerRun(1000, func() {
+		before = p.Timing().Underruns
+		c = renderClock{}
+		for i := range 11 {
+			c.report(&p, 256, float64(512*i), time.Millisecond)
+		}
+	}); n != 0 {
+		t.Fatal("allocations during clock changes", n)
+	}
+	got := c.changes()
+	if len(got) != 4 || p.Timing().Underruns-before != 10 {
+		t.Fatal("lost count or unbounded trace", got, p.Timing())
+	}
+	for i, event := range got {
+		if !event.Requested || event.Delta != 256 || event.AfterFrames != uint64(256*(i+1)) {
+			t.Fatal("wrong skipped frames", event)
+		}
+	}
+	got[0].Delta = 1
+	if c.changes()[0].Delta != 256 {
+		t.Fatal("exposed the live buffer")
 	}
 }
