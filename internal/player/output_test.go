@@ -47,12 +47,15 @@ func TestIrregularOutput(t *testing.T) {
 
 func TestBlockingWrite(t *testing.T) {
 	p := NewMeasured()
+	if err := p.Configure(audio.Rate); err != nil {
+		t.Fatal(err)
+	}
 	a, b := plan(), plan()
 	b.BPM = 200
 	var out [512]float32
 	p.Play(a)
 	first := p.PrepareChannels(out[:], 2)
-	if out[0] != .25 || out[1] != .25 {
+	if out[0] != .25 || out[1] != .25 || len(p.MeasuredMix()) != 0 {
 		t.Fatal("first hit missing from the writer's buffer")
 	}
 	if s := p.State(); !s.Requested || s.Playing || s.Timing.Measured || p.TakePeak() != 0 || p.MeasuringPlayback() {
@@ -70,6 +73,9 @@ func TestBlockingWrite(t *testing.T) {
 		t.Fatal("first submission", heard)
 	}
 	next := p.PrepareChannels(out[:], 2)
+	if mix := p.MeasuredMix(); len(mix) != 256 || cap(mix) != 256 || mix[0] != .25 || mix[1] != 0 {
+		t.Fatal("wanted only the first accepted mono buffer")
+	}
 	if s := p.AudibleState(); s != heard || p.Measurements().Buffers != 1 {
 		t.Fatal("playhead ran ahead of the driver", s)
 	}
@@ -83,6 +89,9 @@ func TestBlockingWrite(t *testing.T) {
 		t.Fatal("reported Stop too early")
 	}
 	stopped.Submit(0)
+	if len(p.MeasuredMix()) != 512 {
+		t.Fatal("included Stop or missed the final playing buffer")
+	}
 	if n, due := p.OutputReports(); n != 3 || due || p.State().Playing || p.MeasuringPlayback() {
 		t.Fatal("missing Stop report", n, due)
 	}
@@ -373,6 +382,11 @@ func TestOutputMeasurements(t *testing.T) {
 	if got, want := p.Measurements(), (OutputStats{Buffers: 4, Missing: 1, Longest: 20 * time.Millisecond, Signal: true}); got != want {
 		t.Fatalf("got %+v, want %+v", got, want)
 	}
+	first := p.MeasuredMix()
+	if len(first) != 4*256 || first[0] != .25 {
+		t.Fatal("expected to start at Play and end before Stop")
+	}
+	snapshot := slices.Clone(first)
 	p.Play(a)
 	if n := testing.AllocsPerRun(1000, func() {
 		send(1024)
@@ -380,11 +394,17 @@ func TestOutputMeasurements(t *testing.T) {
 	}); n != 0 {
 		t.Fatal("allocations during the output check", n)
 	}
+	if mix := p.MeasuredMix(); len(mix) != 88200 || !slices.Equal(mix[:len(first)], snapshot) {
+		t.Fatal("expected at most two seconds, with a stable first buffer")
+	}
 	// The editor uses a zero Player. It reports current latency only.
 	p = new(Player)
+	if err := p.Configure(audio.Rate); err != nil {
+		t.Fatal(err)
+	}
 	p.Play(plan())
 	send(480)
-	if p.Measuring() || p.MeasuringPlayback() || p.Timing().Latency() != 10*time.Millisecond || p.Measurements() != (OutputStats{}) {
+	if p.Measuring() || p.MeasuringPlayback() || p.MeasuredMix() != nil || p.Timing().Latency() != 10*time.Millisecond || p.Measurements() != (OutputStats{}) {
 		t.Fatal("ordinary playback recorded extra measurements")
 	}
 }

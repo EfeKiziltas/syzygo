@@ -17,6 +17,9 @@ import (
 func TestRejectedQueueBuffer(t *testing.T) {
 	for _, acceptFirst := range []bool{false, true} {
 		p := player.NewMeasured()
+		if err := p.Configure(audio.Rate); err != nil {
+			t.Fatal(err)
+		}
 		p.Play(&audio.Plan{Rate: p.Rate(), BPM: 100})
 		d := Device{player: p}
 		d.format.channels = 2
@@ -35,7 +38,8 @@ func TestRejectedQueueBuffer(t *testing.T) {
 			t.Fatal("failed to fill the queue")
 		}
 		d.status.Store(-99) // AudioQueueEnqueueBufferWithParameters failed
-		if d.Err() == nil || d.prepareQueue(out[:]) != 0 || p.State() != last || p.Measurements() != stats {
+		if d.Err() == nil || d.prepareQueue(out[:]) != 0 || p.State() != last || p.Measurements() != stats ||
+			len(p.MeasuredMix()) != int(stats.Buffers)*256 {
 			t.Fatal("reported progress on a failed queue", acceptFirst, p.State(), p.Measurements())
 		}
 	}

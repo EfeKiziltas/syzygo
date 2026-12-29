@@ -20,6 +20,9 @@ func (p *Player) Configure(rate int) error {
 		return errors.New("output already configured")
 	}
 	p.rate = rate
+	if p.meter != nil {
+		p.meter.mix = make([]float32, 2*rate)
+	}
 	return nil
 }
 
@@ -58,6 +61,12 @@ func (p *Player) PrepareChannels(out []float32, channels int) PendingBuffer {
 	}
 	frames := len(out) / channels
 	b := PendingBuffer{p, frames, p.render(out[:frames])}
+	if m := p.meter; m != nil && p.active != nil && p.active.playing {
+		// Copy the mono samples before expanding them in place. The
+		// driver still has to accept the buffer before they count.
+		offset := m.delivered.Load()
+		m.pending = uint32(copy(m.mix[offset:], out[:frames]))
+	}
 	if channels == 1 {
 		return b
 	}
@@ -110,11 +119,30 @@ type outputMeter struct {
 	buffers, missing atomic.Uint64
 	maxFrames        atomic.Uint32
 	signal           atomic.Bool
+	mix              []float32
+	pending          uint32 // render thread only
+	delivered        atomic.Uint32
+}
+
+// MeasuredMix returns the read-only start of a configured diagnostic
+// player's output, up to two seconds. Only the producer writes beyond
+// this prefix. Ordinary playback keeps no samples here.
+func (p *Player) MeasuredMix() []float32 {
+	m := p.meter
+	if m == nil {
+		return nil
+	}
+	n := m.delivered.Load()
+	return m.mix[:n:n]
 }
 
 // Only the render thread writes these totals. Encoded delays include
 // one extra frame so zero distinguishes an unavailable timestamp.
 func (m *outputMeter) record(delay uint32, signal bool) {
+	if m.pending > 0 {
+		m.delivered.Add(m.pending)
+		m.pending = 0
+	}
 	if delay == 0 {
 		m.missing.Add(1)
 	} else if delay-1 > m.maxFrames.Load() {
