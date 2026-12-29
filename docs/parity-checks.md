@@ -900,6 +900,9 @@ now starts at the displayed value. The [field checks](../internal/ui/text_histor
 cover a final keystroke arriving with Undo, six rapid commands, the
 100-edit limit, branching after Undo and a pad edit replacing the notation.
 They also check the opening tempo, file path and instrument name.
+If a selection and the edit that replaces it both arrive in one frame,
+Undo highlights the restored span. The tests include deleting the first
+of two identical rests, an emoji and a letter with a combining mark.
 The [selection check](../internal/ui/text_test.go)
 undoes a correction to a pasted draft, restores the selected characters
 and redoes the correction with the caret after the new rest.

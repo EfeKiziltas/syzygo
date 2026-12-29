@@ -21,6 +21,27 @@ type fieldValue struct {
 	caret, anchor int
 }
 
+// Gio can deliver a selection and replacement in one update. If we
+// only saw a caret, highlight the changed span on Undo. The new caret
+// tells us which suffix to keep, even amongst identical rests.
+func (v *fieldValue) selectRemoved(text string, caret, anchor int) {
+	if v.caret != v.anchor || caret != anchor || v.text == "" {
+		return
+	}
+	before, after := []rune(v.text), []rune(text)
+	end := len(before) - (len(after) - caret)
+	if end <= 0 || !slices.Equal(before[end:], after[caret:]) {
+		return
+	}
+	start := 0
+	for start < min(end, caret) && before[start] == after[start] {
+		start++
+	}
+	if start < end {
+		v.caret, v.anchor = end, start
+	}
+}
+
 const textUndoLimit = 100
 
 func (h *textHistory) open(e *widget.Editor, value string) {
@@ -58,9 +79,11 @@ func (h *textHistory) read(gtx layout.Context, e *widget.Editor, access *accessS
 			changed = true
 		}
 	}
+	caret, anchor := e.Selection()
 	if changed {
 		value := e.Text()
 		if value != h.entries[h.at].text {
+			h.entries[h.at].selectRemoved(value, caret, anchor)
 			h.entries = slices.Delete(h.entries, h.at+1, len(h.entries))
 			if len(h.entries) == textUndoLimit+1 {
 				h.entries = slices.Delete(h.entries, 0, 1)
@@ -69,7 +92,7 @@ func (h *textHistory) read(gtx layout.Context, e *widget.Editor, access *accessS
 			h.at = len(h.entries) - 1
 		}
 	}
-	h.entries[h.at].caret, h.entries[h.at].anchor = e.Selection()
+	h.entries[h.at].caret, h.entries[h.at].anchor = caret, anchor
 	if len(moves) == 0 {
 		return changed, submitted
 	}

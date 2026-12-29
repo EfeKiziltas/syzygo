@@ -119,6 +119,63 @@ func TestRapidFieldHistory(t *testing.T) {
 	}
 }
 
+func TestUndoQuickReplacement(t *testing.T) {
+	// Gio can report a selection and the edit that replaced it in a
+	// single update. Undo should still highlight the restored steps.
+	for _, tc := range []struct {
+		name, before, after string
+		caret               int
+		selection           TextRange
+	}{
+		{"replace all", "X.x.x..", "g", 7, TextRange{0, 7}},
+		{"delete all", "X.x.x..", "", 7, TextRange{0, 7}},
+		{"first step", "X.x.x..", ".x.x..", 0, TextRange{0, 1}},
+		{"first of two rests", "X.x.x..", "X.x.x.", 5, TextRange{5, 6}},
+		{"drum", "x🥁g", "xg", 1, TextRange{1, 2}},
+		{"combining mark", "xe\u0301g", "xg", 1, TextRange{1, 3}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			w := window(t, 1000, 736)
+			w.activate(t, "1/sound")
+			e := &w.rows[1].notation
+			w.router.Source().Execute(key.FocusCmd{Tag: e})
+			w.frame()
+			if e.Text() != tc.before {
+				w.typeText(t, e, tc.before)
+			}
+			e.SetCaret(tc.caret, tc.caret)
+			w.frame()
+			press := func(name key.Name, mods key.Modifiers) {
+				w.router.Queue(key.Event{Name: name, Modifiers: mods, State: key.Press}, key.Event{Name: name, Modifiers: mods, State: key.Release})
+			}
+			all := tc.selection == (TextRange{0, e.Len()})
+			if all {
+				press("A", key.ModShortcut)
+			} else {
+				press(key.NameRightArrow, key.ModShift)
+			}
+			if all && tc.after != "" {
+				w.router.Queue(key.EditEvent{Range: key.Range{End: e.Len()}, Text: tc.after}, key.SelectionEvent{Start: 1, End: 1})
+			} else {
+				press(key.NameDeleteBackward, 0)
+			}
+			w.frame()
+			next := selection(e)
+			if e.Text() != tc.after || next.Start != next.End {
+				t.Fatal("replacement", e.Text(), next)
+			}
+			w.shortcut("Z", key.ModShortcut)
+			if e.Text() != tc.before || selection(e) != tc.selection {
+				t.Fatal("restored", e.Text(), selection(e), "want", tc.selection)
+			}
+			w.shortcut("Z", key.ModShortcut|key.ModShift)
+			if e.Text() != tc.after || selection(e) != next {
+				t.Fatal("lost the caret on Redo", e.Text(), selection(e), next)
+			}
+		})
+	}
+}
+
 func TestFieldHistoryLimit(t *testing.T) {
 	w := window(t, 820, 480)
 	w.activate(t, "tempo")
