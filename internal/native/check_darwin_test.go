@@ -54,8 +54,8 @@ func inAppKit(t *testing.T) bool {
 	return false
 }
 
-// Exercise the actual Gio and AppKit event loop. Only the opt-in clock
-// check uses the normal renderer and opens a sound device.
+// Exercise the actual Gio and AppKit event loop. Only the opt-in playback
+// checks use the normal renderer and open a sound device.
 type macWindow struct {
 	t *testing.T
 	*Window

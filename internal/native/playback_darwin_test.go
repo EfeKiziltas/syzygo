@@ -12,6 +12,7 @@ import (
 
 	"github.com/EfeKiziltas/syzygo/internal/app"
 	"github.com/EfeKiziltas/syzygo/internal/device"
+	"github.com/EfeKiziltas/syzygo/internal/document"
 	"github.com/EfeKiziltas/syzygo/internal/instrument"
 	"github.com/EfeKiziltas/syzygo/internal/player"
 	"github.com/EfeKiziltas/syzygo/internal/ui"
@@ -23,6 +24,18 @@ func TestAppKitCoreAudio(t *testing.T) {
 	if os.Getenv("SYZYGO_TEST_SILENCE") != "1" {
 		t.Skip("set SYZYGO_TEST_SILENCE=1 to run the window with silent Core Audio")
 	}
+	checkEditorPlayback(t, false)
+}
+
+func TestAppKitThreeLimbs(t *testing.T) {
+	if os.Getenv("SYZYGO_TEST_AUDIO") != "1" || os.Getenv("SYZYGO_TEST_SILENCE") == "1" {
+		t.Skip("set only SYZYGO_TEST_AUDIO=1 to hear three parts in the editor")
+	}
+	checkEditorPlayback(t, true)
+}
+
+func checkEditorPlayback(t *testing.T, audible bool) {
+	t.Helper()
 	if !inAppKit(t) {
 		return
 	}
@@ -31,10 +44,17 @@ func TestAppKitCoreAudio(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := app.New(kit)
-	pattern := s.Editor.Pattern().Clone()
-	pattern.Master.Volume = 0
-	for i := range pattern.Tracks {
-		pattern.Tracks[i].Muted = true
+	pattern := document.ThreeLimbs(kit)
+	size := gio.Size(1200, 820)
+	beats := []int{2, 3, 4, 1, 2}
+	if !audible {
+		pattern = s.Editor.Pattern().Clone()
+		pattern.Master.Volume = 0
+		for i := range pattern.Tracks {
+			pattern.Tracks[i].Muted = true
+		}
+		size = gio.Size(1000, 736)
+		beats = beats[:2]
 	}
 	s.Open(pattern, "")
 
@@ -51,14 +71,14 @@ func TestAppKitCoreAudio(t *testing.T) {
 	v := ui.New(s, w.Invalidate)
 	v.Connect(p, false)
 	d := showWindow(t, w, v, kit)
-	w.Option(gio.CustomRenderer(false), gio.Size(1000, 736))
+	w.Option(gio.CustomRenderer(false), size)
 	d.liveClock = true
 	d.check("press", "Play")
 	// AppKit has queued the command. The first draw and device startup
 	// can already have cost several periods before the editor sees Play.
 	before := p.Timing().Underruns
 	var last float64
-	for _, beat := range []int{2, 3} {
+	for _, beat := range beats {
 		label := fmt.Sprintf("Beat %d", beat)
 		d.wait(label, func() bool {
 			if err := output.Err(); err != nil {
@@ -68,6 +88,19 @@ func TestAppKitCoreAudio(t *testing.T) {
 			pos := state.Position.Beat
 			if !state.Playing || pos <= last || int(pos)%s.BarLength()+1 != beat {
 				return false
+			}
+			plan := state.Plan
+			if plan == nil || plan.BPM != pattern.BPM || len(plan.Parts) != len(pattern.Tracks) || plan.Click.On {
+				t.Fatal("unexpected playback plan")
+			}
+			for i, part := range plan.Parts {
+				track := pattern.Tracks[i]
+				if part.Cell != track.Cell || part.Grid != track.Grid || plan.CanStrike(i) != audible {
+					t.Fatalf("wrong rhythm or level on track %d", i+1)
+				}
+				if audible && (part.Sound == nil || len(part.Sound.Accent.Samples) == 0) {
+					t.Fatalf("missing accent on track %d", i+1)
+				}
 			}
 			// A callback can cross a beat boundary just after layout.
 			// Compare a published beat with a matching clock reading.
@@ -101,8 +134,8 @@ func TestAppKitCoreAudio(t *testing.T) {
 	if info.Callbacks.Buffers != 0 && info.Callbacks.Buffers != stats.Buffers {
 		t.Fatal("callback count differs from the number of playing buffers")
 	}
-	if stats.Buffers == 0 || stats.Signal || s.Dirty() {
-		t.Fatal("expected silent playback without edits")
+	if stats.Buffers == 0 || stats.Signal != audible || s.Dirty() {
+		t.Fatalf("expected playback with Signal:%t and no edits", audible)
 	}
 	d.close()
 }

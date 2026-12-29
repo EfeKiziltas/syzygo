@@ -161,6 +161,20 @@ when the callback started and how many missed the first sample during
 rendering. The queue fallback has no direct callback measurements.
 A Mac without a default output skips this check.
 
+**The next check makes sound.** Lower the output volume first and
+leave `SYZYGO_TEST_SILENCE` unset. The hosted Mac jobs run this check
+separately after the silent test.
+
+```sh
+SYZYGO_TEST_AUDIO=1 go test -tags appkitcheck -count=1 -timeout=3m -v -run '^TestAppKitThreeLimbs$' ./internal/native
+```
+
+The editor plays the same kick, pedal hi-hat and ride bell as
+[the trial](docs/macos.md#check-playback-and-output-delay). Look for
+beats 2, 3, 4, 1 and 2, then Stop and `Signal:true`. The test checks
+the three active parts and the combined signal. Listen for each part
+on the Mac you use to play.
+
 Test the final app separately with
 VoiceOver, a recording, real output and a second display where available.
 

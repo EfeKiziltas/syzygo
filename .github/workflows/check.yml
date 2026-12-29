@@ -149,6 +149,9 @@ jobs:
       - *validate
       - name: Exercise the editor and Sound Lab in Gio and AppKit
         run: SYZYGO_TEST_SILENCE=1 go test -mod=readonly -tags appkitcheck -count=1 -timeout=3m -v ./internal/native
+      - name: Follow the three-limb pattern in the rendered editor
+        if: env.TRIAL == 'true' && runner.environment == 'github-hosted'
+        run: SYZYGO_TEST_AUDIO=1 go test -mod=readonly -tags appkitcheck -count=1 -timeout=3m -v -run '^TestAppKitThreeLimbs$' ./internal/native
       - name: Check the Core Audio clock with silence when an output is present
         run: SYZYGO_TEST_SILENCE=1 go test -mod=readonly -count=1 -timeout=1m -v -run '^TestCoreAudioClock$' ./internal/device
       - *test
