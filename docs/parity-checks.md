@@ -181,6 +181,22 @@ pressure alone), the heap ended at 5,455,776, 5,456,504, 5,458,248,
 those readings and ended at 19,144 KiB. No growth proportional to the
 discarded work appeared in that interval.
 
+### Quiet tracks
+
+The [sparse benchmark](../internal/audio/silent_test.go) gives each of
+16 equalised tracks a 25 ms hit once per bar at 100 BPM, one track per
+sixteenth. A settled strip can skip a silent block after the EQ tail
+dies away. The test compares the output and filter state with processing
+every frame, including a change of gain, a change of EQ and a new hit.
+
+On Linux amd64, a paired run against `d7def26` interleaved two mixers
+on one CPU, reversing their order every buffer. Each rendered 200 warm-up
+and 6,000 timed buffers of 256 frames at 48 kHz. Across three runs, median
+time fell from 47.51–47.69 µs to 6.16–6.37 µs for the sparse case. With
+64 voices ringing the medians rose by 0.2–0.5%, from 62.56–63.77 µs
+to 62.77–64.10 µs. Every output sample matched. Both benchmarks reported
+zero allocations per buffer.
+
 ### Underruns at a virtual output
 
 The deadline counts above use a simulated clock. To test driver reports

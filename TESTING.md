@@ -162,7 +162,7 @@ go test -count=1 -run TestLiveCycleMatchesWAV ./internal/app
 go test -count=1 -run TestReferenceScene ./internal/audio
 go test -run '^$' -fuzz '^FuzzCell$' -fuzztime=30s ./internal/music
 go test -run '^$' -fuzz '^FuzzPattern$' -fuzztime=30s ./internal/storage
-go test -run '^$' -bench '^BenchmarkBusy$' -benchmem -count=5 ./internal/audio
+go test -run '^$' -bench '^Benchmark(Busy|Sparse)$' -benchmem -count=5 ./internal/audio
 SYZYGO_MEASURE_BUFFERS=1 go test -count=5 -v -run '^TestBufferTiming$' ./internal/audio
 ```
 

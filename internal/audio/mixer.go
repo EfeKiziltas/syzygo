@@ -333,7 +333,7 @@ func (m *Mixer) schedule(running bool) {
 // strips filter one bus per track, irrespective of how many voices ring.
 func (m *Mixer) mix(out []float32) {
 	var inputs [music.MaxTracks][]float32
-	var through uint16
+	var through, sounding uint16
 	for i := range m.plan.Parts {
 		if m.lanes[i].strip.bypass() {
 			inputs[i] = out
@@ -348,6 +348,7 @@ func (m *Mixer) mix(out []float32) {
 	for live := v.live; live != 0; live &= live - 1 {
 		i := bits.TrailingZeros64(live)
 		x := &v.active[i]
+		sounding |= 1 << x.lane
 		x.addTo(inputs[x.lane])
 		if x.pos == len(x.samples) {
 			v.remove(i)
@@ -358,6 +359,7 @@ func (m *Mixer) mix(out []float32) {
 		if f.left == 0 {
 			continue
 		}
+		sounding |= 1 << f.lane
 		dest := inputs[f.lane]
 		n := min(len(out), f.left, len(f.samples)-f.pos)
 		for j := range n {
@@ -378,6 +380,9 @@ func (m *Mixer) mix(out []float32) {
 		i := bits.TrailingZeros16(through)
 		through &= through - 1
 		strip := &m.lanes[i].strip
+		if tailFrames == 0 && sounding&(1<<i) == 0 && strip.skipSilence(len(out)) {
+			continue
+		}
 		for j, sample := range inputs[i] {
 			out[j] += strip.tick(sample)
 		}

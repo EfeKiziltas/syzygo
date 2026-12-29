@@ -134,6 +134,21 @@ func (c *channel) set(s Strip) {
 
 func (c *channel) bypass() bool { return c.flat && c.gain == 1 && c.target.gain == 1 }
 
+// Skip only settled strips with no filter tail. Keep the 64-frame
+// flush aligned with the next hit, as if we had processed each zero.
+func (c *channel) skipSilence(frames int) bool {
+	if c.gain != c.target.gain || c.pending || c.blend > 0 {
+		return false
+	}
+	if !c.flat {
+		if c.active.z1 != [3]float32{} || c.active.z2 != [3]float32{} {
+			return false
+		}
+		c.active.n += uint8(frames)
+	}
+	return true
+}
+
 func (c *channel) tick(x float32) float32 {
 	// Five milliseconds is the time for a full-scale change. Smaller
 	// moves and reversals approach their target at the same speed.
