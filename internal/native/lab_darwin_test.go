@@ -10,6 +10,7 @@ import (
 
 	gio "gioui.org/app"
 
+	"github.com/EfeKiziltas/syzygo/internal/audio"
 	"github.com/EfeKiziltas/syzygo/internal/instrument"
 	"github.com/EfeKiziltas/syzygo/internal/lab"
 	"github.com/EfeKiziltas/syzygo/internal/player"
@@ -51,17 +52,32 @@ func TestAppKitSoundLab(t *testing.T) {
 
 	d.perform("play")
 	d.wait("kick playback", p.Requested)
-	var buf [1024]float32
+	var buf, want [1024]float32
 	p.Render(buf[:])
-	if a := p.State(); !a.Playing || a.Peak == 0 || a.Position.Beat <= 0 {
+	a := p.State()
+	if !a.Playing || a.Peak == 0 || a.Position.Beat <= 0 || len(a.Plan.Parts) != 1 {
 		t.Fatal("expected the kick in the in-memory output")
+	}
+	// Alone begins with an accent. Only that hit may ring after Stop.
+	var kick audio.Mixer
+	kick.Start(a.Plan)
+	kick.Preview(1, false)
+	kick.RenderPreviews(want[:])
+	if buf != want {
+		t.Fatal("playback did not start with one kick")
 	}
 	d.perform("save")
 	d.perform("stop")
 	d.wait("saved kick", func() bool { return !p.Requested() && v.Menu().Files && len(s.Supplied) == 1 })
-	p.Render(buf[:])
-	if p.State().Playing || buf != [1024]float32{} {
-		t.Fatal("Stop left the kit sounding")
+	for i := 0; i < 2*p.Rate(); i += len(buf) {
+		p.Render(buf[:])
+		kick.RenderPreviews(want[:])
+		if p.State().Playing || buf != want {
+			t.Fatalf("Stop changed the kick or allowed another hit at frame %d", i+len(buf))
+		}
+	}
+	if buf != [1024]float32{} {
+		t.Fatal("expected silence after the kick")
 	}
 	got, err := storage.ReadSupplied(list)
 	if err != nil || len(got) != 1 || !got[0].Equal(s.Current.Row().Made) {
