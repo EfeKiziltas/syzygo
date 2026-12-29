@@ -601,6 +601,15 @@ back with the Up Arrow, checking keyboard and application focus.
 The [Apple silicon job](https://github.com/EfeKiziltas/syzygo/actions/runs/52430033563/job/162187865740)
 passed the same window and file checks.
 
+The [panel reply tests](../internal/ui/menu_test.go) now cover the
+**Load WAV** sheet, retained technique, cancelling an Open and explicitly
+discarding the recording to reopen the saved pattern. They also create
+a file at the proposed MIDI path before delivering the reply. Its
+original contents survive until **Replace** is pressed in Syzygo.
+The [Mac test](../internal/native/check_darwin_test.go) checks the
+same decisions through AppKit. The system sheets still require a
+person to confirm. Try [a copy in an empty folder](macos.md#check-file-choices).
+
 ## Appearance and small windows
 
 At `3b2b84e` the [window tests](../internal/ui/viewport_test.go) measure

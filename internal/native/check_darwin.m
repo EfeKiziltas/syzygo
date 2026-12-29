@@ -82,11 +82,19 @@ static const char *checkLabMenu(NSMenu *bar, NSView *content) {
 static const char *checkSheet(NSWindow *window, NSString *expected, NSString *folder, char **suggested) {
     NSSavePanel *panel = [(id)NSApp.delegate valueForKey:@"panel"];
     if (!window.attachedSheet || !panel || !panel.visible || !panel.directoryURL) return "wait";
-    BOOL open = [expected isEqualToString:@"open"];
+    BOOL sample = [expected isEqualToString:@"sample"];
+    BOOL open = sample || [expected isEqualToString:@"open"];
     BOOL cancel = [expected isEqualToString:@"cancel"];
     if (open != [panel isKindOfClass:NSOpenPanel.class]) return "wrong panel class";
-    NSString *ext = open || cancel ? @"json" : expected;
+    if (open) {
+        NSOpenPanel *input = (NSOpenPanel *)panel;
+        if (input.canChooseDirectories || !input.canChooseFiles || input.allowsMultipleSelection)
+            return "expected a single file";
+    }
+    NSString *ext = sample ? @"wav" : (open || cancel ? @"json" : expected);
     if (![panel.allowedFileTypes containsObject:ext]) return "wrong file filter";
+    if ([ext isEqual:@"mid"] && ![panel.allowedFileTypes containsObject:@"midi"])
+        return "missing MIDI extension";
     if (!open && ![panel.nameFieldStringValue isEqualToString:[@"Beat 7" stringByAppendingPathExtension:ext]])
         return "wrong proposed name";
     // Foundation can shorten /private/var to /var. Compare the selected
@@ -335,6 +343,20 @@ const char *syzygoCheck(uintptr_t view, const char *step, const char *expected, 
         if ([action isEqualToString:@"light"] || [action isEqualToString:@"dark"]) {
             NSAppearanceName name = [action isEqualToString:@"light"] ? NSAppearanceNameAqua : NSAppearanceNameDarkAqua;
             NSApp.appearance = [NSAppearance appearanceNamed:name];
+            return NULL;
+        }
+        if ([action isEqualToString:@"replace question"] || [action isEqualToString:@"open question"]) {
+            BOOL replacing = [action isEqualToString:@"replace question"];
+            id<NSAccessibility> accept = control(content,replacing ? @"Replace" : @"Discard and open");
+            if (!accept || window.attachedSheet) return "wait";
+            id<NSAccessibility> field = control(content,@"File path");
+            if (![field.accessibilityValue isEqual:[NSString stringWithUTF8String:expected]] ||
+                !control(content,@"Cancel") || control(content,@"Track 1 step 1:") ||
+                find(bar,@"Save").enabled || find(bar,@"Open…").enabled) return "wrong file question scope";
+            if (replacing) {
+                if (!control(content,@"Name taken.")) return "missing reason for replacement";
+            } else if (!control(content,@"Save before opening") ||
+                       !control(content,@"Opening a pattern discards")) return "missing dirty open warning";
             return NULL;
         }
         if ([action hasPrefix:@"sheet "]) {

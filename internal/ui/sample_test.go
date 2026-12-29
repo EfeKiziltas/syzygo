@@ -69,10 +69,7 @@ func TestRecordingDialog(t *testing.T) {
 			t.Fatal("other track changed")
 		}
 	}
-	src := []byte("RIFF\x28\x00\x00\x00WAVEfmt \x10\x00\x00\x00\x01\x00\x01\x00\x80\xbb\x00\x00\x80\xbb\x00\x00\x01\x00\x08\x00data\x04\x00\x00\x00\xC0\x80\x80\x80")
-	if err := os.WriteFile(path, src, 0600); err != nil {
-		t.Fatal(err)
-	}
+	writeRecording(t, path)
 	w.alerts.post("Recovery", failure, "Keep this notice")
 	w.activate(t, "2/reload")
 	w.finishSamples(t)
@@ -93,6 +90,14 @@ func TestRecordingDialog(t *testing.T) {
 	w.finishSamples(t)
 	if w.session.Dirty() {
 		t.Fatal("reselecting kit did not restore it")
+	}
+}
+
+func writeRecording(t *testing.T, path string) {
+	t.Helper()
+	src := []byte("RIFF\x28\x00\x00\x00WAVEfmt \x10\x00\x00\x00\x01\x00\x01\x00\x80\xbb\x00\x00\x80\xbb\x00\x00\x01\x00\x08\x00data\x04\x00\x00\x00\xC0\x80\x80\x80")
+	if err := os.WriteFile(path, src, 0600); err != nil {
+		t.Fatal(err)
 	}
 }
 

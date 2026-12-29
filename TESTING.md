@@ -89,8 +89,11 @@ forth, rejects a reference to a step that went out of view and drives its own
 menus and sheets. It cancels each sheet, as [AppKit requires a person
 to confirm](https://developer.apple.com/documentation/appkit/nssavepanel/ok%28_%3A%29).
 For Save As and the three exports, the test also feeds the suggested
-names to the normal file workers in a temporary folder. It checks the
-saved pattern and each export, a theme change, a dirty quit and a clean close.
+names to the normal file workers in a temporary folder. It loads the
+exported WAV as a recording, cancels and then confirms reopening the
+saved pattern. A different file arrives at the MIDI destination before
+export. Its bytes must survive until the test presses **Replace** in
+Syzygo. It also checks a theme change, a dirty quit and a clean close.
 
 The [Sound Lab test](internal/native/lab_darwin_test.go) checks the
 separate menus, starts and stops a kick in memory, saves to a temporary

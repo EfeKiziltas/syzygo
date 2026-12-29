@@ -278,3 +278,86 @@ func TestPanelPathsAndStaleAnswers(t *testing.T) {
 		t.Fatal("cancelled Open lost edits")
 	}
 }
+
+func TestPanelRecordingAndReopen(t *testing.T) {
+	dir := t.TempDir()
+	pattern, wav := filepath.Join(dir, "Beat 7.json"), filepath.Join(dir, "Ride – take 2.wav")
+	writeRecording(t, wav)
+	w := window(t, 1000, 736)
+	w.NativePanels(true)
+	w.EnableAccess(true)
+	s := w.session
+	s.Attach(new(app.Library))
+	w.menu("saveAs")
+	save, ok := w.TakePanel()
+	if !ok {
+		t.Fatal("no save sheet")
+	}
+	w.AnswerPanel(save.ID, pattern, false)
+	w.finishFile(t)
+	before := s.Editor.Pattern()
+	press := func(name string) {
+		t.Helper()
+		w.assisted(w.accessItem(t, "button", name).ID, "press", "")
+	}
+	press("Track 1 settings")
+	press("Track 1 load WAV")
+	record, ok := w.TakePanel()
+	if !ok || !record.Open || record.Title != "Load WAV" || record.Extension != "wav" || record.Folder != dir || record.Filename != "" {
+		t.Fatal("recording sheet", record)
+	}
+	w.AnswerPanel(record.ID, wav, false)
+	w.frame()
+	w.finishSamples(t)
+	if row := s.Editor.Pattern().Tracks[0]; row.File != wav || row.Sound != before.Tracks[0].Sound || w.alerts.text("Samples") != "" {
+		t.Fatal("no recording or wrong technique", row, w.alerts)
+	}
+	press("Close track settings")
+	for _, action := range []string{"Cancel", "Discard and open"} {
+		w.menu("open")
+		open, ok := w.TakePanel()
+		if !ok || !open.Open || open.Extension != "json" || open.Folder != dir {
+			t.Fatal("open sheet", open)
+		}
+		w.AnswerPanel(open.ID, pattern, false)
+		w.frame()
+		if path := w.accessItem(t, "editor", "File path"); path.Value != pattern || !w.Menu().Locked || !s.Dirty() || s.Editor.Pattern().Tracks[0].File != wav {
+			t.Fatal("no explicit decision", path)
+		}
+		w.accessItem(t, "text", "Opening a pattern discards")
+		w.accessItem(t, "button", "Save before opening")
+		press(action)
+		w.finishFile(t)
+	}
+	if s.Dirty() || !s.Editor.Pattern().Equal(before) || w.inspector != 0 {
+		t.Fatal("failed to restore the saved pattern")
+	}
+}
+
+func TestDestinationAppearsAfterPanel(t *testing.T) {
+	w := window(t, 1000, 736)
+	w.EnableAccess(true)
+	w.NativePanels(true)
+	w.menu("midi")
+	req, ok := w.TakePanel()
+	if !ok || req.Extension != "mid" {
+		t.Fatal("MIDI sheet", req)
+	}
+	path := filepath.Join(t.TempDir(), req.Filename)
+	occupied := []byte("another writer")
+	if err := os.WriteFile(path, occupied, 0600); err != nil {
+		t.Fatal(err)
+	}
+	w.AnswerPanel(req.ID, path, false)
+	w.finishFile(t)
+	w.frame()
+	w.accessItem(t, "text", "Name taken.")
+	if contents, err := os.ReadFile(path); err != nil || string(contents) != string(occupied) || !w.Menu().Locked {
+		t.Fatal("replacement before confirmation", err)
+	}
+	w.assisted(w.accessItem(t, "button", "Replace").ID, "press", "")
+	w.finishFile(t)
+	if b, err := os.ReadFile(path); err != nil || len(b) < 4 || string(b[:4]) != "MThd" || !w.Menu().Files || w.session.Dirty() {
+		t.Fatal("failed to replace the MIDI", err)
+	}
+}

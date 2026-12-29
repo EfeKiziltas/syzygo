@@ -5,6 +5,7 @@ package native
 import (
 	"bytes"
 	"errors"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -179,17 +180,68 @@ func (d *macWindow) close() {
 	}
 }
 
-func (d *macWindow) file(s *app.Session, dir, command, ext string) {
+func (d *macWindow) file(s *app.Session, dir, command, ext string) string {
 	d.t.Helper()
 	d.perform(command)
 	proposed := d.check("sheet "+ext, dir)
 	// AppKit requires a person to confirm. Simulate choosing the name from
 	// the cancelled sheet only after checking that it is new and isolated.
 	checkDestination(d.t, dir, ext, proposed)
+	const earlier = "Another file arrived after the sheet opened."
+	if ext == "mid" {
+		err := storage.WriteNew(proposed, func(w io.Writer) error {
+			_, err := io.WriteString(w, earlier)
+			return err
+		})
+		if err != nil {
+			d.t.Fatal(err)
+		}
+	}
 	d.sheet = func(m *message) { m.path = proposed }
+	if ext == "mid" {
+		d.check("replace question", proposed)
+		if content, err := os.ReadFile(proposed); err != nil || string(content) != earlier {
+			d.t.Fatal("file replaced before confirmation", err)
+		}
+		d.check("press", "Replace")
+	}
 	d.wait(command+" result", func() bool { return d.sheet == nil && d.editor.Menu().Files })
 	if proposed != "" {
 		checkExport(d.t, s, proposed)
+	}
+	return proposed
+}
+
+// Use only files just written by this test. Cancel the real Open sheets,
+// then supply their replies to the window like the Save sheets above.
+func (d *macWindow) recording(s *app.Session, dir, pattern, wav string) {
+	d.t.Helper()
+	before := s.Editor.Pattern()
+	d.check("press", "Track 1 settings")
+	d.check("press", "Track 1 load WAV")
+	d.check("sheet sample", dir)
+	d.sheet = func(m *message) { m.path = wav }
+	d.wait("recording", func() bool {
+		return d.sheet == nil && d.editor.Menu().Files && !s.Loading()
+	})
+	row := s.Editor.Pattern().Tracks[0]
+	if !s.Dirty() || row.File != wav || row.Sound != before.Tracks[0].Sound {
+		d.t.Fatal("lost the recording or changed the playing technique")
+	}
+	d.check("press", "Close track settings")
+	for _, action := range []string{"Cancel", "Discard and open"} {
+		d.perform("open")
+		d.check("sheet open", dir)
+		d.sheet = func(m *message) { m.path = pattern }
+		d.check("open question", pattern)
+		if !s.Dirty() || s.Editor.Pattern().Tracks[0].File != wav {
+			d.t.Fatal("selection discarded the recording before confirmation")
+		}
+		d.check("press", action)
+		d.wait(action+" result", func() bool { return d.editor.Menu().Files && !s.Loading() })
+	}
+	if s.Dirty() || s.Path != pattern || !s.Editor.Pattern().Equal(before) {
+		d.t.Fatal("reopening the saved pattern did not restore the kit")
 	}
 }
 
@@ -258,9 +310,10 @@ func TestAppKitWindow(t *testing.T) {
 	d.wait("dark appearance", func() bool { return d.look == dark })
 	d.file(s, dir, "open", "open")
 	d.file(s, dir, "saveAs", "cancel")
-	d.file(s, dir, "saveAs", "json")
+	pattern := d.file(s, dir, "saveAs", "json")
+	wav := d.file(s, dir, "wav", "wav")
+	d.recording(s, dir, pattern, wav)
 	d.file(s, dir, "midi", "mid")
-	d.file(s, dir, "wav", "wav")
 	d.file(s, dir, "svg", "svg")
 
 	d.perform("play")

@@ -51,6 +51,29 @@ session and compares it with the edited pattern. The check uses its own
 temporary folder and ignores outside input. It never uses your profile
 or speakers. Open the app normally to listen on your audio device.
 
+## Check file choices
+
+Save any work and make an empty folder for this check. Use only files
+you create there. A non-empty pattern such as the starter works well.
+
+1. Choose **File → Save As…** and save a copy as `Trial.json`. Export
+   MIDI in the same folder. Expect `Trial.mid`. Repeat that export and
+   cancel when macOS asks about replacement.
+2. Change a step, export MIDI again and confirm replacement of the
+   trial MIDI file. Check that the part changed. Press **Undo** in
+   Syzygo to return to the saved notes.
+3. Export WAV to that folder. In the first track’s settings choose
+   **Load WAV**. Check that the sheet offers WAV files. Choose
+   `Trial.wav` and check the track keeps its playing technique and
+   MIDI note.
+4. Choose **Open…** and select `Trial.json`. Cancel Syzygo's question
+   about unsaved changes. The recording should remain. Repeat and
+   choose **Discard and open**. The first track should have its
+   original sound again.
+
+Note which names and folders macOS offered, whether it asked before
+replacing the MIDI file and whether cancelling preserved your work.
+
 ## Check VoiceOver
 
 Save any work first. Download [VoiceOver.json](examples/VoiceOver.json)
