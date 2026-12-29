@@ -218,8 +218,8 @@ func (c canvas) finishAccess(top int, heights []int) {
 }
 
 // Follow the reader's action order, even when it moves up the screen.
-// Gio consumes clicks and field edits during the next layout. Keep focus
-// on that edit until then and recheck any remaining targets afterwards.
+// Gio consumes clicks and field edits during the next layout. A slider
+// and its number also need that layout to see each other's latest value.
 func (a *accessState) dispatch(c canvas) {
 	a.committing = false
 	for i, cmd := range a.pending {
@@ -240,28 +240,23 @@ func (a *accessState) dispatch(c canvas) {
 				if !c.gtx.Focused(t.tag) || !cmd.moveText() {
 					break
 				}
-				c.gtx.Execute(op.InvalidateCmd{})
 			} else if cmd.Action == "select" || cmd.Action == "replace" {
 				if !t.editSelection(cmd.AccessAction) {
 					break
 				}
 				c.gtx.Execute(key.FocusCmd{Tag: t.tag})
-				c.gtx.Execute(op.InvalidateCmd{})
-			} else {
-				t.act(c, cmd.AccessAction)
+			} else if !t.act(c, cmd.AccessAction) {
+				break
 			}
-			// Moves and scrolling take effect after layout. Recheck the
-			// next action against the resulting visible controls.
-			scrolling := c.scroll != nil && c.scroll.pending
-			// Give Undo the exact selection before consuming a replacement
-			// that the reader sent in the same frame.
-			typing := t.item.Role == "editor" && cmd.Action != "focus"
-			if c.order.keyMove != 0 || scrolling || cmd.Action == "press" || typing {
-				a.committing = true
-				a.pending = slices.Delete(a.pending, 0, i+1)
-				return
+			c.gtx.Execute(op.InvalidateCmd{})
+			if cmd.Action == "focus" {
+				break
 			}
-			break
+			// Recheck visibility after scrolling or moving a track.
+			// Give Undo the exact selection before replacing any text.
+			a.committing = true
+			a.pending = slices.Delete(a.pending, 0, i+1)
+			return
 		}
 	}
 	clear(a.pending)
@@ -295,11 +290,8 @@ func (a *accessTarget) editSelection(action AccessAction) bool {
 	return true
 }
 
-func (a *accessTarget) act(c canvas, action AccessAction) {
-	focus := func() {
-		c.gtx.Execute(key.FocusCmd{Tag: a.tag})
-		c.gtx.Execute(op.InvalidateCmd{})
-	}
+func (a *accessTarget) act(c canvas, action AccessAction) bool {
+	focus := func() { c.gtx.Execute(key.FocusCmd{Tag: a.tag}) }
 	switch action.Action {
 	case "focus":
 		focus()
@@ -312,18 +304,18 @@ func (a *accessTarget) act(c canvas, action AccessAction) {
 		if field, ok := a.tag.(*widget.Editor); ok && action.Action == "set" {
 			focus()
 			field.SetText(action.Value)
-			return
+			return true
 		}
 		n := &a.number
 		if n.set == nil {
-			return
+			return false
 		}
 		value := n.value
 		switch action.Action {
 		case "set":
 			v, err := strconv.ParseFloat(action.Value, 64)
 			if err != nil || math.IsNaN(v) || v < a.item.Min || v > a.item.Max {
-				return
+				return false
 			}
 			value = int(math.Round(v * a.scale))
 		case "increment":
@@ -335,7 +327,9 @@ func (a *accessTarget) act(c canvas, action AccessAction) {
 		if value >= n.low && value <= n.high && value != n.value {
 			c.endEdit()
 			n.set(value)
-			n.value = value
 		}
+	default:
+		return false
 	}
+	return true
 }

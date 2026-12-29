@@ -448,6 +448,43 @@ func TestAssistedEditOrder(t *testing.T) {
 	}
 }
 
+func TestAssistedVolumeOrder(t *testing.T) {
+	w := window(t, 1000, 736)
+	w.EnableAccess(true)
+	w.frame()
+	var slider, number uint64
+	for _, item := range w.access.items {
+		if item.Role == "slider" && item.Label == "Track 1 volume" {
+			if item.CanPress {
+				number = item.ID
+			} else {
+				slider = item.ID
+			}
+		}
+	}
+	if slider == 0 || number == 0 || slider == number {
+		t.Fatal("expected a fader and its editable number")
+	}
+	check := func(want int) {
+		t.Helper()
+		if got := w.session.Editor.Pattern().Tracks[0].Volume; got != want {
+			t.Fatalf("volume is %d, want %d", got, want)
+		}
+	}
+	check(80)
+	w.QueueAccess(AccessAction{ID: slider, Action: "set", Value: "50"})
+	w.assisted(number, "increment", "")
+	check(51)
+	w.shortcut("Z", key.ModShortcut)
+	check(50)
+	// A return to the original value is still an edit.
+	w.QueueAccess(AccessAction{ID: number, Action: "set", Value: "30"})
+	w.assisted(slider, "set", "50")
+	check(50)
+	w.shortcut("Z", key.ModShortcut)
+	check(30)
+}
+
 func TestAssistedTextThenPress(t *testing.T) {
 	w := window(t, 1200, 880)
 	w.EnableAccess(true)
@@ -474,6 +511,7 @@ func TestAssistedEditBeforeMenu(t *testing.T) {
 			w.QueueAccess(AccessAction{ID: w.accessItem(t, "slider", "Master tempo").ID, Action: "increment"})
 			w.QueueAccess(AccessAction{ID: w.accessItem(t, "checkbox", "Track 1 mute").ID, Action: "press"})
 			if action == "close window" {
+				w.frame() // Apply the tempo change.
 				w.frame() // Gio now owns the press.
 				w.WindowClose()
 			} else {
