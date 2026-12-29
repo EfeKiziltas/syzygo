@@ -43,6 +43,11 @@ func (v *View) schedulePlayback(gtx layout.Context, continuous bool) {
 }
 
 func nextMove(s player.State) time.Duration {
+	// A new track clock can take effect before the next pad. Wait for
+	// its first audible report before predicting the next change.
+	if s.ClockPending {
+		return frameInterval
+	}
 	change := s.Position.UntilChange(s.Plan)
 	return max(frameInterval, min(maximumWait, change+s.Timing.Buffer()))
 }

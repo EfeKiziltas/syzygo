@@ -86,6 +86,34 @@ func TestPlaybackRedraw(t *testing.T) {
 	w.expectWake(t, 0)
 }
 
+func TestQueuedRejoinRedraw(t *testing.T) {
+	w := window(t, 1000, 736)
+	s := w.session
+	s.Editor.EditTrack(1, func(row *document.Track) { row.OwnBPM = 200 })
+	s.Attach(new(app.Library))
+	w.folded = true
+	w.menu("play")
+	p := s.Player
+	p.Render(make([]float32, 44160))
+	p.ReportOutput(256, 600)
+	w.frame()
+	s.Editor.EditTrack(1, func(row *document.Track) { row.OwnBPM = 0 })
+	w.frame()
+	var buf [256]float32
+	p.PrepareChannels(buf[:], 1).Submit(600)
+	w.expectWake(t, frameInterval)
+	if pos := w.state.Position; pos.Lanes[0] != 2*pos.Beat {
+		t.Fatal("ride rejoined before its sound", pos)
+	}
+	for range 2 {
+		p.PrepareChannels(buf[:], 1).Submit(600)
+	}
+	w.frame()
+	if pos := w.state.Position; pos.Lanes[0] != pos.Beat || nextMove(w.state) <= frameInterval {
+		t.Fatal("expected the master clock and normal redraws", pos)
+	}
+}
+
 // Follow the router's own deadlines with the real mixer and starter.
 // The folded view has no continuous cursor or meter. No extra input,
 // animation or clock drives the window during these six seconds.
