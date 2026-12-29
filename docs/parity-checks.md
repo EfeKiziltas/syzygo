@@ -46,6 +46,30 @@ optional Go half of the comparison, set `SYZYGO_MADE_REFERENCE_DIR` to a
 directory with the original `1.go.json` through `4.go.json` files and the
 Rust rewrites `1.go.rust.json` through `4.go.rust.json` in the same folder.
 
+### Creating a new file
+
+The [first save](../internal/storage/write_test.go) used to require
+hard links. On Linux, forcing `link` and `linkat` to return
+`EOPNOTSUPP` made even a new WAV fail. With the
+[exclusive rename](../internal/storage/write.go), the same test passed.
+The [two writers](../internal/storage/atomic_test.go) competed for the
+same new name and left one complete file. A dangling link, a file that
+arrived during export and a [kept recovery copy](../internal/storage/recovery_test.go)
+all survived.
+
+The check used `strace` fault injection on temporary files. Three
+separate runs returned `ENOSYS`, `EINVAL` or `EOPNOTSUPP` from
+`renameat2` to exercise the hard link fallback. All four runs created
+a [trial](../cmd/syzygo/trial_test.go), reopened the starter and
+exported it. MIDI and WAV matched Syzygy byte for byte. The SVG was
+identical across the four runs.
+
+Disk full, read-only, permission and I/O errors each stopped at the
+first failed rename. With neither operation supported the writer
+suggested another drive. No failed export left a partial file or a
+temporary sibling. These checks simulated file system capabilities.
+They did not use an external drive.
+
 ## Desktop restart
 
 The Linux desktop test used a separate home and XDG configuration folder,

@@ -5,6 +5,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -43,5 +44,30 @@ func TestWriteNew(t *testing.T) {
 	}
 	if b, err := os.ReadFile(second); err != nil || string(b) != "concurrent" {
 		t.Fatal(string(b), err)
+	}
+}
+
+func TestMoveNew(t *testing.T) {
+	dir := t.TempDir()
+	src := filepath.Join(dir, "recovery.json")
+	dst := filepath.Join(dir, "drum\nkit.json")
+	put(t, src, []byte("work"))
+	if err := os.Symlink("missing.json", dst); err != nil {
+		t.Fatal(err)
+	}
+	if err := moveNew(src, dst); !errors.Is(err, os.ErrExist) {
+		t.Fatalf("moved onto a dangling link: %v", err)
+	} else if !strings.Contains(err.Error(), "drum�kit.json") || strings.Contains(err.Error(), dir) {
+		t.Fatal("wanted only the display name of the destination", err)
+	}
+	if target, err := os.Readlink(dst); err != nil || target != "missing.json" || string(read(t, src)) != "work" {
+		t.Fatal("lost the original or the link", target, err)
+	}
+	next := filepath.Join(dir, "recovery-kept-2.json")
+	if err := moveNew(src, next); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Lstat(src); !errors.Is(err, os.ErrNotExist) || string(read(t, next)) != "work" {
+		t.Fatalf("did not move the copy: %v", err)
 	}
 }

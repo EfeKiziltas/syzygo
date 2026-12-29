@@ -55,7 +55,12 @@ The [parity checklist](docs/parity.md) links each verified result to its evidenc
   a separate mixer with the same code and no practice click. MIDI consumes
   the written timings directly. SVG and Gio share the [score layout](internal/analysis/layout.go).
   [File replacement](internal/storage/write.go) rechecks the approved
-  destination before committing a completed temporary file.
+  destination before committing a completed temporary file. For a new
+  name the writer and recovery service both request an exclusive rename.
+  The [Mac](internal/storage/rename_darwin.go) and [Linux](internal/storage/rename_linux.go)
+  calls use the existing BSD-licensed `golang.org/x/sys` module. This
+  allows a drive that lacks hard links to accept a new file without
+  risking an overwrite. No extra system library is required.
 
 ## Who owns each rule
 

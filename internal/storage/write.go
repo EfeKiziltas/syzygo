@@ -90,6 +90,31 @@ func WriteNew(path string, encode func(io.Writer) error) error {
 	return t.Write(encode)
 }
 
+// moveNew publishes a complete file under an unused name. A removable
+// drive may support exclusive rename without supporting hard links.
+// Never fall back to a check followed by an unconditional rename.
+func moveNew(from, to string) error {
+	err := renameExclusive(from, to)
+	if err == nil {
+		return nil
+	}
+	if err == syscall.ENOSYS || err == syscall.EINVAL || err == syscall.ENOTSUP || err == syscall.EOPNOTSUPP {
+		// Older kernels and some volumes only offer atomic create via link.
+		err = os.Link(from, to)
+		if err == nil {
+			return os.Remove(from)
+		}
+		if link, ok := err.(*os.LinkError); ok {
+			err = link.Err
+		}
+	}
+	name := Display(filepath.Base(to))
+	if err == syscall.ENOTSUP || err == syscall.EOPNOTSUPP {
+		return fmt.Errorf("cannot safely create %s here. Choose another drive: %w", name, err)
+	}
+	return fmt.Errorf("create %s: %w", name, err)
+}
+
 func (t Target) Write(encode func(io.Writer) error) error {
 	return t.write(encode, (*os.File).Sync, os.Rename)
 }
@@ -127,8 +152,7 @@ func (t Target) write(encode func(io.Writer) error, sync func(*os.File) error, r
 		return ErrChanged
 	}
 	if t.before == nil {
-		// Atomic create-if-absent, even if a different writer has just finished.
-		return os.Link(f.Name(), t.real)
+		return moveNew(f.Name(), t.real)
 	}
 	lock, err := os.OpenFile(t.real, os.O_WRONLY|syscall.O_NONBLOCK|syscall.O_NOFOLLOW, 0)
 	if err != nil {

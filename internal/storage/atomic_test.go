@@ -131,9 +131,16 @@ func TestReplacementAndLinks(t *testing.T) {
 }
 
 func TestTwoWriters(t *testing.T) {
+	t.Run("new", func(t *testing.T) { twoWriters(t, false) })
+	t.Run("replacement", func(t *testing.T) { twoWriters(t, true) })
+}
+
+func twoWriters(t *testing.T, replace bool) {
 	path := filepath.Join(t.TempDir(), "file.mid")
-	put(t, path, []byte("old"))
-	target, err := Destination(path, true)
+	if replace {
+		put(t, path, []byte("old"))
+	}
+	target, err := Destination(path, replace)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -144,14 +151,22 @@ func TestTwoWriters(t *testing.T) {
 			err := target.Write(payload(data))
 			if err == nil {
 				wins <- data
-			} else if !errors.Is(err, ErrChanged) && !errors.Is(err, ErrBusy) {
+				return
+			}
+			if replace && !errors.Is(err, ErrChanged) && !errors.Is(err, ErrBusy) {
 				t.Error(err)
+			}
+			if !replace && !errors.Is(err, os.ErrExist) {
+				t.Errorf("expected a name conflict, got %v", err)
 			}
 		})
 	}
 	wg.Wait()
 	if len(wins) != 1 || string(read(t, path)) != <-wins {
 		t.Fatal("did not preserve the winning writer")
+	}
+	if files, err := os.ReadDir(filepath.Dir(path)); err != nil || len(files) != 1 {
+		t.Fatal("expected only the finished file", files, err)
 	}
 }
 

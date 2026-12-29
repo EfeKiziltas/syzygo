@@ -100,7 +100,7 @@ func ClaimRecovery(dir string, kit instrument.Kit) (*Recovery, *document.Pattern
 	primary, fallback := filepath.Join(root, recoveryName), filepath.Join(root, fallbackName)
 	if _, err := os.Lstat(primary); errors.Is(err, os.ErrNotExist) {
 		if info, err := os.Lstat(fallback); err == nil && info.Mode().IsRegular() {
-			if err := moveAside(fallback, primary); err != nil {
+			if err := moveNew(fallback, primary); err != nil {
 				return r, nil, fmt.Errorf("could not adopt the waiting recovery copy: %w", err)
 			}
 		}
@@ -141,7 +141,7 @@ func (r *Recovery) inspect(path string) error {
 		if i > 1 {
 			name = fmt.Sprintf("recovery-kept-%d.json", i)
 		}
-		e := moveAside(path, filepath.Join(r.dir, name))
+		e := moveNew(path, filepath.Join(r.dir, name))
 		if errors.Is(e, os.ErrExist) {
 			continue
 		}
@@ -152,14 +152,6 @@ func (r *Recovery) inspect(path string) error {
 		return fmt.Errorf("unreadable recovery copy kept as %s: %w", name, err)
 	}
 	return fmt.Errorf("cannot keep %s under another name: %w", filepath.Base(path), err)
-}
-
-// Create the new name exclusively before releasing the old one.
-func moveAside(from, to string) error {
-	if err := os.Link(from, to); err != nil {
-		return err
-	}
-	return os.Remove(from)
 }
 
 // Keep atomically updates the playable copy, or retires a verified copy on

@@ -253,6 +253,10 @@ Keep row and sound runtime identities out of JSON.
   intact. Match [the reference error handling][files] for unsupported sync.
   Clean up normal failures. Forced termination can leave a temporary file.
   A completed replacement is no guarantee against every power failure.
+- If a new name is taken during an export, preserve the arriving file.
+  Try an exclusive rename first, then a hard link if exclusive rename
+  is unavailable. If the volume supports neither, report the failure
+  and leave the destination alone.
 
 ## Local data
 
