@@ -200,7 +200,7 @@ func (c canvas) amount(b box, id, name string, style numberStyle, n integer) {
 		suffix = " dB"
 		size = 12
 	}
-	desc := name + " " + value + suffix + " · Type or adjust with arrow keys"
+	desc := name + " " + value + suffix + " · Type or use arrow keys"
 	pressed, _ := c.hit(b, id, desc, true)
 	w := c.controls[id]
 	c.hideButton(&w.Clickable)

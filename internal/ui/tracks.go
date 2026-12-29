@@ -135,7 +135,8 @@ func (c canvas) track(g geometry, p document.Pattern, i int) int {
 	labelW := g.pattern - labelX - 5
 	info := box{art.x, mid - 28, g.pattern - art.x - 7, 56}
 	label := soundLabel(t)
-	selectSound, _ := c.target(info, id+"sound", name+t.Name()+" · "+label+" · "+techniqueLabel(t), true, semantic.Button, c.inspector == t.ID)
+	sound := id + "sound"
+	selectSound, _ := c.target(info, sound, name+t.Name()+" · "+label+" · "+techniqueLabel(t), true, semantic.Button, c.inspector == t.ID)
 	size := min(19, max(15, c.width/70))
 	c.text(box{labelX, mid - 25, labelW, 27}, t.Name(), size, font.Bold, foreground, layout.W)
 	arrowX := labelX + min(labelW-16, len(t.Name())*(size/2+1)+7)
@@ -143,7 +144,9 @@ func (c canvas) track(g geometry, p document.Pattern, i int) int {
 		c.icon(box{arrowX, mid - 24, 17, 26}, downIcon, 18, foreground)
 	}
 	c.label(box{labelX, mid + 1, labelW, 23}, label, min(14, max(11, c.width/85)), grey)
-	c.hint(info, id+"sound", t.Name()+" · "+label)
+	if c.controls[sound].Hovered() {
+		c.hint(info, sound, t.Name()+" · "+label)
+	}
 
 	step := -1
 	if c.session.WantPlay && c.state.Playing && c.state.Position.CountLeft == 0 {
@@ -204,12 +207,12 @@ func (c canvas) track(g geometry, p document.Pattern, i int) int {
 	volume := integer{t.Volume, 0, 100, func(n int) { change(func(t *document.Track) { t.Volume = n }) }}
 	c.fader(box{x, mid - 15, volumeEnd - x, 30}, box{volumeEnd + 1, mid - 16, c.width - volumeEnd - 40, 32},
 		id+"volume", name+"volume", volume, tint, percent)
-	settings := name + "settings"
+	settings := "settings"
 	if t.EQ != [3]int{} {
-		settings += " · EQ active"
+		settings = "settings · EQ active"
 		c.centreLabel(box{c.width - 39, mid + 11, 34, 19}, "EQ", 11, tint)
 	}
-	more := c.iconButton(box{c.width - 36, mid - 16, 28, 32}, id+"edit", settings, moreIcon, true)
+	more := c.iconButton(box{c.width - 36, mid - 16, 28, 32}, id+"edit", name+settings, moreIcon, true)
 	if more || selectSound || rate {
 		if c.inspector == t.ID {
 			c.inspector = 0
@@ -221,7 +224,7 @@ func (c canvas) track(g geometry, p document.Pattern, i int) int {
 			case more:
 				w.openedBy = id + "edit"
 			case selectSound:
-				w.openedBy = id + "sound"
+				w.openedBy = sound
 			case rate:
 				w.openedBy = id + "rate"
 			}
