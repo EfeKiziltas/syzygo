@@ -15,6 +15,7 @@ import (
 type fieldPress struct{ editor *widget.Editor }
 
 type fieldButton struct{}
+type fileInput struct{}
 type idleInput struct{}
 
 // Register a button that opens an editor. The pointer tag only marks
@@ -48,7 +49,7 @@ func (v *View) holdInput(gtx layout.Context) {
 	if !gtx.Enabled() || v.modalOpen() {
 		return
 	}
-	if gtx.Focused(nil) || gtx.Focused(fieldButton{}) {
+	if gtx.Focused(nil) || gtx.Focused(fieldButton{}) || gtx.Focused(fileInput{}) {
 		v.releaseFocus(gtx)
 	}
 	// The idle input has no bounds or pointer actions.
@@ -76,16 +77,14 @@ func presses(target event.Tag) pointer.Filter {
 // Buttons open their fields on release. Reserve input on press
 // so earlier keys stay with the control that had focus. The
 // same handover lets Undo reach the pattern before entering notation.
-func (v *View) fieldTransfer(gtx layout.Context, r *rowState) (number, notation fieldFocus, shortcut key.Event) {
+func (v *View) fieldTransfer(gtx layout.Context, r *rowState) (number, notation fieldFocus) {
 	toNotes := r != nil && !gtx.Focused(&r.notation) && firstPress(gtx, presses(fieldPress{&r.notation}))
-	if !toNotes && !firstPress(gtx, pointer.Filter{Target: fieldButton{}, Kinds: pointer.Press | pointer.Release}) {
-		shortcut = v.fileShortcut(gtx)
-		if shortcut.Name == "" {
-			return sameField, sameField, shortcut
-		}
-	}
 	previous := v.nav.focused(gtx)
-	gtx.Execute(key.FocusCmd{Tag: fieldButton{}})
+	if toNotes || firstPress(gtx, pointer.Filter{Target: fieldButton{}, Kinds: pointer.Press | pointer.Release}) {
+		gtx.Execute(key.FocusCmd{Tag: fieldButton{}})
+	} else if !v.nextField(gtx, previous) {
+		return sameField, sameField
+	}
 	switch {
 	case v.number != nil && previous.tag == &v.number.field:
 		number = leavingField
@@ -96,36 +95,76 @@ func (v *View) fieldTransfer(gtx layout.Context, r *rowState) (number, notation 
 	}
 	if toNotes {
 		gtx.Execute(key.FocusCmd{Tag: &r.notation})
-		notation = enteringField
+		notation = enteringField | pressedField
 	}
-	return number, notation, shortcut
+	return number, notation
 }
 
-// A file shortcut can arrive between typing into the current part
-// and typing a filename. Save on a named pattern has no text field.
-func (v *View) fileShortcut(gtx layout.Context) key.Event {
-	if v.lab != nil || v.busy {
-		return key.Event{}
+// Finish the field's focus events before Gio processes the click.
+// That way the click's own focus request waits for the next frame
+// and cannot pull the filename back into the part.
+func (v *View) finishFieldClick(gtx layout.Context, e *widget.Editor) {
+	if v.nativePanels && v.nav.file.Name != "" {
+		// A system sheet owns the keys after the shortcut. Consume
+		// them before Gio can defer them past a quick cancellation.
+		c := canvas{View: v, gtx: gtx}
+		c.shortcuts(v.nav.file)
+		v.nav.file = key.Event{}
+		c.discardDialogKeys()
 	}
-	save := saveKey
-	if v.session.Path != "" {
-		save.Required, save.Optional = key.ModShortcut|key.ModShift, 0
+	gtx.Event(key.FocusFilter{Target: e})
+}
+
+// Find the first change of field. Return can open a number, then
+// Save As can start a filename, all before the next redraw. Stop at
+// each change so the previous control only sees its own keystrokes.
+func (v *View) nextField(gtx layout.Context, previous focusSite) bool {
+	filters := make([]event.Filter, 0, 6)
+	if v.lab == nil && !v.busy && v.nav.file.Name == "" {
+		save := saveKey
+		if v.session.Path != "" {
+			// Save on a named pattern has no text field.
+			save.Required, save.Optional = key.ModShortcut|key.ModShift, 0
+		}
+		filters = append(filters, save, openKey, exportKey, overviewKey)
+	}
+	button, _ := previous.tag.(*widget.Clickable)
+	if previous.opensField && button != nil {
+		if button == v.nav.readerPress {
+			return false
+		}
+		v.nav.keepPress(button)
+		filters = append(filters, withRelease(button, key.NameReturn), withRelease(button, key.NameSpace))
+	}
+	if len(filters) == 0 {
+		return false
 	}
 	for {
-		ev, ok := gtx.Event(save, openKey, exportKey, overviewKey)
+		ev, ok := gtx.Event(filters...)
 		if !ok {
-			return key.Event{}
+			return false
 		}
 		k := ev.(key.Event)
-		if k.State == key.Press {
-			return k
+		if k.Name == key.NameReturn || k.Name == key.NameSpace {
+			if v.nav.activate(k, button) {
+				gtx.Execute(key.FocusCmd{Tag: fieldButton{}})
+				return true
+			}
+			continue
 		}
 		// AppKit sends both halves together. Its text interpreter can
 		// consume the Command-Option-E press before it reaches Gio.
 		// The matching release still marks the end of the notation.
-		if v.nativePanels && k.Name == overviewKey.Name && k.Modifiers == overviewKey.Required && v.textFocused(gtx) {
+		if k.State == key.Release && v.nativePanels && k.Name == overviewKey.Name && k.Modifiers == overviewKey.Required && v.textFocused(gtx) {
 			k.State = key.Press
-			return k
+		}
+		if k.State == key.Press {
+			v.nav.file = k
+			if previous.tag != nil && previous.tag != (idleInput{}) {
+				v.nav.last = previous
+			}
+			gtx.Execute(key.FocusCmd{Tag: fileInput{}})
+			return true
 		}
 	}
 }

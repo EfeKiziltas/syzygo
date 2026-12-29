@@ -35,6 +35,7 @@ type navigation struct {
 	tab                      tabMove
 	space, enter             buttonKey
 	readerPress              *widget.Clickable
+	file                     key.Event
 	block                    struct{ marker byte }
 }
 
@@ -76,8 +77,8 @@ func (n *navigation) begin(gtx layout.Context, modal bool) {
 		n.last = site
 	}
 	n.keepPress(focused)
-	// A number reads activation alongside arrows. The same key can
-	// nudge its value before Return or move the caret afterwards.
+	// Field buttons have already read Return and Space in sequence
+	// with file shortcuts. Leave subsequent keys for the new field.
 	switch {
 	case !site.opensField:
 		n.space.read(gtx, key.NameSpace, focused)
@@ -86,14 +87,6 @@ func (n *navigation) begin(gtx layout.Context, modal bool) {
 		// The reader has already pressed the button. Even the first
 		// Return or arrow key should reach the field it is opening.
 		gtx.Execute(key.FocusCmd{Tag: fieldButton{}})
-	case site.adjustment == 0:
-		// Leave subsequent keys, including another Return, for the editor.
-		for {
-			ev, ok := gtx.Event(withRelease(focused, key.NameSpace), withRelease(focused, key.NameReturn))
-			if !ok || n.activate(ev.(key.Event), focused) {
-				break
-			}
-		}
 	}
 	n.readerPress = nil
 	clear(n.adjustments)

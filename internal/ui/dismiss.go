@@ -34,16 +34,20 @@ func (c canvas) beginControls() canvas {
 		c.gtx = c.gtx.Disabled()
 		return c
 	}
-	for {
-		if _, ok := c.gtx.Event(dialogKeys...); !ok {
-			break
-		}
-	}
+	c.discardDialogKeys()
 	if c.nav.pointer {
 		c.nav.back = focusSite{}
 	}
 	c.nav.scope(false)
 	return c
+}
+
+func (c canvas) discardDialogKeys() {
+	for {
+		if _, ok := c.gtx.Event(dialogKeys...); !ok {
+			return
+		}
+	}
 }
 
 func (c canvas) cancelModal() bool {

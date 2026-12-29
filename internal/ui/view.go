@@ -212,14 +212,13 @@ func (v *View) Layout(gtx layout.Context) layout.Dimensions {
 	v.markText = ""
 	v.state = v.session.Player.AudibleState()
 	v.updatePeak(gtx.Now)
-	var file key.Event
 	c := canvas{View: v, gtx: gtx, width: max(MinWidth, int(gtx.Metric.PxToDp(size.X)))}
 	if v.modalOpen() {
 		if v.drag != nil {
 			v.endEdit()
 		}
 	} else {
-		file = v.readInputs(gtx)
+		v.readInputs(gtx)
 	}
 	c = c.beginControls()
 	c.playInput()
@@ -278,7 +277,7 @@ func (v *View) Layout(gtx layout.Context) layout.Dimensions {
 	c.completeHeights(p, g, heights[:])
 	c.scrollbar(y, heights[:len(p.Tracks)+3], "Tracks and overview")
 
-	refresh := c.prepareDialog(gtx, file)
+	refresh := c.prepareDialog(gtx)
 	if v.session.Offer != nil {
 		modal := c
 		modal.gtx = gtx
@@ -348,10 +347,15 @@ func (v *View) Layout(gtx layout.Context) layout.Dimensions {
 // Finish local input, including a press and release between frames,
 // before Undo, Save or Quit. Register any new dialog immediately so
 // the next keystroke reaches its field.
-func (c canvas) prepareDialog(gtx layout.Context, file key.Event) (refresh bool) {
+func (c canvas) prepareDialog(gtx layout.Context) (refresh bool) {
 	if !c.modalOpen() {
-		c.shortcuts(file)
+		if c.access != nil {
+			// The controls above have now consumed the reader's last press.
+			c.access.committing = false
+		}
+		c.shortcuts(c.nav.file)
 	}
+	c.nav.file = key.Event{}
 	if n := len(c.menuEvents); n != 0 || c.order.drop || c.order.keyMove != 0 {
 		before := c.session.Editor.Pattern()
 		c.finishMove(gtx)
@@ -363,6 +367,9 @@ func (c canvas) prepareDialog(gtx layout.Context, file key.Event) (refresh bool)
 	}
 	if !c.nav.modal && c.modalOpen() {
 		if c.cancelModal() {
+			if !c.nav.pointer {
+				c.nav.restore = c.nav.last
+			}
 			return refresh
 		}
 		// A sheet can close before the next layout. Retire presses
@@ -390,7 +397,7 @@ func (c canvas) shortcuts(file key.Event) {
 	// Keep any earlier Save, then leave Escape and Undo for the dialog.
 	var until key.FocusFilter
 	if file.Name != "" {
-		until.Target = fieldButton{}
+		until.Target = fileInput{}
 	}
 	for {
 		ev, ok := c.gtx.Event(

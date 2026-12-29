@@ -76,12 +76,13 @@ func newTextKeys(e *widget.Editor) *textKeys {
 	return k
 }
 
-type fieldFocus int
+type fieldFocus uint8
 
 const (
-	sameField fieldFocus = iota
-	enteringField
-	leavingField
+	sameField     fieldFocus = 0
+	enteringField fieldFocus = 1 << 0
+	leavingField  fieldFocus = 1 << 1
+	pressedField  fieldFocus = 1 << 2
 )
 
 // One field can receive several groups of edits between two redraws.
@@ -124,8 +125,8 @@ func (c canvas) dialogField(e *widget.Editor, h *textHistory, opening *bool) (bo
 }
 
 func (v *View) readKeys(gtx layout.Context, e *widget.Editor, h *textHistory, focus fieldFocus) (bool, bool) {
-	u := fieldUpdate{field: e, history: h, access: v.access, desktop: selection(e), entering: focus == enteringField}
-	if !gtx.Focused(e) && focus != leavingField {
+	u := fieldUpdate{field: e, history: h, access: v.access, desktop: selection(e), entering: focus&enteringField != 0}
+	if !gtx.Focused(e) && focus&leavingField == 0 {
 		u.read(gtx, true)
 		return u.changed, u.submitted
 	}
@@ -138,6 +139,9 @@ func (v *View) readKeys(gtx layout.Context, e *widget.Editor, h *textHistory, fo
 	k := v.textInput
 	k.seen = true
 	click := k.collect(gtx, focus)
+	if (click >= 0 || focus&pressedField != 0) && focus&leavingField != 0 {
+		v.finishFieldClick(gtx, e)
+	}
 	batch := k.batch
 	if click > 0 {
 		u.apply(gtx, k, batch[:click])
@@ -161,10 +165,11 @@ func (k *textKeys) collect(gtx layout.Context, focus fieldFocus) int {
 	// The clipboard needs a filter only. Registering a hit area here
 	// would cover the window and interfere with dragging a track.
 	filters := k.filters
-	if focus == leavingField {
+	if focus&leavingField != 0 {
 		filters = append(filters, leavingKeys...)
 	}
 	click := -1
+	entered := focus&enteringField == 0
 	for {
 		ev, ok := gtx.Event(filters...)
 		if !ok {
@@ -177,8 +182,12 @@ func (k *textKeys) collect(gtx layout.Context, focus fieldFocus) int {
 			continue
 		}
 		k.batch = append(k.batch, ev)
-		if f, ok := ev.(key.FocusEvent); ok && !f.Focus && focus == leavingField {
-			return click
+		if f, ok := ev.(key.FocusEvent); ok && focus&leavingField != 0 {
+			// A new target can receive a reset before it gains focus.
+			if entered && !f.Focus {
+				return click
+			}
+			entered = f.Focus
 		}
 	}
 }
@@ -192,7 +201,8 @@ func (u *fieldUpdate) apply(gtx layout.Context, k *textKeys, batch []event.Event
 	none := key.Range{Start: -1, End: -1}
 	in.Execute(key.SelectionCmd{Tag: e, Range: none})
 	in.Execute(key.SnippetCmd{Tag: e, Snippet: key.Snippet{Range: none}})
-	command, shifted := u.entering || u.desktop != selection(e), false
+	opening, initial := u.entering, u.desktop
+	command, shifted := opening || u.desktop != selection(e), false
 	adjust := 0
 	for _, ev := range batch {
 		switch msg := ev.(type) {
@@ -219,14 +229,20 @@ func (u *fieldUpdate) apply(gtx layout.Context, k *textKeys, batch []event.Event
 		case key.EditEvent:
 			if command || shifted {
 				u.read(in, command)
-				// On entry the desktop range belongs to another
-				// field. Within a field, honour explicit edits at
-				// other positions such as spelling corrections.
-				if r := span(msg.Range); u.entering || r == u.desktop {
+				// With deferred focus, the first letters can span
+				// two desktop selections. The old field's range is
+				// followed by the new field's initial caret. Both
+				// precede the text already entered in this batch.
+				r := span(msg.Range)
+				if u.entering || r == u.desktop || opening && shifted && r == initial {
 					current := selection(e)
 					adjust += r.Start - current.Start
 					msg.Range = key.Range{Start: current.Start, End: current.End}
 					ev = msg
+				} else {
+					// Keep an explicit edit elsewhere, such as a
+					// spelling correction, at the requested position.
+					opening = false
 				}
 				u.entering, command = false, false
 				shifted = adjust != 0

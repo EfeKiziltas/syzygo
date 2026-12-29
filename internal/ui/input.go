@@ -62,28 +62,31 @@ type numberEdit struct {
 
 // Process the focused editors before button actions. A pointer press may
 // clear keyboard focus during the frame containing the final digit.
-func (v *View) readInputs(gtx layout.Context) key.Event {
+func (v *View) readInputs(gtx layout.Context) {
 	v.released = nil
 	if d := v.drag; d != nil {
 		v.trackDrag(gtx, d.tag, d.integer, d.span)
 	}
 	r := v.rows[v.inspector]
-	number, notation, file := v.fieldTransfer(gtx, r)
+	number, notation := v.fieldTransfer(gtx, r)
 	if v.number != nil {
 		v.number.seen = false
 		v.readNumber(gtx, number)
 	}
-	if r == nil || (notation != leavingField && !gtx.Focused(&r.notation)) {
-		return file
+	if r == nil || (notation&leavingField == 0 && !gtx.Focused(&r.notation)) {
+		return
 	}
 	// The last pad press, Undo or length edit can still be waiting
 	// for a redraw. Type into the part as it stands now.
 	p := v.session.Editor.Pattern()
 	i := p.Index(v.inspector)
 	if i < 0 {
-		return file
+		return
 	}
 	r.syncNotation(p.Tracks[i].Notation(), true)
+	if notation&enteringField != 0 && v.nextField(gtx, v.nav.focused(gtx)) {
+		notation |= leavingField
+	}
 	v.readKeys(gtx, &r.notation, &r.history, notation)
 	if value := r.history.draft(&r.notation); value != r.last {
 		v.beginEdit(&r.notation, gtx.Now)
@@ -91,7 +94,6 @@ func (v *View) readInputs(gtx layout.Context) key.Event {
 		v.session.Editor.EditTrack(v.inspector, func(row *document.Track) { row.Type(value) })
 		gtx.Execute(op.InvalidateCmd{})
 	}
-	return file
 }
 
 func (v *View) readNumber(gtx layout.Context, focus fieldFocus) {
@@ -234,10 +236,18 @@ func (c canvas) amount(b box, id, name string, style numberStyle, n integer) {
 		pressed = false
 	}
 	if pressed {
-		// The field replaces this Tab stop until the edit is finished.
-		c.nav.sites = c.nav.sites[:len(c.nav.sites)-1]
-		c.openNumber(b, id, name, n)
-		return
+		edit := c.openNumber(id, n)
+		if c.number == edit {
+			// The field replaces this Tab stop until the edit is finished.
+			c.nav.sites = c.nav.sites[:len(c.nav.sites)-1]
+			c.numberField(b, name, edit)
+			return
+		}
+		n.value = edit.value
+		if c.nav.file.Name != "" {
+			c.nav.last = c.nav.sites[len(c.nav.sites)-1]
+			c.nav.pointer = false
+		}
 	}
 	if c.gtx.Enabled() {
 		c.nav.adjustable(n)
@@ -260,7 +270,7 @@ func (c canvas) amount(b box, id, name string, style numberStyle, n integer) {
 	c.text(b, label, size, weight, foreground, align)
 }
 
-func (c canvas) openNumber(b box, id, name string, n integer) {
+func (c canvas) openNumber(id string, n integer) *numberEdit {
 	value := strconv.Itoa(n.value)
 	edit := &numberEdit{integer: n, id: id, seen: true, last: value, valid: true}
 	e := &edit.field
@@ -274,12 +284,16 @@ func (c canvas) openNumber(b box, id, name string, n integer) {
 	e.SetCaret(0, len(value))
 	c.number = edit
 	if c.focusField(e) {
-		c.readNumber(c.gtx, enteringField)
+		focus := enteringField
+		if c.nextField(c.gtx, focusSite{}) {
+			focus |= leavingField
+		}
+		c.readNumber(c.gtx, focus)
 	}
 	if c.number == edit {
 		c.nav.restore = focusSite{tag: e}
 	}
-	c.numberField(b, name, edit)
+	return edit
 }
 
 // Arrow repeat is a single history entry, even across many frames.
@@ -287,29 +301,16 @@ func (c canvas) nudge(tag event.Tag, n integer) int {
 	if !c.gtx.Focused(tag) {
 		return n.value
 	}
-	button, opens := tag.(*widget.Clickable)
-	filters := []event.Filter{
-		withRelease(tag, key.NameLeftArrow), withRelease(tag, key.NameRightArrow),
-		withRelease(tag, key.NameUpArrow), withRelease(tag, key.NameDownArrow),
-		withRelease(tag, key.NameHome), withRelease(tag, key.NameEnd),
-	}
-	if opens {
-		filters = append(filters, withRelease(tag, key.NameReturn), withRelease(tag, key.NameSpace))
-	}
 	for {
-		ev, ok := c.gtx.Event(filters...)
+		ev, ok := c.gtx.Event(
+			withRelease(tag, key.NameLeftArrow), withRelease(tag, key.NameRightArrow),
+			withRelease(tag, key.NameUpArrow), withRelease(tag, key.NameDownArrow),
+			withRelease(tag, key.NameHome), withRelease(tag, key.NameEnd),
+		)
 		if !ok {
 			return n.value
 		}
-		k := ev.(key.Event)
-		switch k.Name {
-		case key.NameReturn, key.NameSpace:
-			if c.nav.activate(k, button) {
-				return n.value
-			}
-		default:
-			c.nudgeKey(tag, &n, k)
-		}
+		c.nudgeKey(tag, &n, ev.(key.Event))
 	}
 }
 

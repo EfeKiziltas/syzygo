@@ -548,6 +548,106 @@ func TestTypeAcrossOpen(t *testing.T) {
 	}
 }
 
+// A number can gain and lose focus between redraws. The filename
+// must not contribute any digits to the edit.
+func TestOpenNumberThenSave(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	for _, via := range []string{"click", "Return", "Space", "reader"} {
+		t.Run(via, func(t *testing.T) {
+			w := window(t, 1000, 736)
+			w.EnableAccess(true)
+			w.frame()
+			tempo := w.accessItem(t, "slider", "Master tempo")
+			switch via {
+			case "click":
+				mid := tempo.Bounds.Min.Add(tempo.Bounds.Max).Div(2)
+				w.queueClick(mid.X, mid.Y, pointer.ButtonPrimary, 0)
+			case "reader":
+				w.QueueAccess(AccessAction{ID: tempo.ID, Action: "press"})
+				w.frame()
+			case "Return":
+				w.focusButton(t, "tempo")
+				w.queueShortcut(key.NameReturn, 0)
+			case "Space":
+				w.focusButton(t, "tempo")
+				w.queueShortcut(key.NameSpace, 0)
+			}
+			w.router.Queue(key.EditEvent{Text: "97"}, key.SelectionEvent{Start: 2, End: 2})
+			w.queueShortcut("S", key.ModShortcut)
+			w.router.Queue(key.EditEvent{Range: key.Range{Start: 2, End: 2}, Text: "kit4"},
+				key.SelectionEvent{Start: 6, End: 6})
+			w.frame()
+			f := w.accessItem(t, "editor", "File path")
+			if !f.Focused || !strings.HasSuffix(f.Value, ".jsonkit4") || w.session.Editor.Pattern().BPM != 97 {
+				t.Fatal("lost tempo or filename", w.session.Editor.Pattern().BPM, f.Value, f.Focused)
+			}
+			w.shortcut(key.NameEscape, 0)
+			w.wantFocus(t, "tempo")
+			w.shortcut("Z", key.ModShortcut)
+			if w.session.Editor.Pattern().BPM != 100 || w.session.Dirty() || w.session.WantPlay {
+				t.Fatal("Cancel and Undo should restore the original tempo in silence")
+			}
+		})
+	}
+}
+
+func TestClickNotationThenOpen(t *testing.T) {
+	for _, via := range []string{"step", "padding", "redraw", "native request"} {
+		t.Run(via, func(t *testing.T) {
+			w := window(t, 1000, 736)
+			dir := t.TempDir()
+			w.session.Path = filepath.Join(dir, "Starter.json")
+			w.NativePanels(via == "native request")
+			w.EnableAccess(true)
+			w.activate(t, "1/sound")
+			w.focusButton(t, "tempo")
+			f := w.accessItem(t, "editor", "Track 1 notation")
+			b := f.Bounds
+			x := b.Min.X + f.Text.Positions[3].Caret.Min.X
+			want := "X.xg.x.."
+			if via == "padding" {
+				x, want = b.Max.X-2, "X.x.x..g"
+			}
+			w.queueClick(x, (b.Min.Y+b.Max.Y)/2, pointer.ButtonPrimary, 0)
+			w.router.Queue(key.EditEvent{Text: "g"}, key.SelectionEvent{Start: 1, End: 1})
+			w.queueShortcut("O", key.ModShortcut)
+			w.router.Queue(key.EditEvent{Range: key.Range{Start: 1, End: 1}, Text: "k"},
+				key.SelectionEvent{Start: 2, End: 2})
+			at := key.Range{Start: 2, End: 2}
+			if via == "redraw" {
+				w.frame()
+				at = w.router.EditorState().Selection.Range
+			}
+			w.router.Queue(key.EditEvent{Range: at, Text: "it4"},
+				key.SelectionEvent{Start: at.Start + 3, End: at.Start + 3})
+			if via == "native request" {
+				w.queueShortcut(key.NameDeleteBackward, 0)
+				w.queueShortcut(key.NameSpace, 0)
+			}
+			w.frame()
+			if via == "native request" {
+				p, ok := w.TakePanel()
+				if !ok || !p.Open || p.Folder != dir {
+					t.Fatal("missing Open sheet", p)
+				}
+				w.AnswerPanel(p.ID, "", nil)
+				w.frame()
+			} else {
+				w.frame()
+				path := w.accessItem(t, "editor", "File path")
+				if !path.Focused || path.Value != filepath.Join(dir, "kit4") {
+					t.Fatal("filename after the click", path.Value, path.Focused)
+				}
+				w.shortcut(key.NameEscape, 0)
+			}
+			f = w.accessItem(t, "editor", "Track 1 notation")
+			if !f.Focused || f.Value != want || w.session.Editor.Pattern().Tracks[0].Notation() != want || w.session.WantPlay {
+				t.Fatal("the filename reached the part or focus moved away", f.Value, f.Focused)
+			}
+		})
+	}
+}
+
 func TestFileShortcutOrder(t *testing.T) {
 	w := window(t, 1200, 820)
 	w.session.Path = filepath.Join(t.TempDir(), "Starter.json")

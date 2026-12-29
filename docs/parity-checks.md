@@ -470,6 +470,23 @@ folder. Cancelling preserved the seven steps. These checks use the
 portable dialog. The [Mac file checks](#menu-actions-and-file-sheets)
 exercise AppKit separately.
 
+At `815cf6c`, pressing Return on Tempo, typing `97` and saving before a
+redraw could leave the pattern at 100 BPM. After clicking in a part,
+letters typed for Open could appear as steps. The [file input tests](../internal/ui/files_test.go)
+now check the tempo, the notes and the filename together. They split
+the name across a redraw and cancel a simulated Mac sheet before the
+next frame. Backspace and Space sent to the sheet must leave the part
+intact and playback stopped.
+
+In a private Linux window, clicking Tempo or the notation, typing
+`127` or `g`, pressing Control-O and typing `d42` misplaced the filename
+four times in twelve attempts at `815cf6c`. In one case `d42` appeared
+in the part. After separating the inputs, the twelve trials preserved
+the edits and appended `d42` to the folder. A further Gio comparison
+placed a redraw at each combination of five gaps, from the click to
+the last digit. All 160 trials across five starting positions matched
+the expected part, tempo, name and caret.
+
 At `4f40094` the portable dialog could still be visible on the frame
 that cancelled it. The next click on a pad was lost. After cancelling
 a native sheet, a keystroke just as the editor returned could go to
@@ -1801,6 +1818,14 @@ and [Apple silicon](https://github.com/EfeKiziltas/syzygo/actions/runs/525143430
 clients read the first two conflicts. After cancelling Open, focus
 returned to **Next conflict**. The previously held button could no
 longer act. The explanation stayed on beat 8.
+
+At `815cf6c` [Apple silicon](https://github.com/EfeKiziltas/syzygo/actions/runs/52621617477/job/162837816700)
+and [Intel](https://github.com/EfeKiziltas/syzygo/actions/runs/52621617477/job/162837816729)
+checked the first set of controls sent back to AppKit. Both found
+**Next conflict** focused immediately after Cancel. In a separate
+window the first update after each of five file sheets focused
+**Track 1 notation**. Both accessibility clients received all fourteen
+change notifications. Spoken feedback remains a listening check.
 
 On [Intel at `488ed57`](https://github.com/EfeKiziltas/syzygo/actions/runs/52425020307/job/162170250523)
 AppKit found the selected accent by screen position, handled Command-Z

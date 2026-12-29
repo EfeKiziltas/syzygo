@@ -104,6 +104,10 @@ func (c canvas) fileDialog(height int) {
 		return
 	}
 	if d.native {
+		// A click can have a deferred request for focus. Clear it
+		// before Gio delivers any remaining text to the next frame,
+		// even if the sheet closes before another redraw.
+		c.gtx.Execute(key.FocusCmd{})
 		return
 	}
 	c.fill(box{0, 0, c.width + 1, height + 1}, 0, alpha(scrim, 184))
