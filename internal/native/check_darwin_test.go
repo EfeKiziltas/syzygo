@@ -51,7 +51,7 @@ func TestAppKitWindow(t *testing.T) {
 	steps := []string{
 		"window", "controls", "reset tempo", "light", "dark",
 		"open", "sheet open", "saveAs", "sheet json", "midi", "sheet mid",
-		"wav", "sheet wav", "svg", "sheet svg", "play", "overview", "focus", "conflict",
+		"wav", "sheet wav", "svg", "sheet svg", "play", "overview", "focus", "conflict", "next conflict",
 		"stop", "new", "undo", "redo", "quit", "locked", "escape",
 		"minimise and quit", "locked", "escape", "clean", "close",
 	}
@@ -123,7 +123,10 @@ func TestAppKitWindow(t *testing.T) {
 				if state.Locked {
 					continue
 				}
-			case "conflict":
+			case "conflict", "next conflict":
+				if step == "next conflict" && s.Conflict != 1 {
+					continue
+				}
 				if s.Advice.Reason == "" || s.Advice.Steps == "" || s.Advice.Suggestion == "" {
 					t.Fatal("missing advice for the two hand cymbals and snare")
 				}

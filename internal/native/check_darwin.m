@@ -86,10 +86,18 @@ static const char *checkSheet(NSWindow *window, NSString *expected, NSString *fo
 }
 
 static id<NSAccessibility> control(NSView *view, NSString *prefix) {
-    for (id<NSAccessibility> item in view.accessibilityChildren) {
+    for (id<NSAccessibility> item in NSAccessibilityUnignoredChildren(view.accessibilityChildren)) {
         if ([item.accessibilityLabel hasPrefix:prefix]) return item;
     }
     return nil;
+}
+
+static const char *undoByKey(NSWindow *window, NSMenu *bar) {
+    NSEvent *event = [NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint
+        modifierFlags:NSEventModifierFlagCommand timestamp:NSProcessInfo.processInfo.systemUptime
+        windowNumber:window.windowNumber context:nil characters:@"z" charactersIgnoringModifiers:@"z"
+        isARepeat:NO keyCode:6];
+    return [bar performKeyEquivalent:event] ? NULL : "Command-Z did not reach the menu";
 }
 
 const char *syzygoCheck(uintptr_t view, const char *step, const char *expected, const char *version) {
@@ -110,12 +118,23 @@ const char *syzygoCheck(uintptr_t view, const char *step, const char *expected, 
             return checkMenu(bar,[NSString stringWithUTF8String:version]);
         }
         if ([action isEqualToString:@"controls"]) {
+            if (NSAccessibilityUnignoredAncestor(content) != content ||
+                ![content.accessibilityRole isEqual:NSAccessibilityGroupRole]) return "missing accessible group";
             id<NSAccessibility> hit = control(content,@"Track 1 step 1:");
             if (!hit.isAccessibilitySelected || !hit.isAccessibilityEnabled || NSIsEmptyRect(hit.accessibilityFrame))
                 return "step not marked selected";
+            if (hit.accessibilityParent != content || ![hit.accessibilityLabel containsString:@"accent"])
+                return "missing step parent or strength";
+            NSRect frame = hit.accessibilityFrame;
+            NSPoint point = NSMakePoint(NSMidX(frame), NSMidY(frame));
+            id target = [window accessibilityHitTest:point];
+            NSLog(@"Step hit test %@, matches step %d, window %d", [target class], target == hit,
+                hit.accessibilityWindow == window);
             id<NSAccessibility> tempo = control(content,@"Master tempo");
             if (![tempo.accessibilityRole isEqual:NSAccessibilitySliderRole] ||
                 ![tempo.accessibilityValue isEqual:@100] ||
+                ![tempo.accessibilityValueDescription isEqual:@"100 BPM"] ||
+                ![tempo isAccessibilitySelectorAllowed:@selector(accessibilityPerformIncrement)] ||
                 ![tempo accessibilityPerformIncrement]) return "tempo cannot be adjusted";
             return NULL;
         }
@@ -123,15 +142,23 @@ const char *syzygoCheck(uintptr_t view, const char *step, const char *expected, 
             if (![control(content,@"Master tempo").accessibilityValue isEqual:@101])
                 return "accessible value not refreshed";
             oldTempo = control(content,@"Master tempo");
-            return invoke(find(bar,@"Undo"));
+            if (!oldTempo.isAccessibilityFocused) return "tempo did not get focus";
+            id focus = NSApp.accessibilityApplicationFocusedUIElement;
+            NSLog(@"Application focus %@, matches slider %d", [focus class], focus == oldTempo);
+            return undoByKey(window,bar);
         }
-        if ([action isEqualToString:@"conflict"]) {
+        if ([action isEqualToString:@"conflict"] || [action isEqualToString:@"next conflict"]) {
             NSString *text = [NSString stringWithUTF8String:expected];
             id<NSAccessibility> note = control(content,text);
             if (![note.accessibilityRole isEqual:NSAccessibilityStaticTextRole] ||
                 ![note.accessibilityValue isEqual:text] || NSIsEmptyRect(note.accessibilityFrame))
                 return "missing conflict reason, steps or suggestion";
             if ([note accessibilityPerformPress]) return "conflict text accepted a press";
+            if ([action isEqualToString:@"conflict"]) {
+                if (![control(content,@"Next conflict") accessibilityPerformPress])
+                    return "next conflict not available";
+                return NULL;
+            }
             return invoke(find(bar,@"Undo"));
         }
         if ([action isEqualToString:@"overview"]) {
