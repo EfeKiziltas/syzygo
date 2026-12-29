@@ -630,56 +630,37 @@ last sample was 11.50 ms. The same runner's second silent unit test
 saw five late arrivals and no late completions, with a longest render
 of 0.28 ms.
 
-The [opening worker](../internal/device/unit_darwin.c) now renders
-one private frame through the C-to-Go bridge before opening the unit.
-It sends nothing to the device and reports no time. A [comparison with
-a cold player](../internal/player/output_test.go) checks the first
-audible buffer at one, two, six and 256 output channels. The check of
-the first real callback and the count of all discontinuities remain
-in place.
+### Starting the direct output
 
-The [next Intel run](https://github.com/EfeKiziltas/syzygo/actions/runs/52438380385/job/162215976375)
-still took 38.39 ms on the first silent buffer. At
-[`a1f9618`](https://github.com/EfeKiziltas/syzygo/actions/runs/52439039535/job/162218137799)
-it took 25.81 ms. The latter clock skipped 1,268 frames before Play and
-320 while playing. One callback arrived late, none finished late after
-arriving on time, and the longest playing render took 0.74 ms. That
-host's separate silent device test took 77 µs on its first buffer.
-The [audio command](../cmd/syzygo/main.go) now starts without launching
-AppKit alongside Core Audio. The desktop continues to open audio from
-the first window frame.
+On hosted Intel Macs the first render remained slow after a private
+render on the [opening worker](https://github.com/EfeKiziltas/syzygo/actions/runs/52438380385/job/162215976375)
+(38.39 ms), after [omitting AppKit](https://github.com/EfeKiziltas/syzygo/actions/runs/52440877408/job/162225036559)
+(39.00 ms) and after a private render on a [separate thread](https://github.com/EfeKiziltas/syzygo/actions/runs/52443145123/job/162231923168)
+(19.14 ms). At [`f93bee9`](https://github.com/EfeKiziltas/syzygo/actions/runs/52445155060/job/162238500041)
+33.274 ms of the 33.278 ms elapsed before the mixer started. That
+run skipped 1,644 frames before Play. Some hosts also skipped frames
+[during playback](https://github.com/EfeKiziltas/syzygo/actions/runs/52439039535/job/162218137799).
 
-At `fbe4429` the [Intel check](https://github.com/EfeKiziltas/syzygo/actions/runs/52440877408/job/162225036559)
-still took 39.00 ms on the first silent buffer. The
-[Apple silicon check](https://github.com/EfeKiziltas/syzygo/actions/runs/52440877408/job/162225036561)
-took 0.14 ms. On the latter, all 564 playing buffers had timestamps
-and no clock jumps. The longest delay was 12.75 ms and the slowest
-playing render took 0.30 ms. The same job subsequently exposed a
-[Sound Lab Stop problem](#sound-lab).
+The [two launches on one Intel host](https://github.com/EfeKiziltas/syzygo/actions/runs/52449702137/job/162253377352)
+at `dd894d8` each exercised the direct callback with a separate player
+and thread before starting the unit. This took 0.443 and 0.160 ms.
+The first launch still skipped 1,888 frames after its first buffer,
+before Play. The second launch had no skips.
 
-The [opening worker](../internal/device/unit_darwin.c) now renders
-the private frame on a native thread, as Core Audio does, before
-starting the hardware clock. This is measured separately. The
-[preparation test](../internal/device/clock_darwin_test.go) checks
-that neither the player's position nor the device clock advances.
-Playback can still start if the system declines the temporary thread.
+| Hosted check | First silent render | Before mixing | Playing buffers | Longest render in Play | Longest output delay |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Intel, first launch | 40.396 ms | 40.388 ms | 519 | 0.166 ms | 11.54 ms |
+| Intel, second launch | 0.017 ms | 0.011 ms | 518 | 0.211 ms | 11.54 ms |
+| [Apple silicon at `d7def26`](https://github.com/EfeKiziltas/syzygo/actions/runs/52447005715/job/162244777310) | 0.094 ms | 0.082 ms | 565 | 0.162 ms | 12.75 ms |
 
-On [Intel at `48d2bfe`](https://github.com/EfeKiziltas/syzygo/actions/runs/52443145123/job/162231923168)
-the preparation took 1.04 ms. The first device render still took 19.14 ms
-and the clock skipped 1,068 frames before Play. The 518 playing renders
-all arrived and finished on time, with a longest render of 0.24 ms and
-a maximum delay of 11.50 ms. The separate device test opened the same
-virtual output twice with first renders of 0.14 and 0.18 ms. The
-[diagnostic](macos.md#check-playback-and-output-delay) measures
-how much of the first render elapses before mixing.
-
-On [Intel at `f93bee9`](https://github.com/EfeKiziltas/syzygo/actions/runs/52445155060/job/162238500041)
-33.274 ms of the 33.278 ms first render elapsed before mixing.
-The driver skipped 1,644 frames before Play. All 519 playing callbacks
-finished on time, with a longest render of 0.41 ms and a maximum delay
-of 11.45 ms. The preparation now uses the direct unit's callback and
-its clock reads with a separate player. Only actual device callbacks
-contribute to the playback report.
+All three runs had complete playback timestamps and finished every
+playing buffer on time. The difference between launches does not
+identify the cause. The extra thread and test player did not prevent
+the delay, so the [opener](../internal/device/device_darwin.go) now
+relies on the actual silent buffers. The [stopped renderer test](../internal/player/output_test.go)
+checks the first hit at one, two, six and 256 channels. The [audio
+check](macos.md#check-playback-and-output-delay) still counts every
+clock jump, including those before Play.
 
 ## Menu actions and file sheets
 
@@ -840,9 +821,13 @@ The [window test](../internal/native/check_darwin_test.go) also asks
 macOS for the application's focused element through the public
 accessibility client API. [Apple silicon](https://github.com/EfeKiziltas/syzygo/actions/runs/52447005715/job/162244777310)
 and [Intel](https://github.com/EfeKiziltas/syzygo/actions/runs/52446680467/job/162243426590)
-both returned a slider at 101 after one increment. The query stays
-within the test process. [Spoken feedback](macos.md#check-voiceover)
-still needs a listener.
+both returned a slider at 101 after one increment. On
+[Intel at `dd894d8`](https://github.com/EfeKiziltas/syzygo/actions/runs/52449702137/job/162253377352)
+the client read the tempo and its description, found the selected accent
+on the first track and pressed Undo. The tempo returned to 100. It then
+read the full conflict text at beats 2 and 8. The queries stay within
+the test process. [Spoken feedback](macos.md#check-voiceover) still
+needs a listener.
 
 At 820 × 480 with the metronome, master EQ and four notices visible,
 a [sixteen-track conflict](../internal/ui/access_test.go) was too tall

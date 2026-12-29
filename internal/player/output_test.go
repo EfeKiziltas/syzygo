@@ -45,9 +45,8 @@ func TestIrregularOutput(t *testing.T) {
 	}
 }
 
-// The Core Audio opener renders one private frame on its own thread
-// before the device starts. Playback and device timing must start fresh.
-func TestStoppedRenderBeforeOpening(t *testing.T) {
+// A stopped device gets silence without changing the first hit or its time.
+func TestSilenceBeforePlay(t *testing.T) {
 	for _, channels := range []int{1, 2, 6, 256} {
 		p := NewMeasured()
 		if err := p.Configure(audio.Rate); err != nil {
@@ -60,10 +59,10 @@ func TestStoppedRenderBeforeOpening(t *testing.T) {
 		before := p.State()
 		p.RenderChannels(scratch, channels)
 		if slices.Min(scratch) != 0 || slices.Max(scratch) != 0 || p.State() != before || p.Measurements() != (OutputStats{}) {
-			t.Fatal("warm-up affected playback or timing", channels, p.State())
+			t.Fatal("silent render affected playback or timing", channels, p.State())
 		}
 		if reports, due := p.TransportReports(); reports != 0 || due {
-			t.Fatal("reported a private frame")
+			t.Fatal("reported playback before Play")
 		}
 		var cold Player
 		a := plan()

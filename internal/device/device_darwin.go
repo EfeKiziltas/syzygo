@@ -26,7 +26,6 @@ type Device struct {
 	unit      C.AudioUnit
 	requested C.UInt32
 	queue     C.AudioQueueRef
-	prepared  time.Duration
 	clock     renderClock
 	format    C.SyzygoFormat
 	token     cgo.Handle
@@ -66,7 +65,6 @@ func openCoreAudio(p *player.Player, direct bool) (*Device, error) {
 	period := int(d.format.period)
 	var unitErr error
 	if direct {
-		d.prepareUnit()
 		unitErr = tryBuffer(preferred, period, d.startUnit)
 		if unitErr == nil {
 			return d, nil
@@ -77,15 +75,6 @@ func openCoreAudio(p *player.Player, direct bool) (*Device, error) {
 		return nil, errors.Join(unitErr, err)
 	}
 	return d, nil
-}
-
-// Exercise the unit's own callback, including its initial clock reads.
-// A private player keeps that single frame out of the device reports.
-func (d *Device) prepareUnit() {
-	probe := &Device{player: player.NewMeasured(), format: d.format}
-	token := cgo.NewHandle(probe)
-	defer token.Delete()
-	d.prepared = time.Duration(C.syzygoPrepareUnit(C.uintptr_t(token), d.format.channels))
 }
 
 func (d *Device) startUnit(size int) error {
@@ -143,9 +132,6 @@ func (d *Device) Info() Info {
 		info.Backend = "Core Audio unit"
 		info.ClockJumps = d.clock.changes()
 		info.Callbacks = d.clock.cost.timing()
-		if d.player.Measuring() {
-			info.Callbacks.Preparation = d.prepared
-		}
 		if n := d.player.Timing().Frames; n > 0 {
 			info.BufferFrames = n
 		}

@@ -57,9 +57,6 @@ func checkAudio(kit instrument.Kit) error {
 
 func callbackReport(w io.Writer, info device.Info) error {
 	c := info.Callbacks
-	if c.Preparation > 0 {
-		fmt.Fprintf(w, "Thread preparation before opening %s\n", c.Preparation)
-	}
 	if c.FirstSilent > 0 {
 		fmt.Fprintf(w, "First silent render %s · including %s before mixing\n", c.FirstSilent, c.FirstEntry)
 	}

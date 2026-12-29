@@ -167,9 +167,7 @@ When available, the separate device figure uses buffer size, latency
 and safety offset, as in
 the reference Mac backend. The two delays can overlap. Do not add them.
 
-For the direct unit, **Thread preparation before opening** measures a
-private silent render and the lifetime of its thread. This happens
-before the device starts. Compare **First silent render** on the device
+For the direct unit, compare **First silent render** on the device
 with the longest render during playback. These measure time from the
 native call until the samples are ready, including any pauses by the
 operating system. The first reading shows how much of that time elapsed
