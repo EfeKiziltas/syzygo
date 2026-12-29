@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"math"
 	"strings"
 	"time"
 
@@ -244,6 +245,25 @@ func (c canvas) transport(y int) int {
 	c.slider(box{x + 56, mid - 15, right - x - 154, 30}, "master.gain", "Master volume", master, mint, "%")
 	c.amount(box{right - 98, mid - 16, 52, 32}, "master.gain/value", "Master volume", percent, master)
 	return h
+}
+
+// A hit can start and finish between two Gio frames. Keep that peak
+// visible, then halve the reading every 70 ms, even during a drag or
+// a slow frame. Below −60 dB the last segment goes dark.
+func (v *View) updatePeak(now time.Time) {
+	if !v.session.WantPlay || !v.state.Playing {
+		v.peak = 0
+		return
+	}
+	peak := max(v.session.Player.TakePeak(), v.state.Peak)
+	if peak < v.peak {
+		age := max(0, now.Sub(v.peakAt))
+		peak = max(peak, v.peak*float32(math.Exp2(-float64(age)/float64(70*time.Millisecond))))
+	}
+	if peak < .001 {
+		peak = 0
+	}
+	v.peak, v.peakAt = peak, now
 }
 
 func masterMeterWidth(width int) int {

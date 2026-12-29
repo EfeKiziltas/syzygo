@@ -29,6 +29,7 @@ type Player struct {
 	heard             uint64
 	mixer             audio.Mixer
 	status            report
+	recentPeak        atomic.Uint32
 	timing, underruns atomic.Uint64
 	meter             *outputMeter // optional, fixed before the first callback
 }
@@ -72,8 +73,10 @@ func (p *Player) Render(out []float32) {
 	if req != p.active {
 		switch {
 		case req == nil:
+			p.recentPeak.Store(0)
 			p.mixer.Stop()
 		case p.active == nil || p.active.generation != req.generation:
+			p.recentPeak.Store(0)
 			p.mixer.Start(req.plan)
 		default:
 			p.mixer.Update(req.plan)
@@ -102,7 +105,18 @@ func (p *Player) Render(out []float32) {
 	for _, x := range out {
 		peak = max(peak, x, -x)
 	}
+	// Only the renderer raises this value. The window can only clear
+	// it, so a larger peak can be stored without a retry loop.
+	if peak > math.Float32frombits(p.recentPeak.Load()) {
+		p.recentPeak.Store(math.Float32bits(peak))
+	}
 	p.status.publish(req, p.mixer.Clock(), peak)
+}
+
+// TakePeak returns the highest level since the window last read the
+// meter. State.Peak still describes just the last completed buffer.
+func (p *Player) TakePeak() float32 {
+	return math.Float32frombits(p.recentPeak.Swap(0))
 }
 
 type State struct {

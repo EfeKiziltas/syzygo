@@ -68,6 +68,7 @@ type View struct {
 	focusOverview                     bool
 	follow                            bool
 	peak                              float32
+	peakAt                            time.Time
 	pendingKnob                       *knobEdit
 	ready                             bool
 	spaceHeld, changedOutput          bool
@@ -203,11 +204,7 @@ func (v *View) Layout(gtx layout.Context) layout.Dimensions {
 	v.focused, v.typing = false, false
 	v.markText = ""
 	v.state = v.session.Player.AudibleState()
-	if v.session.WantPlay && v.state.Playing {
-		v.peak = max(v.peak*.85, v.state.Peak)
-	} else {
-		v.peak = 0
-	}
+	v.updatePeak(gtx.Now)
 	c := canvas{View: v, gtx: gtx, width: max(MinWidth, int(gtx.Metric.PxToDp(size.X)))}
 	clear(v.nav.sites)
 	v.nav.sites = v.nav.sites[:0]

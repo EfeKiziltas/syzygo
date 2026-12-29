@@ -57,6 +57,51 @@ func TestAwaitingBuffer(t *testing.T) {
 	}
 }
 
+func TestTakePeak(t *testing.T) {
+	var p Player
+	buf := make([]float32, 256)
+	a, b := plan(), plan()
+	b.Parts[0].Audible = false
+	p.Play(a)
+	p.Render(buf)
+	p.Render(buf)
+	if p.State().Peak != 0 || p.TakePeak() != .25 || p.TakePeak() != 0 {
+		t.Fatal("lost or repeated a short hit")
+	}
+	wave := make([]float32, 3*len(buf))
+	wave[0], wave[256], wave[512] = .125, -.7, .3
+	run := plan()
+	run.Parts[0].Sound.Accent.Samples = wave
+	p.Play(run)
+	for range 3 {
+		p.Render(buf)
+	}
+	if peak := p.TakePeak(); peak != .7 || p.State().Peak != .3 {
+		t.Fatal("three unequal hits", peak, p.State().Peak)
+	}
+	p.Play(a)
+	p.Render(buf)
+	p.Play(b)
+	p.Render(buf)
+	if p.TakePeak() != 0 {
+		t.Fatal("restart retained the previous hit")
+	}
+	p.Play(a)
+	p.Render(buf)
+	p.Stop()
+	p.Render(buf)
+	if p.TakePeak() != 0 {
+		t.Fatal("Stop retained the previous hit")
+	}
+	p.Play(a)
+	if n := testing.AllocsPerRun(100, func() {
+		p.Render(buf)
+		p.TakePeak()
+	}); n != 0 {
+		t.Fatal("meter allocated", n)
+	}
+}
+
 func TestTransportReports(t *testing.T) {
 	var p Player
 	var buf [256]float32
@@ -183,6 +228,9 @@ func TestConcurrentReports(t *testing.T) {
 			if s.Playing && s.Position.Beat != s.Position.Lanes[0] {
 				t.Fatal("torn report", s)
 			}
+		}
+		if peak := p.TakePeak(); !(peak >= 0 && peak <= 1) {
+			t.Fatal("invalid peak", peak)
 		}
 		if i%20 == 0 {
 			p.Stop()

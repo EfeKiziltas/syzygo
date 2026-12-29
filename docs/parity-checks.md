@@ -508,7 +508,7 @@ an 18-point arrow, a 15-point arrow and a 21-point arrow. Each window
 now keeps the [drawings for its current scale and theme](../internal/ui/icon_test.go).
 It also reuses step descriptions until the step or track number changes.
 The [input test](../internal/ui/frame_test.go) shortens a part, moves
-it, restores the steps and presses the original pad. All 28 screenshots
+it, restores the steps and presses the original pad. All 27 [window captures](../internal/ui/screenshots_test.go)
 matched byte for byte before and after the change.
 
 Five runs of 1,400 frames alternated the two builds on the same Linux
@@ -545,6 +545,14 @@ with buffers of 256, 512 and 1,024 frames and delays of 0, 12.3 and
 buffer report, a track at its own tempo, count-in and changes of
 track order. The [player](../internal/player/player_test.go) also
 distinguishes a restart with the same mix from an unchanged report.
+
+The [meter test](../internal/ui/meter_test.go) plays a one-sample hit
+followed by two silent buffers before the next frame. The master meter
+shows the hit, halves in 70 ms and clears below −60 dB. The
+[player test](../internal/player/player_test.go) checks the highest
+absolute level across three different buffers, including a negative
+peak. Stop and restart clear the reading. Rendering and reading the
+meter 100 times allocated nothing.
 
 ## Device negotiation
 
@@ -887,7 +895,8 @@ both returned a slider at 101 after one increment. On
 the client read the tempo and its description, found the selected accent
 on the first track and pressed Undo. The tempo returned to 100. It then
 read the full conflict text at beats 2 and 8. On
-[Apple silicon at `c05a4e5`](https://github.com/EfeKiziltas/syzygo/actions/runs/52452822673/job/162263995912)
+[Apple silicon](https://github.com/EfeKiziltas/syzygo/actions/runs/52452822673/job/162263995912)
+and [Intel at `c05a4e5`](https://github.com/EfeKiziltas/syzygo/actions/runs/52452822673/job/162263995799)
 the client also performed the increment itself. After Command-Z it
 found focus still on the tempo slider at 100 BPM, raised it to 101,
 read the new value and pressed Undo. Both conflicts were readable.
