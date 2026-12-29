@@ -2,8 +2,21 @@
 
 These checks use the [pinned Syzygy release](compatibility.md#reference), a
 separate export of its source and temporary data directories. Results are
-from Linux unless stated. See the [parity list](parity.md) for what
-remains, including checks that need a Mac.
+from Linux unless stated. The [parity list](parity.md) links the tests
+for each feature.
+
+## Checks on a physical Mac
+
+Start with a [separate trial folder](macos.md#try-the-editor-with-a-separate-profile).
+Record the Syzygo revision, macOS version and processor. For sound,
+lower the volume and note the device and sample rate.
+
+| Open item | What to check | Evidence so far |
+| --- | --- | --- |
+| [KEY-06](parity.md#input-and-accessibility) | [Listen to VoiceOver](macos.md#check-voiceover) as you edit, undo and read two conflicts. | [Accessibility actions and focus](#assistive-input) |
+| [PERF-05](parity.md#performance) | [Play the three parts](macos.md#check-playback-and-output-delay) and keep the delay report. | [Hosted Macs](#device-negotiation) and [sample checks](#three-limb-playback-at-six-rates) |
+| [PERF-07](parity.md#performance) | [Compare the kit and grooves](macos.md#compare-the-sounds), including repeats and chokes. | [Export pairs](#kit-and-groove-comparison) and [live loops](#live-loops-across-six-rates) |
+| [DIST-03](parity.md#distribution) | [Choose, cancel and replace files](macos.md#check-file-choices) in the installed app. Include the VoiceOver and output results above. | [File sheets](#menu-actions-and-file-sheets), [editor](#installed-editor) and [Sound Lab](#sound-lab) |
 
 ## Pattern interchange
 

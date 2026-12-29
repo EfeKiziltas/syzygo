@@ -12,8 +12,8 @@ SVG score. See [verified features and remaining work](docs/parity.md).
 
 **In development.** The [latest checks](docs/parity-checks.md) cover
 the Linux desktop, the portable renderer and native Gio windows, menus and
-file sheets on Apple silicon and Intel Macs. VoiceOver listening and
-physical audio still need testing.
+file sheets on Apple silicon and Intel Macs. The [remaining Mac checks](docs/parity-checks.md#checks-on-a-physical-mac)
+cover spoken VoiceOver feedback, file choices, playback delay and listening.
 
 ![Syzygo playing the starter groove. The ride, hi-hat, snare and kick repeat independently above a paged view of the 42-beat cycle.](docs/images/syzygo-starter.png)
 
