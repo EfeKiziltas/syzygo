@@ -683,6 +683,33 @@ For example, the compact starter took 1.22–1.96 ms before and
 setup fell from 1.76 to 1.51 ms for the large starter, 1.76 to 1.62 ms
 for the compact one and 1.40 to 1.09 ms with settings open.
 
+The AllPads case fits 16 tracks of 32 steps at eight steps per beat
+in a 2100 × 1700 window. It checks all 512 pad descriptions are present.
+The [row controls](../internal/ui/tracks.go) now retain just the track
+ID for edits. The [overview](../internal/ui/overview.go)
+draws down to the window edge after Gio has positioned the list. Its
+heading and controls remain available for keyboard navigation.
+
+Six runs of 600 frames alternated each pair of revisions on Linux with
+Go 1.27.5 and `GOMAXPROCS=2`. The table shows median bytes allocated per
+frame. The same benchmark ran against the earlier code at `f41a16c`.
+
+| Window | `f41a16c` | Row controls at `f2b54e5` | Overview at `c962bd7` |
+| --- | ---: | ---: | ---: |
+| Starter | 8,880 | 7,544 | 6,472 |
+| Compact | 8,368 | 7,032 | 5,944 |
+| Settings open | 7,832 | 6,632 | 6,632 |
+| All 512 pads | 23,498 | 18,593 | 15,312 |
+
+With all pads visible the median layout time fell from 14.97 to
+12.28 ms in the second comparison. The ranges overlapped at
+10.79–19.96 and 6.90–19.59 ms. All 27 standard captures matched.
+Another 66 comparisons of the dense pattern at six window sizes
+matched in pixels, scroll position and accessibility data. The
+[hover test](../internal/ui/overview_test.go) keeps the pointer still
+and scrolls from the ride to the kick and back. The hint used to keep
+describing the ride even when the pointer was over the kick.
+
 ### Playback redraws
 
 The [folded editor test](../internal/ui/redraw_test.go) plays the starter
