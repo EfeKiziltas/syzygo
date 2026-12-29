@@ -45,6 +45,23 @@ func TestAppKitSoundLab(t *testing.T) {
 	v := ui.NewLab(s, w.Invalidate)
 	v.Connect(p, false)
 	d := showWindow(t, w, v, s.Kit)
+	for _, trial := range []struct{ action, value string }{
+		{"lab type name", "r"},
+		{"lab type length", "1.25"},
+	} {
+		d.perform(trial.action)
+		d.wait("first edit in Sound Lab", func() bool {
+			for _, item := range v.AccessItems() {
+				if item.Role == "editor" && item.Focused {
+					end := len(trial.value)
+					return item.Value == trial.value && item.Selection == (ui.TextRange{Start: end, End: end})
+				}
+			}
+			return false
+		})
+		d.perform("escape")
+		d.wait("cancel Sound Lab edit", func() bool { return !v.Menu().Locked && !s.Current.Dirty() })
+	}
 	d.perform("lab new")
 	d.check("press", "Kick")
 	d.check("press", "Kick "+s.Kit[instrument.Kick][0].Label)

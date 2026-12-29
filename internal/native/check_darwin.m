@@ -322,15 +322,30 @@ const char *syzygoCheck(uintptr_t view, const char *step, const char *expected, 
             });
             return NULL;
         }
-        if ([action isEqualToString:@"click and type tempo"]) {
-            NSRect frame = control(content,@"Master tempo").accessibilityFrame;
+        if ([action isEqualToString:@"click and type tempo"] ||
+            [action isEqualToString:@"lab type length"] ||
+            [action isEqualToString:@"lab type name"]) {
+            NSString *label = @"Master tempo";
+            NSString *text = @"127";
+            if ([action isEqualToString:@"lab type length"]) {
+                label = @"Sound Lab Bright Length ";
+                text = @"1.25";
+            } else if ([action isEqualToString:@"lab type name"]) {
+                label = @"Sound Lab rename sound Bright";
+                text = nil;
+            }
+            NSRect frame = control(content,label).accessibilityFrame;
             if (NSIsEmptyRect(frame) || ![content respondsToSelector:@selector(insertText:replacementRange:)])
-                return "missing tempo or text input";
+                return "missing button or text input";
             NSPoint point = [window convertPointFromScreen:NSMakePoint(NSMidX(frame),NSMidY(frame))];
             dispatch_async(dispatch_get_main_queue(), ^{
                 clickPoint(content,point);
+                if (!text) {
+                    sendPress(content,@"r",15,0);
+                    return;
+                }
                 id<NSTextInputClient> client = (id<NSTextInputClient>)content;
-                [client insertText:@"127" replacementRange:NSMakeRange(NSNotFound,0)];
+                [client insertText:text replacementRange:NSMakeRange(NSNotFound,0)];
             });
             return NULL;
         }
