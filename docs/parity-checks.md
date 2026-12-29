@@ -1475,6 +1475,24 @@ the number beside it also offers a press to type a value. The
 [native test](../internal/native/check_darwin.m) moves the ride down
 through accessibility, then back up through the window's arrow key.
 
+At `3d35e2a` the volume fader and its number both said **Track 1
+volume**. The second now says **Edit Track 1 volume**. A click at
+50% followed by an accessibility increment in the same frame used to
+produce 81%, starting from 80%. The [input checks](../internal/ui/access_test.go)
+expect 51%, then 50% after Undo. They also cover the arrow keys,
+tempo buttons, step count and EQ reset. A separate Linux run exercised
+56 combinations of local and reader actions, including a short drag
+on the metronome's beats per bar. All passed.
+
+Returning to the master tempo or leaving Tuplet must retire the
+old numbers before they can accept another adjustment. At `3d35e2a`,
+selecting eighth notes and increasing the old tuplet beat count in
+one frame could produce an invalid grid. [Track settings](../internal/ui/inspector.go)
+now apply the rate change before laying out the row. The same Linux
+run checked the three disappearing fields with local and reader
+activation, five kinds of pending input and Undo. All 30 cases
+restored the original rhythm with one Undo.
+
 Undoing a move from row 15 to row 1 used to leave focus on the new
 first track. The [position](../internal/ui/access_test.go) and
 [menu](../internal/ui/reorder_test.go) tests follow the same handle
