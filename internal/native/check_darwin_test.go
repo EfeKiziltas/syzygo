@@ -205,6 +205,8 @@ func (d *macWindow) checkClient(action, expected string) bool {
 		d.t.Log("Accessibility client located the selected x on screen in", expected, "and replaced it with g")
 	case "select ghost":
 		d.t.Log("Accessibility client found the caret after the g in", expected, "and selected the ghost note")
+	case "repair draft":
+		d.t.Log("Accessibility client located both pasted characters in", expected, "and replaced them with a rest")
 	case "conflict":
 		d.t.Log("Accessibility client read", expected)
 	}
@@ -384,6 +386,27 @@ func TestAppKitWindow(t *testing.T) {
 	d.perform("retired notation")
 	d.perform("undo")
 	d.wait("undo ghost note", clean)
+
+	const draft = "x🥁e\u0301X"
+	d.check("press", "Track 1 settings")
+	d.check("paste draft", draft)
+	d.wait("pasted draft", func() bool {
+		row := s.Editor.Pattern().Tracks[0]
+		return row.Notation() == draft && row.Cell == "X.x.x.." && row.Error != ""
+	})
+	d.perform("select draft")
+	d.check("selected draft", "🥁e\u0301")
+	if !d.checkClient("repair draft", draft) {
+		d.perform("repair draft")
+	}
+	d.wait("repair pasted draft", func() bool {
+		row := s.Editor.Pattern().Tracks[0]
+		return row.Cell == "x.X" && row.Error == ""
+	})
+	d.check("press", "Close track settings")
+	d.perform("retired notation")
+	d.perform("undo")
+	d.wait("undo repair", clean)
 
 	d.perform("light")
 	d.wait("light appearance", func() bool { return d.look == light })

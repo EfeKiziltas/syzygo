@@ -50,12 +50,12 @@ static const char *checkSiblings(id focus, NSString *conflict) {
 
 // The client uses screen coordinates. Ask for the selected stroke's
 // bounds and find the character under their centre through the same API.
-static const char *checkTextBounds(id item, id selection, CFRange range) {
+static const char *checkTextBounds(id item, id selection, CFRange range, CFIndex length) {
     id visible = attribute(item, kAXVisibleCharacterRangeAttribute);
     CFRange span;
     if (!visible || CFGetTypeID((__bridge CFTypeRef)visible) != AXValueGetTypeID() ||
         !AXValueGetValue((__bridge AXValueRef)visible, kAXValueCFRangeType, &span) ||
-        span.location != 0 || span.length != 7) return "expected all seven characters in view";
+        span.location != 0 || span.length != length) return "expected the entire field in view";
     AXUIElementRef field = (__bridge AXUIElementRef)item;
     CFTypeRef bounds = NULL;
     if (AXUIElementCopyParameterizedAttributeValue(field, kAXBoundsForRangeParameterizedAttribute,
@@ -94,7 +94,7 @@ static const char *checkNotation(id item, NSString *value, BOOL replace) {
     if (!selection || CFGetTypeID((__bridge CFTypeRef)selection) != AXValueGetTypeID() ||
         !AXValueGetValue((__bridge AXValueRef)selection, kAXValueCFRangeType, &range))
         return "missing notation selection range";
-    const char *problem = checkTextBounds(item, selection, range);
+    const char *problem = checkTextBounds(item, selection, range, value.length);
     if (problem) return problem;
     AXUIElementRef field = (__bridge AXUIElementRef)item;
     if (replace) {
@@ -111,6 +111,32 @@ static const char *checkNotation(id item, NSString *value, BOOL replace) {
         CFRelease(stroke);
         if (status != kAXErrorSuccess) return "could not select the ghost note";
     }
+    return NULL;
+}
+
+// A drum emoji and an e with a combining accent each occupy two UTF-16
+// units. Probe the second unit and expect the whole character back.
+static const char *checkDraft(id item, NSString *value) {
+    if (![attribute(item, kAXValueAttribute) isEqual:value] ||
+        ![attribute(item, kAXSelectedTextAttribute) isEqual:[value substringWithRange:NSMakeRange(1,4)]])
+        return "incorrect selection in the pasted draft";
+    AXUIElementRef field = (__bridge AXUIElementRef)item;
+    for (NSNumber *index in @[@2, @4]) {
+        CFTypeRef result = NULL;
+        if (AXUIElementCopyParameterizedAttributeValue(field, kAXRangeForIndexParameterizedAttribute,
+            (__bridge CFTypeRef)index, &result) != kAXErrorSuccess || !result)
+            return "missing character at text index";
+        id selection = CFBridgingRelease(result);
+        CFRange range;
+        if (CFGetTypeID((__bridge CFTypeRef)selection) != AXValueGetTypeID() ||
+            !AXValueGetValue((__bridge AXValueRef)selection, kAXValueCFRangeType, &range) ||
+            range.location != index.integerValue - 1 || range.length != 2)
+            return "split a character in the pasted draft";
+        const char *problem = checkTextBounds(item, selection, range, value.length);
+        if (problem) return problem;
+    }
+    if (AXUIElementSetAttributeValue(field, kAXSelectedTextAttribute, CFSTR(".")) != kAXErrorSuccess)
+        return "could not replace the pasted characters with a rest";
     return NULL;
 }
 
@@ -137,6 +163,7 @@ const char *syzygoCheckClient(const char *action, const char *expected, int *una
         NSString *value = [NSString stringWithUTF8String:expected];
         if (strcmp(action, "replace stroke") == 0) return checkNotation(item, value, YES);
         if (strcmp(action, "select ghost") == 0) return checkNotation(item, value, NO);
+        if (strcmp(action, "repair draft") == 0) return checkDraft(item, value);
         if (strcmp(action, "conflict") == 0) {
             if (!value.length) return "missing conflict to check";
             return checkSiblings(item, value);
@@ -424,6 +451,35 @@ const char *syzygoCheck(uintptr_t view, const char *step, const char *expected, 
                 ![warning.accessibilityRole isEqual:NSAccessibilityStaticTextRole] ||
                 ![warning.accessibilityValue containsString:issue] || [warning accessibilityPerformPress])
                 return "draft focus or error missing";
+            return NULL;
+        }
+        if ([action isEqualToString:@"paste draft"]) {
+            notation = control(content,@"Track 1 notation");
+            [notation setAccessibilityValue:[NSString stringWithUTF8String:expected]];
+            return NULL;
+        }
+        if ([action isEqualToString:@"select draft"]) {
+            if (notation.accessibilityNumberOfCharacters != 6 ||
+                !NSEqualRanges([notation accessibilityRangeForIndex:2], NSMakeRange(1,2)) ||
+                !NSEqualRanges([notation accessibilityRangeForIndex:4], NSMakeRange(3,2)))
+                return "missing composed characters";
+            // Neither half of a character can be edited in isolation.
+            [notation setAccessibilitySelectedTextRange:NSMakeRange(1,1)];
+            [notation setAccessibilitySelectedText:@"g"];
+            [notation setAccessibilitySelectedTextRange:NSMakeRange(4,1)];
+            [notation setAccessibilitySelectedText:@"g"];
+            [notation setAccessibilitySelectedTextRange:NSMakeRange(1,4)];
+            return NULL;
+        }
+        if ([action isEqualToString:@"selected draft"]) {
+            if (!notation.isAccessibilityFocused ||
+                !NSEqualRanges(notation.accessibilitySelectedTextRange,NSMakeRange(1,4)) ||
+                ![notation.accessibilitySelectedText isEqual:[NSString stringWithUTF8String:expected]])
+                return "expected both pasted characters to be selected";
+            return NULL;
+        }
+        if ([action isEqualToString:@"repair draft"]) {
+            [notation setAccessibilitySelectedText:@"."];
             return NULL;
         }
         if ([action isEqualToString:@"select notation"]) {

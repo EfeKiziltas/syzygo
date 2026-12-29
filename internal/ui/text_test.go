@@ -99,3 +99,42 @@ func TestScrolledCharacterLocations(t *testing.T) {
 		t.Fatalf("empty field lost insertion point: %+v", f.Text)
 	}
 }
+
+func TestRepairPastedNotation(t *testing.T) {
+	w := window(t, 820, 480)
+	w.EnableAccess(true)
+	w.frame()
+	w.assisted(w.accessItem(t, "button", "Track 1 settings").ID, "press", "")
+	field := func() AccessItem { return w.accessItem(t, "editor", "Track 1 notation") }
+	id := field().ID
+	// Two characters occupy three runes and four UTF-16 code units.
+	const draft = "x🥁e\u0301X"
+	w.assisted(id, "set", draft)
+	f := field()
+	if f.Value != draft || f.Text == nil || f.Text.Visible != (TextRange{0, 5}) {
+		t.Fatalf("pasted draft unavailable: %+v", f)
+	}
+	selectDraft := AccessAction{ID: id, Action: "select", Before: draft, Selection: TextRange{1, 4}}
+	w.QueueAccess(selectDraft)
+	w.frame()
+	w.frame()
+	f = field()
+	if f.Selection != selectDraft.Selection || f.Text.Positions[1].Character.Empty() ||
+		f.Text.Positions[2].Character.Union(f.Text.Positions[3].Character).Empty() {
+		t.Fatalf("missing selection or bounds: %v %+v", f.Selection, f.Text.Positions)
+	}
+	if row := w.session.Editor.Pattern().Tracks[0]; row.Cell != "X.x.x.." || row.Error == "" {
+		t.Fatal("pasted draft changed the playing pattern", row)
+	}
+	replace := selectDraft
+	replace.Action, replace.Value = "replace", "."
+	w.QueueAccess(replace)
+	for range 3 {
+		w.frame()
+	}
+	f = field()
+	row := w.session.Editor.Pattern().Tracks[0]
+	if f.Value != "x.X" || f.Selection != (TextRange{2, 2}) || string(row.Cell) != f.Value || row.Error != "" {
+		t.Fatalf("expected a rest between two notes: %+v %+v", f, row)
+	}
+}
