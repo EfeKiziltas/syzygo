@@ -319,10 +319,17 @@ count. Keep race detection, coverage and profiling out of timing runs.
   Run the [paced test](internal/player/pressure_test.go) once with
   `SYZYGO_MEASURE_LOAD=quiet go test -count=1 -v -run '^TestPacedBuffers$' ./internal/player`
   and again with `SYZYGO_MEASURE_LOAD=load`. Each run takes about 11 seconds.
-  `late` counts finishes after a simulated deadline and `slow` counts calls
-  taking at least a whole period. Read actual underruns from the device.
+  `late` counts finishes after a simulated deadline. Of these, `started_late`
+  counts callbacks that had already missed the deadline when they began.
+  `slow` counts calls taking at least a whole period. Read actual underruns
+  from the device.
   `TestDenseEdits` compares the live samples and exported WAV with Syzygy
   at both tempo settings without waiting for the clock.
+- Main-branch and manual [checks](.github/workflows/check.yml) include
+  three busy-buffer runs and both paced runs on Linux and each Mac host.
+  The loaded run makes 667 edits, allocates in the background and exports
+  four WAVs. Inspect the metrics in the **Measure 16 tracks** step. The
+  tests check the audio against the reference even when the host runs late.
 - Count file reads, sample builds and redraws on first use, idle, drag,
   repeated replacement and refused delivery. Change each cache input alone.
   Measure retained memory separately from cumulative allocations. Use CPU,

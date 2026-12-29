@@ -52,6 +52,14 @@ jobs:
           go build -mod=readonly ./cmd/...
           go test -mod=readonly -count=1 ./...
           go test -mod=readonly -race -short -count=1 ./...
+      - &timing
+        name: Measure 16 tracks in memory and against a simulated device clock
+        if: github.event_name != 'pull_request'
+        run: |
+          SYZYGO_MEASURE_BUFFERS=1 go test -mod=readonly -count=3 -v -run '^TestBufferTiming$' ./internal/audio
+          for mode in quiet load; do
+            SYZYGO_MEASURE_LOAD="$mode" go test -mod=readonly -count=1 -v -run '^TestPacedBuffers$' ./internal/player
+          done
 
   trial:
     name: Package the universal Mac trial
@@ -144,3 +152,4 @@ jobs:
       - name: Check the Core Audio clock with silence when an output is present
         run: SYZYGO_TEST_SILENCE=1 go test -mod=readonly -count=1 -timeout=1m -v -run '^TestCoreAudioClock$' ./internal/device
       - *test
+      - *timing

@@ -190,13 +190,17 @@ func runBuffers(t *testing.T, own int, paced, edit bool) {
 	if paced {
 		cpu = processTime(t) - cpu
 		end := logMemory(t, "retained")
+		startedLate := 0
 		for _, i := range misses[:late] {
+			if delays[i] >= period {
+				startedLate++
+			}
 			t.Logf("late buffer=%d start=%s work=%s", i, delays[i], times[i])
 		}
 		slices.Sort(times[:])
 		slices.Sort(delays[:])
-		t.Logf("edits_enabled=%t median_ns=%d p99_ns=%d worst_ns=%d late=%d slow=%d edits=%d lag99_ns=%d maxlag_ns=%d cpu=%s elapsed=%s heap_delta=%d",
-			edit, times[1000], times[1979], times[1999], late, slow, edits, delays[1979], delays[1999], cpu, elapsed, int64(end)-int64(heap))
+		t.Logf("edits_enabled=%t median_ns=%d p99_ns=%d worst_ns=%d late=%d started_late=%d slow=%d edits=%d lag99_ns=%d maxlag_ns=%d cpu=%s elapsed=%s heap_delta=%d",
+			edit, times[1000], times[1979], times[1999], late, startedLate, slow, edits, delays[1979], delays[1999], cpu, elapsed, int64(end)-int64(heap))
 	}
 	if slices.Max(samples) == 0 {
 		t.Fatal("silent output")
