@@ -93,6 +93,13 @@ func (h *textHistory) read(gtx layout.Context, e *widget.Editor, access *accessS
 	caret, anchor := e.Selection()
 	if changed {
 		value := e.Text()
+		if e.Filter == "" && e.MaxLen > 0 && e.Len() == e.MaxLen {
+			// A full field can be a short slice of a very large paste.
+			// Free Gio's copy. Our history and input tag stay in place.
+			*e = widget.Editor{SingleLine: e.SingleLine, Submit: e.Submit, MaxLen: e.MaxLen}
+			e.SetText(value)
+			e.SetCaret(caret, anchor)
+		}
 		if value != h.entries[h.at].text {
 			h.entries[h.at].selectRemoved(value, caret, anchor)
 			h.entries = slices.Delete(h.entries, h.at+1, len(h.entries))

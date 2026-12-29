@@ -224,6 +224,9 @@ func (c canvas) endTyping(r *rowState) {
 func (c canvas) notation(b box, r *rowState, t document.Track, name string) {
 	field := &r.notation
 	if t.Notation() != r.last || len(r.history.entries) == 0 {
+		// Editing the pads replaces the field's history. Release the
+		// old Gio buffer too, keeping the same input target.
+		r.notation = widget.Editor{SingleLine: true, MaxLen: document.MaxDraftRunes}
 		r.last = t.Notation()
 		r.history.open(field, r.last)
 	}

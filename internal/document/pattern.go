@@ -9,7 +9,11 @@ import (
 	"github.com/EfeKiziltas/syzygo/internal/music"
 )
 
-const MaxTracks = music.MaxTracks
+const (
+	MaxTracks = music.MaxTracks
+	// MaxDraftRunes bounds unfinished notation, including invalid steps.
+	MaxDraftRunes = 256
+)
 
 // ID follows a track through reordering. IDs are local to an editing session.
 type ID uint64
@@ -98,8 +102,8 @@ func (t Track) Notation() string {
 }
 
 func (t *Track) Type(text string) {
-	if utf8.RuneCountInString(text) > 256 {
-		text = string([]rune(text)[:256])
+	if utf8.RuneCountInString(text) > MaxDraftRunes {
+		text = string([]rune(text)[:MaxDraftRunes])
 	}
 	c, err := music.ParseCell(text)
 	if err != nil {

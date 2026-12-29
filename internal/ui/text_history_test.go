@@ -1,11 +1,14 @@
 package ui
 
 import (
+	"io"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"testing"
 
 	"gioui.org/io/key"
+	"gioui.org/io/transfer"
 	"gioui.org/widget"
 )
 
@@ -224,5 +227,50 @@ func TestFieldHistoryLimit(t *testing.T) {
 	w.shortcut("Z", key.ModShortcut|key.ModShift)
 	if e.Text() != "137" || len(w.number.history.entries) != 2 {
 		t.Fatal("retained superseded entries", e.Text(), len(w.number.history.entries))
+	}
+}
+
+func TestFullDraftHistory(t *testing.T) {
+	w := window(t, 820, 480)
+	w.EnableAccess(true)
+	w.frame()
+	w.activate(t, "1/sound")
+	field := func() AccessItem { return w.accessItem(t, "editor", "Track 1 notation") }
+	id := field().ID
+	w.assisted(id, "focus", "")
+	// Select All and the clipboard reply can reach Gio in one frame.
+	w.shortcut("V", key.ModShortcut)
+	if !w.router.ClipboardRequested() {
+		t.Fatal("Paste did not request text")
+	}
+	want := strings.Repeat("x", 255) + "🥁"
+	w.router.Queue(
+		key.Event{Name: "A", Modifiers: key.ModShortcut, State: key.Press},
+		key.Event{Name: "A", Modifiers: key.ModShortcut, State: key.Release},
+		transfer.DataEvent{Type: "application/text", Open: func() io.ReadCloser {
+			return io.NopCloser(strings.NewReader(want + strings.Repeat("g", 64<<10)))
+		}},
+	)
+	w.frame()
+	w.frame()
+	full := func() {
+		t.Helper()
+		f := field()
+		track := w.session.Editor.Pattern().Tracks[0]
+		if !f.Focused || f.ID != id || f.Value != want || f.Selection != (TextRange{256, 256}) ||
+			f.Text.Visible.End != 256 || track.Notation() != want || track.Cell != "X.x.x.." {
+			t.Fatal("lost the draft, caret or playable notes", f, track)
+		}
+	}
+	full()
+	w.shortcut("Z", key.ModShortcut)
+	if f := field(); f.Value != "X.x.x.." || f.Selection != (TextRange{0, 7}) || w.session.Dirty() {
+		t.Fatal("Undo lost the original notes or selection", f)
+	}
+	w.shortcut("Z", key.ModShortcut|key.ModShift)
+	full()
+	w.shortcut(key.NameDeleteBackward, 0)
+	if f := field(); f.Value != strings.Repeat("x", 255) || f.Selection != (TextRange{255, 255}) {
+		t.Fatal("Backspace missed the last character", f)
 	}
 }

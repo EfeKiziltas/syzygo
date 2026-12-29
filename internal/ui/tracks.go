@@ -257,8 +257,6 @@ func (v *View) row(id document.ID) *rowState {
 	if w == nil {
 		w = &rowState{}
 		w.labels.id = fmt.Sprintf("%d/", id)
-		w.notation.SingleLine = true
-		w.notation.MaxLen = 256
 		v.rows[id] = w
 	}
 	return w

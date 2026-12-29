@@ -56,7 +56,8 @@ func ReadSession(path string, kit instrument.Kit) (Snapshot, error) {
 		var i int
 		var draft string
 		if json.Unmarshal(d, &tuple) != nil || len(tuple) != 2 || json.Unmarshal(tuple[0], &i) != nil ||
-			i < 0 || i >= len(p.Tracks) || seen[i] || json.Unmarshal(tuple[1], &draft) != nil || utf8.RuneCountInString(draft) > 256 {
+			i < 0 || i >= len(p.Tracks) || seen[i] || json.Unmarshal(tuple[1], &draft) != nil ||
+			utf8.RuneCountInString(draft) > document.MaxDraftRunes {
 			return Snapshot{}, errors.New("invalid session draft")
 		}
 		seen[i] = true
@@ -80,7 +81,7 @@ func SaveSession(path string, s Snapshot, kit instrument.Kit) error {
 	f := sessionFile{Version: 1, Pattern: p, Drafts: []json.RawMessage{}}
 	for i, t := range s.Pattern.Tracks {
 		if t.Error != "" {
-			if !utf8.ValidString(t.Draft) || utf8.RuneCountInString(t.Draft) > 256 {
+			if !utf8.ValidString(t.Draft) || utf8.RuneCountInString(t.Draft) > document.MaxDraftRunes {
 				return errors.New("invalid session text")
 			}
 			if _, err := music.ParseCell(t.Draft); err == nil {
