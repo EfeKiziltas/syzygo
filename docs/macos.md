@@ -60,7 +60,11 @@ Syzygo and choose a **new folder**. From Terminal, run
 /Applications/Syzygo.app/Contents/MacOS/Syzygo --trial "$HOME/Syzygo Trial"
 ```
 
-From a checkout, use `go run ./cmd/syzygo --trial "$HOME/Syzygo Trial"`.
+From a Git checkout, use `go run -buildvcs=true ./cmd/syzygo --trial "$HOME/Syzygo Trial"`.
+The first lines in Terminal give the build, platform and source revision.
+Keep them with your trial notes. **Local changes** means the checkout
+had uncommitted changes when Go built the app.
+
 The editor opens `Starter.json` at 100 BPM, ready for you to play or
 edit. The folder also contains `VoiceOver.json` and a separate `profile`
 for settings, instruments, recovery and the last session. Choose another
@@ -150,7 +154,8 @@ Quit any other copy of Syzygo. Run the following in Terminal.
 /Applications/Syzygo.app/Contents/MacOS/Syzygo --check-audio
 ```
 
-From a source checkout use `go run ./cmd/syzygo --check-audio`. Both
+From a Git checkout use `go run -buildvcs=true ./cmd/syzygo --check-audio`.
+Check the source revision against your trial notes. Both
 commands play the [same three parts as Syzygy](https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/app/examples/smoke.rs)
 at 100 BPM. Listen for kick, pedal hi-hat and ride bell at different
 intervals. There should be no count-in. The check runs without a window

@@ -7,11 +7,19 @@ import "runtime/debug"
 var Release string
 
 func Version() string {
-	if Release != "" {
-		return Release
+	return describe(Release, Revision(), setting("vcs.modified") == "true")
+}
+
+func describe(release, revision string, modified bool) string {
+	if release != "" {
+		return release
 	}
-	if revision := Revision(); len(revision) >= 7 {
-		return "Development (" + revision[:7] + ")"
+	if len(revision) >= 7 {
+		short := revision[:7]
+		if modified {
+			short += ", local changes"
+		}
+		return "Development (" + short + ")"
 	}
 	return "Development"
 }
@@ -19,9 +27,13 @@ func Version() string {
 // Revision distinguishes trials built from different commits of the same
 // release. A source tree without version information has no revision.
 func Revision() string {
+	return setting("vcs.revision")
+}
+
+func setting(name string) string {
 	if info, ok := debug.ReadBuildInfo(); ok {
 		for _, setting := range info.Settings {
-			if setting.Key == "vcs.revision" {
+			if setting.Key == name {
 				return setting.Value
 			}
 		}

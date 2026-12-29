@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 
 	gio "gioui.org/app"
@@ -51,6 +52,15 @@ func main() {
 func fatal(err error) {
 	fmt.Fprintln(os.Stderr, err)
 	os.Exit(1)
+}
+
+// A trial and its audio report can come from different builds of the
+// same version. Show the exact source when Go recorded it.
+func printBuild() {
+	fmt.Printf("Syzygo %s · %s/%s\n", buildinfo.Version(), runtime.GOOS, runtime.GOARCH)
+	if revision := buildinfo.Revision(); revision != "" {
+		fmt.Println("Source revision", revision)
+	}
 }
 
 type launch struct {
@@ -103,6 +113,7 @@ func run(options launch, kit instrument.Kit) error {
 		if err != nil {
 			return fmt.Errorf("start trial: %w", err)
 		}
+		printBuild()
 		fmt.Println("Trial files and profile in", storage.Display(filepath.Dir(profile)))
 	} else if options.path != "" {
 		path, err := filepath.Abs(options.path)

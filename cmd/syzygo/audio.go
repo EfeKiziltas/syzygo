@@ -6,12 +6,10 @@ import (
 	"io"
 	"math"
 	"os"
-	"runtime"
 	"time"
 
 	"github.com/EfeKiziltas/syzygo/internal/app"
 	"github.com/EfeKiziltas/syzygo/internal/audio"
-	"github.com/EfeKiziltas/syzygo/internal/buildinfo"
 	"github.com/EfeKiziltas/syzygo/internal/device"
 	"github.com/EfeKiziltas/syzygo/internal/document"
 	"github.com/EfeKiziltas/syzygo/internal/instrument"
@@ -33,10 +31,7 @@ func audioPattern(kit instrument.Kit) document.Pattern {
 // Only --check-audio opens an audible output during a diagnostic.
 // No saved pattern, recording, recovery copy or user setting is read.
 func checkAudio(kit instrument.Kit) error {
-	fmt.Printf("Syzygo %s · %s/%s\n", buildinfo.Version(), runtime.GOOS, runtime.GOARCH)
-	if revision := buildinfo.Revision(); revision != "" {
-		fmt.Println("Source revision", revision)
-	}
+	printBuild()
 	p := player.NewMeasured()
 	d, err := device.Open(p)
 	if err != nil {
