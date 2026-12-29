@@ -73,16 +73,21 @@ go test -run '^$' -bench '^BenchmarkDelivery$' -benchmem -count=5 ./internal/app
 ## Check AppKit on a Mac
 
 Run `go test -tags appkitcheck -count=1 -timeout=3m -v ./internal/native`
-in a logged-in desktop session. It opens a Gio window, checks focus from
+in a logged-in desktop session. The first test opens a Gio window, checks focus from
 AppKit, uses Command-Z and Up Arrow, checks that the track handle stays
 focused on a move, reads successive conflicts and drives its own
 menus and sheets. It cancels each sheet, as [AppKit requires a person
 to confirm](https://developer.apple.com/documentation/appkit/nssavepanel/ok%28_%3A%29).
 For Save As and the three exports, the test also feeds the suggested
 names to the normal file workers in a temporary folder. It checks the
-saved pattern and each export, a theme change, a dirty quit and a clean close. Leave that test
-window alone while it runs. The test uses no personal session files, GPU
-renderer or physical sound device. Test the final app separately with
+saved pattern and each export, a theme change, a dirty quit and a clean close.
+
+The [Sound Lab test](internal/native/lab_darwin_test.go) checks the
+separate menus, starts and stops a kick in memory, saves to a temporary
+copy of the supplied list, parks a two-sound instrument and checks the
+discard question and Undo. Leave both windows alone during the tests.
+They use no personal session files, GPU renderer or physical sound device.
+Test the final app separately with
 VoiceOver, a recording, real output and a second display where available.
 
 For a [trial build](docs/macos.md#check-the-installed-editor), run

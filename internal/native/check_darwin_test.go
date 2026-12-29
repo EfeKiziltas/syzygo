@@ -7,7 +7,6 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 	"time"
 
@@ -27,6 +26,146 @@ func TestMain(m *testing.M) {
 	gio.Main()
 }
 
+// Exercise the actual Gio and AppKit event loop. Tests supply their own
+// data and player and use no GPU, external input or sound device.
+type macWindow struct {
+	t *testing.T
+	*Window
+	ops       op.Ops
+	handle    uintptr
+	look      appearance
+	title     string
+	destroyed bool
+	sheet     func(*message)
+}
+
+func showWindow(t *testing.T, w *gio.Window, v *ui.View, kit instrument.Kit) *macWindow {
+	t.Helper()
+	if current.Load() != nil {
+		t.Fatal("previous AppKit window did not detach")
+	}
+	d := &macWindow{t: t, Window: New(w, v, kit), title: v.Title()}
+	w.Option(gio.Title(d.title), gio.Size(2400, 1600), gio.MinSize(ui.MinWidth, ui.MinHeight), gio.CustomRenderer(true))
+	t.Cleanup(func() {
+		v.Stop()
+		if err := v.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	return d
+}
+
+func (d *macWindow) event() bool {
+	switch e := d.NextEvent().(type) {
+	case gio.AppKitViewEvent:
+		d.handle = e.View
+	case *gio.ClosingEvent:
+		d.t.Logf("AppKit close request, approved %t", d.editor.CloseApproved)
+		if !d.requestClose() {
+			e.Abort()
+		}
+	case gio.DestroyEvent:
+		if e.Err != nil || !d.editor.CloseApproved || d.active || current.Load() != nil {
+			d.t.Fatalf("unexpected AppKit close, error %v, approved %t, active %t", e.Err, d.editor.CloseApproved, d.active)
+		}
+		d.destroyed = true
+	case gio.FrameEvent:
+		gtx := gio.NewContext(&d.ops, e)
+		items := d.take()
+		for i, m := range items {
+			if m.look != 0 {
+				d.look = m.look
+			}
+			if m.panel != 0 {
+				if d.sheet == nil || m.path != "" || m.replace {
+					d.t.Fatalf("expected a cancelled sheet, got %+v", m)
+				}
+				d.sheet(&items[i])
+				d.sheet = nil
+			}
+		}
+		d.apply(items)
+		d.editor.Layout(gtx)
+		if !d.editor.CloseApproved {
+			gtx.Execute(op.InvalidateCmd{At: gtx.Now.Add(35 * time.Millisecond)})
+		}
+		e.Frame(&d.ops)
+		if title := d.editor.Title(); title != d.title {
+			d.title = title
+			d.window.Option(gio.Title(title))
+		}
+		d.AfterFrame()
+		return true
+	}
+	return false
+}
+
+// Give input, edits and accessibility publication separate frames. Slow
+// file workers and AppKit animations may need additional events.
+func (d *macWindow) wait(step string, ready func() bool) {
+	d.t.Helper()
+	deadline := time.Now().Add(25 * time.Second)
+	frames := 0
+	for !d.destroyed {
+		frame := d.event()
+		if frame {
+			frames++
+		}
+		if frame && frames >= 3 && d.handle != 0 && ready() {
+			return
+		}
+		if time.Now().After(deadline) {
+			d.t.Fatalf("no progress during %s, state %+v, approved %t", step, d.editor.Menu(), d.editor.CloseApproved)
+		}
+	}
+	d.t.Fatalf("closed during %s", step)
+}
+
+func (d *macWindow) check(action, expected string) string {
+	d.t.Helper()
+	var result, proposed string
+	d.wait(action, func() bool {
+		d.window.Run(func() { result, proposed = checkWindow(d.handle, action, expected) })
+		return result != "wait"
+	})
+	if result != "" {
+		d.t.Fatalf("%s %q: %s", action, expected, result)
+	}
+	d.t.Logf("AppKit %s %s", action, expected)
+	return proposed
+}
+
+func (d *macWindow) perform(action string) {
+	d.t.Helper()
+	d.check(action, "")
+}
+
+func (d *macWindow) close() {
+	d.t.Helper()
+	d.perform("close")
+	deadline := time.Now().Add(25 * time.Second)
+	for !d.destroyed {
+		d.event()
+		if time.Now().After(deadline) {
+			d.t.Fatalf("failed to close, state %+v", d.editor.Menu())
+		}
+	}
+}
+
+func (d *macWindow) file(s *app.Session, dir, command, ext string) {
+	d.t.Helper()
+	d.perform(command)
+	proposed := d.check("sheet "+ext, dir)
+	// AppKit requires a person to confirm. Simulate choosing the name from
+	// the cancelled sheet only after checking that it is new and isolated.
+	checkDestination(d.t, dir, ext, proposed)
+	d.sheet = func(m *message) { m.path = proposed }
+	d.wait(command+" result", func() bool { return d.sheet == nil && d.editor.Menu().Files })
+	if proposed != "" {
+		checkExport(d.t, s, proposed)
+	}
+}
+
 func TestAppKitWindow(t *testing.T) {
 	dir, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {
@@ -42,170 +181,63 @@ func TestAppKitWindow(t *testing.T) {
 	w := new(gio.Window)
 	v := ui.New(s, w.Invalidate)
 	v.Output(nil)
-	adapter := New(w, v, kit)
-	defer v.Close()
-	// Hosted Macs need no GPU, permissions to control other apps or
-	// physical audio output for this test.
-	w.Option(gio.Title(s.WindowTitle()), gio.Size(2400, 1600), gio.MinSize(ui.MinWidth, ui.MinHeight), gio.CustomRenderer(true))
+	d := showWindow(t, w, v, kit)
+	clean := func() bool { return !s.Dirty() && len(s.Editor.Pattern().Tracks) == 4 }
+	added := func() bool { return s.Dirty() && len(s.Editor.Pattern().Tracks) == 5 }
 
-	var ops op.Ops
-	var view uintptr
-	var last appearance
-	var sheet, proposed, writing string
-	var frames int
-	steps := []string{
-		"window", "controls", "reset tempo", "move track", "move back", "check position", "light", "dark",
-		"open", "sheet open", "saveAs", "sheet cancel", "saveAs", "sheet json", "midi", "sheet mid",
-		"wav", "sheet wav", "svg", "sheet svg", "play", "overview", "focus", "conflict", "next conflict",
-		"stop", "new", "undo", "redo", "quit", "locked", "escape",
-		"minimise and quit", "locked", "escape", "clean", "close",
+	d.perform("window")
+	d.perform("controls")
+	d.wait("tempo adjustment", func() bool { return s.Editor.Pattern().BPM == 101 })
+	d.perform("reset tempo")
+	d.wait("undo tempo", clean)
+	d.perform("move track")
+	d.wait("move down", func() bool { return s.Editor.Pattern().Index(1) == 1 })
+	d.perform("move back")
+	d.wait("move up", clean)
+	d.perform("check position")
+
+	d.perform("light")
+	d.wait("light appearance", func() bool { return d.look == light })
+	d.perform("dark")
+	d.wait("dark appearance", func() bool { return d.look == dark })
+	d.file(s, dir, "open", "open")
+	d.file(s, dir, "saveAs", "cancel")
+	d.file(s, dir, "saveAs", "json")
+	d.file(s, dir, "midi", "mid")
+	d.file(s, dir, "wav", "wav")
+	d.file(s, dir, "svg", "svg")
+
+	d.perform("play")
+	d.wait("playback", func() bool { return v.Menu().Playing })
+	d.perform("overview")
+	d.perform("focus")
+	// Replace the pedal by a hand stroke and check the complete AX text.
+	s.Editor.EditTrack(2, func(row *document.Track) { row.Select(kit[instrument.HiHat][2]) })
+	for i, step := range []string{"conflict", "next conflict"} {
+		d.wait(step, func() bool {
+			return s.Conflict == i && s.Advice.Reason != "" && s.Advice.Steps != "" && s.Advice.Suggestion != ""
+		})
+		d.check(step, s.Advice.Reason+" "+s.Advice.Steps+" "+s.Advice.Suggestion)
 	}
-	deadline := time.Now().Add(25 * time.Second)
-	for {
-		switch e := adapter.NextEvent().(type) {
-		case gio.AppKitViewEvent:
-			view = e.View
-		case *gio.ClosingEvent:
-			t.Logf("AppKit close request, approved %t, dirty %t", v.CloseApproved, s.Dirty())
-			if !adapter.requestClose() {
-				e.Abort()
-			}
-		case gio.DestroyEvent:
-			if adapter.active || current.Load() != nil {
-				t.Fatal("AppKit retained the native bridge after closing")
-			}
-			if e.Err != nil || len(steps) > 0 || !v.CloseApproved {
-				t.Fatalf("early close, %v remaining, %v", steps, e.Err)
-			}
-			return
-		case gio.FrameEvent:
-			gtx := gio.NewContext(&ops, e)
-			items := adapter.take()
-			for i, m := range items {
-				if m.look != 0 {
-					last = m.look
-				}
-				if m.panel != 0 {
-					if m.path != "" || m.replace {
-						t.Fatalf("expected a cancelled sheet, got %+v", m)
-					}
-					// Simulate choosing the name from the cancelled system
-					// sheet only after checking that it is new and isolated.
-					checkDestination(t, dir, sheet, proposed)
-					items[i].path, writing = proposed, proposed
-					sheet, proposed = "", ""
-				}
-			}
-			adapter.apply(items)
-			v.Layout(gtx)
-			if !v.CloseApproved {
-				gtx.Execute(op.InvalidateCmd{At: gtx.Now.Add(35 * time.Millisecond)})
-			}
-			e.Frame(&ops)
-			adapter.AfterFrame()
-			frames++
-			if time.Now().After(deadline) {
-				t.Fatalf("no progress at %v, state %+v, approved %t", steps, v.Menu(), v.CloseApproved)
-			}
-			if len(steps) == 0 {
-				continue
-			}
-			if view == 0 || frames < 3 {
-				continue
-			}
-			step := steps[0]
-			state := v.Menu()
-			if sheet != "" {
-				continue
-			}
-			if writing != "" {
-				if !state.Files {
-					continue
-				}
-				checkExport(t, s, writing)
-				writing = ""
-			}
-			expected := dir
-			switch step {
-			case "reset tempo":
-				if s.Editor.Pattern().BPM != 101 {
-					continue
-				}
-			case "move track", "check position", "light":
-				if s.Dirty() {
-					continue
-				}
-			case "move back":
-				if s.Editor.Pattern().Index(1) != 1 {
-					continue
-				}
-			case "dark":
-				if last != light {
-					continue
-				}
-			case "open":
-				if last != dark {
-					continue
-				}
-			case "saveAs", "midi", "wav", "svg", "play", "minimise and quit", "clean":
-				if state.Locked {
-					continue
-				}
-			case "conflict", "next conflict":
-				if step == "next conflict" && s.Conflict != 1 {
-					continue
-				}
-				if s.Advice.Reason == "" || s.Advice.Steps == "" || s.Advice.Suggestion == "" {
-					t.Fatal("missing advice for the two hand cymbals and snare")
-				}
-				expected = s.Advice.Reason + " " + s.Advice.Steps + " " + s.Advice.Suggestion
-			case "overview":
-				if !state.Playing {
-					continue
-				}
-			case "stop":
-				if !state.Playing || s.Dirty() {
-					continue
-				}
-			case "new":
-				if state.Playing {
-					continue
-				}
-			case "undo", "quit":
-				if len(s.Editor.Pattern().Tracks) != 5 || !s.Dirty() {
-					continue
-				}
-			case "redo", "close":
-				if s.Dirty() || len(s.Editor.Pattern().Tracks) != 4 {
-					continue
-				}
-			case "locked", "escape":
-				if !state.Locked || v.CloseApproved {
-					continue
-				}
-			}
-			var result string
-			w.Run(func() { result, proposed = checkWindow(view, step, expected) })
-			if result == "wait" {
-				continue
-			}
-			if result != "" {
-				t.Fatalf("%s: %s", step, result)
-			}
-			if ext, ok := strings.CutPrefix(step, "sheet "); ok {
-				sheet = ext
-			}
-			if step == "focus" {
-				// Replace the pedal by a hand stroke while the overview
-				// is in view. The next step checks the complete AX text.
-				s.Editor.EditTrack(2, func(row *document.Track) { row.Select(kit[instrument.HiHat][2]) })
-			}
-			t.Logf("AppKit %s", step)
-			frames = 0
-			steps = steps[1:]
-			deadline = time.Now().Add(25 * time.Second)
-		}
+	d.wait("undo conflict", func() bool { return v.Menu().Playing && clean() })
+	d.perform("stop")
+	d.wait("stop playback", func() bool { return !v.Menu().Playing })
+	d.perform("new")
+	d.wait("new instrument", added)
+	d.perform("undo")
+	d.wait("undo instrument", clean)
+	d.perform("redo")
+	d.wait("redo instrument", added)
+	for _, action := range []string{"quit", "minimise and quit"} {
+		d.perform(action)
+		d.wait("quit question", func() bool { return v.Menu().Locked && !v.CloseApproved })
+		d.perform("locked")
+		d.perform("escape")
+		d.wait("keep editing", func() bool { return !v.Menu().Locked && added() })
 	}
+	d.perform("undo")
+	d.wait("undo before close", clean)
+	d.close()
 }
 
 func checkDestination(t *testing.T, dir, sheet, path string) {

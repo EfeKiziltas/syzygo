@@ -64,6 +64,21 @@ static const char *checkLocked(NSMenu *bar) {
     return NULL;
 }
 
+static const char *checkLabMenu(NSMenu *bar, NSView *content) {
+    if (![content.accessibilityLabel isEqual:@"Sound Lab"]) return "wrong window group";
+    for (NSString *name in @[@"About Sound Lab", @"Quit Sound Lab", @"Open…", @"Save",
+                             @"Undo", @"Redo", @"New Instrument…", @"Play"]) {
+        if (!find(bar,name)) return "missing Sound Lab command";
+    }
+    for (NSString *name in @[@"Save As…", @"Export MIDI…", @"Export WAV…", @"Export Overview…"]) {
+        if (find(bar,name)) return "pattern menu in Sound Lab";
+    }
+    NSMenuItem *create = find(bar,@"New Instrument…");
+    if (![create.keyEquivalent isEqualToString:@"n"] ||
+        create.keyEquivalentModifierMask != NSEventModifierFlagCommand) return "wrong new instrument shortcut";
+    return invoke(create);
+}
+
 static const char *checkSheet(NSWindow *window, NSString *expected, NSString *folder, char **suggested) {
     NSSavePanel *panel = [(id)NSApp.delegate valueForKey:@"panel"];
     if (!window.attachedSheet || !panel || !panel.visible || !panel.directoryURL) return "wait";
@@ -132,6 +147,22 @@ const char *syzygoCheck(uintptr_t view, const char *step, const char *expected, 
         if (!window || !window.screen || !window.visible) return "wait";
         NSMenu *bar = NSApp.mainMenu;
         NSString *action = [NSString stringWithUTF8String:step];
+        if ([action isEqualToString:@"lab new"]) return checkLabMenu(bar,content);
+        if ([action isEqualToString:@"lab locked"]) {
+            if (find(bar,@"Save").enabled || find(bar,@"Open…").enabled ||
+                find(bar,@"New Instrument…").enabled || !find(bar,@"Quit Sound Lab").enabled)
+                return "wrong Sound Lab menu during quit";
+            if (!control(content,@"Discard this draft?") || !control(content,@"Keep editing") ||
+                control(content,@"Sound Lab duplicate sound")) return "wrong draft question";
+            return NULL;
+        }
+        if ([action isEqualToString:@"press"]) {
+            NSString *label = [NSString stringWithUTF8String:expected];
+            id<NSAccessibility> node = control(content,label);
+            if (![node.accessibilityLabel isEqual:label] || ![node accessibilityPerformPress])
+                return "control not available";
+            return NULL;
+        }
         if ([action isEqualToString:@"window"]) {
             NSRect area = window.screen.visibleFrame;
             if (!NSContainsRect(NSInsetRect(area,-1,-1),window.frame)) return "window exceeds work area";
@@ -270,7 +301,7 @@ const char *syzygoCheck(uintptr_t view, const char *step, const char *expected, 
         NSDictionary *items = @{@"open":@"Open…", @"saveAs":@"Save As…",
             @"midi":@"Export MIDI…", @"wav":@"Export WAV…", @"svg":@"Export Overview…",
             @"play":@"Play", @"stop":@"Stop", @"undo":@"Undo", @"redo":@"Redo",
-            @"quit":@"Quit Syzygo", @"clean":@"Undo"};
+            @"quit":@"Quit Syzygo", @"lab quit":@"Quit Sound Lab", @"save":@"Save"};
         return invoke(find(bar,items[action]));
     }
 }
