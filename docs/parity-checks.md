@@ -311,6 +311,10 @@ compared the uncompressed bytes directly. Both players ran the same
 of the previous cycle ringing across the repeat. This checks the live
 mix before a device receives it, including rolls and hi-hat closures.
 
+At `fbe4429` a Linux arm64 build with Go 1.26.12 ran all six rates under
+QEMU. The hashes matched the same 224,603,622 frames. This tests the arm64
+arithmetic in emulation. It says nothing about device timing.
+
 | Sample rate | Mono float32 frames |
 | ---: | ---: |
 | 44.1 kHz | 15,363,772 |
@@ -676,9 +680,11 @@ The [panel reply tests](../internal/ui/menu_test.go) now cover the
 discarding the recording to reopen the saved pattern. They also create
 a file at the proposed MIDI path before delivering the reply. Its
 original contents survive until **Replace** is pressed in Syzygo.
-The [Mac test](../internal/native/check_darwin_test.go) checks the
-same decisions through AppKit. The system sheets still require a
-person to confirm. Try [a copy in an empty folder](macos.md#check-file-choices).
+The [Mac test](../internal/native/check_darwin_test.go) passed those
+decisions on [Apple silicon](https://github.com/EfeKiziltas/syzygo/actions/runs/52440877408/job/162225036561)
+and [Intel](https://github.com/EfeKiziltas/syzygo/actions/runs/52443145123/job/162231923168).
+The system sheets still require a person to confirm.
+Try [the separate trial folder](macos.md#check-file-choices).
 
 ## Appearance and small windows
 
@@ -778,6 +784,11 @@ adapter](../internal/native/text_test.go) translates between rune and
 UTF-16 offsets, including supplementary characters. AppKit gets the
 selected text, range, character count and insertion point of each visible
 field. Text changes and selection movements have separate notifications.
+On [Intel at `48d2bfe`](https://github.com/EfeKiziltas/syzygo/actions/runs/52443145123/job/162231923168),
+AppKit selected the third character of `X.x.x..`, replaced it with `g`
+and confirmed the caret position. After closing settings the field
+refused another edit. [Spoken feedback](macos.md#check-voiceover)
+still needs a listener.
 
 At 820 × 480 with the metronome, master EQ and four notices visible,
 a [sixteen-track conflict](../internal/ui/access_test.go) was too tall
@@ -858,6 +869,8 @@ failed on Linux when the worker result arrived in the same frame as the
 menu command or one frame earlier. Stop now belongs to the uninterrupted
 playback. A second Save still expires. Opening a dialog, reconnecting
 or starting again retires the earlier Stop.
+The [Intel window at `48d2bfe`](https://github.com/EfeKiziltas/syzygo/actions/runs/52443145123/job/162231923168)
+stopped after Save and completed the remaining draft and Quit checks.
 
 ## Universal Mac trial
 
@@ -902,3 +915,12 @@ Both runners passed. The [portable test](../cmd/syzygo/check_test.go)
 checks that a missing saved file fails this comparison.
 This exercise covers the installed playback engine. Audio hardware and
 listening are tracked separately.
+
+At `68a4055` a Linux desktop run of [the interactive trial](macos.md#try-the-editor-with-a-separate-profile)
+under Xvfb started with a marker in place of a regular session. It
+opened `Starter.json`, played, edited and undid the first ride step,
+stopped, exported MIDI, WAV and SVG and quit. The MIDI and WAV matched
+Syzygy byte for byte. The example matched [VoiceOver.json](examples/VoiceOver.json).
+Only the trial profile received a session. The marker was unchanged.
+The [command tests](../cmd/syzygo/trial_test.go) also cover a draft and
+refusal of an existing directory or link.
