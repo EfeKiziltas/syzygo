@@ -444,6 +444,16 @@ func TestAppKitFileInput(t *testing.T) {
 		checkExport(t, s, path)
 	}
 	d.perform("all steps selected")
+	d.check("undo after Save", "Save")
+	d.wait("Undo after saving the ghost", func() bool {
+		return d.editor.Menu().Files && s.Dirty() && s.SavePoint().Tracks[0].Notation() == "g" &&
+			s.Editor.Pattern().Tracks[0].Notation() == "X.x.x.."
+	})
+	d.perform("all steps selected")
+	d.check("field history", "Redo")
+	d.wait("redo the saved ghost", func() bool { return !s.Dirty() })
+	checkExport(t, s, path)
+	t.Log("Save kept the ghost on disk through an immediate Undo and Redo")
 	d.close()
 }
 

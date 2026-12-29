@@ -192,7 +192,10 @@ export sheets. The first update after each cancellation must focus
 **Track 1 notation**. Only the ghost note should remain, with the caret
 after it. Undo should restore the selected seven steps. The test then saves
 a ghost and immediately after Undo saves the original part. It reopens
-both versions from disk and checks the selection.
+both versions from disk and checks the selection. Finally it types
+another ghost, saves and immediately undoes the change. The seven steps
+should be selected again with an unsaved change. Redo should restore
+the saved ghost and clear the edited mark.
 
 The [portable sheet tests](internal/native/window_test.go) simulate
 edits while the system question is open and after the answer is queued.

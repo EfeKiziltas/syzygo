@@ -1511,6 +1511,24 @@ to the named pattern reopened with the expected part, first the ghost
 and then the original seven steps. The hosted check cancels AppKit
 sheets. A person still needs to confirm Save and Replace on a Mac.
 
+At `ae75cc8`, clicking an unfocused part just before typing could still
+send the next command to the wrong queue. In 24 of 54 Gio comparisons
+with Mac shortcuts, the last note or tempo differed from the same
+sequence with a redraw between actions. All 54 agreed after routing
+File commands with the keystrokes. At `73670a9`, both [Intel](https://github.com/EfeKiziltas/syzygo/actions/runs/52626684114/job/162855048375)
+and [Apple silicon](https://github.com/EfeKiziltas/syzygo/actions/runs/52626684114/job/162855048358)
+kept `X.x.x..g` and the caret at the end after a click, `g`, Open,
+`x` and Cancel. All six cancellations in the part returned focus to
+the notation on the first frame.
+
+Saving a named file and immediately undoing the last edit could write
+the original part and let Quit close without a question. At `73670a9`,
+72 of 192 Gio trials differed from the slower sequence when varying
+the redraws around Save. The [file tests](../internal/ui/files_test.go)
+now check that a ghost note and a tempo survive on disk after Undo.
+One test types `30`, saves and adds a digit. The file should contain
+30 BPM, the editor 301 BPM and the window should show an unsaved change.
+
 A tap between frames could leave the old pattern on disk after Save,
 or let Quit close a clean document without asking about the new stroke.
 The [input tests](../internal/ui/input_test.go) tap the ride to turn its

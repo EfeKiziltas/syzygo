@@ -429,7 +429,8 @@ const char *syzygoCheck(uintptr_t view, const char *step, const char *expected, 
             return NULL;
         }
         BOOL undoBeforeSave = [action isEqualToString:@"undo before Save"];
-        if (undoBeforeSave || [action isEqualToString:@"file whilst typing"]) {
+        BOOL undoAfterSave = [action isEqualToString:@"undo after Save"];
+        if (undoBeforeSave || undoAfterSave || [action isEqualToString:@"file whilst typing"]) {
             NSMenuItem *entry = find(bar,[NSString stringWithUTF8String:expected]);
             if (!notation.isAccessibilityFocused || !entry.enabled)
                 return "file command unavailable during typing";
@@ -438,6 +439,7 @@ const char *syzygoCheck(uintptr_t view, const char *step, const char *expected, 
                 if (undoBeforeSave) sendPress(content,@"z",6,NSEventModifierFlagCommand);
                 else sendPress(content,@"g",5,0);
                 invoke(entry);
+                if (undoAfterSave) sendPress(content,@"z",6,NSEventModifierFlagCommand);
                 if (opensSheet) sendPress(content,@"x",7,0);
             });
             return NULL;
