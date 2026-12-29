@@ -12,6 +12,33 @@ import (
 	"github.com/EfeKiziltas/syzygo/internal/player"
 )
 
+// A format failure can be followed by a well-formed buffer before the
+// control worker closes the unit. It must not restart the player's clock.
+func TestFailedOutputUnit(t *testing.T) {
+	p := new(player.Player)
+	if err := p.Configure(audio.Rate); err != nil {
+		t.Fatal(err)
+	}
+	p.Play(&audio.Plan{Rate: p.Rate(), BPM: 100})
+	d := Device{player: p}
+	d.format.channels = 2
+	var out [512]float32
+	if d.renderUnit(out[:], 2, 0, time.Millisecond, 0, 0) == 0 || !p.State().Playing {
+		t.Fatal("missing initial buffer")
+	}
+	last := p.State()
+	for _, channels := range []int{1, 2} {
+		for i := range out {
+			out[i] = 1
+		}
+		if d.renderUnit(out[:], channels, 256, time.Millisecond, 0, 0) != 0 ||
+			out != [512]float32{} || p.State() != last || d.clock.frames != 256 {
+			t.Fatal("accepted a buffer after a format error", channels, p.State())
+		}
+		d.status.Store(-99) // The native callback reports the failure.
+	}
+}
+
 // Exercise the queue writer without opening a device. A failed enqueue
 // can leave one or two further callbacks from the three primed buffers.
 func TestRejectedQueueBuffer(t *testing.T) {
@@ -28,7 +55,7 @@ func TestRejectedQueueBuffer(t *testing.T) {
 			if d.prepareQueue(out[:]) != 256 {
 				t.Fatal("wrong number of frames")
 			}
-			d.pending.Submit(456)
+			d.submitQueue(456, false)
 			if s := p.State(); !s.Playing || s.Timing.LatencyFrames != 456 {
 				t.Fatal("first buffer never arrived", s)
 			}
@@ -37,7 +64,10 @@ func TestRejectedQueueBuffer(t *testing.T) {
 		if d.prepareQueue(out[:]) != 256 {
 			t.Fatal("failed to fill the queue")
 		}
-		d.status.Store(-99) // AudioQueueEnqueueBufferWithParameters failed
+		d.status.Store(-99)
+		// If the running-state listener reported the failure first, even
+		// a delayed timing report cannot advance the output.
+		d.submitQueue(456, true)
 		if d.Err() == nil || d.prepareQueue(out[:]) != 0 || p.State() != last || p.Measurements() != stats ||
 			len(p.MeasuredMix()) != int(stats.Buffers)*256 {
 			t.Fatal("reported progress on a failed queue", acceptFirst, p.State(), p.Measurements())

@@ -164,7 +164,15 @@ func (d *Device) Info() Info {
 //export syzygoUnitRender
 func syzygoUnitRender(token C.uintptr_t, data unsafe.Pointer, frames, channels C.UInt32, position C.double, ahead C.int64_t, started, native C.uint64_t) C.int {
 	d := cgo.Handle(token).Value().(*Device)
-	if channels != d.format.channels {
+	out := unsafe.Slice((*float32)(data), int(frames)*int(channels))
+	return d.renderUnit(out, int(channels), float64(position), time.Duration(ahead), started, native)
+}
+
+// Core Audio can request more buffers before the control worker closes
+// a failed unit. The native callback has checked the size of this buffer.
+func (d *Device) renderUnit(out []float32, channels int, position float64, ahead time.Duration, started, native C.uint64_t) C.int {
+	if channels != int(d.format.channels) || d.status.Load() != 0 {
+		clear(out)
 		return 0
 	}
 	first := d.clock.frames == 0
@@ -173,15 +181,14 @@ func syzygoUnitRender(token C.uintptr_t, data unsafe.Pointer, frames, channels C
 		cost.native = time.Duration(native)
 		cost.entry = time.Duration(C.syzygoRenderElapsed(started))
 	}
-	out := unsafe.Slice((*float32)(data), int(frames)*int(channels))
-	buffer := d.player.PrepareChannels(out, int(channels))
-	d.clock.report(d.player, buffer, float64(position), time.Duration(ahead))
+	buffer := d.player.PrepareChannels(out, channels)
+	d.clock.report(d.player, buffer, position, ahead)
 	if d.player.Measuring() && (first || d.player.MeasuringPlayback()) {
 		// Include entry into Go and time descheduled. Read the clock
 		// only for the diagnostic, never in the editor.
 		cost.total = time.Duration(C.syzygoRenderElapsed(started))
-		period := time.Second * time.Duration(frames) / time.Duration(d.player.Rate())
-		d.cost.record(first, cost, period, time.Duration(ahead))
+		period := time.Second * time.Duration(buffer.Frames()) / time.Duration(d.player.Rate())
+		d.cost.record(first, cost, period, ahead)
 	}
 	return 1
 }
@@ -205,15 +212,24 @@ func (d *Device) prepareQueue(out []float32) int {
 //export syzygoTiming
 func syzygoTiming(token C.uintptr_t, latency, jumped C.int) {
 	d := cgo.Handle(token).Value().(*Device)
-	if jumped != 0 {
+	d.submitQueue(int(latency), jumped != 0)
+}
+
+func (d *Device) submitQueue(latency int, jumped bool) {
+	// The running-state listener can report a stop during enqueue.
+	if d.status.Load() != 0 {
+		return
+	}
+	if jumped {
 		d.player.Underrun()
 	}
-	d.pending.Submit(int(latency))
+	d.pending.Submit(latency)
 }
 
 //export syzygoOutputError
 func syzygoOutputError(token C.uintptr_t, code C.int) {
-	cgo.Handle(token).Value().(*Device).status.Store(int32(code))
+	// A later "not running" notification must not hide the first error.
+	cgo.Handle(token).Value().(*Device).status.CompareAndSwap(0, int32(code))
 }
 
 func (d *Device) Err() error {
