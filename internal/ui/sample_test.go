@@ -18,12 +18,23 @@ func (w *testWindow) finishSamples(t *testing.T) {
 	t.Helper()
 	timeout := time.After(5 * time.Second)
 	for w.session.Loading() {
+		// A worker can wake the window before a pending Play retry is
+		// due. Honour the timer from that frame as the Gio window does.
+		var timer <-chan time.Time
+		at, scheduled := w.router.WakeupTime()
+		if scheduled {
+			timer = time.After(at.Sub(w.now))
+		}
 		select {
 		case <-w.wake:
-			w.frame()
+		case <-timer:
+			if at.After(w.now) {
+				w.now = at
+			}
 		case <-timeout:
-			t.Fatal("sample worker did not notify the window")
+			t.Fatal("sample preparation did not finish")
 		}
+		w.frame()
 	}
 	w.frame()
 }
