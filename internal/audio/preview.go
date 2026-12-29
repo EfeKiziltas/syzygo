@@ -44,7 +44,7 @@ func (m *Mixer) RenderPreviews(out []float32) {
 	out = out[:n]
 	m.ring -= n
 	for len(out) > 0 {
-		buf := out[:min(blockFrames, len(out))]
+		buf := out[:m.blockSize(len(out), false)]
 		m.mix(buf)
 		for i, x := range buf {
 			buf[i] = limit(m.master.tick(x))

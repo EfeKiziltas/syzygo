@@ -222,34 +222,44 @@ func (m *Mixer) renderDry(out []float32) {
 		if 2*m.ticks+tempo > 2*m.nextBeat*ticksPerBeat {
 			m.beat()
 		}
-		n := min(len(out), blockFrames, until(m.nextBeat*ticksPerBeat-m.ticks, tempo))
-		if m.count == 0 {
-			m.schedule(true)
-			for i := range m.plan.Parts {
-				l := &m.lanes[i]
-				n = min(n, until(l.next*l.spacing-l.ticks*l.divisions, l.tempo*l.divisions))
-				// A strip returning to neutral changes summation order. Switch
-				// buses on that exact frame, independent of the device block.
-				s := &l.strip
-				if s.blend > 0 {
-					n = min(n, s.blend)
-				} else if s.pending {
-					n = min(n, s.target.smooth)
-				} else if s.flat && s.target.gain == 1 && s.gain != 1 {
-					n = min(n, max(1, int((1-s.gain)*float32(s.target.smooth))))
-				}
-			}
+		running := m.count == 0
+		if running || m.preview != 0 {
+			m.schedule(running)
+		}
+		n := min(len(out), until(m.nextBeat*ticksPerBeat-m.ticks, tempo))
+		n = m.blockSize(n, running)
+		if running {
 			for i := range m.plan.Parts {
 				l := &m.lanes[i]
 				l.ticks += uint64(n) * l.tempo
 			}
-		} else if m.preview != 0 {
-			m.schedule(false)
 		}
 		m.mix(out[:n])
 		m.ticks += uint64(n) * tempo
 		out = out[n:]
 	}
+}
+
+// A strip returning to neutral changes summation order. Switch buses on
+// that exact frame even when previews ring with the track clocks stopped.
+func (m *Mixer) blockSize(left int, running bool) int {
+	n := min(left, blockFrames)
+	for i := range m.plan.Parts {
+		l := &m.lanes[i]
+		if running {
+			n = min(n, until(l.next*l.spacing-l.ticks*l.divisions, l.tempo*l.divisions))
+		}
+		s := &l.strip
+		switch {
+		case s.blend > 0:
+			n = min(n, s.blend)
+		case s.pending:
+			n = min(n, s.target.smooth)
+		case s.flat && s.target.gain == 1 && s.gain != 1:
+			n = min(n, max(1, int((1-s.gain)*float32(s.target.smooth))))
+		}
+	}
+	return n
 }
 
 // The current frame's events have already been handled. Round the distance

@@ -210,6 +210,48 @@ func TestChokeUsesHeardStrikesOnly(t *testing.T) {
 	}
 }
 
+// Preview voices continue ringing during a fader or EQ reset, before
+// playback and during a count-in. Both use the same strips as the song.
+func TestPreviewBufferSplits(t *testing.T) {
+	for _, initial := range []Strip{NewStrip(.9, [3]int{}), NewStrip(1, [3]int{4, 1, -3})} {
+		for _, count := range []bool{false, true} {
+			p := testPlan()
+			for i, x := range []float32{.5, .15, -.6} {
+				p.Parts = append(p.Parts, testPart(uint64(i+1), slices.Repeat([]float32{x}, 400)))
+			}
+			p.Strips[0] = initial
+			if count {
+				p.Click = clicks(4, 1)
+			}
+			q := p
+			q.Strips[0] = p.Master
+			run := func(size int) [300]float32 {
+				var m Mixer
+				m.Start(&p)
+				render := m.RenderPreviews
+				if count {
+					render = m.Render
+				}
+				m.Preview(7, false)
+				var out [300]float32
+				render(out[:1])
+				m.Update(&q)
+				for chunk := range slices.Chunk(out[1:], size) {
+					render(chunk)
+				}
+				return out
+			}
+			want, got := run(1), run(300)
+			for i, x := range want {
+				if got[i] != x {
+					t.Errorf("gain %v, count %t, frame %d: block gave %v, want %v", initial.gain, count, i, got[i], x)
+					break
+				}
+			}
+		}
+	}
+}
+
 func TestBusyBufferSplits(t *testing.T) {
 	base := busy()
 	next := base
