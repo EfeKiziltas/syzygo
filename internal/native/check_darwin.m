@@ -299,7 +299,8 @@ const char *syzygoCheck(uintptr_t view, const char *step, const char *expected, 
                 return "application focus did not follow slider";
             return undoByKey(window,bar);
         }
-        if ([action isEqualToString:@"click notation margin"]) {
+        BOOL typeGhost = [action isEqualToString:@"click and type ghost"];
+        if (typeGhost || [action isEqualToString:@"click notation margin"]) {
             notation = control(content,@"Track 1 notation");
             NSRect frame = notation.accessibilityFrame;
             if (NSIsEmptyRect(frame)) return "missing notation bounds";
@@ -313,6 +314,7 @@ const char *syzygoCheck(uintptr_t view, const char *step, const char *expected, 
                     if (down) [content mouseDown:event];
                     else [content mouseUp:event];
                 }
+                if (typeGhost) sendPress(content,@"g",5,0);
             });
             return NULL;
         }

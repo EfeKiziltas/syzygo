@@ -502,7 +502,19 @@ func TestAppKitWindow(t *testing.T) {
 		d.wait("undo volume", clean)
 	}
 	d.check("press", "Track 1 settings")
-	d.perform("click notation margin")
+	// Click past the last rest and type before the next redraw, both
+	// on entering notation and with all seven steps already selected.
+	clickAndType := func() {
+		t.Helper()
+		d.perform("click and type ghost")
+		d.wait("ghost note after the last rest", func() bool {
+			row := s.Editor.Pattern().Tracks[0]
+			return row.Cell == "X.x.x..g" && row.Error == ""
+		})
+		d.check("field history", "Undo")
+		d.wait("undo the eighth step", clean)
+	}
+	clickAndType()
 	d.perform("select all by key")
 	d.perform("all steps selected")
 	d.check("field history", "Undo")
@@ -535,6 +547,9 @@ func TestAppKitWindow(t *testing.T) {
 			d.perform("all steps selected")
 		}
 	}
+	clickAndType()
+	d.perform("select all by key")
+	d.perform("all steps selected")
 	d.perform("type notation")
 	d.wait("notation error", func() bool {
 		row := s.Editor.Pattern().Tracks[0]
