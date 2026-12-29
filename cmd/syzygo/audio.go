@@ -81,6 +81,9 @@ func playCheck(w io.Writer, p *player.Player, plan *audio.Plan, info device.Info
 	if p.Requested() || p.State().Playing {
 		return errors.New("expected a stopped output")
 	}
+	if info.Route == "Virtual" || info.Route == "Aggregate" {
+		fmt.Fprintln(w, "This route can hide the final device delay. Repeat the check on a built-in or wired output.")
+	}
 	var hardware time.Duration
 	if info.HasHardwareTiming {
 		total := info.BufferFrames + info.LatencyFrames + info.SafetyFrames

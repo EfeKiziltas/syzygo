@@ -213,6 +213,9 @@ one-second samples of silence at 290 and 300 BPM. Check all 64 fader
 edits reach the renderer in order and each track keeps its own time.
 The last opening exercises the queue fallback. Inspect the reported
 backend, route, buffer and delay readings on each opening.
+Compare the device buffer before opening, during playback and after
+closing with the frames delivered to each callback. The hardware
+figure should use the device period while the stream is open.
 For the direct unit the test checks that the startup
 measurement is separate and that the number of timed callbacks matches
 the number of playback buffers. The first silent callback records elapsed

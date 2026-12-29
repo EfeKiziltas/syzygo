@@ -123,10 +123,12 @@ func (d *Device) startQueue(size int) error {
 	return nil
 }
 
+// Info queries the current hardware settings on the control thread.
+// The length of a render callback is reported separately by the player.
 func (d *Device) Info() Info {
-	f := d.format
+	f := C.syzygoOutputInfo(d.format.device)
 	info := Info{
-		Backend: "Core Audio queue", Route: "Default", Channels: int(f.channels),
+		Backend: "Core Audio queue", Route: "Default", Channels: int(d.format.channels),
 		HasHardwareTiming: f.hardwareTiming != 0, BufferFrames: int(f.period),
 		LatencyFrames: int(f.latency), SafetyFrames: int(f.safety),
 	}
@@ -134,9 +136,6 @@ func (d *Device) Info() Info {
 		info.Backend = "Core Audio unit"
 		info.ClockJumps = d.clock.changes()
 		info.Callbacks = d.clock.cost.timing()
-		if n := d.player.Timing().Frames; n > 0 {
-			info.BufferFrames = n
-		}
 	}
 	switch f.transport {
 	case C.kAudioDeviceTransportTypeBuiltIn:

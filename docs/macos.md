@@ -175,9 +175,11 @@ backend, output type, channel count, sample rate, actual buffer size and
 any underruns. The delay uses the last frame sent to Core Audio.
 The direct audio unit uses the presentation timestamp and the queue
 fallback uses its sample clock.
-When available, the separate device figure uses buffer size, latency
-and safety offset, as in the reference Mac backend. The two delays can
-overlap. Do not add them.
+When available, the separate device figure uses the buffer size,
+latency and safety offset reported by the active device after opening.
+This follows the reference Mac backend. The device buffer size can
+differ from the frames Syzygo fills in one callback, especially with
+the queue fallback. The two delays can overlap. Do not add them.
 
 For the direct unit, compare **First silent render** on the device
 with the longest render during playback. These measure time from the
@@ -197,7 +199,9 @@ pause.
 The check exits with an error for a missing timestamp, a delay above
 20 ms, a late first sample, a stuck or implausibly fast clock, a lost
 signal, a failed Stop or an underrun. Bluetooth and AirPlay need a
-separate wired or built-in run.
+separate wired or built-in run. A virtual or aggregate route may hide
+the last part of the signal path. For the 20 ms check, select the
+physical output directly and run the command again.
 This tests driver reports. Only a listener can confirm that the three
 parts sound right and stop cleanly.
 

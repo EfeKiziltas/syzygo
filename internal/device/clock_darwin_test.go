@@ -61,7 +61,16 @@ func TestCoreAudioClock(t *testing.T) {
 				}
 			}
 			initial := wait("priming", func(s player.State) bool { return s.Timing.Frames > 0 })
-			t.Logf("%+v, primed with %d underruns", d.Info(), initial.Timing.Underruns)
+			active := d.Info()
+			t.Logf("%+v, primed with %d underruns", active, initial.Timing.Underruns)
+			f, err := defaultFormat()
+			if err != nil || f.device != d.format.device || f.rate != d.format.rate {
+				t.Fatal("output changed during opening", err)
+			}
+			t.Logf("device buffer while open %d, renderer received %d", f.period, initial.Timing.Frames)
+			if active.HasHardwareTiming && active.BufferFrames != int(f.period) {
+				t.Fatal("hardware timing used a different period", active.BufferFrames, f.period)
+			}
 			if initial.Requested || initial.Playing {
 				t.Fatal("output started playing")
 			}

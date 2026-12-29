@@ -15,12 +15,17 @@ typedef struct {
     UInt32 channels;
     UInt32 period;
     AudioValueRange limits;
+} SyzygoFormat;
+
+typedef struct {
+    UInt32 period;
     UInt32 transport, latency, safety;
     int hardwareTiming;
-} SyzygoFormat;
+} SyzygoOutputInfo;
 
 OSStatus syzygoRoute(SyzygoFormat *format);
 OSStatus syzygoDefault(SyzygoFormat *format);
+SyzygoOutputInfo syzygoOutputInfo(AudioObjectID device);
 OSStatus syzygoOpen(uintptr_t token, int frames, int rate, int channels, AudioQueueRef *queue);
 OSStatus syzygoOpenUnit(uintptr_t token, const SyzygoFormat *format, UInt32 period, bool measure, AudioUnit *unit);
 OSStatus syzygoUnitStatus(AudioUnit unit);

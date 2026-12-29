@@ -106,7 +106,8 @@ func TestAudioCheck(t *testing.T) {
 	}
 	plan := app.NewLibrary(audio.Rate).Prepare(audioPattern(kit), app.DefaultPractice())
 	for _, tc := range []struct{ name, want string }{
-		{"limit", ""}, {"zero delay", ""}, {"no timestamp", "unavailable for 564 of 564"},
+		{"limit", ""}, {"zero delay", ""}, {"Virtual", ""}, {"Aggregate", ""},
+		{"no timestamp", "unavailable for 564 of 564"},
 		{"brief spike", "exceeds"}, {"brief gap", "unavailable for 1 of 564"},
 		{"no reports", "no output buffers"},
 		{"slow queue", "exceeds"}, {"slow device", "exceeds"}, {"wireless", "wired output"},
@@ -118,6 +119,10 @@ func TestAudioCheck(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			info := device.Info{Channels: 2, HasHardwareTiming: true, BufferFrames: 256, LatencyFrames: 512, SafetyFrames: 192}
 			info.Wireless = tc.name == "wireless"
+			indirect := tc.name == "Virtual" || tc.name == "Aggregate"
+			if indirect {
+				info.Route = tc.name
+			}
 			if tc.name == "slow device" {
 				info.LatencyFrames++
 			}
@@ -186,6 +191,9 @@ func TestAudioCheck(t *testing.T) {
 			})
 			if p.Requested() {
 				t.Fatal("check left Play requested")
+			}
+			if strings.Contains(log.String(), "hide the final device delay") != indirect {
+				t.Fatal("wrong advice for this route", info.Route, log.String())
 			}
 			if tc.want != "" {
 				if err == nil || !strings.Contains(err.Error(), tc.want) {

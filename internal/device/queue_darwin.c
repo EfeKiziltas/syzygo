@@ -40,17 +40,6 @@ OSStatus syzygoDefault(SyzygoFormat *fmt) {
     fmt->limits = (AudioValueRange){0};
     property(fmt->device, kAudioDevicePropertyBufferFrameSizeRange, global,
              sizeof(fmt->limits), &fmt->limits);
-    // Diagnostics are optional. A virtual device can play audio even
-    // if it does not expose a transport type or hardware delays.
-    property(fmt->device, kAudioDevicePropertyTransportType, global,
-             sizeof(fmt->transport), &fmt->transport);
-    AudioObjectPropertyScope output = kAudioDevicePropertyScopeOutput;
-    fmt->hardwareTiming =
-        property(fmt->device, kAudioDevicePropertyLatency, output,
-                 sizeof(fmt->latency), &fmt->latency) == noErr &&
-        property(fmt->device, kAudioDevicePropertySafetyOffset, output,
-                 sizeof(fmt->safety), &fmt->safety) == noErr;
-
     AudioObjectPropertyAddress addr = {
         kAudioDevicePropertyStreamConfiguration, kAudioDevicePropertyScopeOutput, 0
     };
@@ -72,6 +61,25 @@ OSStatus syzygoDefault(SyzygoFormat *fmt) {
     }
     free(list);
     return status;
+}
+
+// Read the active device period, latency and safety offset together,
+// after the stream has negotiated its buffer size. These properties are
+// optional. Leave the original format intact for restoration on close.
+SyzygoOutputInfo syzygoOutputInfo(AudioObjectID device) {
+    SyzygoOutputInfo info = {0};
+    AudioObjectPropertyScope global = kAudioObjectPropertyScopeGlobal;
+    AudioObjectPropertyScope output = kAudioDevicePropertyScopeOutput;
+    property(device, kAudioDevicePropertyTransportType, global,
+             sizeof(info.transport), &info.transport);
+    info.hardwareTiming =
+        property(device, kAudioDevicePropertyBufferFrameSize, global,
+                 sizeof(info.period), &info.period) == noErr && info.period != 0 &&
+        property(device, kAudioDevicePropertyLatency, output,
+                 sizeof(info.latency), &info.latency) == noErr &&
+        property(device, kAudioDevicePropertySafetyOffset, output,
+                 sizeof(info.safety), &info.safety) == noErr;
+    return info;
 }
 
 static void runningChanged(void *context, AudioQueueRef queue, AudioQueuePropertyID property) {
