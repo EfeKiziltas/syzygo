@@ -124,6 +124,22 @@ covers a minute of idle time, Play cancelled before its first report,
 recoverable underruns, a half-second period and stalls before, during
 and at the end of playback. The replacement waits for a new Play.
 
+At `b1a6336` the monitor could report a change of output but keep
+playing on the old one until the next window frame. A minimised window
+can stay in that state indefinitely. The [worker](../internal/device/monitor.go)
+now closes the old stream as soon as it reports a loss. A test holds
+the driver open whilst the window resumes or quits. The next output
+must wait for the old one to close. Quit during that wait cancels the
+new opening.
+
+A Linux check used the real ALSA writer with a silent, paced virtual
+device. A simulated route change left the old device working. Without
+another window frame, both 48 kHz runs at `b1a6336` kept advancing
+for the entire 750 ms observation. With the change, 12 runs at the six
+reference rates closed the stream after 4–117 ms. Six ended there.
+The other six resumed the window and connected a fresh, silent output.
+The time depends on where the change falls between 125 ms checks.
+
 At `81cb9ac` the same stalled device could silently lose **Listen** or
 a click preview while the transport was stopped. The [preview check](../internal/device/monitor_test.go)
 now stops delivery before a hit or click, and after filling a buffer
@@ -1066,6 +1082,18 @@ first position and its 456-frame delay. The [Mac test](../internal/device/clock_
 also checks that subsequent calls from a failed queue cannot resume
 playback. A missing timestamp on a successful enqueue still allows the
 position to advance with no measured delay.
+
+At `b1a6336` a [direct callback](../internal/device/unit_darwin.c)
+that rejected a format could still play and report the next three
+buffers. The Linux simulation exercised six malformed buffer layouts
+before playback or after two accepted buffers, with and without timing
+enabled. In all 24 cases, subsequent valid buffers now contain silence
+and leave the position, peak and timing unchanged. Four queue cases
+also preserve the first error and reject reports after a fatal stop.
+The [Mac tests](../internal/device/clock_darwin_test.go) cover both
+paths. Using the native callback with a simulated clock and device,
+four runs of 80,000 buffers in each mode reported zero Go allocations
+per buffer.
 
 The [direct unit](../internal/device/clock_test.go) now publishes the
 position together with the corresponding delay. A second simulation
