@@ -14,10 +14,10 @@ import (
 	"gioui.org/widget"
 )
 
-// The desktop can send Select All and the next letter in one frame.
-// The letter still carries the insertion point from the previous frame.
-// Keep the field's keys and clipboard replies in arrival order so Gio can
-// apply the preceding edits before we correct that one replacement range.
+// The desktop can send a command and the next letter in one frame.
+// The letter can still carry the insertion point from the previous frame.
+// Keep keys and clipboard replies in arrival order so Gio can apply the
+// preceding commands before we correct that replacement range.
 type textKeys struct {
 	field     *widget.Editor
 	clipboard *byte
@@ -44,6 +44,7 @@ func newTextKeys(e *widget.Editor) *textKeys {
 		}
 	}
 	add(key.ModShortcut, 0, "X", "A", "V", "C")
+	add(key.ModShortcut, key.ModShift, "Z")
 	add(0, key.ModShift, key.NameEnter, key.NameReturn, key.NamePageUp, key.NamePageDown)
 	add(0, key.ModShortcut|key.ModShift, key.NameHome, key.NameEnd)
 	add(0, key.ModShortcutAlt|key.ModShift, key.NameDeleteForward, key.NameDeleteBackward)
@@ -59,23 +60,29 @@ func newTextKeys(e *widget.Editor) *textKeys {
 	return k
 }
 
-func (v *View) updateEditor(gtx layout.Context, e *widget.Editor, h *textHistory) (changed, submitted bool) {
-	read := func(ctx layout.Context) {
+func (v *View) readField(gtx layout.Context, e *widget.Editor, h *textHistory) (changed, submitted bool) {
+	var edited bool
+	read := func(ctx layout.Context, record bool) {
 		for {
 			ev, ok := e.Update(ctx)
 			if !ok {
-				return
+				break
 			}
 			switch ev.(type) {
 			case widget.SubmitEvent:
 				submitted = true
 			case widget.ChangeEvent:
 				changed = true
+				edited = true
 			}
+		}
+		if record {
+			h.record(e, edited)
+			edited = false
 		}
 	}
 	if !gtx.Focused(e) {
-		read(gtx)
+		read(gtx, true)
 		return
 	}
 	// A pad edit can replace the field's history without replacing
@@ -95,15 +102,14 @@ func (v *View) updateEditor(gtx layout.Context, e *widget.Editor, h *textHistory
 		}
 		k.batch = append(k.batch, ev)
 	}
-	read(gtx)
-	if len(k.batch) == 0 {
-		return
+	read(gtx, len(k.batch) == 0)
+	if len(k.batch) > 0 {
+		k.apply(gtx, h, v.access, read)
 	}
-	k.apply(gtx, h, read)
 	return
 }
 
-func (k *textKeys) apply(gtx layout.Context, h *textHistory, read func(layout.Context)) {
+func (k *textKeys) apply(gtx layout.Context, h *textHistory, access *accessState, read func(layout.Context, bool)) {
 	e := k.field
 	in := gtx
 	in.Source = k.router.Source()
@@ -112,59 +118,77 @@ func (k *textKeys) apply(gtx layout.Context, h *textHistory, read func(layout.Co
 	none := key.Range{Start: -1, End: -1}
 	in.Execute(key.SelectionCmd{Tag: e, Range: none})
 	in.Execute(key.SnippetCmd{Tag: e, Snippet: key.Snippet{Range: none}})
-	selecting := false
-	dropped := 0
+	desktop := selection(e)
+	command, shifted := false, false
+	adjust := 0
 	for _, ev := range k.batch {
 		switch msg := ev.(type) {
 		case key.Event:
 			if msg.State != key.Press {
 				continue
 			}
-			selecting = msg.Name == "A"
+			// A cut, deletion or Undo must stay separate from the
+			// typing before and after it, even in a single frame.
+			read(in, true)
+			command = true
 			switch msg.Name {
+			case "Z":
+				delta := -1
+				if msg.Modifiers.Contain(key.ModShift) {
+					delta = 1
+				}
+				h.step(e, access, delta)
+				continue
 			case "V":
 				gtx.Execute(clipboard.ReadCmd{Tag: k.clipboard})
 				continue
-			case "A":
-				read(in)
-				e.SetCaret(0, e.Len())
-				if entry := &h.entries[h.at]; e.Text() == entry.text {
-					entry.caret, entry.anchor = e.Selection()
-				}
-				continue
 			}
 		case key.EditEvent:
+			if command || shifted {
+				read(in, command)
+				// An explicit edit elsewhere (such as a spelling
+				// correction) still addresses its own text.
+				if span(msg.Range) == desktop {
+					current := selection(e)
+					adjust += desktop.Start - current.Start
+					msg.Range = key.Range{Start: current.Start, End: current.End}
+					ev = msg
+				}
+				command = false
+				shifted = adjust != 0
+			}
 			if e.MaxLen > 0 && len(msg.Text) > e.MaxLen {
 				text, n := inputText(e, msg.Text)
 				msg.Text = text
-				dropped += n
+				adjust += n
 				ev = msg
-			}
-			if selecting {
-				msg.Range = key.Range{End: e.Len()}
-				ev = msg
-				selecting = false
 			}
 		case key.SelectionEvent:
-			selecting = false
-			if dropped != 0 {
-				msg.Start -= dropped
-				msg.End -= dropped
+			desktop = span(key.Range(msg))
+			if adjust != 0 {
+				msg.Start -= adjust
+				msg.End -= adjust
 				ev = msg
-				dropped = 0
+				adjust = 0
+			} else {
+				command, shifted = false, false
 			}
 		case transfer.DataEvent:
-			read(in)
+			read(in, true)
 			pasteField(e, msg)
-			selecting = false
+			command = true
 			continue
 		}
 		k.router.Queue(ev)
 	}
 	clear(k.batch)
 	k.batch = k.batch[:0]
-	read(in)
+	read(in, true)
 	k.finish(gtx)
+}
+
+func span(r key.Range) TextRange {
+	return TextRange{min(r.Start, r.End), max(r.Start, r.End)}
 }
 
 // Send Gio's copy, cut and input method updates to the real window.

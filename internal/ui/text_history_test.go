@@ -248,6 +248,84 @@ func TestTypeStraightAfterSelectAll(t *testing.T) {
 	}
 }
 
+func TestUndoBeforeTyping(t *testing.T) {
+	w := window(t, 820, 480)
+	w.EnableAccess(true)
+	w.frame()
+	w.activate(t, "1/sound")
+	field := func() AccessItem { return w.accessItem(t, "editor", "Track 1 notation") }
+	w.assisted(field().ID, "focus", "")
+	w.shortcut("A", key.ModShortcut)
+	w.typeText(t, &w.rows[1].notation, "g")
+	w.shortcut(key.NameEnd, 0)
+	// Undo the ghost note and replace the original part in one frame.
+	// The desktop still sees a single step.
+	for _, name := range []key.Name{"Z", "A"} {
+		w.router.Queue(key.Event{Name: name, Modifiers: key.ModShortcut, State: key.Press},
+			key.Event{Name: name, Modifiers: key.ModShortcut, State: key.Release})
+	}
+	w.router.Queue(key.EditEvent{Range: key.Range{Start: 1, End: 1}, Text: "X"},
+		key.SelectionEvent{Start: 2, End: 2})
+	w.frame()
+	w.frame()
+	check := func(want string, span TextRange, dirty bool) {
+		t.Helper()
+		f := field()
+		if !f.Focused || f.Value != want || f.Selection != span || w.session.Dirty() != dirty {
+			t.Fatal("wanted", want, span, dirty, "got", f.Value, f.Selection, w.session.Dirty())
+		}
+	}
+	check("X", TextRange{1, 1}, true)
+	w.shortcut("Z", key.ModShortcut)
+	check("X.x.x..", TextRange{0, 7}, false)
+	w.shortcut("Z", key.ModShortcut|key.ModShift)
+	check("X", TextRange{1, 1}, true)
+}
+
+func TestTypeAfterFieldCommand(t *testing.T) {
+	end := key.Range{Start: 7, End: 7}
+	for _, tc := range []struct {
+		name      string
+		key       key.Name
+		mods      key.Modifiers
+		replace   key.Range
+		want      string
+		caret     int
+		undo      string
+		selection TextRange
+	}{
+		{"insert", key.NameLeftArrow, 0, end, "X.x.x.X.", 7, "X.x.x..", TextRange{6, 6}},
+		{"overwrite", key.NameLeftArrow, key.ModShift, end, "X.x.x.X", 7, "X.x.x..", TextRange{6, 7}},
+		{"delete", key.NameDeleteBackward, 0, end, "X.x.x.X", 7, "X.x.x.", TextRange{6, 6}},
+		{"explicit range", key.NameLeftArrow, 0, key.Range{Start: 2, End: 3}, "X.X.x..", 3, "X.x.x..", TextRange{2, 3}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			w := window(t, 820, 480)
+			w.activate(t, "1/sound")
+			e := &w.rows[1].notation
+			w.router.Source().Execute(key.FocusCmd{Tag: e})
+			e.SetCaret(e.Len(), e.Len())
+			w.frame()
+			at := tc.replace.Start + 1
+			w.router.Queue(
+				key.Event{Name: tc.key, Modifiers: tc.mods, State: key.Press},
+				key.Event{Name: tc.key, Modifiers: tc.mods, State: key.Release},
+				key.EditEvent{Range: tc.replace, Text: "X"},
+				key.SelectionEvent{Start: at, End: at},
+			)
+			w.frame()
+			w.frame()
+			if e.Text() != tc.want || selection(e) != (TextRange{tc.caret, tc.caret}) {
+				t.Fatal("typed", e.Text(), selection(e))
+			}
+			w.shortcut("Z", key.ModShortcut)
+			if e.Text() != tc.undo || selection(e) != tc.selection {
+				t.Fatal("Undo", e.Text(), selection(e))
+			}
+		})
+	}
+}
+
 func TestFieldHistoryLimit(t *testing.T) {
 	w := window(t, 820, 480)
 	w.activate(t, "tempo")

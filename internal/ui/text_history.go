@@ -3,8 +3,6 @@ package ui
 import (
 	"slices"
 
-	"gioui.org/io/key"
-	"gioui.org/layout"
 	"gioui.org/widget"
 )
 
@@ -61,25 +59,8 @@ func (h *textHistory) draft(e *widget.Editor) string {
 	return text
 }
 
-// readField consumes field shortcuts before Gio can undo the opening value.
-// Finish any typing in this frame first, as for Save or leaving a field.
-func (v *View) readField(gtx layout.Context, e *widget.Editor, h *textHistory) (changed, submitted bool) {
-	var moves []int
-	for {
-		ev, ok := gtx.Event(key.Filter{Focus: e, Name: "Z", Required: key.ModShortcut, Optional: key.ModShift})
-		if !ok {
-			break
-		}
-		k := ev.(key.Event)
-		if k.State == key.Press {
-			direction := -1
-			if k.Modifiers.Contain(key.ModShift) {
-				direction = 1
-			}
-			moves = append(moves, direction)
-		}
-	}
-	changed, submitted = v.updateEditor(gtx, e, h)
+// Record typing up to the next command or the end of the frame.
+func (h *textHistory) record(e *widget.Editor, changed bool) {
 	caret, anchor := e.Selection()
 	if changed {
 		value := e.Text()
@@ -101,30 +82,27 @@ func (v *View) readField(gtx layout.Context, e *widget.Editor, h *textHistory) (
 		}
 	}
 	h.entries[h.at].caret, h.entries[h.at].anchor = caret, anchor
-	if len(moves) == 0 {
-		return changed, submitted
-	}
-	// A reader can send a selection and replacement before the next
-	// frame. Keep Undo behind those edits and tied to the same field.
-	if access := v.access; access != nil && len(access.pending) > 0 && access.ids[e] != 0 {
-		access.pending = append(access.pending, accessEvent{
-			AccessAction: AccessAction{ID: access.ids[e]},
-			moveText:     func() bool { return h.move(e, moves) },
-		})
-		return changed, submitted
-	}
-	moved := h.move(e, moves)
-	return moved || changed, submitted
 }
 
-func (h *textHistory) move(e *widget.Editor, moves []int) bool {
-	before := h.at
-	for _, move := range moves {
-		h.at = min(len(h.entries)-1, max(0, h.at+move))
+func (h *textHistory) step(e *widget.Editor, access *accessState, delta int) {
+	// A reader can send a selection and replacement before the next
+	// frame. Keep Undo behind those edits and tied to the same field.
+	if access != nil && len(access.pending) > 0 && access.ids[e] != 0 {
+		access.pending = append(access.pending, accessEvent{
+			AccessAction: AccessAction{ID: access.ids[e]},
+			moveText:     func() bool { return h.move(e, delta) },
+		})
+		return
 	}
-	if h.at == before {
+	h.move(e, delta)
+}
+
+func (h *textHistory) move(e *widget.Editor, delta int) bool {
+	next := h.at + delta
+	if next < 0 || next >= len(h.entries) {
 		return false
 	}
+	h.at = next
 	value := h.entries[h.at]
 	e.SetText(value.text)
 	e.SetCaret(value.caret, value.anchor)
