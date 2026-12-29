@@ -92,7 +92,8 @@ static id<NSAccessibility> control(NSView *view, NSString *prefix) {
     return nil;
 }
 
-const char *syzygoCheck(uintptr_t view, const char *step, const char *folder, const char *version) {
+const char *syzygoCheck(uintptr_t view, const char *step, const char *expected, const char *version) {
+    static id<NSAccessibility> oldTempo;
     @autoreleasepool {
         if (!NSThread.isMainThread) return "not on the AppKit thread";
         NSView *content = (__bridge NSView *)(void *)view;
@@ -121,6 +122,16 @@ const char *syzygoCheck(uintptr_t view, const char *step, const char *folder, co
         if ([action isEqualToString:@"reset tempo"]) {
             if (![control(content,@"Master tempo").accessibilityValue isEqual:@101])
                 return "accessible value not refreshed";
+            oldTempo = control(content,@"Master tempo");
+            return invoke(find(bar,@"Undo"));
+        }
+        if ([action isEqualToString:@"conflict"]) {
+            NSString *text = [NSString stringWithUTF8String:expected];
+            id<NSAccessibility> note = control(content,text);
+            if (![note.accessibilityRole isEqual:NSAccessibilityStaticTextRole] ||
+                ![note.accessibilityValue isEqual:text] || NSIsEmptyRect(note.accessibilityFrame))
+                return "missing conflict reason, steps or suggestion";
+            if ([note accessibilityPerformPress]) return "conflict text accepted a press";
             return invoke(find(bar,@"Undo"));
         }
         if ([action isEqualToString:@"overview"]) {
@@ -140,9 +151,15 @@ const char *syzygoCheck(uintptr_t view, const char *step, const char *folder, co
             NSApp.appearance = [NSAppearance appearanceNamed:name];
             return NULL;
         }
-        if ([action hasPrefix:@"sheet "])
-            return checkSheet(window,[action substringFromIndex:6],[NSString stringWithUTF8String:folder]);
+        if ([action hasPrefix:@"sheet "]) {
+            if (window.attachedSheet && oldTempo && (oldTempo.isAccessibilityEnabled ||
+                [oldTempo accessibilityPerformIncrement])) return "covered control still active";
+            return checkSheet(window,[action substringFromIndex:6],[NSString stringWithUTF8String:expected]);
+        }
         if ([action isEqualToString:@"locked"]) {
+            if (oldTempo.isAccessibilityEnabled || [oldTempo accessibilityPerformIncrement])
+                return "retired control could still edit the pattern";
+            oldTempo = nil;
             if (control(content,@"Master tempo") || !control(content,@"Keep editing"))
                 return "wrong accessibility layer during close question";
             return checkLocked(bar);

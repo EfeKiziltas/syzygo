@@ -3,8 +3,9 @@
 package native
 
 import (
-	"gioui.org/app"
 	"testing"
+
+	"gioui.org/app"
 )
 
 func TestCloseOnDetachment(t *testing.T) {

@@ -12,6 +12,7 @@ import (
 	"gioui.org/op"
 
 	"github.com/EfeKiziltas/syzygo/internal/app"
+	"github.com/EfeKiziltas/syzygo/internal/document"
 	"github.com/EfeKiziltas/syzygo/internal/instrument"
 	"github.com/EfeKiziltas/syzygo/internal/ui"
 )
@@ -50,7 +51,7 @@ func TestAppKitWindow(t *testing.T) {
 	steps := []string{
 		"window", "controls", "reset tempo", "light", "dark",
 		"open", "sheet open", "saveAs", "sheet json", "midi", "sheet mid",
-		"wav", "sheet wav", "svg", "sheet svg", "play", "overview", "focus",
+		"wav", "sheet wav", "svg", "sheet svg", "play", "overview", "focus", "conflict",
 		"stop", "new", "undo", "redo", "quit", "locked", "escape",
 		"minimise and quit", "locked", "escape", "clean", "close",
 	}
@@ -100,6 +101,7 @@ func TestAppKitWindow(t *testing.T) {
 			}
 			step := steps[0]
 			state := v.Menu()
+			expected := dir
 			switch step {
 			case "reset tempo":
 				if s.Editor.Pattern().BPM != 101 {
@@ -121,8 +123,17 @@ func TestAppKitWindow(t *testing.T) {
 				if state.Locked {
 					continue
 				}
-			case "overview", "stop":
+			case "conflict":
+				if s.Advice.Reason == "" || s.Advice.Steps == "" || s.Advice.Suggestion == "" {
+					t.Fatal("missing advice for the two hand cymbals and snare")
+				}
+				expected = s.Advice.Reason + " " + s.Advice.Steps + " " + s.Advice.Suggestion
+			case "overview":
 				if !state.Playing {
+					continue
+				}
+			case "stop":
+				if !state.Playing || s.Dirty() {
 					continue
 				}
 			case "new":
@@ -143,12 +154,17 @@ func TestAppKitWindow(t *testing.T) {
 				}
 			}
 			var result string
-			w.Run(func() { result = checkWindow(view, step, dir) })
+			w.Run(func() { result = checkWindow(view, step, expected) })
 			if result == "wait" {
 				continue
 			}
 			if result != "" {
 				t.Fatalf("%s: %s", step, result)
+			}
+			if step == "focus" {
+				// Replace the pedal by a hand stroke while the overview
+				// is in view. The next step checks the complete AX text.
+				s.Editor.EditTrack(2, func(row *document.Track) { row.Select(kit[instrument.HiHat][2]) })
 			}
 			t.Logf("AppKit %s", step)
 			frames = 0
