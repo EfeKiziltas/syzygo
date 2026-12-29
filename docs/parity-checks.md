@@ -450,6 +450,16 @@ at the smaller size shows all four rows with Edge half-open focused and
 Pedal Chick selected. The notices fixture leaves the first track usable
 with nine notices and both optional panels open.
 
+The [notice tests](../internal/ui/notices_test.go) look for the same
+focused control on the first frame of a message and after it expires.
+At `197e20d` a focused control disappeared for one frame in 189 of
+510 trials as the list got shorter. Scrolling before drawing kept it
+visible in all 510 trials across the two windows. The [long message
+test](../internal/ui/scroll_test.go) reaches the last line by keyboard,
+scrolls back through the reader and checks that a late adjustment cannot
+move the list underneath. A separate Gio render showed the final
+filename at the bottom of the message after End.
+
 At `8398bf2`, a repeated Space or Return could follow focus from Mute
 to Solo. Holding Stop over a device change could start the new output.
 The [button](../internal/ui/navigation_test.go) and
