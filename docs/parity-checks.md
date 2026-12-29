@@ -695,8 +695,8 @@ mix matched at every rate through both the command and the editor on a
 virtual Linux output. The virtual clock also reported underruns. The
 comparison cannot tell whether the device played every sample on time.
 
-An offscreen Gio check at `83dfd0a` followed all three rows for 60
-sixteenths. It rendered the start, then each boundary and the sample
+Offscreen Gio checks at `83dfd0a` and `e318ef3` followed all three rows for 60
+sixteenths. Each rendered the start, then each boundary and the sample
 immediately before it with 13 ms of simulated output delay. At each
 rate it compared the pixels above all 12 pads with the stopped window.
 All 726 frames highlighted exactly the expected three pads, including
@@ -892,6 +892,22 @@ matched in pixels, scroll position and accessibility data. The
 [hover test](../internal/ui/overview_test.go) keeps the pointer still
 and scrolls from the ride to the kick and back. The hint used to keep
 describing the ride even when the pointer was over the kick.
+
+At `806c2e8` each row keeps its [Gio drawings](../internal/ui/pads.go)
+until the steps, spacing, colour, display scale or theme change.
+Focus, hover and the playing step still update on every redraw.
+All 27 standard captures and all 66 dense comparisons matched.
+The [drawing test](../internal/ui/pads_test.go) checks the first
+frame after each change and the next frame against a fresh drawing.
+
+A Linux comparison with `56afbf3` alternated the row layouts in one
+process on one CPU. Each frame included 800 samples of playback at
+48 kHz, layout, input and accessibility updates. Across 39 pairs of
+three-frame runs with all 512 pads visible, the median ratio of new
+to old CPU time was 0.84. The new layout took less CPU time in 30
+pairs. Both allocated 15,136 bytes per frame. With the compact settings
+panel open the ratio was 1.00. These timings exclude the GPU and
+physical audio device.
 
 ### Accessibility updates during playback
 
@@ -1190,6 +1206,16 @@ the first renders took 162 and 110 µs. The clock still jumped once
 per launch, before Play in one run and during playback in the other.
 
 ### The live beat in the Mac window
+
+The [Intel run at `218be9c`](https://github.com/EfeKiziltas/syzygo/actions/runs/52554625403/job/162609668042)
+reported 50 underruns by 4.316 beats. The next reading was at 6.396,
+missing beat five. The test ignored two redraws between readings and
+consulted the audio clock after the frame was presented. The log cannot
+tell whether that beat appeared. At a simulated 250 ms per frame, the
+old test missed three of the 16 beats while the editor showed them all.
+The check now reads the [displayed clock](../internal/ui/frame_test.go)
+on every redraw. It caught all 16 beats at 250 ms and detected all
+three skipped beats at 740 ms per frame.
 
 The [editor check](../internal/native/playback_darwin_test.go) at
 `089d90b` opened a 1000 × 736 Gio window with the starter pattern,
