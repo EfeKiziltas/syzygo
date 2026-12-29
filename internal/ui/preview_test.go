@@ -139,6 +139,12 @@ func checkPendingPreviews(t *testing.T, mode string) {
 }
 
 func TestKnobAudition(t *testing.T) {
+	// Advance the gesture clock explicitly. Slow synthesis under the
+	// race detector must not consume the worker notification timeout.
+	synctest.Test(t, checkKnobAudition)
+}
+
+func checkKnobAudition(t *testing.T) {
 	w := window(t, 1200, 1020)
 	w.session.Attach(new(app.Library))
 	w.activate(t, "1/sound")
