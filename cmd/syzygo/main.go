@@ -55,6 +55,7 @@ func fatal(err error) {
 
 type launch struct {
 	path       string
+	trialDir   string
 	autoplay   bool
 	check      bool
 	audioCheck bool
@@ -62,6 +63,9 @@ type launch struct {
 }
 
 func parseArgs(args []string) (launch, error) {
+	if len(args) == 2 && args[0] == "--trial" && args[1] != "" && !strings.HasPrefix(args[1], "-") {
+		return launch{trialDir: args[1]}, nil
+	}
 	if len(args) == 1 {
 		switch args[0] {
 		case "--version":
@@ -73,7 +77,7 @@ func parseArgs(args []string) (launch, error) {
 		}
 	}
 	var options launch
-	usage := errors.New("usage: syzygo [--autoplay] [pattern.json] | --check | --check-audio | --version")
+	usage := errors.New("usage: syzygo [--autoplay] [pattern.json] | --trial new-folder | --check | --check-audio | --version")
 	for _, arg := range args {
 		switch {
 		case arg == "--autoplay" && !options.autoplay:
@@ -92,7 +96,15 @@ func run(options launch, kit instrument.Kit) error {
 	if options.check {
 		return checkInstall(s)
 	}
-	if options.path != "" {
+	var profile string
+	if options.trialDir != "" {
+		var err error
+		profile, err = startTrial(s, options.trialDir)
+		if err != nil {
+			return fmt.Errorf("start trial: %w", err)
+		}
+		fmt.Println("Trial files and profile in", storage.Display(filepath.Dir(profile)))
+	} else if options.path != "" {
 		path, err := filepath.Abs(options.path)
 		if err != nil {
 			return err
@@ -105,7 +117,11 @@ func run(options launch, kit instrument.Kit) error {
 	}
 	w := new(gio.Window)
 	view := ui.New(s, w.Invalidate)
-	view.StartHome(storage.DataDir())
+	if profile != "" {
+		view.StartHome(profile, nil)
+	} else {
+		view.StartHome(storage.DataDir())
+	}
 	w.Option(gio.Size(1200, 820))
 	return native.New(w, view, kit).Run(options.autoplay)
 }

@@ -51,10 +51,30 @@ session and compares it with the edited pattern. The check uses its own
 temporary folder and ignores outside input. It never uses your profile
 or speakers. Open the app normally to listen on your audio device.
 
+## Try the editor with a separate profile
+
+To do the next two checks without replacing your usual session, quit
+Syzygo and choose a **new folder**. From Terminal, run
+
+```sh
+/Applications/Syzygo.app/Contents/MacOS/Syzygo --trial "$HOME/Syzygo Trial"
+```
+
+From a checkout, use `go run ./cmd/syzygo --trial "$HOME/Syzygo Trial"`.
+The editor opens `Starter.json` at 100 BPM, ready for you to play or
+edit. The folder also contains `VoiceOver.json` and a separate `profile`
+for settings, instruments, recovery and the last session. Choose another
+name each time. Syzygo refuses an existing folder.
+
+The regular file and audio controls work here. Keep all your choices
+inside the trial folder. **Save still updates a file you open elsewhere.**
+Use Save As for anything you want to keep. Quit leaves the trial folder
+in place. Opening Syzygo normally resumes your usual session.
+
 ## Check file choices
 
-Save any work and make an empty folder for this check. Use only files
-you create there. A non-empty pattern such as the starter works well.
+Start with `Starter.json` in the trial folder. If using the regular app,
+save your work and use a separate folder and a copy of a pattern.
 
 1. Choose **File → Save As…** and save a copy as `Trial.json`. Export
    MIDI in the same folder. Expect `Trial.mid`. Repeat that export and
@@ -76,9 +96,10 @@ replacing the MIDI file and whether cancelling preserved your work.
 
 ## Check VoiceOver
 
-Save any work first. Download [VoiceOver.json](examples/VoiceOver.json)
-using **Download raw file** on GitHub, or use the file in `docs/examples`
-in a source checkout. In Syzygo choose **File → Open…** and select it.
+Save any work first. Choose **File → Open…** and select `VoiceOver.json`
+from the trial folder. You can also [download it](examples/VoiceOver.json)
+using **Download raw file** on GitHub or find it in `docs/examples`
+in a source checkout.
 This four-track pattern gives the hi-hat to a hand, creating nine
 conflicts. The check works with playback stopped.
 

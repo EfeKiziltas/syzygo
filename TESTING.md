@@ -115,6 +115,11 @@ mix in memory. [The portable test](cmd/syzygo/check_test.go) also removes
 the saved file to verify that falling back to an untitled session fails
 the installation check.
 
+For an [interactive trial](docs/macos.md#try-the-editor-with-a-separate-profile)
+use `--trial` with a new folder. [The command tests](cmd/syzygo/trial_test.go)
+check the two patterns, refusal of existing paths and the last session
+after an edit. Confirm file choices and spoken feedback in that window.
+
 On the hosted runners, the installed app also plays the
 [three-limb audio check](docs/macos.md#check-playback-and-output-delay).
 The [sample comparison](docs/parity-checks.md#three-limb-playback-at-six-rates)

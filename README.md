@@ -65,6 +65,11 @@ Use `go run ./cmd/syzygo --check` for a short [installation check](docs/macos.md
 It opens its own window, plays into memory and deletes its temporary
 pattern, exports and profile when it finishes.
 
+To try the editor yourself with a separate session and instrument list,
+run `go run ./cmd/syzygo --trial "$HOME/Syzygo Trial"`. Choose a new
+folder. It keeps two [example patterns](docs/macos.md#try-the-editor-with-a-separate-profile),
+your trial profile and any work you save there.
+
 For the [audible output check](docs/macos.md#check-playback-and-output-delay),
 lower the volume and run `go run ./cmd/syzygo --check-audio`. This plays a
 three-second pattern on the default output and reports position, queue
