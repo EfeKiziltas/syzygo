@@ -207,3 +207,28 @@ func TestMoveWithPendingFieldAndOwnClock(t *testing.T) {
 		t.Fatal("edit merged with move")
 	}
 }
+
+func TestMenuUndoFollowsTrack(t *testing.T) {
+	w := window(t, 820, 480)
+	e := w.session.Editor
+	for e.Add(w.session.Kit) {
+	}
+	for _, to := range []int{15, 14, 0} {
+		if !e.Move(1, to) {
+			t.Fatal("move", to)
+		}
+	}
+	w.frame()
+	w.focusButton(t, "1/mute")
+	for range 2 {
+		w.QueueMenu(MenuAction{Version: w.Menu().Version, Name: "undo"})
+	}
+	w.frame()
+	w.frame()
+	w.wantFocus(t, "1/mute")
+	w.shortcut(key.NameSpace, 0)
+	p := e.Pattern()
+	if p.Index(1) != 15 || !p.Tracks[15].Muted || p.Tracks[0].Muted {
+		t.Fatal("expected Space to mute the original track after two Undo commands")
+	}
+}

@@ -982,6 +982,18 @@ func TestAccessibleTrackPosition(t *testing.T) {
 	if s.Editor.Pattern().Index(1) != 14 {
 		t.Fatal("Undo did not reverse the last move")
 	}
+	w.wantFocus(t, "1/grip")
+	w.shortcut("Z", key.ModShortcut|key.ModShift)
+	w.wantFocus(t, "1/grip")
+	if s.Editor.Pattern().Index(1) != 0 {
+		t.Fatal("Redo did not bring the track back to the top")
+	}
+	w.assisted(first.ID, "set", "16")
+	w.assisted(w.accessItem(t, "button", "Close track settings").ID, "press", "")
+	w.wantFocus(t, "1/sound")
+	if !w.accessItem(t, "button", "Track 16 Ride").Focused {
+		t.Fatal("expected focus to follow the track to the last row")
+	}
 }
 
 func TestAccessibleSingleTrack(t *testing.T) {

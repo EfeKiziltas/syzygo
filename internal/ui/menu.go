@@ -144,10 +144,21 @@ func (c canvas) command(a MenuAction) {
 			return
 		}
 		c.endEdit()
+		editor := c.session.Editor
+		before := editor.Pattern()
 		if a.Name == "undo" {
-			c.session.Editor.Undo()
+			editor.Undo()
 		} else {
-			c.session.Editor.Redo()
+			editor.Redo()
+		}
+		// A restored track may now be far outside the viewport. Bring
+		// it back before the list retires the currently focused control.
+		site := c.nav.last
+		if i := site.row - 1; c.reveal == 0 && i >= 0 && i < len(before.Tracks) && c.gtx.Focused(site.tag) {
+			id := before.Tracks[i].ID
+			if editor.Pattern().Index(id) != i {
+				c.reveal = id
+			}
 		}
 	case "new":
 		if len(c.session.Editor.Pattern().Tracks) >= document.MaxTracks {

@@ -1219,6 +1219,15 @@ the number beside it also offers a press to type a value. The
 [native test](../internal/native/check_darwin.m) moves the ride down
 through accessibility, then back up through the window's arrow key.
 
+Undoing a move from row 15 to row 1 used to leave focus on the new
+first track. The [position](../internal/ui/access_test.go) and
+[menu](../internal/ui/reorder_test.go) tests follow the same handle
+through Undo and Redo and use Space to mute the original track after
+two Undo commands. The [keyboard tests](../internal/ui/navigation_test.go)
+also open settings from the track name, rate and settings button at
+820 × 480 and 1200 × 820. Closing the panel returns to the opener.
+After a mouse click on **Close track settings**, Space starts playback.
+
 [Batched input tests](../internal/ui/access_test.go) reproduced reversed
 Undo order, a lost notation change and a premature Save or Quit. The
 reader's requests now follow arrival order. The editor finishes a field
