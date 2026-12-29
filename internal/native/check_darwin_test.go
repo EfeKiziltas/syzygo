@@ -62,7 +62,7 @@ func TestAppKitWindow(t *testing.T) {
 			view = e.View
 		case *gio.ClosingEvent:
 			t.Logf("AppKit close request, approved %t, dirty %t", v.CloseApproved, s.Dirty())
-			if !v.WindowClose() {
+			if !adapter.requestClose() {
 				e.Abort()
 			}
 		case gio.DestroyEvent:

@@ -63,6 +63,13 @@ func (w *Window) NextEvent() event.Event {
 	return w.translate(w.window.Event())
 }
 
+func (w *Window) requestClose() bool {
+	// A red-button close comes through Gio, outside the AppKit message
+	// queue. Deliver earlier edits before the window stops accepting input.
+	w.BeforeFrame()
+	return w.editor.WindowClose()
+}
+
 // AppKit can retain the view after close. On X11 the driver is already
 // gone after detachment and another Event can initialise a second window.
 // Treat detachment as final only after the editor has approved closing.

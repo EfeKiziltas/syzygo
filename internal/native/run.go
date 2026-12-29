@@ -30,7 +30,7 @@ func (platform *Window) Run(autoplay bool) error {
 		case gio.ConfigEvent:
 			minimised = e.Config.Mode == gio.Minimized
 		case *gio.ClosingEvent:
-			if !view.WindowClose() {
+			if !platform.requestClose() {
 				e.Abort()
 				if minimised {
 					w.Option(gio.Windowed.Option())
