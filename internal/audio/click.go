@@ -5,8 +5,8 @@ import (
 	"github.com/EfeKiziltas/syzygo/internal/synth"
 )
 
-// A click only goes through the master. Its short fade is kept separate
-// from track tails so a transport change can retire all track voices.
+// A click only goes through the master. Its short fade stays
+// independent of track moves and changes of sound.
 type clickVoice struct {
 	active               voice
 	fade                 [maxFade]float32
@@ -43,18 +43,5 @@ func (c *clickVoice) addTo(out []float32) {
 		c.fade[c.offset] = 0
 		c.offset = (c.offset + 1) % c.length
 		c.left--
-	}
-}
-
-func (m *Mixer) renderStopped(out []float32) {
-	clear(out)
-	n := min(m.ring, len(out))
-	if n == 0 {
-		return
-	}
-	m.ring -= n
-	m.click.addTo(out[:n])
-	for i, x := range out[:n] {
-		out[i] = limit(m.master.tick(x))
 	}
 }

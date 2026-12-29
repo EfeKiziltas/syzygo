@@ -388,6 +388,39 @@ of 256, shortening the last. Hash each rate's concatenated mono float32
 samples as little-endian bytes without headers. Go uses 1, 127, 256, 511
 and 997 frames in turn to exercise different callback boundaries.
 
+## Stop and restart
+
+The [transport comparison](../internal/app/transport_test.go) checks the
+actual samples either side of Stop, including a change from the Bright
+ride to the Dark one. On Linux amd64 all 352,146 frames matched
+[Syzygy v2.1.0](compatibility.md#reference) across the six rates above.
+Use `SYZYGO_ALL_RATES=1 go test -count=1 -run TestRingingAfterStop ./internal/app`
+to include the four higher rates.
+
+To reproduce the reference, use a fresh Rust mixer per row and the
+starter at 100 BPM. For a ride on its own keep just the first track
+with its original volume, steps and identity. Use `strike(0, Step::Accent)`
+for Listen. Each number is the frame count to render after that action.
+
+| Parts | Actions in order |
+| --- | --- |
+| Starter | Play 256, Stop 50,000, Play 145, Stop 29, Play 3,072 |
+| Bright ride | Play 256, switch to Dark 17, Stop 512 |
+| Bright ride | Play 128, Stop 64, switch to Dark 211, Play 1,024 |
+| Bright ride | Listen 888, Play 932 |
+| Bright ride | Play 11, Stop 512, Listen 634 |
+
+Render up to 256 frames per call, shortening the last buffer at each
+action. Hash all five rows together in order at each rate, as above.
+The Go test uses buffers of up to 511 frames. The
+[full-cycle comparison](../internal/app/files_test.go) stops the live
+starter just before it repeats and checks its entire decay against WAV.
+
+The [audition test](../internal/player/preview_test.go) also checks the
+first sample after turning down a fader in silence. Previously a hit
+at 0.25 started at 0.24896 even after the 5 ms ramp should have finished.
+With the track or master slider at 50% the sample is now 0.0625.
+
 ## Three-limb playback at six rates
 
 The [audible check](macos.md#check-playback-and-output-delay) uses the
@@ -469,7 +502,8 @@ appeared. The original click and unaffected sounds were reused.
 Play retries on the next frame and then at 50 ms intervals. A fake
 clock checked both sides of each deadline. Even 1,000 unchanged frames
 before the first callback produced just one accepted Play. Stop cancelled
-100 pending starts during one read and remained silent afterwards.
+100 pending starts during one read. Only the original hits rang out,
+including the short fade when a track was removed.
 [Resource retirement](../internal/player/player_test.go) exercises Stop
 during 2,048 changes of sound with collection running. At `d596584`
 the [command tests](../internal/ui/menu_test.go) also cover a menu press

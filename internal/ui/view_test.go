@@ -3,6 +3,7 @@ package ui
 import (
 	"errors"
 	"image"
+	"slices"
 	"testing"
 	"time"
 
@@ -15,6 +16,7 @@ import (
 	"gioui.org/unit"
 
 	"github.com/EfeKiziltas/syzygo/internal/app"
+	"github.com/EfeKiziltas/syzygo/internal/audio"
 	"github.com/EfeKiziltas/syzygo/internal/document"
 	"github.com/EfeKiziltas/syzygo/internal/instrument"
 	"github.com/EfeKiziltas/syzygo/internal/music"
@@ -103,11 +105,19 @@ func TestPlayEditUndo(t *testing.T) {
 	if s.Player.State().Playing {
 		t.Fatal("Stop had no effect")
 	}
-	for _, sample := range out {
-		if sample != 0 {
-			t.Fatal("audio after stop")
-		}
+	// The first hit is still ringing. No new step or preview is due.
+	var ref audio.Mixer
+	ref.Start(start.Plan)
+	want := make([]float32, len(out))
+	for range 3 {
+		ref.Render(want)
 	}
+	ref.Stop()
+	ref.Render(want)
+	if !slices.Equal(out, want) {
+		t.Fatal("Stop changed the tail of the first hit")
+	}
+	w.finishTail(t)
 }
 
 func TestWindowSizesAndRecovery(t *testing.T) {

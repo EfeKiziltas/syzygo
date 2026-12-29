@@ -400,9 +400,9 @@ func TestExportRefreshesWorkingSample(t *testing.T) {
 	if fallback == [256]float32{} {
 		t.Fatal("missing WAV did not fall back to the kit sound")
 	}
-	// Stop the ride's tail before comparing the first two recovered frames.
+	// Let the ride finish before comparing the first two recovered frames.
 	w.session.Stop()
-	w.session.Player.Render(fallback[:])
+	w.finishTail(t)
 	w.alerts.post("Recovery", failure, "independent")
 	src := []byte("RIFF\x28\x00\x00\x00WAVEfmt \x10\x00\x00\x00\x01\x00\x01\x00\x80\xbb\x00\x00\x80\xbb\x00\x00\x01\x00\x08\x00data\x04\x00\x00\x00\xC0\x80\x80\x80")
 	if err := os.WriteFile(file, src, 0600); err != nil {

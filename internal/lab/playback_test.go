@@ -47,6 +47,8 @@ func TestPlayback(t *testing.T) {
 	}
 	p.Toggle()
 	must(t, p.Sync(s))
+	m.Start(p.current.plan)
+	m.Render(want[:]) // the audition is still ringing under the first hit
 	out.Render(got[:])
 	state := out.State()
 	if got != want || !state.Playing || state.Plan.Rate != 16000 {
@@ -61,8 +63,9 @@ func TestPlayback(t *testing.T) {
 	}
 	edit(t, s, func(p *instrument.Preset) { p.Note = 36 })
 	must(t, p.Sync(s))
+	m.Render(want[:])
 	out.Render(got[:])
-	if out.State().Plan != state.Plan || out.State().Position.Beat <= state.Position.Beat || p.pending != (soundKey{}) {
+	if got != want || out.State().Plan != state.Plan || out.State().Position.Beat <= state.Position.Beat || p.pending != (soundKey{}) {
 		t.Fatal("MIDI edit restarted audio")
 	}
 	p.Toggle()
@@ -70,8 +73,10 @@ func TestPlayback(t *testing.T) {
 		t.Fatal("heard edit whilst stopping")
 	}
 	must(t, p.Sync(s))
+	m.Stop()
+	m.Render(want[:])
 	out.Render(got[:])
-	if p.Playing() || out.State().Playing || got != ([256]float32{}) {
+	if p.Playing() || out.State().Playing || got != want {
 		t.Fatal("did not stop")
 	}
 }

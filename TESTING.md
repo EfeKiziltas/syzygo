@@ -63,6 +63,7 @@ writer test separately from the race detector when measuring allocations.
 go test -count=1 -run TestKitQuality ./internal/synth
 go test -count=1 -run TestAudioCheckSamples ./cmd/syzygo
 SYZYGO_ALL_RATES=1 go test -count=1 -run TestLiveLoops ./internal/export
+SYZYGO_ALL_RATES=1 go test -count=1 -run TestRingingAfterStop ./internal/app
 SYZYGO_LONG_WAV=1 go test -count=1 -v -run TestThirtyMinuteWAV ./internal/export
 go test -run 'TestReconnectDuringRead|TestIncrementalPreparation' ./internal/app
 go test -run 'TestBurstBeforeFirstReport|TestIrregularOutput' ./internal/player

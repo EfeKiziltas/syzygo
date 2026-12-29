@@ -23,9 +23,12 @@ The [parity checklist](docs/parity.md) links each verified result to its evidenc
   owns the last saved snapshot and the practice settings. It rebuilds the
   [score](internal/analysis/score.go) only when a written part changes.
 - At the end of a frame, the session prepares a complete playback plan when
-  needed. The [player](internal/player/player.go) publishes the latest plan
-  through one atomic pointer. A new Play advances a generation. Edits retain
-  the generation and Stop clears the pointer. The single renderer adopts
+  needed. The [player](internal/player/player.go) publishes a single
+  playback request through an atomic pointer. A new Play advances a
+  generation. Edits retain the generation and Stop clears the request.
+  Whilst stopped a second pointer carries only the latest settings for
+  [sounds still ringing](internal/player/stop_test.go). It cannot trigger a
+  stroke, advance a clock or resume playback. The single renderer adopts
   changes at a buffer boundary and publishes position, peak and the plan it
   actually used. The UI can distinguish a request from a rendered buffer.
   The renderer publishes [integer clocks](internal/audio/clock.go).

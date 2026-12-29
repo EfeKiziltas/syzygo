@@ -58,6 +58,11 @@ func TestAuditionThroughMixer(t *testing.T) {
 	s.Flush()
 	expectAudition(t, s, 1)
 	s.Stop()
+	// Let the existing ride finish. Only a fresh preview could then sound.
+	var tail [2048]float32
+	for i := 0; i < 4*s.Player.Rate(); i += len(tail) {
+		s.Player.Render(tail[:])
+	}
 	s.HearChange(e.Pattern().Tracks[0])
 	s.Flush()
 	expectAudition(t, s, 0)

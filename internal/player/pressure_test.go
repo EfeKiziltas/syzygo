@@ -204,8 +204,15 @@ func runBuffers(t *testing.T, own int, paced, edit bool) {
 	checkCapture(t, samples, own, exports)
 	p.Stop()
 	p.RenderChannels(out[:], 2)
-	if p.State().Playing || out != [2 * frames]float32{} {
+	if s := p.State(); s.Playing || s.Requested || s.Position != (audio.Position{}) || out == [2 * frames]float32{} {
 		t.Fatal("Stop missed first buffer")
+	}
+	// Each busy voice is one second long. No new attacks may extend it.
+	for i := 0; i < audio.Rate*2; i += frames {
+		p.RenderChannels(out[:], 2)
+	}
+	if out != [2 * frames]float32{} {
+		t.Fatal("the stopped mix kept triggering hits")
 	}
 }
 

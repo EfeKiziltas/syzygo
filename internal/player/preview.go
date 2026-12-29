@@ -34,6 +34,7 @@ func (p *Player) Preview(plan *audio.Plan, lanes uint16, click bool) {
 	var next *request
 	if old == nil {
 		p.generation++
+		p.resting.Store(nil)
 		next = &request{generation: p.generation, plan: plan}
 	} else {
 		next = old.withPlan(plan)

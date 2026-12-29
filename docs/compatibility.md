@@ -69,6 +69,13 @@ Play. Switching the metronome off starts the tracks immediately. Use the
 [output delay](https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/document/src/model/position.rs)
 to keep the last click visible whilst the first hit is still queued.
 
+[Stop](https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/audio/src/sequencer.rs)
+cancels the count, future strokes and unheard previews. Let a hit that
+has started ring out through its strip and the master. Removing or
+replacing its sound still gives it a three-millisecond fade, even if Stop
+comes partway through. Play starts the clocks and the attack sequence
+afresh. Earlier hits can still be heard under the new downbeat.
+
 For a live [volume change](https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/audio/src/strip.rs),
 move at a constant rate from the current level. A full-scale change takes
 about 5 ms, a quarter-scale change about 1.25 ms. A second edit can turn the

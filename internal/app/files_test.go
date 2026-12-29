@@ -17,7 +17,7 @@ import (
 )
 
 // The device and the WAV encoder ask for different block sizes. Compare a
-// complete cycle before the next downbeat, where only the file decays.
+// complete cycle and the ringing sounds after Stop on the next downbeat.
 func TestLiveCycleMatchesWAV(t *testing.T) {
 	kit, err := instrument.Load()
 	if err != nil {
@@ -39,7 +39,10 @@ func TestLiveCycleMatchesWAV(t *testing.T) {
 	s.Player.Render(buf[:256])
 	s.WantPlay = false
 	s.Flush()
-	s.Player.Render(buf[:256])
+	// Let the first ride finish before comparing with a fresh WAV.
+	for i := 0; i < 4*s.Player.Rate(); i += len(buf) {
+		s.Player.Render(buf)
+	}
 	path := filepath.Join(t.TempDir(), "cycle.wav")
 	if _, err := WriteFile(path, s.Editor.Pattern(), kit); err != nil {
 		t.Fatal(err)
@@ -57,8 +60,14 @@ func TestLiveCycleMatchesWAV(t *testing.T) {
 	s.WantPlay = true
 	s.Flush()
 	sizes := [...]int{1, 127, 256, 511, 997}
-	for offset, block := 0, 0; offset < frames; block++ {
-		n := min(frames-offset, sizes[block%len(sizes)])
+	end := (len(data) - 44) / 2
+	for offset, block := 0, 0; offset < end; block++ {
+		n := min(end-offset, sizes[block%len(sizes)])
+		if offset < frames {
+			n = min(n, frames-offset)
+		} else if offset == frames {
+			s.Stop()
+		}
 		s.Player.Render(buf[:n])
 		for i, v := range buf[:n] {
 			got := int16(math.Round(float64(v * 32767)))

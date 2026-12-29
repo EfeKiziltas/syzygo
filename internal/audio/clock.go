@@ -19,6 +19,9 @@ type Clock struct {
 }
 
 func (m *Mixer) Clock() Clock {
+	if m.stopped {
+		return Clock{}
+	}
 	c := Clock{Ticks: m.ticks, CountTicks: m.countTicks, Counting: m.counting}
 	if !m.counting && m.plan != nil {
 		for i := range m.plan.Parts {

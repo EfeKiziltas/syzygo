@@ -18,41 +18,63 @@ type Mixer struct {
 	preview                     uint16
 	ring                        int
 	ticks, nextBeat, countTicks uint64
-	counting                    bool
+	counting, stopped           bool
 }
 
+// Start rewinds the clocks and the choice of attack on each drum. A hit
+// already on its way to the speakers can ring into the next count or bar.
 func (m *Mixer) Start(p *Plan) {
-	m.click.finish()
-	// Use whole milliseconds, as in the released fade at 44.1 kHz.
-	length := p.Rate / 1000 * 3
-	if m.click.length != length {
-		m.click = clickVoice{length: length}
+	if m.plan == nil || m.plan.Rate != p.Rate {
+		// Use whole milliseconds, as in the released fade at 44.1 kHz.
+		length := p.Rate / 1000 * 3
+		*m = Mixer{plan: p}
+		m.voices.tails.length, m.click.length = length, length
+		for i := range p.Parts {
+			m.lanes[i].strip.snap(p.Strips[i])
+		}
+		m.master.snap(p.Master)
+	} else {
+		m.Update(p)
 	}
-	*m = Mixer{plan: p, click: m.click}
-	m.voices.tails.length = length
+	m.cancelPreviews()
+	m.stopped = false
+	m.ticks, m.nextBeat, m.countTicks = 0, 0, 0
 	if p.Click.On {
 		m.countTicks = uint64(p.Click.CountBars*p.Click.BeatsPerBar) * p.ticksPerBeat()
-		m.counting = m.countTicks != 0
 	}
+	m.counting = m.countTicks != 0
 	for i, part := range p.Parts {
-		m.lanes[i].align(part, p, 0, false)
-		m.lanes[i].strip.snap(p.Strips[i])
+		l := &m.lanes[i]
+		l.contacts = [3]uint8{}
+		l.align(part, p, 0, false)
 	}
-	m.master.snap(p.Master)
 }
 
+// Stop cancels future attacks. The stopped mixer follows the same path
+// as an audition, through the last ringing sample and the filter tails.
 func (m *Mixer) Stop() {
-	if m.plan == nil {
+	if m.plan == nil || m.stopped {
 		return
 	}
-	if n := m.click.remaining(); n > 0 && (m.click.active.pos != 0 || m.click.left > 0) {
-		if m.click.active.pos == 0 {
-			m.click.active = voice{}
-		}
-		*m = Mixer{click: m.click, master: m.master, ring: n + m.plan.Rate/4}
-		return
+	m.cancelPreviews()
+	m.stopped = true
+	m.counting = false
+	n := max(m.click.remaining(), m.voices.tails.left)
+	for live := m.voices.live; live != 0; live &= live - 1 {
+		v := &m.voices.active[bits.TrailingZeros64(live)]
+		n = max(n, len(v.samples)-v.pos)
 	}
-	*m = Mixer{}
+	for i := range m.voices.fading {
+		n = max(n, m.voices.fading[i].left)
+	}
+	m.ring = n + m.plan.Rate/4
+}
+
+func (m *Mixer) cancelPreviews() {
+	m.preview = 0
+	if m.click.active.pos == 0 {
+		m.click.active = voice{}
+	}
 }
 
 // Update adopts a complete edit at the start of a buffer. Reordered tracks
@@ -187,7 +209,14 @@ const blockFrames = 128
 
 func (m *Mixer) Render(out []float32) {
 	if m.plan == nil {
-		m.renderStopped(out)
+		clear(out)
+		return
+	}
+	if m.stopped {
+		m.RenderPreviews(out)
+		if m.ring == 0 {
+			*m = Mixer{}
+		}
 		return
 	}
 	m.renderDry(out)

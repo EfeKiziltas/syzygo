@@ -2,7 +2,6 @@ package app
 
 import (
 	"path/filepath"
-	"slices"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -152,7 +151,10 @@ func TestStopBeforeRetry(t *testing.T) {
 	s.Attach(NewLibrary(audio.Rate))
 	s.WantPlay = true
 	s.Flush()
-	var buf [256]float32
+	var buf, ringing [256]float32
+	var reference audio.Mixer
+	reference.Start(s.plan)
+	reference.Render(ringing[:])
 	s.Player.Render(buf[:])
 	b := blockRead(t, s)
 	path := filepath.Join(t.TempDir(), "new.wav")
@@ -176,7 +178,9 @@ func TestStopBeforeRetry(t *testing.T) {
 		}
 	}
 	s.Player.Render(buf[:])
-	if s.Player.State().Playing {
+	reference.Stop()
+	reference.Render(ringing[:])
+	if s.Player.State().Playing || buf != ringing {
 		t.Fatal("Stop missed first callback")
 	}
 	s.Editor.Remove(4)
@@ -186,8 +190,10 @@ func TestStopBeforeRetry(t *testing.T) {
 		s.FlushAt(now.Add(time.Second))
 	}
 	s.Player.Render(buf[:])
+	reference.Update(s.plan)
+	reference.Render(ringing[:])
 	if s.Player.Requested() || s.Player.State().Playing || b.reads.Load() != 1 ||
-		len(s.plan.Parts) != 3 || slices.Min(buf[:]) != 0 || slices.Max(buf[:]) != 0 {
+		len(s.plan.Parts) != 3 || buf != ringing {
 		t.Fatal("late recording restored playback, an accent or a deleted part")
 	}
 }

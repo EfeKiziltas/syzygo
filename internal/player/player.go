@@ -22,8 +22,9 @@ type request struct {
 type Player struct {
 	rate       int // selected before the first callback
 	desired    atomic.Pointer[request]
-	generation uint64 // window only
-	issued     uint64 // monotonically increasing preview number, window only
+	resting    atomic.Pointer[audio.Plan] // edits to a sound still ringing after Stop
+	generation uint64                     // window only
+	issued     uint64                     // monotonically increasing preview number, window only
 
 	active            *request // renderer only
 	heard             uint64
@@ -37,6 +38,7 @@ type Player struct {
 // Play always rewinds, even if Stop and Play both arrived between buffers.
 func (p *Player) Play(plan *audio.Plan) {
 	p.generation++
+	p.resting.Store(nil)
 	p.desired.Store(&request{generation: p.generation, plan: plan, playing: true})
 }
 
@@ -58,11 +60,18 @@ func (p *Player) TransportReports() (completed uint64, expected bool) {
 func (p *Player) Update(plan *audio.Plan) {
 	if old := p.desired.Load(); old != nil {
 		p.desired.Store(old.withPlan(plan))
+	} else {
+		p.resting.Store(plan)
 	}
 }
 
 // Stop needs no free queue slot and cancels an unobserved Play.
-func (p *Player) Stop() { p.desired.Store(nil) }
+func (p *Player) Stop() {
+	if r := p.desired.Load(); r != nil {
+		p.resting.Store(r.plan)
+		p.desired.Store(nil)
+	}
+}
 
 // Render fills the mono mix for one callback.
 func (p *Player) Render(out []float32) {
@@ -77,6 +86,9 @@ func (p *Player) Render(out []float32) {
 			p.mixer.Stop()
 		case p.active == nil || p.active.generation != req.generation:
 			p.recentPeak.Store(0)
+			if !req.playing {
+				p.mixer.Stop()
+			}
 			p.mixer.Start(req.plan)
 		default:
 			p.mixer.Update(req.plan)
@@ -87,6 +99,9 @@ func (p *Player) Render(out []float32) {
 		p.active = req
 	}
 	if req == nil {
+		if edit := p.resting.Load(); edit != nil {
+			p.mixer.Update(edit)
+		}
 		p.mixer.Render(out)
 		if p.status.active.Load() != nil {
 			p.status.publish(nil, audio.Clock{}, 0)

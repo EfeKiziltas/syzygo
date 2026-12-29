@@ -22,6 +22,23 @@ func (w *testWindow) expectSound(t *testing.T, want bool) {
 		t.Fatalf("got sound %t, wanted %t with stationary transport", heard, want)
 	}
 	w.session.Stop()
+	if want {
+		w.finishTail(t)
+	}
+}
+
+// Keep one audition from disguising a second one. The kit sounds in
+// these checks finish within four seconds on the simulated device.
+func (w *testWindow) finishTail(t *testing.T) {
+	t.Helper()
+	p := w.session.Player
+	var buf [2048]float32
+	for i := 0; i < 4*p.Rate(); i += len(buf) {
+		p.Render(buf[:])
+	}
+	if p.State().Playing || buf != [2048]float32{} {
+		t.Fatal("still sounding after the last hit")
+	}
 }
 
 func TestListenAndDisconnect(t *testing.T) {
