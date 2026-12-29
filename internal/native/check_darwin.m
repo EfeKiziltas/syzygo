@@ -1,6 +1,7 @@
 //go:build darwin && cgo && !ios && appkitcheck
 
 #import <AppKit/AppKit.h>
+#include <string.h>
 #include <sys/stat.h>
 
 // Only the tagged integration test uses these helpers. All events are
@@ -63,7 +64,7 @@ static const char *checkLocked(NSMenu *bar) {
     return NULL;
 }
 
-static const char *checkSheet(NSWindow *window, NSString *expected, NSString *folder) {
+static const char *checkSheet(NSWindow *window, NSString *expected, NSString *folder, char **suggested) {
     NSSavePanel *panel = [(id)NSApp.delegate valueForKey:@"panel"];
     if (!window.attachedSheet || !panel || !panel.visible || !panel.directoryURL) return "wait";
     BOOL open = [expected isEqualToString:@"open"];
@@ -82,10 +83,14 @@ static const char *checkSheet(NSWindow *window, NSString *expected, NSString *fo
         NSLog(@"Panel %@ opened %@, expected %@",expected,panel.directoryURL.path,folder);
         return "wrong starting folder";
     }
-    dispatch_async(dispatch_get_main_queue(), ^{
-        if (open || cancel) [panel cancel:nil];
-        else [panel ok:panel];
-    });
+    // macOS 10.15 and later prohibit programmatic confirmation. Read
+    // the suggested URL for the Go test, then cancel every system sheet.
+    if (!open && !cancel) {
+        NSURL *url = [panel.directoryURL URLByAppendingPathComponent:panel.nameFieldStringValue];
+        if (!url.fileSystemRepresentation) return "invalid destination";
+        *suggested = strdup(url.fileSystemRepresentation);
+    }
+    dispatch_async(dispatch_get_main_queue(), ^{ [panel cancel:nil]; });
     return NULL;
 }
 
@@ -104,7 +109,7 @@ static const char *undoByKey(NSWindow *window, NSMenu *bar) {
     return [bar performKeyEquivalent:event] ? NULL : "Command-Z did not reach the menu";
 }
 
-const char *syzygoCheck(uintptr_t view, const char *step, const char *expected, const char *version) {
+const char *syzygoCheck(uintptr_t view, const char *step, const char *expected, const char *version, char **suggested) {
     static id<NSAccessibility> oldTempo;
     @autoreleasepool {
         if (!NSThread.isMainThread) return "not on the AppKit thread";
@@ -187,7 +192,7 @@ const char *syzygoCheck(uintptr_t view, const char *step, const char *expected, 
                 oldTempo.isAccessibilityFocused || NSApp.accessibilityApplicationFocusedUIElement == oldTempo ||
                 [oldTempo isAccessibilitySelectorAllowed:@selector(accessibilityPerformIncrement)] ||
                 [oldTempo accessibilityPerformIncrement])) return "covered control still active";
-            return checkSheet(window,[action substringFromIndex:6],[NSString stringWithUTF8String:expected]);
+            return checkSheet(window,[action substringFromIndex:6],[NSString stringWithUTF8String:expected],suggested);
         }
         if ([action isEqualToString:@"locked"]) {
             if (oldTempo.isAccessibilityEnabled || [oldTempo accessibilityPerformIncrement])

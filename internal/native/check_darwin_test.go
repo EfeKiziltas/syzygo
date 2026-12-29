@@ -51,7 +51,7 @@ func TestAppKitWindow(t *testing.T) {
 	var ops op.Ops
 	var view uintptr
 	var last appearance
-	var sheet, writing string
+	var sheet, proposed, writing string
 	var frames int
 	steps := []string{
 		"window", "controls", "reset tempo", "light", "dark",
@@ -81,15 +81,19 @@ func TestAppKitWindow(t *testing.T) {
 		case gio.FrameEvent:
 			gtx := gio.NewContext(&ops, e)
 			items := adapter.take()
-			for _, m := range items {
+			for i, m := range items {
 				if m.look != 0 {
 					last = m.look
 				}
 				if m.panel != 0 {
-					// Only pass the reply to a real file worker after verifying
-					// a fresh destination in this test's temporary directory.
-					writing = checkDestination(t, dir, sheet, m)
-					sheet = ""
+					if m.path != "" || m.replace {
+						t.Fatalf("expected a cancelled sheet, got %+v", m)
+					}
+					// Simulate choosing the name from the cancelled system
+					// sheet only after checking that it is new and isolated.
+					checkDestination(t, dir, sheet, proposed)
+					items[i].path, writing = proposed, proposed
+					sheet, proposed = "", ""
 				}
 			}
 			adapter.apply(items)
@@ -177,7 +181,7 @@ func TestAppKitWindow(t *testing.T) {
 				}
 			}
 			var result string
-			w.Run(func() { result = checkWindow(view, step, expected) })
+			w.Run(func() { result, proposed = checkWindow(view, step, expected) })
 			if result == "wait" {
 				continue
 			}
@@ -200,25 +204,21 @@ func TestAppKitWindow(t *testing.T) {
 	}
 }
 
-func checkDestination(t *testing.T, dir, sheet string, m message) string {
+func checkDestination(t *testing.T, dir, sheet, path string) {
 	t.Helper()
-	if sheet == "" || m.replace {
-		t.Fatalf("unexpected sheet answer for %q: %+v", sheet, m)
-	}
 	if sheet == "open" || sheet == "cancel" {
-		if m.path != "" {
-			t.Fatalf("cancel returned %q", m.path)
+		if path != "" {
+			t.Fatalf("unexpected suggestion %q", path)
 		}
-		return ""
+		return
 	}
-	folder, err := filepath.EvalSymlinks(filepath.Dir(m.path))
-	if err != nil || folder != dir || filepath.Base(m.path) != "Beat 7."+sheet {
-		t.Fatalf("unexpected %s destination %q in %q: %v", sheet, m.path, dir, err)
+	folder, err := filepath.EvalSymlinks(filepath.Dir(path))
+	if err != nil || sheet == "" || folder != dir || filepath.Base(path) != "Beat 7."+sheet {
+		t.Fatalf("unexpected %s destination %q in %q: %v", sheet, path, dir, err)
 	}
-	if _, err := os.Lstat(m.path); !errors.Is(err, os.ErrNotExist) {
+	if _, err := os.Lstat(path); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("expected an unused temporary name, got %v", err)
 	}
-	return m.path
 }
 
 func checkExport(t *testing.T, s *app.Session, path string) {
