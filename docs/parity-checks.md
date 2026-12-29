@@ -451,6 +451,31 @@ each export shortcut and the first Save button press. Escape cancels
 each action. The [Sound Lab checks](../internal/ui/lab_test.go) look
 for the new dialog and its Cancel button in that same frame.
 
+In the [instrument editor](../internal/ui/maker_test.go) at `b987635`,
+clicking **Length** with the tempo selected and typing `1.25` before
+the next redraw could change tempo to 125 BPM. The first edit now
+belongs to Length. Undo selects the original duration. The same test
+covers the instrument name, sound name and name of a saved copy.
+Another test tries to open three of these fields together. Only the
+first request can initialise the dialog.
+
+In a private Sound Lab window on Linux at `b987635`, a click followed
+by typing within 1 to 8 ms lost two of six first letters in the
+instrument name, three of six in the sound name and four of six digits
+in Length. With the [shared input handling](../internal/ui/text_focus.go),
+all 18 edits reached their fields. Escape left the copies of the kit
+and supplied instruments unchanged. The [Sound Lab tests](../internal/ui/lab_test.go)
+also deliver a reader press, then a name and Return together. Undo
+should restore the original sound name and clear the save indicator.
+
+Pressing a button through the reader can open a dialog before keyboard
+focus has caught up. In 54 of 60 Gio trials, closing the dialog returned
+to the previous control or left nothing focused. With the initiating
+button recorded, all 60 returned to it. The
+[reader tests](../internal/ui/access_test.go) start on Play and open
+dialogs in both windows. Escape and Cancel should take focus back to
+the button that opened the dialog. Each question offers one Cancel action.
+
 On Linux, opening `ThreeLimbs.json` in a new trial had failed with
 `hreeLimbs.json`. The same typing sequence now opened the pattern.
 The test played through a simulated output, switched each track's

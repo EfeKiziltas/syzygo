@@ -173,6 +173,14 @@ the original controls. Return and Space share that input order. On
 activation, let the new field take the next digit before the old
 button can consume it. A second Return submits the value.
 
+The [instrument editor](internal/ui/maker.go) and Sound Lab use the
+same handover when a button opens a name or knob field. Keep focus
+until the new field can take it. A press from a screen reader is
+delivered at the end of one layout and applied during the next one.
+Keep the button identity across that boundary so an immediate Return
+can apply the text. A second press behind the new dialog must leave
+its text and target alone.
+
 Use a distinct clipboard target for as long as that field keeps focus
 and its history is current. Changing a pad, closing the settings or
 entering another field retires the target. When upgrading Gio, check
