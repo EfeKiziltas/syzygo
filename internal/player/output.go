@@ -34,7 +34,7 @@ func (p *Player) Rate() int {
 func (p *Player) RenderChannels(out []float32, channels int) {
 	b := p.PrepareChannels(out, channels)
 	if b.frames > 0 {
-		p.publish(b.peak, 0, 0)
+		b.publish(0, 0)
 	}
 }
 
@@ -73,7 +73,7 @@ func (p *Player) PrepareChannels(out []float32, channels int) PendingBuffer {
 // Submit publishes the delivered position and its delay together.
 func (b PendingBuffer) Submit(queued int) {
 	if b.frames > 0 {
-		b.player.publish(b.peak, b.frames, queued)
+		b.publish(b.frames, queued)
 	}
 }
 

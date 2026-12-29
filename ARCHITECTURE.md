@@ -40,7 +40,11 @@ The [parity checklist](docs/parity.md) links each verified result to its evidenc
   peak and delay together. A buffer waiting to be written or refused
   by the queue cannot move a playhead. Both windows use
   `AudibleState`, which subtracts the [reported delay](internal/player/output.go)
-  at each track's tempo before converting to beats.
+  at each track's tempo before converting to beats. When the device
+  still has samples at a previous tempo, the window looks up the
+  [clocks at that edit](internal/player/tempo.go) by track identity.
+  Only the last 16 clock changes are kept. They contain no samples or
+  plans. For older positions the window uses the earliest retained tempo.
   Physical output latency still needs measuring on a Mac.
 - Each [prepared mix](internal/app/prepare.go) has an immutable list of
   parts and a fixed set of strip settings. A fader edit reuses all parts,

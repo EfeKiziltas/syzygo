@@ -133,6 +133,7 @@ func (p *Player) TakePeak() float32 {
 type State struct {
 	Timing             Timing
 	Requested, Playing bool
+	ClockPending       bool // the displayed beat still uses a previous tempo or track clock
 	Plan               *audio.Plan
 	Position           audio.Position
 	Peak               float32
@@ -159,17 +160,20 @@ type report struct {
 	counting          atomic.Bool
 	peak              atomic.Uint32
 	lanes             [music.MaxTracks]atomic.Uint64
+	history           tempoHistory
 }
 
 // Device submissions include the driver's delay in the same report.
-// A standalone render leaves the output timing unchanged.
-func (p *Player) publish(peak float32, frames, queued int) {
+// A standalone render advances the clocks but reports no device frames.
+func (b PendingBuffer) publish(deviceFrames, queued int) {
+	p := b.player
 	s := &p.status
+	peak := b.peak
 	prev, r := s.active.Load(), p.active
 	var pos audio.Clock
 	if r == nil || !r.playing {
 		if prev == nil && p.heard == s.preview.Load() {
-			p.ReportOutput(frames, queued)
+			p.ReportOutput(deviceFrames, queued)
 			return // silent buffers and ringing tails need no new position
 		}
 		r = nil
@@ -182,6 +186,12 @@ func (p *Player) publish(peak float32, frames, queued int) {
 		p.recentPeak.Store(math.Float32bits(peak))
 	}
 	s.sequence.Add(1)
+	if reset {
+		s.history.edits.Store(0)
+	} else if prev.plan != r.plan {
+		s.remember(prev.plan, r.plan)
+	}
+	s.history.frames.Add(uint64(b.frames))
 	s.active.Store(r)
 	s.ticks.Store(pos.Ticks)
 	s.countTicks.Store(pos.CountTicks)
@@ -194,7 +204,7 @@ func (p *Player) publish(peak float32, frames, queued int) {
 	} else {
 		s.preview.Store(p.heard)
 	}
-	p.ReportOutput(frames, queued)
+	p.ReportOutput(deviceFrames, queued)
 	s.sequence.Add(1)
 }
 
@@ -214,25 +224,33 @@ func (p *Player) state(audible bool) State {
 		}
 		r := s.active.Load()
 		out := State{Requested: p.Requested(), Playing: r != nil, Timing: p.Timing(), rendered: r}
-		var clock audio.Clock
 		if r != nil {
 			out.Plan = r.plan
 			out.Peak = math.Float32frombits(s.peak.Load())
-			clock.Ticks = s.ticks.Load()
-			clock.CountTicks = s.countTicks.Load()
-			clock.Counting = s.counting.Load()
-			for i := range r.plan.Parts {
-				clock.Lanes[i] = s.lanes[i].Load()
+			delay := 0
+			if audible && out.Timing.Measured {
+				delay = out.Timing.LatencyFrames
 			}
+			out.Position, out.ClockPending = s.position(r.plan, delay)
 		}
-		if seq != s.sequence.Load() {
-			continue
+		if seq == s.sequence.Load() {
+			return out
 		}
-		var delay int
-		if audible && out.Timing.Measured {
-			delay = out.Timing.LatencyFrames
-		}
-		out.Position = clock.Position(out.Plan, delay)
-		return out
 	}
+}
+
+func (s *report) position(plan *audio.Plan, delay int) (audio.Position, bool) {
+	if delay > 0 {
+		if pos, ok := s.history.earlier(plan, delay); ok {
+			return pos, true
+		}
+	}
+	var clock audio.Clock
+	clock.Ticks = s.ticks.Load()
+	clock.CountTicks = s.countTicks.Load()
+	clock.Counting = s.counting.Load()
+	for i := range plan.Parts {
+		clock.Lanes[i] = s.lanes[i].Load()
+	}
+	return clock.Position(plan, delay), false
 }
