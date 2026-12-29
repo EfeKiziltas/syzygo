@@ -306,6 +306,11 @@ first track of the trial JSON. The same sequence passed three pixels
 inside the right border. The tests cover all four margins, Shift-click
 and a click above the text after scrolling to the end of a long draft.
 
+At `089d90b` both [hosted Macs](#the-live-beat-in-the-mac-window)
+delivered a mouse click in the ride field's right margin. Command-A
+followed by `g` changed the track to a single ghost. Command-Z restored
+the original steps.
+
 ## Keyboard, notices and native title
 
 [Router tests](../internal/ui/navigation_test.go) traverse an eight-track
@@ -853,6 +858,28 @@ frames before Play. On the second launch the same readings were 68 ns,
 playing buffer on time. On [Apple silicon](https://github.com/EfeKiziltas/syzygo/actions/runs/52464129423/job/162301248468)
 the first renders took 162 and 110 µs. The clock still jumped once
 per launch, before Play in one run and during playback in the other.
+
+### The live beat in the Mac window
+
+The [editor check](../internal/native/playback_darwin_test.go) at
+`089d90b` opened a 1000 × 736 Gio window with the starter pattern,
+muted every part and set the master to zero. It pressed Play through
+AppKit and let the editor schedule its own frames. The beat label
+read through accessibility matched the player's delay-adjusted clock
+on beats 2 and 3. Stop cleared the label and stopped the clock. Neither
+host sent a signal to its output or changed the pattern during playback.
+
+| Hosted Mac | Rate | Beat 2 shown at | Beat 3 shown at | Buffers missing a timestamp | Longest reported delay | Underruns by beat 3 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| [Apple silicon](https://github.com/EfeKiziltas/syzygo/actions/runs/52475729759/job/162339190995) | 48 kHz | 1.054 beats | 2.059 beats | 0 of 245 | 12.75 ms | 1 |
+| [Intel](https://github.com/EfeKiziltas/syzygo/actions/runs/52475729759/job/162339190884) | 44.1 kHz | 1.657 beats | 2.390 beats | 7 of 317 | 11.47 ms | 17 |
+
+Elapsed beats start at zero. These readings are samples taken within
+each displayed beat. They do not measure how quickly the display
+updated at the boundary. The underrun counter starts when the device
+opens. Some jumps can precede Play. The separate [three-limb
+check](macos.md#check-playback-and-output-delay) measures the playing
+buffers and reports the number of underruns before Play.
 
 ### Changing 16 faders on the Mac
 
