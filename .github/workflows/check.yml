@@ -46,6 +46,9 @@ jobs:
           go mod download
           go mod verify
           go vet -mod=readonly ./...
+      - name: Confirm the module files are up to date
+        if: runner.os == 'Linux'
+        run: go mod tidy -diff
       - name: Exercise Gio and AppKit menus and file sheets
         if: runner.os == 'macOS'
         run: go test -mod=readonly -tags appkitcheck -count=1 -timeout=3m -v ./internal/native

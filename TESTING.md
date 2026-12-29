@@ -34,6 +34,7 @@ files and simulated inputs and require no window or audio hardware.
 | --- | --- |
 | `gofmt -l .` | No project Go files listed |
 | `go mod verify` | Downloaded modules pass checksum verification |
+| `go mod tidy -diff` | No missing or surplus requirements or checksums, including test dependencies |
 | `go vet ./...` | No unexplained diagnostics |
 | `go test ./...` | Portable tests pass without user files or an audio device |
 | `go test -race ./...` | Exercise concurrent paths on a supported host |
