@@ -40,8 +40,11 @@ func (v *View) Menu() MenuState {
 }
 
 func (v *View) syncMenu() {
-	if blocked := v.modalOpen(); blocked != v.menuBlocked {
+	// A delayed command still belongs to the displayed Play or Stop.
+	// Changing that title retires events from the previous menu.
+	if blocked := v.modalOpen(); blocked != v.menuBlocked || v.session.WantPlay != v.menuPlaying {
 		v.menuBlocked = blocked
+		v.menuPlaying = v.session.WantPlay
 		v.menuVersion++
 	}
 }
@@ -59,6 +62,13 @@ func (v *View) QueueMenu(action MenuAction) {
 }
 
 func (c canvas) menuInput() {
+	// Read the button from the previous frame before opening a file
+	// sheet. This also paints a fresh Stop target on the Play frame.
+	if b := c.controls["play"]; b != nil && b.enabled && c.gtx.Enabled() && b.binding == c.session.WantPlay && b.Clicked(c.gtx) {
+		c.nav.pointer = b.pointerClick(c.gtx.Now)
+		c.endEdit()
+		c.command(MenuAction{Name: "play"})
+	}
 	for _, a := range c.menuEvents {
 		if c.modalOpen() || c.CloseApproved || a.Version != c.menuVersion {
 			continue
@@ -72,6 +82,13 @@ func (c canvas) menuInput() {
 func (c canvas) command(a MenuAction) {
 	if c.modalOpen() || c.CloseApproved {
 		return
+	}
+	if a.Name == "play" {
+		// The menu, Space and the button can all operate the same frame.
+		if c.changedOutput || c.playPressed {
+			return
+		}
+		c.playPressed = true
 	}
 	if c.lab != nil {
 		c.labCommand(a)
@@ -118,9 +135,6 @@ func (c canvas) command(a MenuAction) {
 		c.gtx.Execute(key.FocusCmd{})
 		c.editResult(c.makeTrack(presets[a.Slot]))
 	case "play":
-		if c.changedOutput {
-			return
-		}
 		c.togglePlay()
 	default:
 		return

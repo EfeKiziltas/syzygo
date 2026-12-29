@@ -74,7 +74,7 @@ func (c canvas) labTransport(y int) int {
 		label, icon = "Stop", stopIcon
 	}
 	play := box{17, y + 14, 105, 38}
-	pressed, _ := c.hit(play, "play", label, menu.Playback)
+	pressed, _ := c.bound(menu.Playing).hit(play, "play", label, menu.Playback)
 	tint := mint
 	if !menu.Playback {
 		tint = soft
@@ -83,7 +83,7 @@ func (c canvas) labTransport(y int) int {
 	c.icon(box{play.x + 14, play.y + 4, 25, 30}, icon, 23, onAccent)
 	c.text(box{play.x + 43, play.y, 59, 38}, label, 17, font.Bold, onAccent, layout.W)
 	if pressed {
-		c.labCommand(MenuAction{Name: "play"})
+		c.command(MenuAction{Name: "play"})
 	}
 
 	if !c.ready || c.busy {

@@ -27,7 +27,8 @@ type View struct {
 	panelSerial                       uint64
 	menuEvents                        []MenuAction
 	menuVersion                       uint64
-	menuBlocked                       bool
+	menuBlocked, menuPlaying          bool
+	playPressed                       bool
 	session                           *app.Session
 	home                              *app.Home
 	alerts                            notices
@@ -171,6 +172,7 @@ func (v *View) Layout(gtx layout.Context) layout.Dimensions {
 		return layout.Dimensions{Size: gtx.Constraints.Max}
 	}
 	gtx = fitWindow(gtx)
+	v.playPressed = false
 	v.syncMenu()
 	defer v.syncMenu()
 	if v.lab != nil {

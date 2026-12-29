@@ -119,6 +119,46 @@ func TestMenuPlaybackAndLoss(t *testing.T) {
 	}
 }
 
+func TestSameDisplayedCommandOnlyOnce(t *testing.T) {
+	for _, other := range []string{"menu", "space", "button", "assisted"} {
+		t.Run(other, func(t *testing.T) {
+			w := window(t, 820, 480)
+			s := w.session
+			s.Attach(new(app.Library))
+			w.EnableAccess(true)
+			w.frame()
+			var buffer [256]float32
+			for _, label := range []string{"Play", "Stop"} {
+				action := MenuAction{Name: "play", Version: w.Menu().Version}
+				w.QueueMenu(action)
+				switch other {
+				case "menu":
+					w.QueueMenu(action)
+				case "space":
+					w.router.Queue(key.Event{Name: key.NameSpace, State: key.Press}, key.Event{Name: key.NameSpace, State: key.Release})
+				case "button":
+					w.controls["play"].Click()
+				case "assisted":
+					w.QueueAccess(AccessAction{ID: w.accessItem(t, "button", label).ID, Action: "press"})
+				}
+				for range 3 {
+					w.frame()
+				}
+				if got := s.Player.Requested(); got != (label == "Play") {
+					t.Fatal("duplicate press reversed", label, got)
+				}
+				s.Player.Render(buffer[:])
+				w.frame()
+				w.QueueMenu(action)
+				w.frame()
+				if got := s.Player.Requested(); got != (label == "Play") {
+					t.Fatal("late press reversed", label, got)
+				}
+			}
+		})
+	}
+}
+
 func TestMenuInstrumentCapacity(t *testing.T) {
 	w := window(t, 820, 480)
 	e := w.session.Editor
