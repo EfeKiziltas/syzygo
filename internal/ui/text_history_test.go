@@ -9,6 +9,35 @@ import (
 	"gioui.org/widget"
 )
 
+func TestFocusResumedNotation(t *testing.T) {
+	w := window(t, 820, 480)
+	w.EnableAccess(true)
+	p := w.session.Editor.Pattern().Clone()
+	p.Tracks[0].Type("X\nx")
+	w.session.Restore(p, true)
+	w.frame()
+	w.activate(t, "1/sound")
+	field := w.accessItem(t, "editor", "Track 1 notation")
+	unchanged := func() {
+		t.Helper()
+		if !p.Equal(w.session.Editor.Pattern()) || w.session.AskOnQuit() {
+			t.Fatal("resumed draft changed", w.session.Editor.Pattern().Tracks[0].Notation())
+		}
+	}
+	w.assisted(field.ID, "focus", "")
+	unchanged()
+	w.assisted(field.ID, "set", "X?x")
+	if !w.session.AskOnQuit() {
+		t.Fatal("missed a real edit")
+	}
+	w.shortcut("Z", key.ModShortcut)
+	unchanged()
+	w.assisted(w.accessItem(t, "button", "Close track settings").ID, "press", "")
+	if w.session.Editor.CanUndo() || !w.RequestClose() {
+		t.Fatal("opening the draft recorded an edit or asked to discard it again")
+	}
+}
+
 func TestOpeningTextIsNotAnEdit(t *testing.T) {
 	w := window(t, 1000, 736)
 	w.EnableAccess(true)

@@ -17,8 +17,8 @@ type textHistory struct {
 }
 
 type fieldValue struct {
-	text          string
-	caret, anchor int
+	text, original string
+	caret, anchor  int
 }
 
 // Gio can deliver a selection and replacement in one update. If we
@@ -46,7 +46,18 @@ const textUndoLimit = 100
 
 func (h *textHistory) open(e *widget.Editor, value string) {
 	e.SetText(value)
-	*h = textHistory{entries: []fieldValue{{text: e.Text()}}}
+	*h = textHistory{entries: []fieldValue{{text: e.Text(), original: value}}}
+}
+
+// Gio displays line breaks as spaces in a single-line field. Focusing a
+// resumed draft or undoing back to it must preserve the original text.
+func (h *textHistory) draft(e *widget.Editor) string {
+	text := e.Text()
+	entry := &h.entries[h.at]
+	if entry.original != "" && entry.text == text {
+		return entry.original
+	}
+	return text
 }
 
 // read consumes field shortcuts before Gio can undo the opening value.

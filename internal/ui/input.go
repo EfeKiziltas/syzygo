@@ -95,7 +95,7 @@ func (v *View) readInputs(gtx layout.Context) {
 		return
 	}
 	r.history.read(gtx, &r.notation, v.access)
-	if value := r.notation.Text(); value != r.last {
+	if value := r.history.draft(&r.notation); value != r.last {
 		v.beginEdit(&r.notation, gtx.Now)
 		r.last = value
 		v.session.Editor.EditTrack(v.inspector, func(row *document.Track) { row.Type(value) })
