@@ -210,6 +210,11 @@ input with the editor. In a number or a part, finish typing up to
 that Save before applying a later edit or Undo. The file worker keeps
 that snapshot. If Save comes last, let the other controls finish first
 so the file includes a tap or fader move from the same frame.
+If Save comes first, the button or fader marks its press in the
+input queue so Save can use the pattern from before that press.
+Let the file job run whilst a track is held. Delay the first Save
+notice until release to keep the pad under the pointer. Always
+show errors straight away.
 
 Use a distinct clipboard target for as long as that field keeps focus
 and its history is current. Changing a pad, closing the settings or

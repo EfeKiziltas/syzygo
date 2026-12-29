@@ -3,6 +3,7 @@ package ui
 import (
 	"bytes"
 	"errors"
+	"image"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -12,6 +13,7 @@ import (
 
 	"gioui.org/io/key"
 	"gioui.org/io/pointer"
+	"gioui.org/layout"
 
 	"github.com/EfeKiziltas/syzygo/internal/app"
 	"github.com/EfeKiziltas/syzygo/internal/document"
@@ -738,6 +740,119 @@ func TestSaveThenUndoAndQuit(t *testing.T) {
 				t.Fatal("Quit overlooked the change after Save")
 			}
 		})
+	}
+}
+
+// Gio can deliver a complete tap and a Save shortcut in either order
+// between two frames. Only a tap before Save belongs on disk.
+func TestSaveAndTap(t *testing.T) {
+	for _, control := range []string{"pad", "mute", "fader", "clear"} {
+		for _, saveFirst := range []bool{false, true} {
+			name := "after Save"
+			if !saveFirst {
+				name = "before Save"
+			}
+			t.Run(control+" "+name, func(t *testing.T) {
+				w := window(t, 1200, 820)
+				s := w.session
+				s.Path = filepath.Join(t.TempDir(), "Ride.json")
+				if _, err := app.WriteFile(s.Path, s.Editor.Pattern(), s.Kit); err != nil {
+					t.Fatal(err)
+				}
+				x, buttons := 279, pointer.ButtonPrimary
+				switch control {
+				case "pad":
+					w.activate(t, "tempo")
+					w.typeText(t, &w.number.field, "97")
+				case "mute":
+					w.activate(t, "1/sound")
+					w.router.Source().Execute(key.FocusCmd{Tag: &w.rows[1].notation})
+					w.frame()
+					x = 914
+				case "fader":
+					w.focusButton(t, "1/solo")
+					x = 1043
+				case "clear":
+					buttons = pointer.ButtonSecondary
+				}
+				before := s.Editor.Pattern()
+				if saveFirst {
+					w.queueShortcut("S", key.ModShortcut)
+				}
+				w.queueClick(x, 203, buttons, 0)
+				if !saveFirst {
+					w.queueShortcut("S", key.ModShortcut)
+				}
+				w.frame()
+				w.frame()
+				w.finishFile(t)
+				after := s.Editor.Pattern()
+				if before.Equal(after) {
+					t.Fatal("tap missed the control")
+				}
+				want := after
+				if saveFirst {
+					want = before
+				}
+				p, err := storage.Load(s.Path, s.Kit)
+				if err != nil || !p.Equal(want) || !s.SavePoint().Equal(want) || s.Dirty() != saveFirst {
+					t.Fatal("Save took the wrong snapshot", s.Dirty(), err)
+				}
+			})
+		}
+	}
+}
+
+func TestSaveWhileHoldingPad(t *testing.T) {
+	w := window(t, 1200, 820)
+	s := w.session
+	s.Path = filepath.Join(t.TempDir(), "Ride.json")
+	before := s.Editor.Pattern()
+	if _, err := app.WriteFile(s.Path, before, s.Kit); err != nil {
+		t.Fatal(err)
+	}
+	pad := func() image.Rectangle {
+		return w.findLabel(t, "Track 1 step 1:").Bounds
+	}
+	initial := pad()
+	at := layout.FPt(initial.Min.Add(initial.Max).Div(2))
+	w.queueShortcut("S", key.ModShortcut)
+	w.router.Queue(pointer.Event{Source: pointer.Mouse, Kind: pointer.Press, Position: at, Buttons: pointer.ButtonPrimary})
+	w.frame()
+	w.finishFile(t)
+	if pad() != initial {
+		t.Error("Save moved the pressed pad", initial, pad())
+	}
+	w.router.Queue(pointer.Event{Source: pointer.Mouse, Kind: pointer.Release, Position: at})
+	w.frame()
+	w.frame()
+	if s.Editor.Pattern().Tracks[0].Cell != "g.x.x.." || !s.Dirty() || !s.SavePoint().Equal(before) {
+		t.Fatal("lost the press over Save")
+	}
+	w.findLabel(t, "Read Action information")
+}
+
+func TestSaveErrorWhileHoldingPad(t *testing.T) {
+	w := window(t, 1200, 820)
+	s := w.session
+	s.Path = filepath.Join(t.TempDir(), "Ride.json")
+	future := []byte(`{"version":99}`)
+	if err := os.WriteFile(s.Path, future, 0600); err != nil {
+		t.Fatal(err)
+	}
+	w.queueShortcut("S", key.ModShortcut)
+	pos := layout.FPt(image.Pt(279, 203))
+	w.router.Queue(pointer.Event{Source: pointer.Mouse, Kind: pointer.Press, Position: pos, Buttons: pointer.ButtonPrimary})
+	w.frame()
+	w.finishFile(t)
+	if w.dialog == nil || !strings.Contains(w.dialog.message, "changed") {
+		t.Fatal("pressed pad hid a Save error")
+	}
+	w.router.Queue(pointer.Event{Source: pointer.Mouse, Kind: pointer.Release, Position: pos})
+	w.frame()
+	w.shortcut(key.NameEscape, 0)
+	if b, err := os.ReadFile(s.Path); err != nil || !bytes.Equal(b, future) || s.Dirty() {
+		t.Fatal("late release changed the pattern or the newer file", err)
 	}
 }
 

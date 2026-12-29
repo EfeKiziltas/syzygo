@@ -27,6 +27,21 @@ type control struct {
 	visible, enabled bool
 }
 
+// Buttons and faders share this pointer tag only to mark their order
+// relative to Save. Each control still handles the tap itself.
+type savePress struct{}
+
+func (c canvas) watchPress(ops *op.Ops) {
+	if c.lab != nil || c.modalOpen() {
+		return
+	}
+	event.Op(ops, savePress{})
+	if c.slot > 0 {
+		// A new notice can shift the track list during this press.
+		event.Op(ops, &c.saveNotice)
+	}
+}
+
 // Only a pointer activation ends a physical press in this frame. Keyboard
 // and assistive actions follow the same focus path as a requested Click.
 func (w *control) pointerClick(now time.Time) bool {
@@ -117,6 +132,7 @@ func (c canvas) target(b box, id, name string, enabled bool, role semantic.Class
 			pointer.CursorPointer.Add(gtx.Ops)
 			pass := pointer.PassOp{}.Push(gtx.Ops)
 			event.Op(gtx.Ops, &w.secondary)
+			c.watchPress(gtx.Ops)
 			pass.Pop()
 			return layout.Dimensions{Size: gtx.Constraints.Min}
 		})
@@ -279,6 +295,7 @@ func (c canvas) adjust(b box, id, name string, n integer, tint ink, unit, help s
 		semantic.LabelOp(fmt.Sprintf("%s %d", name, value)).Add(gtx.Ops)
 		semantic.DescriptionOp(fmt.Sprintf("Adjust from %d to %d with the arrow keys", low, high)).Add(gtx.Ops)
 		event.Op(gtx.Ops, &s.tag)
+		c.watchPress(gtx.Ops)
 		s.Add(gtx.Ops)
 	})
 	width := int(math.Round(float64(span) * float64(value-low) / float64(high-low)))

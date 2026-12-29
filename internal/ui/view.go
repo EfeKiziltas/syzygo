@@ -9,6 +9,7 @@ import (
 	"gioui.org/font/gofont"
 	"gioui.org/gesture"
 	"gioui.org/io/key"
+	"gioui.org/io/pointer"
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/text"
@@ -33,6 +34,7 @@ type View struct {
 	session                           *app.Session
 	home                              *app.Home
 	alerts                            notices
+	saveNotice                        saveNotice
 	noticePage                        int
 	details                           *noticeDetails
 	discardRisk                       string
@@ -277,7 +279,7 @@ func (v *View) Layout(gtx layout.Context) layout.Dimensions {
 	c.completeHeights(p, g, heights[:])
 	c.scrollbar(y, heights[:len(p.Tracks)+3], "Tracks and overview")
 
-	refresh := c.prepareDialog(gtx)
+	refresh := c.prepareDialog(gtx, before)
 	if v.session.Offer != nil {
 		modal := c
 		modal.gtx = gtx
@@ -347,13 +349,13 @@ func (v *View) Layout(gtx layout.Context) layout.Dimensions {
 // Finish local input, including a press and release between frames,
 // before Undo, Save or Quit. Register any new dialog immediately so
 // the next keystroke reaches its field.
-func (c canvas) prepareDialog(gtx layout.Context) (refresh bool) {
+func (c canvas) prepareDialog(gtx layout.Context, initial document.Pattern) (refresh bool) {
 	if !c.modalOpen() {
 		if c.access != nil {
 			// The controls above have now consumed the reader's last press.
 			c.access.committing = false
 		}
-		c.shortcuts(c.nav.file)
+		c.shortcuts(c.nav.file, initial)
 	}
 	c.nav.file = key.Event{}
 	if n := len(c.menuEvents); n != 0 || c.order.drop || c.order.keyMove != 0 {
@@ -392,16 +394,20 @@ var (
 	overviewKey = key.Filter{Name: "E", Required: key.ModShortcut | key.ModAlt}
 )
 
-func (c canvas) shortcuts(file key.Event) {
+func (c canvas) shortcuts(file key.Event, before document.Pattern) {
 	// A file shortcut has already moved focus away from the editor.
 	// Keep any earlier Save, then leave Escape and Undo for the dialog.
 	var until key.FocusFilter
 	if file.Name != "" {
 		until.Target = fileInput{}
 	}
+	var tap pointer.Filter
+	if c.lab == nil {
+		tap = pointer.Filter{Target: savePress{}, Kinds: pointer.Press | pointer.Release}
+	}
 	for {
 		ev, ok := c.gtx.Event(
-			until,
+			until, tap,
 			withRelease(nil, key.NameSpace),
 			key.Filter{Name: key.NameEscape},
 			key.Filter{Name: "Z", Required: key.ModShortcut, Optional: key.ModShift},
@@ -414,7 +420,19 @@ func (c canvas) shortcuts(file key.Event) {
 		if f, ok := ev.(key.FocusEvent); ok && f.Focus {
 			break
 		}
+		if p, ok := ev.(pointer.Event); ok && p.Kind != pointer.Cancel {
+			tap.Target = nil
+		}
 		if k, ok := ev.(key.Event); ok {
+			// A tap before Save must finish first. If Save came first,
+			// keep the copy from before the controls read that tap.
+			if tap.Target != nil && k.State == key.Press && k.Name == "S" && k.Modifiers == key.ModShortcut &&
+				!c.busy && c.session.Path != "" && len(c.menuEvents) == 0 && !c.access.busy() {
+				if _, later := c.gtx.Event(tap); later {
+					c.savePattern(before)
+					continue
+				}
+			}
 			c.shortcut(k)
 		}
 	}

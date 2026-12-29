@@ -185,7 +185,7 @@ func (k *textKeys) collect(gtx layout.Context, focus fieldFocus, save bool) int 
 	// would cover the window and interfere with dragging a track.
 	filters := k.filters
 	if save {
-		filters = append(filters, namedSave)
+		filters = append(filters, namedSave, presses(savePress{}))
 	}
 	if focus&leavingField != 0 {
 		filters = append(filters, leavingKeys...)
@@ -198,8 +198,10 @@ func (k *textKeys) collect(gtx layout.Context, focus fieldFocus, save bool) int 
 			return click
 		}
 		if p, ok := ev.(pointer.Event); ok {
-			if p.Kind == pointer.Press && p.Buttons.Contain(pointer.ButtonPrimary) {
+			if p.Kind == pointer.Press && p.Buttons.Contain(pointer.ButtonPrimary) && focus&pressedField == 0 && click < 0 {
 				click = len(k.batch)
+			} else if p.Kind == pointer.Press && save {
+				k.batch = append(k.batch, ev)
 			}
 			continue
 		}
@@ -217,7 +219,7 @@ func (k *textKeys) collect(gtx layout.Context, focus fieldFocus, save bool) int 
 func moreInput(events []event.Event) bool {
 	for _, ev := range events {
 		switch msg := ev.(type) {
-		case key.EditEvent, transfer.DataEvent:
+		case key.EditEvent, transfer.DataEvent, pointer.Event:
 			return true
 		case key.Event:
 			if msg.State == key.Press {
@@ -242,6 +244,10 @@ func (u *fieldUpdate) apply(gtx layout.Context, k *textKeys, batch []event.Event
 	adjust := 0
 	for i, ev := range batch {
 		switch msg := ev.(type) {
+		case pointer.Event:
+			// A press marks a later click for Save. The actual
+			// control still owns it, including its effect on focus.
+			continue
 		case key.Event:
 			if msg.State != key.Press {
 				continue

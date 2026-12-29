@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"gioui.org/font"
+	"gioui.org/io/pointer"
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/widget"
@@ -126,6 +127,26 @@ func (c canvas) activity() string {
 	return msg
 }
 
+// A new progress line can move a pressed pad out from under the pointer.
+// Wait for release before showing the first Save notice. Let the file
+// job finish and the edited mark change immediately.
+type saveNotice struct {
+	pressed, visible bool
+}
+
+func (s *saveNotice) waiting(gtx layout.Context) bool {
+	if !gtx.Enabled() {
+		s.pressed = false
+	}
+	for {
+		ev, ok := gtx.Event(pointer.Filter{Target: s, Kinds: pointer.Press | pointer.Release})
+		if !ok {
+			return s.pressed && !s.visible
+		}
+		s.pressed = ev.(pointer.Event).Kind == pointer.Press
+	}
+}
+
 // Keep the progress line visible. Reserve space for the actual editor,
 // even with both practice and master EQ expanded at the minimum height.
 func (c canvas) status(y int) int {
@@ -139,6 +160,12 @@ func (c canvas) status(y int) int {
 		progress("preparing", "Preparing kit and audio output…")
 	}
 	working := c.activity()
+	hold := c.saveNotice.waiting(c.gtx) && c.working == saveFile && !c.closePending
+	if hold {
+		working = ""
+	}
+	action := saveFile.topic()
+	c.saveNotice.visible = working != "" && c.working.topic() == action
 	if working != "" {
 		progress("activity", working)
 	}
@@ -148,7 +175,11 @@ func (c canvas) status(y int) int {
 		if working != "" && topic == c.working.topic() {
 			continue
 		}
+		if hold && topic == action && c.alerts[topic].level != failure {
+			continue
+		}
 		if c.alerts.visible(topic, c.gtx) {
+			c.saveNotice.visible = c.saveNotice.visible || topic == action
 			visible = append(visible, topic)
 		}
 	}

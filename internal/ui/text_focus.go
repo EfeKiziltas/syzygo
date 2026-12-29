@@ -108,7 +108,7 @@ func (v *View) finishFieldClick(gtx layout.Context, e *widget.Editor) {
 		// A system sheet owns the keys after the shortcut. Consume
 		// them before Gio can defer them past a quick cancellation.
 		c := canvas{View: v, gtx: gtx}
-		c.shortcuts(v.nav.file)
+		c.shortcuts(v.nav.file, v.session.Editor.Pattern())
 		v.nav.file = key.Event{}
 		c.discardDialogKeys()
 	}

@@ -241,6 +241,10 @@ func (d *dialog) filename() (string, error) {
 // Save As always asks for a destination. Save on a named document
 // compares the disk contents before replacing that file.
 func (v *View) save() {
+	v.savePattern(v.session.Editor.Pattern())
+}
+
+func (v *View) savePattern(p document.Pattern) {
 	if v.busy || v.dialog != nil || v.CloseApproved {
 		return
 	}
@@ -249,7 +253,7 @@ func (v *View) save() {
 		return
 	}
 	last := v.session.SavePoint()
-	v.startFile(saveFile, v.session.Path, &last, nil)
+	v.startFile(saveFile, v.session.Path, p, &last, nil)
 }
 
 // File IO only sees the snapshot captured on submission. Keep the dialog
@@ -284,14 +288,14 @@ func (v *View) submit() {
 		v.invalidate()
 		return
 	}
-	v.startFile(v.dialog.action, path, nil, v.dialog.replace)
+	v.startFile(v.dialog.action, path, v.session.Editor.Pattern(), nil, v.dialog.replace)
 }
 
-func (v *View) startFile(action fileAction, path string, last *document.Pattern, replace *storage.Target) {
+func (v *View) startFile(action fileAction, path string, p document.Pattern, last *document.Pattern, replace *storage.Target) {
 	if v.busy || v.CloseApproved {
 		return
 	}
-	result := fileResult{action: action, path: path, p: v.session.Editor.Pattern()}
+	result := fileResult{action: action, path: path, p: p}
 	if result.action != openFile {
 		v.dialog = nil
 	} else {

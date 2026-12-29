@@ -111,7 +111,7 @@ func (c canvas) playInput() {
 	// With no keyboard focus we can read free Space now. Keep the
 	// shortcuts in order and give focused controls first refusal.
 	if !c.modalOpen() && keysFree(c.gtx) {
-		c.shortcuts(key.Event{})
+		c.shortcuts(key.Event{}, c.session.Editor.Pattern())
 	}
 	// Never move Play ahead of an earlier command such as Open.
 	n := 0

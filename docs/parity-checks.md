@@ -461,6 +461,21 @@ same sequence through Undo, checks the live part and reopens the
 saved pattern. Redo clears the edited mark. After Escape, pattern
 Undo brings back the original ride.
 
+At `da0d6bd`, saving a named pattern then tapping a control before
+the next redraw included the later tap in all 56 trials. The
+[Save tests](../internal/ui/files_test.go) check the file, the saved
+state and the edited mark in both orders. All 112 trials now agree.
+The first Save notice could also move the pressed pad down by 30 dp.
+With that notice delayed until release, all 320 trials passed with
+and without an existing notice. A changed file on disk still shows
+an error immediately and releasing the pad leaves both copies intact.
+In a private Linux trial, the file was written whilst the ride pad was
+held. Release added a ghost note and Undo restored the saved pattern.
+With a 28 ms tap and gaps of 1, 4, 10, 16 and 25 ms between actions,
+the file and edited mark agreed in both orders, with and without the
+tempo field open. Wait for both the file and title to update before
+reading them.
+
 On Linux under Xvfb a click to the right of the ride notation left the
 field unfocused. Gio had reduced its input area to the width of the text.
 The [click test](../internal/ui/text_test.go) checks occupied and empty
