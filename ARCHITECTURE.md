@@ -136,10 +136,14 @@ out of the file format. See [sharing](docs/compatibility.md#instrument-sharing).
 - Keep live playback and WAV on the same mixing path. Each run owns its own
   clocks and voices. Live output may warn and substitute a missing sound. WAV
   must refuse an audible missing source. Clicks belong only to practice.
-- Separate a refused request, an accepted command awaiting a report and a
-  reported transport state. Retry only still-relevant refusals. Discard old
-  commands and previews when replacing a device. Reapply the current pattern
-  and settings, then wait for a fresh Play.
+- Keep pending, accepted and reported playback separate. If the single
+  preparation worker is busy, [FlushAt](internal/app/session.go) retries
+  Play next frame and then at most once per 50 ms, using the latest edit.
+  Once the atomic request holds Play, only a new edit can update it. An
+  audio report can arrive later. Stop clears the request immediately
+  without waiting for preparation, a queue slot or garbage collection.
+  Discard old commands and previews when replacing a device. Reapply the
+  current pattern and settings, then wait for a fresh Play.
 - Bound the work and storage at the callback boundary. Reserve a way to Stop.
   Avoid allocation, disposal, locks, blocking channel operations, logging and
   file access. Report counters to a non-audio reader. Measure delays under

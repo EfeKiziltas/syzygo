@@ -63,6 +63,9 @@ go test -count=1 -run TestKitQuality ./internal/synth
 SYZYGO_LONG_WAV=1 go test -count=1 -v -run TestThirtyMinuteWAV ./internal/export
 go test -run 'TestReconnectDuringRead|TestIncrementalPreparation' ./internal/app
 go test -run 'TestBurstBeforeFirstReport|TestIrregularOutput' ./internal/player
+go test -run 'TestPlayRetry|TestStopBeforeRetry|TestSupersededArrangement' ./internal/app
+go test -run 'TestSameDisplayedCommandOnlyOnce|TestIdlePlaybackAndDialogTiming' ./internal/ui
+go test -run '^$' -bench '^BenchmarkDelivery$' -benchmem -count=5 ./internal/app
 ```
 
 ## Check AppKit on a Mac

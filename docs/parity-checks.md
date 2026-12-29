@@ -171,12 +171,43 @@ the tempo and a strip before the read finishes. The new player stays
 silent until a fresh Play. Its sample length, kit sound, practice click,
 filters and master then agree with an independently prepared 96 kHz mix.
 
-The Go player has one atomic request. It cannot refuse individual settings
-or run out of command slots. Slow preparation can delay a publication.
-The window checks for completion and receives a wake from the worker.
-A refused command and the reference's timed retry are therefore separate
-from the simulated delay above. The corresponding queue-specific checks
-remain open.
+The Go player accepts one complete atomic request. It has no separate
+slots for strips or Stop. An occupied preparation worker can prevent a new
+plan or Play from being submitted. At `9060374` the
+[blocked-read tests](../internal/app/delivery_test.go) held that slot,
+changed tempo, preset, strip, master and metronome, moved and deleted
+tracks and observed the old mix continuing. The next accepted plan used
+the current settings together. No removed strip or obsolete warning
+appeared. The original click and unaffected sounds were reused.
+
+Play retries on the next frame and then at 50 ms intervals. A fake
+clock checked both sides of each deadline. Even 1,000 unchanged frames
+before the first callback produced just one accepted Play. Stop cancelled
+100 pending starts during one read and remained silent afterwards.
+[Resource retirement](../internal/player/player_test.go) exercises Stop
+during 2,048 changes of sound with collection running. At `d596584`
+the [command tests](../internal/ui/menu_test.go) also cover a menu press
+coinciding with Space, another menu event, a button click or an assistive
+press and a late duplicate after the first callback.
+
+### Window delivery cost
+
+The [delivery benchmark](../internal/app/delivery_test.go) ran five times
+on Debian 13, AMD EPYC 9V74, CPUs 0–3, Go 1.27.5, `GOMAXPROCS=4`, regular
+optimised builds. Each run used three synthesised sounds and a WAV, one
+read in total. The checks after the timed loop verified sample reuse and
+the final strip in the rendered plan.
+
+| Work on the window thread | Median per operation | Allocations |
+| --- | ---: | ---: |
+| Frame before the retry is due | 90 ns | 0 |
+| Retry while the file read is blocked | 111 ns | 0 |
+| Play accepted, awaiting first buffer | 201 ns | 0 |
+| Playing, unchanged | 198 ns | 0 |
+| Fader edit including history and publication | 3.35 µs | 4 (2,464 bytes) |
+
+These are application updates. Rendering a Gio frame and mixing an
+audio buffer have separate costs.
 
 ## Device negotiation
 
@@ -258,6 +289,10 @@ by a question, its previous identity no longer activates anything.
 
 The [native checks](#menu-actions-and-file-sheets) queried the selected
 step, slider value, link role, hint and focus and performed the actions.
+At `86a86ce` both [Mac jobs](https://github.com/EfeKiziltas/syzygo/actions/runs/52415539742)
+also read the complete conflict reason, steps and suggestion from an
+AppKit static text element and refused a press on that text. A saved
+slider reference could no longer edit behind a sheet or close question.
 A separate listening check with VoiceOver is still required.
 
 At 820 × 480 with the ride set to 103 BPM, the
@@ -310,3 +345,19 @@ the inner checksum and the revision embedded in each Mach-O slice.
 This is a development build. See [installation and verification](macos.md)
 for getting a current trial. Each run has its own checksum. An ad hoc
 signature has no verified publisher identity.
+
+### Installed editor
+
+[Build 14](https://github.com/EfeKiziltas/syzygo/actions/runs/52415539742)
+at `86a86ce` added the [installed application check](macos.md#check-the-installed-editor).
+The [arm64](https://github.com/EfeKiziltas/syzygo/actions/runs/52415539742/job/162140906078)
+and [x86_64](https://github.com/EfeKiziltas/syzygo/actions/runs/52415539742/job/162140906119)
+runners independently verified and installed the same trial, with inner SHA-256
+`59d3f68034f9ea6887987a514f4bf6fb596358f398b3eb5c53af3884b5c2bf4d`.
+The packaged binary opened and rendered a native window, changed the tempo,
+played into memory, advanced the beat, stopped, saved and exported all
+three formats. A new session resumed the same named, clean 101 BPM pattern.
+Both runners passed. The [portable test](../cmd/syzygo/check_test.go)
+checks that a missing saved file fails this comparison.
+This exercise covers the installed playback engine. Audio hardware and
+listening are tracked separately.
