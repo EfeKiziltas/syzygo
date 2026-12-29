@@ -119,6 +119,8 @@ func TestAudioCheck(t *testing.T) {
 		{"brief spike", "exceeds"}, {"brief gap", "unavailable for 1 of 564"},
 		{"no reports", "no output buffers"},
 		{"slow queue", "exceeds"}, {"slow device", "exceeds"}, {"wireless", "wired output"},
+		{"period spike", "exceeds"}, {"first device reading late", "exceeds"},
+		{"changed route", "route changed"}, {"same total", ""},
 		{"underrun", "underrun"}, {"silent", "no signal"}, {"lost", "device changed"},
 		{"opening hit only", "no signal at reading 2"},
 		{"missing kick", "three-part mix differs"}, {"pedal alone", "three-part mix differs"},
@@ -163,7 +165,29 @@ func TestAudioCheck(t *testing.T) {
 			var out [512]float32
 			var elapsed time.Duration
 			var reads int
-			err := playCheck(&log, p, &q, info, func(interval time.Duration) (time.Duration, error) {
+			output := func() device.Info {
+				current := info
+				switch tc.name {
+				case "period spike":
+					if reads == 2 {
+						current.BufferFrames++
+					}
+				case "first device reading late":
+					current.HasHardwareTiming = reads == 6
+					current.SafetyFrames++
+				case "changed route":
+					if reads == 3 {
+						current.Route, current.Wireless = "Bluetooth", true
+					}
+				case "same total":
+					// Taking the maxima of the separate properties
+					// would incorrectly report over 20 ms.
+					current.LatencyFrames -= reads
+					current.BufferFrames += reads
+				}
+				return current
+			}
+			err := playCheck(&log, p, &q, output, func(interval time.Duration) (time.Duration, error) {
 				reads++
 				elapsed += interval
 				if reads == 3 && tc.name == "lost" {
@@ -213,6 +237,10 @@ func TestAudioCheck(t *testing.T) {
 			if strings.Contains(log.String(), "hide the final device delay") != indirect {
 				t.Fatal("wrong advice for this route", info.Route, log.String())
 			}
+			if tc.name == "period spike" && !strings.Contains(log.String(),
+				"Device buffer 257 + latency 512 + safety 192 frames = 20.020833ms") {
+				t.Fatal("lost the largest device delay", log.String())
+			}
 			if tc.want != "" {
 				if err == nil || !strings.Contains(err.Error(), tc.want) {
 					t.Fatalf("expected %q, got %v\n%s", tc.want, err, &log)
@@ -246,7 +274,7 @@ func TestAudioCheckLastBuffer(t *testing.T) {
 	quiet.Strips[0] = quiet.Strips[0].WithGain(0)
 	for _, tc := range []struct{ name, want string }{
 		{"complete", ""}, {"stall", "incomplete three-part mix"},
-		{"lost", "device lost"}, {"late dropout", "three-part mix differs"},
+		{"lost", "device lost"}, {"late dropout", "three-part mix differs"}, {"late period change", "exceeds"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			p := player.NewMeasured()
@@ -257,7 +285,9 @@ func TestAudioCheckLastBuffer(t *testing.T) {
 			var clock time.Duration
 			var out [256]float32
 			var frames, waits int
-			err := playCheck(&log, p, plan, device.Info{}, func(d time.Duration) (time.Duration, error) {
+			var info device.Info
+			output := func() device.Info { return info }
+			err := playCheck(&log, p, plan, output, func(d time.Duration) (time.Duration, error) {
 				clock += d
 				if clock > 3*time.Second && p.Requested() {
 					waits++
@@ -269,6 +299,9 @@ func TestAudioCheckLastBuffer(t *testing.T) {
 						return clock, nil
 					case "lost":
 						return clock, errors.New("device lost")
+					case "late period change":
+						info.HasHardwareTiming = true
+						info.BufferFrames = 961
 					}
 				}
 				for frames+len(out) <= int(clock*audio.Rate/time.Second) {
