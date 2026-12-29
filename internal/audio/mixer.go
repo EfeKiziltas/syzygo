@@ -306,15 +306,12 @@ func (m *Mixer) beat() {
 	m.nextBeat++
 }
 
-// Even the shortest supported step spans several frames, so there is
-// at most one attack per lane per frame. Resolve all hats before starting
-// any of them to avoid making the result depend on track order.
+// Each lane can have one written stroke and one Listen accent on a frame.
+// Resolve hats across both sets before starting any voices.
 func (m *Mixer) schedule(running bool) {
 	var due [music.MaxTracks]music.Step
 	var tight instrument.Hat
-	previews := m.preview
-	m.preview = 0
-	anyHit := false
+	var written, previews uint16
 	for i := range m.plan.Parts {
 		l := &m.lanes[i]
 		p := &m.plan.Parts[i]
@@ -326,36 +323,39 @@ func (m *Mixer) schedule(running bool) {
 			l.next++
 		}
 		if !p.Audible || m.plan.Strips[i].gain <= 0 {
-			due[i] = music.Rest
 			continue
 		}
+		preview := m.preview & (1 << i)
 		if due[i] != music.Rest {
-			previews &^= 1 << i
-		} else if previews&(1<<i) != 0 {
-			due[i] = music.Accent
-		}
-		if due[i] == music.Rest {
+			written |= 1 << i
+		} else if preview == 0 {
 			continue
 		}
-		anyHit = true
+		previews |= preview
 		if p.Hat != instrument.NoHat && (tight == instrument.NoHat || p.Hat < tight) {
 			tight = p.Hat
 		}
 	}
-	if !anyHit {
-		return
-	}
+	m.preview = 0
 	m.voices.closeHats(tight)
-	for i := range m.plan.Parts {
+	for ; previews != 0; previews &= previews - 1 {
+		i := bits.TrailingZeros16(previews)
 		p := &m.plan.Parts[i]
-		step := due[i]
-		if step == music.Rest || p.Hat > tight {
+		if p.Hat > tight {
 			continue
 		}
-		var contact uint8
-		if previews&(1<<i) == 0 {
-			contact = m.lanes[i].contact(step)
+		v := hitVoice(&p.Sound.Accent, 0, music.Accent.Gain(), p.Hat, i)
+		v.preview = true
+		m.voices.start(v)
+	}
+	for ; written != 0; written &= written - 1 {
+		i := bits.TrailingZeros16(written)
+		p := &m.plan.Parts[i]
+		if p.Hat > tight {
+			continue
 		}
+		step := due[i]
+		contact := m.lanes[i].contact(step)
 		m.voices.start(hitVoice(p.Sound.Hit(step), contact, step.Gain(), p.Hat, i))
 	}
 }

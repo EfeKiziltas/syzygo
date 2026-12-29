@@ -33,6 +33,26 @@ func TestStealFromBusiestTrack(t *testing.T) {
 	}
 }
 
+func TestUnheardPreviewYieldsToWrittenHit(t *testing.T) {
+	pool := voices{tails: tails{length: fadeFrames}}
+	for i := range maxVoices {
+		pool.start(voice{lane: i % music.MaxTracks})
+	}
+	// With every other slot reserved for a scheduled attack, a new preview
+	// is still replaceable and has yet to play anything that could fade.
+	pool.active[0].preview = true
+	pool.start(voice{lane: 2})
+	if pool.active[0].lane != 2 || pool.active[0].preview || pool.fading[0].left != 0 {
+		t.Fatal("scheduled hit failed to take the silent preview slot")
+	}
+	pool.start(voice{lane: 3, preview: true})
+	for _, v := range pool.active {
+		if v.preview {
+			t.Fatal("preview stole a scheduled hit on its first sample")
+		}
+	}
+}
+
 func TestMixHeadroom(t *testing.T) {
 	a := testPart(1, []float32{.75})
 	b := testPart(2, []float32{.75})

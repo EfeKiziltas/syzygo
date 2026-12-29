@@ -421,6 +421,15 @@ first sample after turning down a fader in silence. Previously a hit
 at 0.25 started at 0.24896 even after the 5 ms ramp should have finished.
 With the track or master slider at 50% the sample is now 0.0625.
 
+[Listen on a written stroke](../internal/audio/contacts_test.go) used to
+lose the requested accent. At 150 BPM, press Listen exactly one sixteenth
+after Play (one tenth of the sample rate in frames). Try an accent, stroke,
+ghost and rest on the snare, then together on snare, ride and kick. Include
+the open hat and pedal chick in both orders. All 1,701,570 frames of these
+checks matched Syzygy v2.1.0 at the six rates. A separate 16-track run at
+375 BPM, with 32 strokes per beat, bursts of previews and edits to ringing
+tracks, also matched on all 2,510,032 frames.
+
 ## Three-limb playback at six rates
 
 The [audible check](macos.md#check-playback-and-output-delay) uses the

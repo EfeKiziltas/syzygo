@@ -19,6 +19,7 @@ type voice struct {
 	pos, lane        int
 	gain             float32
 	hat              instrument.Hat
+	preview          bool
 }
 
 func hitVoice(h *synth.Hit, contact uint8, gain float32, hat instrument.Hat, lane int) voice {
@@ -103,6 +104,12 @@ func (v *voices) remove(i int) {
 	v.active[i] = voice{}
 }
 
+// A written attack must survive its first sample. A Listen request may
+// give up its slot even before it sounds.
+func (v *voice) replaceable() bool {
+	return v.pos > 0 || v.preview
+}
+
 func (v *voices) start(next voice) {
 	if i := bits.TrailingZeros64(^v.live); i < maxVoices {
 		v.active[i] = next
@@ -110,12 +117,10 @@ func (v *voices) start(next voice) {
 		return
 	}
 
-	// Only steal a voice which has already made a sound. A chord can
-	// arrive on a full pool and each new attack must survive its first frame.
 	var counts [music.MaxTracks]int
 	for i := range v.active {
 		x := &v.active[i]
-		if x.pos > 0 {
+		if x.replaceable() {
 			counts[x.lane]++
 		}
 	}
@@ -124,17 +129,19 @@ func (v *voices) start(next voice) {
 	for i := range v.active {
 		x := &v.active[i]
 		count := counts[x.lane]
-		if x.pos > 0 && (count > most || count == most && x.pos >= age) {
+		if x.replaceable() && (count > most || count == most && x.pos >= age) {
 			oldest, most, age = i, count, x.pos
 		}
 	}
 	if oldest < 0 {
 		return
 	}
-	for i := range v.fading {
-		if v.fading[i].left == 0 {
-			v.fading[i] = fade{v.active[oldest], v.tails.length}
-			break
+	if old := v.active[oldest]; old.pos > 0 {
+		for i := range v.fading {
+			if v.fading[i].left == 0 {
+				v.fading[i] = fade{old, v.tails.length}
+				break
+			}
 		}
 	}
 	v.active[oldest] = next

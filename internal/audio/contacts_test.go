@@ -69,6 +69,29 @@ func TestContactAfterMoveAndListen(t *testing.T) {
 	}
 }
 
+func TestListenOnWrittenHit(t *testing.T) {
+	for _, step := range []music.Step{music.Accent, music.Stroke, music.Ghost} {
+		row := marked(1)
+		row.Cell = music.Cell(step)
+		p := testPlan(row)
+		var m Mixer
+		m.Start(&p)
+		block := make([]float32, Rate*60/100/4)
+		m.Render(block)
+		m.Preview(1, false)
+		m.Render(block)
+		// Listen adds the first accent. Only the written stroke advances
+		// the rotation, even when both hits use the same strength.
+		if want := .1 + float32(.2)*step.Gain(); block[0] != want {
+			t.Errorf("Listen on %c gave %g, want %g", step, block[0], want)
+		}
+		m.Render(block[:1])
+		if want := float32(.3) * step.Gain(); block[0] != want {
+			t.Errorf("next %c gave %g, want %g", step, block[0], want)
+		}
+	}
+}
+
 func TestContactAndFadeSplits(t *testing.T) {
 	part := marked(1)
 	h := part.Sound.Hit(music.Accent)

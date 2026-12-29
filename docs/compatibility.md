@@ -76,6 +76,14 @@ replacing its sound still gives it a three-millisecond fade, even if Stop
 comes partway through. Play starts the clocks and the attack sequence
 afresh. Earlier hits can still be heard under the new downbeat.
 
+During playback, [Listen](https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/audio/src/sequencer/voice.rs)
+adds an accent even when a written stroke lands on the same drum at
+the same instant. Only the written stroke advances the choice of attack.
+The tightest sounding hi-hat wins across both sets of hits. When all
+64 voices are busy, a preview can give up its slot before it sounds.
+Protect every written stroke through its first sample. Pressing Play
+still cancels an unheard automatic preview from an edit.
+
 For a live [volume change](https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/audio/src/strip.rs),
 move at a constant rate from the current level. A full-scale change takes
 about 5 ms, a quarter-scale change about 1.25 ms. A second edit can turn the
