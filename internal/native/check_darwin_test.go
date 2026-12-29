@@ -249,6 +249,8 @@ func (d *macWindow) checkClient(action, expected string) bool {
 		d.t.Log("Accessibility client read Beats 1–14 of 42 and Conflict 1 of 9", expected)
 	case "conflict":
 		d.t.Log("Accessibility client read Conflict 2 of 9", expected)
+	case "conflict after cancel":
+		d.t.Log("Accessibility client returned to Next conflict after Cancel and tried the retired button")
 	case "closed warning":
 		d.t.Log("Accessibility client read", expected)
 	}
@@ -545,7 +547,19 @@ func TestAppKitWindow(t *testing.T) {
 				d.check("press", "Next conflict")
 			}
 		} else {
-			d.checkClient("conflict", text)
+			d.check("focus", "Next conflict")
+			client := d.checkClient("conflict", text)
+			d.file(s, dir, "open", "open")
+			d.check("focus", "Next conflict")
+			if client && !d.checkClient("conflict after cancel", text) {
+				t.Fatal("lost access to Next conflict after Cancel")
+			}
+			d.wait("retired Next conflict", func() bool {
+				if s.Conflict != i || s.Advice.Text != text || s.Editor.Pattern().BPM != 100 || !v.Menu().Playing {
+					t.Fatal("opening the sheet or pressing the retired button changed the editor")
+				}
+				return true
+			})
 		}
 	}
 	d.perform("undo")

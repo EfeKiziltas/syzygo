@@ -128,8 +128,9 @@ follow a link.
    **Pedal · Chick** on track 2.
 4. Press **Next conflict** and return to the conflict text. Check for
    **Conflict 2 of 9** and an explanation of beat 8. Open the File menu,
-   choose **Open…** and cancel. The tempo should stay at 100 while
-   the sheet has focus.
+   choose **Open…** and cancel. With the sheet open, check that the
+   editor controls cannot act. On return, expect focus on **Next
+   conflict**, the same explanation for beat 8 and a tempo of 100.
 5. If the first track is out of view, find the **Tracks and overview**
    scrollbar. Decrease it until you reach 0%. Each adjustment scrolls
    by a little less than one page. Check for **1 of 4** on **Track 1

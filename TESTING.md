@@ -130,9 +130,11 @@ the test logs the error and still tries the actions.
 Check [VoiceOver](docs/macos.md#check-voiceover)
 separately to hear what the reader speaks.
 
-The test reads successive conflicts, scrolls the compact window back and
-forth, rejects a reference to a step that went out of view and drives its own
-menus and sheets. It cancels each sheet, as [AppKit requires a person
+The test reads successive conflicts and cancels an Open sheet on the
+second one. Focus must return to **Next conflict**. A press on the old
+button must leave the explanation at beat 8. The test also scrolls the
+compact window back and forth and rejects a reference to a step that
+went out of view. It cancels each sheet, as [AppKit requires a person
 to confirm](https://developer.apple.com/documentation/appkit/nssavepanel/ok%28_%3A%29).
 While the panel is open, it calls Syzygo's filename delegate directly.
 Check that the delegate recognises the existing JSON file when the

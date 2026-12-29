@@ -57,8 +57,9 @@ static const char *checkChange(id item, CFStringRef event, int *notice,
 }
 
 static const char *checkExplanation(NSArray *children, NSString *expected, NSString *position, int *advance) {
+    if (!expected.length) return "missing explanation to check";
     id note = nil, next = nil;
-    BOOL foundPosition = !position, foundPage = !advance;
+    BOOL foundPosition = !position, foundPage = !position;
     for (id item in children) {
         id role = attribute(item, kAXRoleAttribute);
         if ([role isEqual:NSAccessibilityStaticTextRole]) {
@@ -99,6 +100,26 @@ static id button(NSArray *children, NSString *prefix) {
         if ([label hasPrefix:prefix]) return item;
     }
     return nil;
+}
+
+// Open and cancel a system sheet while reading the second conflict.
+// Focus should return to a new button for the same action.
+static const char *secondConflict(id item, NSString *value, BOOL restored) {
+    static id beforeSheet;
+    NSArray *children = siblings(item);
+    if (![button(children, @"Next conflict") isEqual:item] ||
+        ![attribute(item, kAXEnabledAttribute) boolValue])
+        return "expected focus on Next conflict";
+    if (restored) {
+        id stale = beforeSheet;
+        beforeSheet = nil;
+        if (!stale || [stale isEqual:item] || [attribute(stale, kAXEnabledAttribute) boolValue])
+            return "previous Next conflict still active after Cancel";
+        AXUIElementPerformAction((__bridge AXUIElementRef)stale, kAXPressAction);
+    } else {
+        beforeSheet = item;
+    }
+    return checkExplanation(children, value, @"Conflict 2 of 9", NULL);
 }
 
 // Ask for focus the way a reader does, without a click or a selection
@@ -357,12 +378,10 @@ const char *syzygoCheckClient(const char *action, const char *expected, int *una
                 return NULL;
             });
         }
-        BOOL advance = strcmp(action, "next conflict") == 0;
-        if (advance || strcmp(action, "conflict") == 0) {
-            if (!value.length) return "missing conflict to check";
-            NSString *position = advance ? @"Conflict 1 of 9" : @"Conflict 2 of 9";
-            return checkExplanation(siblings(item), value, position, advance ? notice : NULL);
-        }
+        if (strcmp(action, "next conflict") == 0)
+            return checkExplanation(siblings(item), value, @"Conflict 1 of 9", notice);
+        if (strcmp(action, "conflict") == 0) return secondConflict(item, value, NO);
+        if (strcmp(action, "conflict after cancel") == 0) return secondConflict(item, value, YES);
         if (![attribute(item, kAXRoleAttribute) isEqual:NSAccessibilitySliderRole] ||
             ![attribute(item, kAXValueAttribute) isEqual:@(value.integerValue)] ||
             ![attribute(item, kAXValueDescriptionAttribute) isEqual:value])

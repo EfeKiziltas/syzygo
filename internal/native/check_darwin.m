@@ -566,6 +566,12 @@ const char *syzygoCheck(uintptr_t view, const char *step, const char *expected, 
             });
             return NULL;
         }
+        if ([action isEqualToString:@"open"] && [content.accessibilityLabel isEqual:@"Syzygo"]) {
+            // Hold the current slider, even if a previous sheet retired
+            // the one we used to change the tempo earlier in the test.
+            oldTempo = control(content,@"Master tempo");
+            if (!oldTempo.isAccessibilityEnabled) return "tempo unavailable before Open";
+        }
         NSDictionary *items = @{@"open":@"Open…", @"saveAs":@"Save As…",
             @"midi":@"Export MIDI…", @"wav":@"Export WAV…", @"svg":@"Export Overview…",
             @"play":@"Play", @"stop":@"Stop", @"undo":@"Undo", @"redo":@"Redo",

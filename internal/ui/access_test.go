@@ -493,6 +493,21 @@ func TestVoiceOverExample(t *testing.T) {
 					t.Fatal("lost the position labels", step)
 				}
 			}
+			old := w.accessItem(t, "button", "Next conflict")
+			w.NativePanels(true)
+			w.menu("open")
+			panel, ok := w.TakePanel()
+			if !ok || !panel.Open || len(w.access.items) != 0 {
+				t.Fatal("expected only the Open sheet")
+			}
+			w.assisted(tempo.ID, "increment", "")
+			w.AnswerPanel(panel.ID, "", nil)
+			w.assisted(old.ID, "press", "")
+			next := w.accessItem(t, "button", "Next conflict")
+			if !next.Focused || next.ID == old.ID || w.session.Conflict != 1 || w.session.Dirty() {
+				t.Fatal("lost focus or accepted an old action after Cancel")
+			}
+			w.accessItem(t, "text", "Beat 8 · Tracks 1, 2, 3")
 			bar := w.accessItem(t, "scrollbar", "Tracks and overview")
 			if bar.Number <= 0 {
 				t.Fatal("expected to have scrolled to the conflict", bar)
