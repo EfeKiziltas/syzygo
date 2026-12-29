@@ -795,7 +795,14 @@ field. Text changes and selection movements have separate notifications.
 On [Intel at `48d2bfe`](https://github.com/EfeKiziltas/syzygo/actions/runs/52443145123/job/162231923168),
 AppKit selected the third character of `X.x.x..`, replaced it with `g`
 and confirmed the caret position. After closing settings the field
-refused another edit. [Spoken feedback](macos.md#check-voiceover)
+refused another edit.
+
+The [window test](../internal/native/check_darwin_test.go) also asks
+macOS for the application's focused element through the public
+accessibility client API. [Apple silicon](https://github.com/EfeKiziltas/syzygo/actions/runs/52447005715/job/162244777310)
+and [Intel](https://github.com/EfeKiziltas/syzygo/actions/runs/52446680467/job/162243426590)
+both returned a slider at 101 after one increment. The query stays
+within the test process. [Spoken feedback](macos.md#check-voiceover)
 still needs a listener.
 
 At 820 × 480 with the metronome, master EQ and four notices visible,
@@ -878,7 +885,8 @@ menu command or one frame earlier. Stop now belongs to the uninterrupted
 playback. A second Save still expires. Opening a dialog, reconnecting
 or starting again retires the earlier Stop.
 The [Intel window at `48d2bfe`](https://github.com/EfeKiziltas/syzygo/actions/runs/52443145123/job/162231923168)
-stopped after Save and completed the remaining draft and Quit checks.
+and the [Apple silicon window at `d7def26`](https://github.com/EfeKiziltas/syzygo/actions/runs/52447005715/job/162244777310)
+both stopped after Save and completed the remaining draft and Quit checks.
 
 ## Universal Mac trial
 
