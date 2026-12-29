@@ -13,6 +13,32 @@ import (
 	"github.com/EfeKiziltas/syzygo/internal/music"
 )
 
+func TestDisplayedPlayback(t *testing.T) {
+	w := window(t, 1000, 736)
+	w.EnableAccess(true)
+	s := w.session
+	s.Attach(new(app.Library))
+	t.Cleanup(w.Stop)
+	s.WantPlay = true
+	s.Flush()
+	p := s.Player
+	beat := make([]float32, 28800) // 100 BPM at 48 kHz
+	p.Render(make([]float32, 604))
+	p.ReportOutput(256, 604)
+	for _, label := range []string{"Beat 1", "Beat 2", "Beat 3", "Beat 4", "Beat 1"} {
+		before := p.AudibleState()
+		w.frame()
+		// The output can cross a boundary before a reader inspects
+		// the frame. Both readings must describe the same beat.
+		p.Render(beat)
+		p.ReportOutput(256, 604)
+		if got := w.DisplayedPlayback(); !got.Playing || got != before || got == p.AudibleState() {
+			t.Fatal("lost the displayed clock", got.Position, before.Position)
+		}
+		w.accessItem(t, "text", label)
+	}
+}
+
 func TestAccessUpdatesDuringPlayback(t *testing.T) {
 	w := window(t, 1200, 820)
 	w.EnableAccess(true)

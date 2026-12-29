@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"time"
 
@@ -135,6 +136,15 @@ func (c *installation) advance(s *app.Session, v *ui.View) error {
 		b := s.Player.State()
 		if !b.Playing || b.Position.Beat <= a.Position.Beat || max(a.Peak, b.Peak) <= 0 {
 			return errors.New("expected sound and an advancing playhead")
+		}
+		c.step = "beat"
+	case "beat":
+		shown := v.DisplayedPlayback()
+		if !shown.Playing || shown.Position != s.Player.AudibleState().Position ||
+			!slices.ContainsFunc(v.AccessItems(), func(item ui.AccessItem) bool {
+				return item.Role == "text" && item.Label == "Beat 1"
+			}) {
+			return errors.New("expected the editor to show the first beat")
 		}
 		command("play")
 		c.step = "stop"

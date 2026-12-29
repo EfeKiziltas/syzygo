@@ -44,9 +44,10 @@ After verifying the download, run this in a desktop session.
 
 A window titled **Checking Syzygo** opens and closes by itself. Expect
 `Verified darwin/arm64` on Apple silicon or `Verified darwin/amd64` on
-Intel. The check changes the starter tempo to 101 BPM, presses Play and
-Stop, checks for a signal and advancing position, saves the pattern and
-exports MIDI, WAV and SVG. It then resumes the saved file in a fresh
+Intel. The check changes the starter tempo to 101 BPM, presses Play,
+checks for a signal and an advancing position, and reads **Beat 1**
+from the editor. It stops playback, saves the pattern and exports MIDI,
+WAV and SVG. It then resumes the saved file in a fresh
 session and compares it with the edited pattern. The check uses its own
 temporary folder and ignores outside input. It never uses your profile
 or speakers. Open the app normally to listen on your audio device.

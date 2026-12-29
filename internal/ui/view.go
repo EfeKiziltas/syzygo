@@ -177,6 +177,10 @@ func (v *View) Output(err error) {
 	v.cancelAuditions()
 }
 
+// DisplayedPlayback returns the report used for the last layout. The
+// audio device may have moved on by the time the window presents it.
+func (v *View) DisplayedPlayback() player.State { return v.state }
+
 func (v *View) Layout(gtx layout.Context) layout.Dimensions {
 	if v.CloseApproved {
 		return layout.Dimensions{Size: gtx.Constraints.Max}
