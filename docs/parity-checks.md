@@ -622,6 +622,26 @@ until the first hit reaches the output. A [bar change](../internal/audio/click_t
 from four beats to three accents the last three-beat bar before the
 groove, preserving the original four-beat count.
 
+At `fd82da5` with 600 frames queued at 48 kHz, changing from 100 to
+260 BPM put the playhead at 4.981 beats when the output had reached
+exactly five. The newest buffer held 256 frames. The previous 344
+still belonged to the old tempo. The [tempo tests](../internal/player/tempo_test.go)
+check the exact boundary at all six rates and change the tempo and
+row order on every buffer during a count and the following groove.
+Switching a 200 BPM part back to the master clock in a folded view
+could also delay its new highlight by 130 ms. The
+[window](../internal/ui/redraw_test.go) checks the next frame in
+16.7 ms until the queued change reaches the output.
+
+Two extra Linux comparisons advanced a separate Go mixer one frame at
+a time, with and without a count-in. Each run checked 780 buffers at
+each rate, with eight delays per buffer. The master and four tracks
+changed tempo or position between buffers. The first run used 128–895
+frames per buffer, the second 256–1,023. All 149,760 readings matched
+the recorded positions, including a queue of 3,837 frames at 192 kHz.
+These comparisons exercise the display clock independently of the
+[checks against Syzygy](#live-loops-across-six-rates).
+
 At `34d2b26`, a separate comparison with Syzygy v2.1.0 applied edits one
 frame before, on and one frame after the first downbeat following a
 two-beat count. The 13 cases covered master and track tempos, bar length,
@@ -1065,6 +1085,15 @@ rendering. The second had one late arrival with no delay reading in
 519 playing buffers. This is a hosted result. Repeat the check on a
 physical Mac and listen for all three parts.
 
+At `e782839` the same editor check ran on both architectures. Both
+showed beats 2, 3, 4, 1 and 2, received the Stop command and had
+timestamps for every playing buffer. [Intel](https://github.com/EfeKiziltas/syzygo/actions/runs/52498427612/job/162415708095)
+reported 534 buffers, 11.41 ms at most and no jumps. [Apple silicon](https://github.com/EfeKiziltas/syzygo/actions/runs/52498427612/job/162415708216)
+reported 571 buffers, 12.73 ms at most and one jump of 820 frames.
+One callback waited 16.90 ms before mixing. The two command-line
+launches on Apple silicon had no jumps. The first Intel launch had
+one before Play and the second had none.
+
 ### Changing 16 faders on the Mac
 
 The [Core Audio check](../internal/device/clock_darwin_test.go) at
@@ -1323,6 +1352,14 @@ all four notifications. Three reported changes to the tempo, the
 notation and the conflict explanation. The fourth reported selection
 of the new ghost note. The client read the conflict on beat 2,
 pressed **Next conflict** and read the complete explanation on beat 8.
+
+On [Apple silicon at `fd82da5`](https://github.com/EfeKiziltas/syzygo/actions/runs/52501326621/job/162424136577),
+the client found focus back on **Track 1 settings** and read the
+question mark warning after closing settings. After Undo and reopening
+the panel, it requested focus on the notation field. It received a
+focus notification and read both `X.x.x..` and the help distinguishing
+capital X, lower-case x, lower-case g and full stop. The client
+received all seven expected notifications in this run.
 
 On [Apple silicon](https://github.com/EfeKiziltas/syzygo/actions/runs/52463043983/job/162297431566)
 and [Intel](https://github.com/EfeKiziltas/syzygo/actions/runs/52463043983/job/162297431581)
