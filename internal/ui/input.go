@@ -87,19 +87,46 @@ func (v *View) readInputs(gtx layout.Context) {
 	if notation&enteringField != 0 && v.nextField(gtx, v.nav.focused(gtx)) {
 		notation |= leavingField
 	}
-	v.readKeys(gtx, &r.notation, &r.history, notation)
-	if value := r.history.draft(&r.notation); value != r.last {
-		v.beginEdit(&r.notation, gtx.Now)
-		r.last = value
-		v.session.Editor.EditTrack(v.inspector, func(row *document.Track) { row.Type(value) })
-		gtx.Execute(op.InvalidateCmd{})
+	v.readPatternKeys(gtx, &r.notation, &r.history, notation, func() {
+		if value := r.history.draft(&r.notation); value != r.last {
+			v.beginEdit(&r.notation, gtx.Now)
+			r.last = value
+			v.session.Editor.EditTrack(v.inspector, func(row *document.Track) { row.Type(value) })
+			gtx.Execute(op.InvalidateCmd{})
+		}
+	})
+}
+
+// Save on a named pattern leaves the field open. If the drummer keeps
+// typing, take the snapshot before that next edit. A trailing Save still
+// waits for other controls, such as a pad tapped during this frame.
+func (v *View) readPatternKeys(gtx layout.Context, e *widget.Editor, h *textHistory, focus fieldFocus, commit func()) bool {
+	var save func(bool)
+	if v.lab == nil && !v.busy && v.session.Path != "" {
+		queued := len(v.menuEvents) != 0
+		save = func(more bool) {
+			// A reader press opening this field has already landed.
+			// Only earlier actions still in the queue take precedence.
+			if more && !queued && (v.access == nil || len(v.access.pending) == 0) {
+				commit()
+				v.save()
+				return
+			}
+			v.queueCommand(MenuAction{Name: "save", Version: v.menuVersion})
+		}
 	}
+	_, done := v.readKeys(gtx, e, h, focus, save)
+	commit()
+	return done
 }
 
 func (v *View) readNumber(gtx layout.Context, focus fieldFocus) {
 	n := v.number
-	_, done := v.readKeys(gtx, &n.field, &n.history, focus)
-	if s := n.field.Text(); s != n.last {
+	done := v.readPatternKeys(gtx, &n.field, &n.history, focus, func() {
+		s := n.field.Text()
+		if s == n.last {
+			return
+		}
 		n.last = s
 		i, err := strconv.Atoi(s)
 		n.valid = err == nil && i >= n.low && i <= n.high
@@ -109,7 +136,7 @@ func (v *View) readNumber(gtx layout.Context, focus fieldFocus) {
 			n.value = i
 		}
 		gtx.Execute(op.InvalidateCmd{})
-	}
+	})
 	if done || !gtx.Focused(&n.field) {
 		if gtx.Focused(&n.field) {
 			v.releaseFocus(gtx)

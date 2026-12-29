@@ -648,6 +648,71 @@ func TestClickNotationThenOpen(t *testing.T) {
 	}
 }
 
+// An existing file needs no sheet. Undo still belongs to the field, but
+// it must leave the saved copy alone and trigger the closing question.
+func TestSaveThenUndoAndQuit(t *testing.T) {
+	for _, field := range []string{"notation", "tempo"} {
+		t.Run(field, func(t *testing.T) {
+			w := window(t, 1000, 736)
+			s := w.session
+			s.Path = filepath.Join(t.TempDir(), "Groove.json")
+			before := s.Editor.Pattern()
+			if _, err := app.WriteFile(s.Path, before, s.Kit); err != nil {
+				t.Fatal(err)
+			}
+			want := before.Clone()
+			switch field {
+			case "notation":
+				w.EnableAccess(true)
+				w.activate(t, "1/sound")
+				b := w.accessItem(t, "editor", "Track 1 notation").Bounds
+				w.queueClick(b.Max.X-3, (b.Min.Y+b.Max.Y)/2, pointer.ButtonPrimary, 0)
+				w.router.Queue(key.EditEvent{Text: "g"}, key.SelectionEvent{Start: 1, End: 1})
+				want.Tracks[0].Type("X.x.x..g")
+			case "tempo":
+				w.activate(t, "tempo")
+				w.router.Queue(key.EditEvent{Range: key.Range{End: 3}, Text: "97"}, key.SelectionEvent{Start: 2, End: 2})
+				want.BPM = 97
+			}
+			w.queueShortcut("S", key.ModShortcut)
+			w.queueShortcut("Z", key.ModShortcut)
+			w.shortcut("Q", key.ModShortcut)
+			w.finishFile(t)
+			saved, err := storage.Load(s.Path, s.Kit)
+			if err != nil || !saved.Equal(want) || !s.SavePoint().Equal(want) {
+				t.Fatal("Undo changed what Save wrote", err)
+			}
+			if !s.Editor.Pattern().Equal(before) || !s.Dirty() || !w.confirmClose || w.CloseApproved {
+				t.Fatal("Quit overlooked the change after Save")
+			}
+		})
+	}
+}
+
+func TestTypeAcrossSave(t *testing.T) {
+	w := window(t, 1000, 736)
+	s := w.session
+	s.Path = filepath.Join(t.TempDir(), "Tempo.json")
+	if _, err := app.WriteFile(s.Path, s.Editor.Pattern(), s.Kit); err != nil {
+		t.Fatal(err)
+	}
+	w.focusButton(t, "tempo")
+	w.queueShortcut(key.NameReturn, 0)
+	w.router.Queue(key.EditEvent{Text: "30"}, key.SelectionEvent{Start: 2, End: 2})
+	w.queueShortcut("S", key.ModShortcut)
+	w.router.Queue(key.EditEvent{Range: key.Range{Start: 2, End: 2}, Text: "1"}, key.SelectionEvent{Start: 3, End: 3})
+	w.frame()
+	w.finishFile(t)
+	saved, err := storage.Load(s.Path, s.Kit)
+	if err != nil || saved.BPM != 30 || s.Editor.Pattern().BPM != 301 || !s.Dirty() {
+		t.Fatal("want 30 on disk and 301 in the editor", saved.BPM, s.Editor.Pattern().BPM, err)
+	}
+	w.shortcut("Z", key.ModShortcut)
+	if s.Dirty() || s.Editor.Pattern().BPM != 30 {
+		t.Fatal("Undo should return to the saved tempo")
+	}
+}
+
 func TestFileShortcutOrder(t *testing.T) {
 	w := window(t, 1200, 820)
 	w.session.Path = filepath.Join(t.TempDir(), "Starter.json")

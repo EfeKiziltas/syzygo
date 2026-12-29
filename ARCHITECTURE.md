@@ -190,7 +190,10 @@ Gio may then deliver the rest of the input on the next frame. The
 portable path field accepts that typing, Escape and Undo. Retire
 keystrokes intended for a native sheet even if it closes before
 the next redraw. Ordinary Save on a named pattern leaves keyboard
-input with the editor.
+input with the editor. In a number or a part, finish typing up to
+that Save before applying a later edit or Undo. The file worker keeps
+that snapshot. If Save comes last, let the other controls finish first
+so the file includes a tap or fader move from the same frame.
 
 Use a distinct clipboard target for as long as that field keeps focus
 and its history is current. Changing a pad, closing the settings or

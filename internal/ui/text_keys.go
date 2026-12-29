@@ -121,10 +121,10 @@ func (c canvas) dialogField(e *widget.Editor, h *textHistory, opening *bool) (bo
 		*opening = !c.focusField(e)
 		focus = enteringField
 	}
-	return c.readKeys(c.gtx, e, h, focus)
+	return c.readKeys(c.gtx, e, h, focus, nil)
 }
 
-func (v *View) readKeys(gtx layout.Context, e *widget.Editor, h *textHistory, focus fieldFocus) (bool, bool) {
+func (v *View) readKeys(gtx layout.Context, e *widget.Editor, h *textHistory, focus fieldFocus, save func(bool)) (bool, bool) {
 	u := fieldUpdate{field: e, history: h, access: v.access, desktop: selection(e), entering: focus&enteringField != 0}
 	if !gtx.Focused(e) && focus&leavingField == 0 {
 		u.read(gtx, true)
@@ -138,13 +138,13 @@ func (v *View) readKeys(gtx layout.Context, e *widget.Editor, h *textHistory, fo
 	}
 	k := v.textInput
 	k.seen = true
-	click := k.collect(gtx, focus)
+	click := k.collect(gtx, focus, save != nil)
 	if (click >= 0 || focus&pressedField != 0) && focus&leavingField != 0 {
 		v.finishFieldClick(gtx, e)
 	}
 	batch := k.batch
 	if click > 0 {
-		u.apply(gtx, k, batch[:click])
+		u.apply(gtx, k, batch[:click], save, true)
 		batch = batch[click:]
 	}
 	if click >= 0 || u.entering {
@@ -154,17 +154,22 @@ func (v *View) readKeys(gtx layout.Context, e *widget.Editor, h *textHistory, fo
 	// that depend on the new selection.
 	u.read(gtx, len(batch) == 0)
 	if len(batch) > 0 {
-		u.apply(gtx, k, batch)
+		u.apply(gtx, k, batch, save, focus&leavingField != 0)
 	}
 	clear(k.batch)
 	k.batch = k.batch[:0]
 	return u.changed, u.submitted
 }
 
-func (k *textKeys) collect(gtx layout.Context, focus fieldFocus) int {
+var namedSave event.Filter = key.Filter{Name: "S", Required: key.ModShortcut}
+
+func (k *textKeys) collect(gtx layout.Context, focus fieldFocus, save bool) int {
 	// The clipboard needs a filter only. Registering a hit area here
 	// would cover the window and interfere with dragging a track.
 	filters := k.filters
+	if save {
+		filters = append(filters, namedSave)
+	}
 	if focus&leavingField != 0 {
 		filters = append(filters, leavingKeys...)
 	}
@@ -192,7 +197,21 @@ func (k *textKeys) collect(gtx layout.Context, focus fieldFocus) int {
 	}
 }
 
-func (u *fieldUpdate) apply(gtx layout.Context, k *textKeys, batch []event.Event) {
+func moreInput(events []event.Event) bool {
+	for _, ev := range events {
+		switch msg := ev.(type) {
+		case key.EditEvent, transfer.DataEvent:
+			return true
+		case key.Event:
+			if msg.State == key.Press {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func (u *fieldUpdate) apply(gtx layout.Context, k *textKeys, batch []event.Event, save func(bool), beforeClickOrExit bool) {
 	e := u.field
 	in := gtx
 	in.Source = k.router.Source()
@@ -204,7 +223,7 @@ func (u *fieldUpdate) apply(gtx layout.Context, k *textKeys, batch []event.Event
 	opening, initial := u.entering, u.desktop
 	command, shifted := opening || u.desktop != selection(e), false
 	adjust := 0
-	for _, ev := range batch {
+	for i, ev := range batch {
 		switch msg := ev.(type) {
 		case key.Event:
 			if msg.State != key.Press {
@@ -215,6 +234,9 @@ func (u *fieldUpdate) apply(gtx layout.Context, k *textKeys, batch []event.Event
 			u.read(in, true)
 			command = true
 			switch msg.Name {
+			case "S":
+				save(beforeClickOrExit || moreInput(batch[i+1:]))
+				continue
 			case "Z":
 				delta := -1
 				if msg.Modifiers.Contain(key.ModShift) {
