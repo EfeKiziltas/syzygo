@@ -213,7 +213,7 @@ func TestPanelPathsAndStaleAnswers(t *testing.T) {
 	}
 	dir := t.TempDir()
 	file := filepath.Join(dir, "My groove.json")
-	w.AnswerPanel(first.ID, file, false)
+	w.AnswerPanel(first.ID, file, nil)
 	w.finishFile(t)
 	if w.session.Path != file {
 		t.Fatal("new pattern not named")
@@ -237,11 +237,11 @@ func TestPanelPathsAndStaleAnswers(t *testing.T) {
 		if !ok || sheet.Open != tc.open || sheet.Folder != dir || sheet.Extension != tc.ext || !tc.open && sheet.Filename != "My groove."+tc.ext {
 			t.Fatal(tc, sheet)
 		}
-		w.AnswerPanel(first.ID, "", false)
+		w.AnswerPanel(first.ID, "", nil)
 		if w.dialog == nil {
 			t.Fatal("late cancellation affected a new panel")
 		}
-		w.AnswerPanel(sheet.ID, "", false)
+		w.AnswerPanel(sheet.ID, "", nil)
 		w.frame()
 		if w.modalOpen() || w.busy {
 			t.Fatal("Cancel")
@@ -260,7 +260,11 @@ func TestPanelPathsAndStaleAnswers(t *testing.T) {
 	if err := os.WriteFile(svg, []byte("existing"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	w.AnswerPanel(req.ID, svg, true)
+	confirmed, err := storage.Replacement(svg)
+	if err != nil || confirmed == nil {
+		t.Fatal("expected replacement", err)
+	}
+	w.AnswerPanel(req.ID, svg, confirmed)
 	w.finishFile(t)
 	if b, err := os.ReadFile(svg); err != nil || len(b) < 200 {
 		t.Fatal("explicit replacement", err)
@@ -268,7 +272,7 @@ func TestPanelPathsAndStaleAnswers(t *testing.T) {
 	w.activate(t, "1/mute")
 	w.menu("open")
 	req, _ = w.TakePanel()
-	w.AnswerPanel(req.ID, file, false)
+	w.AnswerPanel(req.ID, file, nil)
 	w.frame()
 	if w.dialog == nil || w.busy || !w.session.Dirty() || w.Menu().Undo {
 		t.Fatal("opening discarded changes or enabled commands")
@@ -293,7 +297,7 @@ func TestPanelRecordingAndReopen(t *testing.T) {
 	if !ok {
 		t.Fatal("no save sheet")
 	}
-	w.AnswerPanel(save.ID, pattern, false)
+	w.AnswerPanel(save.ID, pattern, nil)
 	w.finishFile(t)
 	before := s.Editor.Pattern()
 	press := func(name string) {
@@ -306,7 +310,7 @@ func TestPanelRecordingAndReopen(t *testing.T) {
 	if !ok || !record.Open || record.Title != "Load WAV" || record.Extension != "wav" || record.Folder != dir || record.Filename != "" {
 		t.Fatal("recording sheet", record)
 	}
-	w.AnswerPanel(record.ID, wav, false)
+	w.AnswerPanel(record.ID, wav, nil)
 	w.frame()
 	w.finishSamples(t)
 	if row := s.Editor.Pattern().Tracks[0]; row.File != wav || row.Sound != before.Tracks[0].Sound || w.alerts.text("Samples") != "" {
@@ -319,7 +323,7 @@ func TestPanelRecordingAndReopen(t *testing.T) {
 		if !ok || !open.Open || open.Extension != "json" || open.Folder != dir {
 			t.Fatal("open sheet", open)
 		}
-		w.AnswerPanel(open.ID, pattern, false)
+		w.AnswerPanel(open.ID, pattern, nil)
 		w.frame()
 		if path := w.accessItem(t, "editor", "File path"); path.Value != pattern || !w.Menu().Locked || !s.Dirty() || s.Editor.Pattern().Tracks[0].File != wav {
 			t.Fatal("no explicit decision", path)
@@ -348,7 +352,7 @@ func TestDestinationAppearsAfterPanel(t *testing.T) {
 	if err := os.WriteFile(path, occupied, 0600); err != nil {
 		t.Fatal(err)
 	}
-	w.AnswerPanel(req.ID, path, false)
+	w.AnswerPanel(req.ID, path, nil)
 	w.finishFile(t)
 	w.frame()
 	w.accessItem(t, "text", "Name taken.")
@@ -359,5 +363,47 @@ func TestDestinationAppearsAfterPanel(t *testing.T) {
 	w.finishFile(t)
 	if b, err := os.ReadFile(path); err != nil || len(b) < 4 || string(b[:4]) != "MThd" || !w.Menu().Files || w.session.Dirty() {
 		t.Fatal("failed to replace the MIDI", err)
+	}
+}
+
+func TestFileChangesDuringReplaceQuestion(t *testing.T) {
+	w := window(t, 1000, 736)
+	w.EnableAccess(true)
+	w.NativePanels(true)
+	w.menu("midi")
+	req, ok := w.TakePanel()
+	if !ok {
+		t.Fatal("no MIDI sheet")
+	}
+	path := filepath.Join(t.TempDir(), req.Filename)
+	write := func(content string) {
+		t.Helper()
+		if err := os.WriteFile(path, []byte(content), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("earlier work")
+	w.AnswerPanel(req.ID, path, nil)
+	w.finishFile(t)
+	w.frame()
+	earlier := w.accessItem(t, "button", "Replace")
+	const next = "another writer changed the file"
+	write(next)
+	w.assisted(earlier.ID, "press", "")
+	w.finishFile(t)
+	w.frame()
+	w.accessItem(t, "text", "the destination has changed")
+	w.assisted(w.accessItem(t, "button", "Export").ID, "press", "")
+	w.finishFile(t)
+	w.frame()
+	fresh := w.accessItem(t, "button", "Replace")
+	w.assisted(earlier.ID, "press", "")
+	if content, err := os.ReadFile(path); err != nil || string(content) != next || w.busy || fresh.ID == earlier.ID {
+		t.Fatal("previous confirmation affected the new file", err)
+	}
+	w.assisted(fresh.ID, "press", "")
+	w.finishFile(t)
+	if content, err := os.ReadFile(path); err != nil || len(content) < 4 || string(content[:4]) != "MThd" {
+		t.Fatal("fresh confirmation failed", err)
 	}
 }

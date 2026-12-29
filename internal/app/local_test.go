@@ -105,7 +105,7 @@ func TestRestartAndDraft(t *testing.T) {
 	}
 	other := s.Editor.Pattern()
 	other.BPM = 151
-	job := FileJob{Path: path, Pattern: other, Kit: s.Kit, Replace: true}
+	job := FileJob{Path: path, Pattern: other, Kit: s.Kit, Replace: allowReplace(t, path)}
 	if _, err := job.Run(); err != nil {
 		t.Fatal(err)
 	}

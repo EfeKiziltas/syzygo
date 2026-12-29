@@ -183,7 +183,7 @@ func TestLiveSampleAndExport(t *testing.T) {
 	if err = os.Remove(path); err != nil {
 		t.Fatal(err)
 	}
-	job := FileJob{Path: dst, Pattern: p, Kit: s.Kit, Replace: true}
+	job := FileJob{Path: dst, Pattern: p, Kit: s.Kit, Replace: allowReplace(t, dst)}
 	if _, err = job.Run(); err == nil || !strings.Contains(err.Error(), "track 1") || !strings.Contains(err.Error(), "pedal.wav") {
 		t.Fatal("silent synthesis during WAV", err)
 	}

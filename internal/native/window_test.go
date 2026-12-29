@@ -2,6 +2,8 @@ package native
 
 import (
 	"image"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -15,6 +17,41 @@ import (
 	"github.com/EfeKiziltas/syzygo/internal/instrument"
 	"github.com/EfeKiziltas/syzygo/internal/ui"
 )
+
+func TestDelayedSavePanelAnswer(t *testing.T) {
+	dir := t.TempDir()
+	path, next := filepath.Join(dir, "trial.mid"), filepath.Join(dir, "new.mid")
+	if panelAnswer(1, path, true).replace != nil || panelAnswer(1, "", false).replace != nil {
+		t.Fatal("no approval for a missing file or cancelled sheet")
+	}
+	for _, file := range []string{path, next} {
+		if err := os.WriteFile(file, []byte("same size"), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	reply := panelAnswer(2, path, true)
+	if reply.replace == nil || panelAnswer(3, path, false).replace != nil {
+		t.Fatal("only a confirmed replacement should capture the destination")
+	}
+	if err := os.Rename(next, path); err != nil {
+		t.Fatal(err)
+	}
+	kit, err := instrument.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	job := app.FileJob{Path: reply.path, Replace: reply.replace, Kit: kit, Pattern: app.New(kit).Editor.Pattern()}
+	if _, err := job.Run(); err == nil || !strings.Contains(err.Error(), "changed") {
+		t.Fatal("missed a different destination after the sheet closed", err)
+	}
+	if data, err := os.ReadFile(path); err != nil || string(data) != "same size" {
+		t.Fatal("overwrote a new file", err)
+	}
+	job.Replace = panelAnswer(4, path, true).replace
+	if _, err := job.Run(); err != nil {
+		t.Fatal("new confirmation", err)
+	}
+}
 
 func TestCloseWithPendingPress(t *testing.T) {
 	kit, err := instrument.Load()

@@ -14,6 +14,7 @@ import (
 	"github.com/EfeKiziltas/syzygo/internal/export"
 	"github.com/EfeKiziltas/syzygo/internal/instrument"
 	"github.com/EfeKiziltas/syzygo/internal/music"
+	"github.com/EfeKiziltas/syzygo/internal/storage"
 )
 
 // The device and the WAV encoder ask for different block sizes. Compare a
@@ -120,6 +121,15 @@ func TestWriteFile(t *testing.T) {
 	}
 }
 
+func allowReplace(t *testing.T, path string) *storage.Target {
+	t.Helper()
+	target, err := storage.Replacement(path)
+	if err != nil || target == nil {
+		t.Fatal("expected an existing file to replace", err)
+	}
+	return target
+}
+
 func TestRefusedExportKeepsDestination(t *testing.T) {
 	s := newSession(t)
 	for _, ext := range []string{"mid", "wav"} {
@@ -127,7 +137,7 @@ func TestRefusedExportKeepsDestination(t *testing.T) {
 		if err := os.WriteFile(path, []byte("existing"), 0600); err != nil {
 			t.Fatal(err)
 		}
-		job := FileJob{Path: path, Kit: s.Kit, Pattern: s.Editor.Pattern().Clone(), Replace: true}
+		job := FileJob{Path: path, Kit: s.Kit, Pattern: s.Editor.Pattern().Clone(), Replace: allowReplace(t, path)}
 		job.Pattern.Tracks[0].Muted = true
 		job.Pattern.Tracks[0].Solo = true
 		if _, err := job.Run(); !errors.Is(err, export.ErrSilent) {

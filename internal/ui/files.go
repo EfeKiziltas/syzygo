@@ -46,13 +46,14 @@ type dialog struct {
 	message         string
 	focus           bool
 	original        string
-	replacePath     string
+	replace         *storage.Target
 	target          document.SoundTarget
 }
 
 type fileResult struct {
 	action   fileAction
 	path     string
+	replace  *storage.Target
 	p        document.Pattern
 	summary  string
 	shelf    storage.Shelf
@@ -167,12 +168,12 @@ func (c canvas) fileDialog(height int) {
 		d.focus = false
 	}
 	_, submitted := d.history.read(c.gtx, &d.path, c.access)
-	submit := submitted && !warn && d.replacePath == ""
+	submit := submitted && !warn && d.replace == nil
 	// SetText also emits ChangeEvent when restoring a failed path. Preserve
 	// its explanation until the user actually changes that path.
 	if current := d.path.Text(); current != d.lastPath {
 		d.lastPath = current
-		d.replacePath = ""
+		d.replace = nil
 		d.original = ""
 		d.message = ""
 	}
@@ -184,7 +185,7 @@ func (c canvas) fileDialog(height int) {
 	c.editBox(box{x, y + 75, 544, 34}, &d.path, "File path", help, d.message != "")
 	c.readLabel("file.help", box{x, y + 115, 544, 26}, help, 13, col)
 
-	if d.replacePath != "" {
+	if d.replace != nil {
 		okLabel = "Replace"
 	}
 	saveFirst := d.action == openFile && warn && c.chip(box{x, y + 154, 155, 34}, "file.saveFirst", "Save and open", "Save before opening", false, mint)
@@ -203,8 +204,8 @@ func (c canvas) fileDialog(height int) {
 	accept := c.bound(struct {
 		dialog  *dialog
 		action  fileAction
-		replace string
-	}{d, d.action, d.replacePath})
+		replace *storage.Target
+	}{d, d.action, d.replace})
 	if accept.chip(box{x + 385, y + 154, 159, 34}, "file.submit", okLabel, okLabel, true, mint) {
 		submit = true
 	}
@@ -261,7 +262,7 @@ func (v *View) save() {
 		return
 	}
 	last := v.session.SavePoint()
-	v.startFile(saveFile, v.session.Path, &last, false)
+	v.startFile(saveFile, v.session.Path, &last, nil)
 }
 
 // File IO only sees the snapshot captured on submission. Keep the dialog
@@ -296,10 +297,10 @@ func (v *View) submit() {
 		v.invalidate()
 		return
 	}
-	v.startFile(v.dialog.action, path, nil, path == v.dialog.replacePath)
+	v.startFile(v.dialog.action, path, nil, v.dialog.replace)
 }
 
-func (v *View) startFile(action fileAction, path string, last *document.Pattern, replace bool) {
+func (v *View) startFile(action fileAction, path string, last *document.Pattern, replace *storage.Target) {
 	if v.busy || v.CloseApproved {
 		return
 	}
@@ -319,6 +320,16 @@ func (v *View) startFile(action fileAction, path string, last *document.Pattern,
 			result.p, result.err = storage.Load(path, kit)
 		} else {
 			result.summary, result.err = job.Run()
+			if errors.Is(result.err, os.ErrExist) {
+				// Keep the version behind the question, even if a different
+				// file arrives before the window handles the reply.
+				target, err := storage.Replacement(path)
+				if err != nil {
+					result.err = err
+				} else {
+					result.replace = target
+				}
+			}
 		}
 	})
 }
@@ -362,9 +373,9 @@ func (v *View) finishJob(gtx layout.Context) {
 			v.openAfterSave = ""
 			v.dialog.message = storage.Display(r.err.Error())
 			v.alerts.post(r.action.topic(), failure, v.dialog.message)
-			if errors.Is(r.err, os.ErrExist) {
+			if r.replace != nil {
 				v.dialog.message = "Name taken. Choose a different name or click Replace."
-				v.dialog.replacePath = r.path
+				v.dialog.replace = r.replace
 			}
 			return
 		}

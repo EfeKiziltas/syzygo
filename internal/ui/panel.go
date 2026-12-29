@@ -8,6 +8,8 @@ import (
 	"gioui.org/io/key"
 	"gioui.org/layout"
 	"gioui.org/op"
+
+	"github.com/EfeKiziltas/syzygo/internal/storage"
 )
 
 // PanelRequest is a one-shot request for the platform's open or save
@@ -51,7 +53,7 @@ func (v *View) TakePanel() (PanelRequest, bool) {
 
 // AnswerPanel ignores delayed replies from obsolete sheets. Only the OS
 // confirmation for this exact destination permits replacing a file.
-func (v *View) AnswerPanel(id uint64, path string, replace bool) {
+func (v *View) AnswerPanel(id uint64, path string, replace *storage.Target) {
 	d := v.dialog
 	if d == nil || !d.native || id == 0 || d.panelID != id || v.CloseApproved {
 		return
@@ -71,8 +73,8 @@ func (v *View) AnswerPanel(id uint64, path string, replace bool) {
 		next.focus = false
 		return
 	}
-	if replace && !isRead(d.action) {
-		next.replacePath = path
+	if !isRead(d.action) {
+		next.replace = replace
 	}
 	v.submit()
 }

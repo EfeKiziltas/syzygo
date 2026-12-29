@@ -33,7 +33,7 @@ type FileJob struct {
 	Pattern      document.Pattern
 	Kit          instrument.Kit
 	Check        *document.Pattern
-	Replace      bool
+	Replace      *storage.Target
 	Progress     func(int)
 }
 
@@ -49,9 +49,12 @@ func (j FileJob) Run() (string, error) {
 			return "", err
 		}
 	}
-	target, err := storage.Destination(path, j.Replace || j.Check != nil)
+	target, err := storage.Destination(path, j.Replace != nil || j.Check != nil)
 	if err != nil {
 		return "", err
+	}
+	if j.Replace != nil && !target.SameVersion(*j.Replace) {
+		return "", fmt.Errorf("the destination has changed. Check it and try again")
 	}
 	if j.Check != nil {
 		if err := target.CheckPattern(*j.Check, kit); err != nil {

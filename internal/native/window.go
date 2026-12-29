@@ -9,6 +9,7 @@ import (
 	"gioui.org/io/event"
 
 	"github.com/EfeKiziltas/syzygo/internal/instrument"
+	"github.com/EfeKiziltas/syzygo/internal/storage"
 	"github.com/EfeKiziltas/syzygo/internal/ui"
 )
 
@@ -31,7 +32,19 @@ type message struct {
 	access  ui.AccessAction
 	panel   uint64
 	path    string
-	replace bool
+	replace *storage.Target
+}
+
+// Capture the file when the sheet returns. A delayed message cannot
+// authorise a replacement at a different version of the same name.
+func panelAnswer(id uint64, path string, replace bool) message {
+	m := message{panel: id, path: path}
+	if replace {
+		// If we cannot identify it, only attempt an exclusive create.
+		// The file worker handles diagnostics and any further question.
+		m.replace, _ = storage.Replacement(path)
+	}
+	return m
 }
 
 type appearance byte

@@ -207,7 +207,7 @@ func TestOrdinarySaveAndExplicitReplacement(t *testing.T) {
 	w.submit()
 	w.finishFile(t)
 	w.shortcut(key.NameReturn, 0)
-	if w.dialog == nil || w.busy || w.dialog.replacePath != dest {
+	if w.dialog == nil || w.busy || w.dialog.replace == nil || w.dialog.original != dest {
 		t.Fatal("implicit Replace")
 	}
 	w.activate(t, "file.submit")
@@ -244,7 +244,7 @@ func TestDelayedReplaceCannotSaveADifferentPath(t *testing.T) {
 	field := w.accessItem(t, "editor", "File path")
 	w.QueueAccess(AccessAction{ID: field.ID, Action: "set", Value: copyPath})
 	w.assisted(replace.ID, "press", "")
-	if w.busy || w.dialog == nil || w.dialog.replacePath != "" || w.session.Path != "" {
+	if w.busy || w.dialog == nil || w.dialog.replace != nil || w.session.Path != "" {
 		t.Fatal("delayed Replace applied to a different file")
 	}
 	if _, err := os.Stat(copyPath); !os.IsNotExist(err) {

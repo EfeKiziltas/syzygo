@@ -127,5 +127,5 @@ func syzygoMenuCommand(version C.uint64_t, name, family *C.char, slot C.int) {
 
 //export syzygoPanelAnswer
 func syzygoPanelAnswer(request C.uint64_t, path *C.char, replace C.int) {
-	deliver(message{panel: uint64(request), path: C.GoString(path), replace: replace != 0})
+	deliver(panelAnswer(uint64(request), C.GoString(path), replace != 0))
 }

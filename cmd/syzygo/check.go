@@ -155,7 +155,7 @@ func (c *installation) advance(s *app.Session, v *ui.View) error {
 		if !ok || p.Open || p.Extension != trialFiles[c.file].ext {
 			return fmt.Errorf("expected a %s destination", trialFiles[c.file].ext)
 		}
-		v.AnswerPanel(p.ID, filepath.Join(c.dir, "Trial."+p.Extension), false)
+		v.AnswerPanel(p.ID, filepath.Join(c.dir, "Trial."+p.Extension), nil)
 		c.step = "write"
 	case "write":
 		if menu.Locked {

@@ -107,7 +107,7 @@ func (d *macWindow) event() bool {
 				d.look = m.look
 			}
 			if m.panel != 0 {
-				if d.sheet == nil || m.path != "" || m.replace {
+				if d.sheet == nil || m.path != "" || m.replace != nil {
 					d.t.Fatalf("expected a cancelled sheet, got %+v", m)
 				}
 				d.sheet(&items[i])
