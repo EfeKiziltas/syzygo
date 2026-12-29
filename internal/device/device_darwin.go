@@ -23,13 +23,14 @@ import (
 // Device owns one output unit or its queue fallback. Only an integer
 // token is retained by Core Audio.
 type Device struct {
-	unit   C.AudioUnit
-	queue  C.AudioQueueRef
-	clock  renderClock
-	format C.SyzygoFormat
-	token  cgo.Handle
-	player *player.Player
-	status atomic.Int32
+	unit      C.AudioUnit
+	requested C.UInt32
+	queue     C.AudioQueueRef
+	clock     renderClock
+	format    C.SyzygoFormat
+	token     cgo.Handle
+	player    *player.Player
+	status    atomic.Int32
 }
 
 var errNoDevice = errors.New("no default Core Audio output")
@@ -38,14 +39,23 @@ func Open(p *player.Player) (*Device, error) {
 	return openCoreAudio(p, true)
 }
 
-func openCoreAudio(p *player.Player, direct bool) (*Device, error) {
-	d := &Device{player: p}
-	if status := C.syzygoDefault(&d.format); status != 0 {
-		if status == C.kAudioHardwareBadDeviceError && d.format.device == C.kAudioObjectUnknown {
-			return nil, errNoDevice
+func defaultFormat() (C.SyzygoFormat, error) {
+	var f C.SyzygoFormat
+	if status := C.syzygoDefault(&f); status != 0 {
+		if status == C.kAudioHardwareBadDeviceError && f.device == C.kAudioObjectUnknown {
+			return f, errNoDevice
 		}
-		return nil, fmt.Errorf("read default Core Audio output (status %d)", status)
+		return f, fmt.Errorf("read default Core Audio output (status %d)", status)
 	}
+	return f, nil
+}
+
+func openCoreAudio(p *player.Player, direct bool) (*Device, error) {
+	f, err := defaultFormat()
+	if err != nil {
+		return nil, err
+	}
+	d := &Device{player: p, format: f}
 	rate := int(math.Round(float64(d.format.rate)))
 	if err := p.Configure(rate); err != nil {
 		return nil, err
@@ -78,6 +88,7 @@ func (d *Device) startUnit(size int) error {
 		return fmt.Errorf("start Core Audio output unit (status %d)", n)
 	}
 	d.unit = unit
+	d.requested = C.UInt32(size)
 	return nil
 }
 
@@ -184,7 +195,7 @@ func (d *Device) Err() error {
 func (d *Device) Close() {
 	// Synchronous disposal finishes callbacks before their token goes away.
 	if d.unit != nil {
-		C.syzygoCloseUnit(d.unit)
+		C.syzygoCloseUnit(d.unit, &d.format, d.requested)
 	} else {
 		C.AudioQueueDispose(d.queue, 1)
 	}

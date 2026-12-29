@@ -28,7 +28,18 @@ func TestCoreAudioClock(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			defer d.Close()
+			defer func() {
+				d.Close()
+				f, err := defaultFormat()
+				if err != nil || f.device != d.format.device || f.rate != d.format.rate {
+					t.Log("output changed during check", err)
+					return
+				}
+				t.Logf("device buffer before open %d, after close %d", d.format.period, f.period)
+				if f.period != d.format.period {
+					t.Error("device buffer changed after Close")
+				}
+			}()
 			deadline := time.Now().Add(5 * time.Second)
 			wait := func(stage string, done func(player.State) bool) player.State {
 				t.Helper()
@@ -50,7 +61,7 @@ func TestCoreAudioClock(t *testing.T) {
 				}
 			}
 			initial := wait("priming", func(s player.State) bool { return s.Timing.Frames > 0 })
-			t.Logf("%+v", d.Info())
+			t.Logf("%+v, primed with %d underruns", d.Info(), initial.Timing.Underruns)
 			if initial.Requested || initial.Playing {
 				t.Fatal("output started playing")
 			}

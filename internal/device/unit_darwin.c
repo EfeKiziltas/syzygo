@@ -71,12 +71,15 @@ OSStatus syzygoOpenUnit(uintptr_t token, const SyzygoFormat *fmt, UInt32 period,
         status = AudioUnitSetProperty(*unit, kAudioUnitProperty_SetRenderCallback,
                                       kAudioUnitScope_Input, 0, &callback, sizeof(callback));
     // The fallback attempt leaves the device's own period in place.
-    if (status == noErr && period != fmt->period)
+    UInt32 requested = 0;
+    if (status == noErr && period != fmt->period) {
         status = AudioUnitSetProperty(*unit, kAudioDevicePropertyBufferFrameSize,
                                       kAudioUnitScope_Global, 0, &period, sizeof(period));
+        if (status == noErr) requested = period;
+    }
     if (status == noErr) status = AudioUnitInitialize(*unit);
     if (status == noErr) status = AudioOutputUnitStart(*unit);
-    if (status != noErr) syzygoCloseUnit(*unit);
+    if (status != noErr) syzygoCloseUnit(*unit, fmt, requested);
     return status;
 }
 
@@ -88,8 +91,17 @@ OSStatus syzygoUnitStatus(AudioUnit unit) {
     return running ? noErr : kAudioHardwareNotRunningError;
 }
 
-void syzygoCloseUnit(AudioUnit unit) {
+void syzygoCloseUnit(AudioUnit unit, const SyzygoFormat *original, UInt32 requested) {
     AudioOutputUnitStop(unit);
     AudioUnitUninitialize(unit);
+    // The buffer size can outlive the unit. Do not write to a replacement
+    // device or undo a different size chosen while Syzygo was running.
+    SyzygoFormat current = {0};
+    if (requested && original->period && original->period != requested &&
+        syzygoDefault(&current) == noErr && current.device == original->device &&
+        current.rate == original->rate && current.period == requested) {
+        AudioUnitSetProperty(unit, kAudioDevicePropertyBufferFrameSize,
+                             kAudioUnitScope_Global, 0, &original->period, sizeof(original->period));
+    }
     AudioComponentInstanceDispose(unit);
 }

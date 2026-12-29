@@ -1,8 +1,8 @@
 # 0001 · Go and Gio for a macOS drum machine
 
 **Accepted.** This fixes the language, UI toolkit, visual direction and primary
-platform. The first build tries Core Audio on macOS and ALSA on Linux.
-Final adapter selection and packaging remain open.
+platform. The [Mac trial](../macos.md) uses Core Audio with a direct
+output unit and an Audio Queue fallback. Linux uses ALSA.
 
 ## Why
 
@@ -37,8 +37,13 @@ a cross-language data boundary. Go and Gio keep the main application in one
 language, with extra responsibility for audio deadlines and accessible custom
 widgets.
 
-Validate a representative screen on a real Mac with keyboard input, VoiceOver,
-menus, dialogs and both themes. Measure rendering under allocation pressure and
-device changes. Compare a native adapter and any library considered on latency,
-maintenance and packaging before selecting one. Follow the
+The [output measurements](../parity-checks.md#device-negotiation) on a
+hosted Intel Mac favoured the direct unit. Both paths use the same Go
+renderer and ship with the OS. Keep the queue available for devices that
+refuse the direct format. The [trial package](../parity-checks.md#universal-mac-trial)
+contains both CPU slices, with an ad hoc signature for development.
+
+Validate a representative screen on a physical Mac with keyboard input,
+VoiceOver, menus, dialogs and both themes. Recheck timing under allocation
+pressure and after device changes. Follow the
 [performance protocol](../../TESTING.md#performance-and-device-tests).

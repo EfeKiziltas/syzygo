@@ -383,6 +383,16 @@ prompted the direct unit comparison. The same run failed a separate
 knob preview test. Its test clock now advances automatically for a pending
 Play retry only, preserving the independent knob timer.
 
+At `0df6779` the [Intel runner](https://github.com/EfeKiziltas/syzygo/actions/runs/52422495195/job/162161636839)
+reported 492 and 495 frames (11.16 and 11.22 ms) with direct rendering at
+44.1 kHz. There was one discontinuity on the first opening and none on
+the second. The queue reported 1,001 frames (22.70 ms). By then its
+device buffer was 256 frames, down from 512 in the earlier run. The
+[silent check](../internal/device/clock_darwin_test.go) now compares the
+period before opening and after closing. The unit asks to restore the
+original period only when the device, sample rate and requested period
+still match. This covers failed initialisation as well as a normal close.
+
 The [audible check](macos.md#check-playback-and-output-delay) was exercised
 on the [same isolated ALSA output](#underruns-at-a-virtual-output) with
 256-frame periods. At 48 kHz stereo it reached 5.013 beats and stopped.
