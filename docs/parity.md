@@ -438,7 +438,7 @@ Identify physical devices and simulators separately.
   - [Hosted results](parity-checks.md#device-negotiation) include clock jumps. Record the [three-second check](macos.md#check-playback-and-output-delay) on a physical Mac.
 - [x] **PERF-06** Verify sample reuse, cheap unchanged frames, bounded repeated work after queue refusal and streamed long exports. Measure delivery correctness alongside cost. [Costs and delivery](parity-checks.md#window-delivery-cost) · [Sample reuse](../internal/app/output_test.go) · [Thirty-minute export](parity-checks.md#streaming-wav)
 - [ ] **PERF-07** Listen to original and rewritten kit sounds singly and in the groove at several tempos. Record device, rate, any audible differences and the results of repeated strokes and chokes.
-  - All 114 [export pairs](parity-checks.md#kit-and-groove-comparison) match. Record a [listening comparison](macos.md#compare-the-sounds).
+  - All 114 [export pairs](parity-checks.md#kit-and-groove-comparison) and [two live cycles at six rates](parity-checks.md#live-loops-across-six-rates) match. Record a [listening comparison](macos.md#compare-the-sounds).
 - [x] **PERF-08** After the first calculation, [check for changes and read the same conflict][ref-app-app-ui-tests] without new allocations. Include the step labels, suggestion and overview summary. [Cached conflict reads](../internal/app/session_test.go)
 
 ## Distribution

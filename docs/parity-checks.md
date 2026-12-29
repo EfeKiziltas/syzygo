@@ -301,6 +301,41 @@ at 100 BPM. Grooves 03 and 04 cover hi-hat closures and a five-part mix
 at 140 BPM. Grooves 05 and 06 repeat those at 164 BPM on the slower grid.
 Matching bytes do not establish how the output sounds on a particular Mac.
 
+## Live loops across six rates
+
+On Linux amd64 the [live loop test](../internal/export/listening_test.go)
+using the player at `a1f9618` matched all 224,603,622 frames from
+[Syzygy v2.1.0](compatibility.md#reference). An additional local check
+compared the uncompressed bytes directly. Both players ran the same
+114 patterns for two cycles apiece. The second pass includes the sound
+of the previous cycle ringing across the repeat. This checks the live
+mix before a device receives it, including rolls and hi-hat closures.
+
+| Sample rate | Mono float32 frames |
+| ---: | ---: |
+| 44.1 kHz | 15,363,772 |
+| 48 kHz | 16,722,490 |
+| 88.2 kHz | 30,727,546 |
+| 96 kHz | 33,444,908 |
+| 176.4 kHz | 61,455,054 |
+| 192 kHz | 66,889,852 |
+
+The usual full suite covers the first two rates. To repeat all six, run
+
+```sh
+SYZYGO_ALL_RATES=1 go test -count=1 -v -run '^TestLiveLoops$' ./internal/export
+```
+
+To reproduce the reference, use the [listening files](#kit-and-groove-comparison)
+in bytewise filename order, taking just `*bpm.json`. Use one Rust
+`SoundLibrary` per rate. For each file, load the model, call `arrange`
+with its `Snapshot` and require no problems. Start a fresh `Mixer` with
+the recorded tempo and master strip. Set the arrangement, start the
+sequencer and render `frame_at(cycle * 2, tempo, rate)` frames in blocks
+of 256, shortening the last. Hash each rate's concatenated mono float32
+samples as little-endian bytes without headers. Go uses 1, 127, 256, 511
+and 997 frames in turn to exercise different callback boundaries.
+
 ## Three-limb playback at six rates
 
 The [audible check](macos.md#check-playback-and-output-delay) uses the

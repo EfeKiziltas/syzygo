@@ -3,7 +3,9 @@ package export_test
 import (
 	"bytes"
 	"crypto/sha256"
+	"encoding/binary"
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 	"testing"
@@ -14,6 +16,7 @@ import (
 	"github.com/EfeKiziltas/syzygo/internal/export"
 	"github.com/EfeKiziltas/syzygo/internal/instrument"
 	"github.com/EfeKiziltas/syzygo/internal/music"
+	"github.com/EfeKiziltas/syzygo/internal/player"
 )
 
 // Syzygy v2.1.0 loaded each pattern and wrote the WAV and MIDI through
@@ -78,6 +81,72 @@ func TestListeningSet(t *testing.T) {
 			}
 			if got := fmt.Sprintf("%x", hash.Sum(nil)); got != tc.want {
 				t.Errorf("kit or export differs from the reference, got %s", got)
+			}
+		})
+	}
+}
+
+// TestLiveLoops crosses the first repeat without stopping, exporting or
+// rounding the length of one cycle. The reference mixer rendered blocks
+// of 256 frames in filename order, with a new transport for each pattern.
+func TestLiveLoops(t *testing.T) {
+	if testing.Short() {
+		t.Skip("two cycles of the full listening set")
+	}
+	kit, err := instrument.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var patterns []document.Pattern
+	for _, family := range []instrument.Family{
+		instrument.Cowbell, "grooves", instrument.HiHat, instrument.Kick,
+		instrument.Ride, instrument.Snare, instrument.Tom,
+	} {
+		patterns = append(patterns, listeningPatterns(kit, family)...)
+	}
+	for _, tc := range []struct {
+		rate int
+		want string
+	}{
+		{44100, "0b0fd49eb2cc88b2e8f28381e65455299486690c7ccd69b72cf1a7f685874e1c"},
+		{48000, "0d0d09ef9540a479842f874985fa05b7d27caa1f586e22a9f5bd2f94a0ed082c"},
+		{88200, "2720654b0be558944802d9613d219f85ec22d4a6b209779565535b92c9ac10d5"},
+		{96000, "ab6a75029abad8436cd43da499f46e08298881652306cc397053e2155b527058"},
+		{176400, "8667e58a4b18be5828ee165da361459ec3941d3557babe724aa03b77b93abb8b"},
+		{192000, "c76bec61c0c3d51a7b0b293b91b8f0afe3ba43c6270f128e9e831ab2a56c2e2c"},
+	} {
+		if tc.rate > 48000 && os.Getenv("SYZYGO_ALL_RATES") != "1" {
+			continue
+		}
+		t.Run(fmt.Sprint(tc.rate), func(t *testing.T) {
+			lib := app.NewLibrary(tc.rate)
+			hash := sha256.New()
+			sizes := [...]int{1, 127, 256, 511, 997}
+			var out [997]float32
+			var buf [4 * len(out)]byte
+			for i, pattern := range patterns {
+				cycle, ok := pattern.Cycle()
+				if !ok {
+					t.Fatalf("pattern %d has no common cycle", i+1)
+				}
+				var p player.Player
+				if err := p.Configure(tc.rate); err != nil {
+					t.Fatal(err)
+				}
+				p.Play(lib.Prepare(pattern, app.DefaultPractice()))
+				frames := music.Beats(2*cycle.Num, cycle.Den).Frames(pattern.BPM, tc.rate)
+				for j, left := 0, int(frames); left > 0; j++ {
+					n := min(left, sizes[j%len(sizes)])
+					p.RenderChannels(out[:n], 1)
+					for k, x := range out[:n] {
+						binary.LittleEndian.PutUint32(buf[4*k:], math.Float32bits(x))
+					}
+					hash.Write(buf[:4*n])
+					left -= n
+				}
+			}
+			if got := fmt.Sprintf("%x", hash.Sum(nil)); got != tc.want {
+				t.Errorf("live loops differ from Syzygy v2.1.0, got %s", got)
 			}
 		})
 	}
