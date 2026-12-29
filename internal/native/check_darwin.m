@@ -420,6 +420,28 @@ const char *syzygoCheck(uintptr_t view, const char *step, const char *expected, 
             pressKey(content,@"g",5,0);
             return NULL;
         }
+        BOOL undoBeforeSave = [action isEqualToString:@"undo before Save"];
+        if (undoBeforeSave || [action isEqualToString:@"file whilst typing"]) {
+            NSMenuItem *entry = find(bar,[NSString stringWithUTF8String:expected]);
+            if (!notation.isAccessibilityFocused || !entry.enabled)
+                return "file command unavailable during typing";
+            BOOL opensSheet = ![entry.title isEqual:@"Save"];
+            dispatch_async(dispatch_get_main_queue(), ^{
+                if (undoBeforeSave) sendPress(content,@"z",6,NSEventModifierFlagCommand);
+                else sendPress(content,@"g",5,0);
+                invoke(entry);
+                if (opensSheet) sendPress(content,@"x",7,0);
+            });
+            return NULL;
+        }
+        if ([action isEqualToString:@"notation after Cancel"]) {
+            if (window.attachedSheet || !window.keyWindow) return "wait";
+            notation = control(content,@"Track 1 notation");
+            if (!notation.isAccessibilityFocused || ![notation.accessibilityValue isEqual:@"g"] ||
+                !NSEqualRanges(notation.accessibilitySelectedTextRange,NSMakeRange(1,0)))
+                return "lost the last stroke or its caret after Cancel";
+            return NULL;
+        }
         if ([action isEqualToString:@"type notation"]) {
             id<NSAccessibility> field = control(content,@"Track 1 notation");
             if (![field.accessibilityRole isEqual:NSAccessibilityTextFieldRole] ||

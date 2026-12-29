@@ -375,10 +375,55 @@ func (d *macWindow) recording(s *app.Session, dir, pattern, wav string) {
 	}
 }
 
-func TestAppKitWindow(t *testing.T) {
+// The g belongs to the selected part. The x arrives after the menu
+// command, before AppKit can display the sheet. Cancel every sheet.
+func TestAppKitFileInput(t *testing.T) {
 	if !inAppKit(t) {
 		return
 	}
+	d, s := showPattern(t)
+	dir := filepath.Dir(s.Path)
+	d.perform("window")
+	path := d.file(s, dir, "saveAs", "json")
+	d.check("press", "Track 1 settings")
+	d.perform("click notation margin")
+	d.perform("select all by key")
+	d.perform("all steps selected")
+	for _, step := range []struct{ title, sheet string }{
+		{"Open…", "open"}, {"Save As…", "json"}, {"Export MIDI…", "mid"},
+		{"Export WAV…", "wav"}, {"Export Overview…", "svg"},
+	} {
+		d.check("file whilst typing", step.title)
+		d.check("sheet "+step.sheet, dir)
+		d.sheet = func(*message) {}
+		d.wait("cancel "+step.title, func() bool {
+			return d.sheet == nil && d.editor.Menu().Files
+		})
+		if got := s.Editor.Pattern().Tracks[0].Notation(); got != "g" {
+			t.Fatalf("notation after cancelling %s was %q", step.title, got)
+		}
+		d.perform("notation after Cancel")
+		d.check("field history", "Undo")
+		d.wait("restore seven steps", func() bool { return !s.Dirty() })
+		d.perform("all steps selected")
+	}
+	// Save on a named pattern leaves the field active. Check both the
+	// last stroke and its Undo on disk in the temporary folder.
+	for _, step := range []struct{ action, notes string }{
+		{"file whilst typing", "g"}, {"undo before Save", "X.x.x.."},
+	} {
+		d.check(step.action, "Save")
+		d.wait("save "+step.notes, func() bool {
+			return d.editor.Menu().Files && !s.Dirty() && s.Editor.Pattern().Tracks[0].Notation() == step.notes
+		})
+		checkExport(t, s, path)
+	}
+	d.perform("all steps selected")
+	d.close()
+}
+
+func showPattern(t *testing.T) (*macWindow, *app.Session) {
+	t.Helper()
 	dir, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
@@ -393,7 +438,15 @@ func TestAppKitWindow(t *testing.T) {
 	w := new(gio.Window)
 	v := ui.New(s, w.Invalidate)
 	v.Output(nil)
-	d := showWindow(t, w, v, kit)
+	return showWindow(t, w, v, kit), s
+}
+
+func TestAppKitWindow(t *testing.T) {
+	if !inAppKit(t) {
+		return
+	}
+	d, s := showPattern(t)
+	dir, v, kit := filepath.Dir(s.Path), d.editor, s.Kit
 	clean := func() bool { return !s.Dirty() && len(s.Editor.Pattern().Tracks) == 4 }
 	added := func() bool { return s.Dirty() && len(s.Editor.Pattern().Tracks) == 5 }
 
@@ -763,7 +816,7 @@ func TestAppKitWindow(t *testing.T) {
 	}
 	d.perform("undo")
 	d.wait("undo before close", clean)
-	w.Option(gio.Size(ui.MinWidth, ui.MinHeight))
+	d.window.Option(gio.Size(ui.MinWidth, ui.MinHeight))
 	d.perform("scroll top")
 	d.perform("scroll down")
 	d.perform("scroll back")
