@@ -154,8 +154,8 @@ type report struct {
 	lanes             [music.MaxTracks]atomic.Uint64
 }
 
-// A non-zero frame count includes the driver's delay in the same report.
-// Callback devices supply their timing separately after rendering.
+// Device submissions include the driver's delay in the same report.
+// A standalone render leaves the output timing unchanged.
 func (p *Player) publish(peak float32, frames, queued int) {
 	s := &p.status
 	prev, r := s.active.Load(), p.active

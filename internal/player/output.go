@@ -46,6 +46,9 @@ type PendingBuffer struct {
 	peak   float32
 }
 
+// Frames is the number of complete frames, independent of channel count.
+func (b PendingBuffer) Frames() int { return b.frames }
+
 // PrepareChannels fills the device's buffer without moving the
 // reported playheads. Render once, then expand in reverse in place.
 func (p *Player) PrepareChannels(out []float32, channels int) PendingBuffer {

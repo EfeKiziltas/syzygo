@@ -19,7 +19,6 @@ type renderClock struct {
 	primed    atomic.Bool
 	jumps     [4]ClockJump
 	published atomic.Uint32
-	cost      callbackMeter
 }
 
 // A negative lead means the first frame was already due when Core
@@ -33,15 +32,11 @@ type callbackMeter struct {
 
 // Time startup once. All subsequent measurements cover the same
 // playing buffers as the player's output delay check.
-func (c *renderClock) recordRender(elapsed, period, lead time.Duration) {
-	if c.frames == 0 {
-		c.cost.firstSilent.Store(int64(elapsed))
+func (m *callbackMeter) record(first bool, elapsed, period, lead time.Duration) {
+	if first {
+		m.firstSilent.Store(int64(elapsed))
 		return
 	}
-	c.cost.record(elapsed, period, lead)
-}
-
-func (m *callbackMeter) record(elapsed, period, lead time.Duration) {
 	if int64(elapsed) > m.longest.Load() {
 		m.longest.Store(int64(elapsed))
 	}
@@ -79,7 +74,8 @@ func (c *renderClock) changes() []ClockJump {
 	return slices.Clone(c.jumps[:c.published.Load()])
 }
 
-func (c *renderClock) report(p *player.Player, frames int, position float64, ahead time.Duration) {
+func (c *renderClock) report(p *player.Player, buffer player.PendingBuffer, position float64, ahead time.Duration) {
+	frames := buffer.Frames()
 	valid := !math.IsNaN(position) && !math.IsInf(position, 0)
 	jump := valid && c.valid && math.Abs(position-c.next) > .5
 	if jump {
@@ -98,7 +94,7 @@ func (c *renderClock) report(p *player.Player, frames int, position float64, ahe
 	if ahead >= 0 && ahead < time.Minute {
 		queued = frames + int((ahead*time.Duration(p.Rate())+time.Second-1)/time.Second)
 	}
-	p.ReportOutput(frames, queued)
+	buffer.Submit(queued)
 	if c.startup < primeBuffers {
 		if jump {
 			c.startup = 0

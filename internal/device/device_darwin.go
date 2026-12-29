@@ -28,6 +28,7 @@ type Device struct {
 	queue     C.AudioQueueRef
 	pending   player.PendingBuffer // serial queue callbacks only
 	clock     renderClock
+	cost      callbackMeter
 	format    C.SyzygoFormat
 	token     cgo.Handle
 	player    *player.Player
@@ -136,7 +137,7 @@ func (d *Device) Info() Info {
 	if d.unit != nil {
 		info.Backend = "Core Audio unit"
 		info.ClockJumps = d.clock.changes()
-		info.Callbacks = d.clock.cost.timing()
+		info.Callbacks = d.cost.timing()
 	}
 	switch f.transport {
 	case C.kAudioDeviceTransportTypeBuiltIn:
@@ -165,21 +166,23 @@ func syzygoUnitRender(token C.uintptr_t, data unsafe.Pointer, frames, channels C
 	if channels != d.format.channels {
 		return 0
 	}
-	if d.player.Measuring() && d.clock.frames == 0 {
+	first := d.clock.frames == 0
+	if first && d.player.Measuring() {
 		// Both readings start at the same native timestamp. The second
 		// also includes the call into Go and the handle lookup.
-		d.clock.cost.firstNative.Store(int64(native))
-		d.clock.cost.firstEntry.Store(int64(C.syzygoRenderElapsed(started)))
+		d.cost.firstNative.Store(int64(native))
+		d.cost.firstEntry.Store(int64(C.syzygoRenderElapsed(started)))
 	}
-	d.player.RenderChannels(unsafe.Slice((*float32)(data), int(frames)*int(channels)), int(channels))
-	if d.player.Measuring() && (d.clock.frames == 0 || d.player.MeasuringPlayback()) {
+	out := unsafe.Slice((*float32)(data), int(frames)*int(channels))
+	buffer := d.player.PrepareChannels(out, int(channels))
+	d.clock.report(d.player, buffer, float64(position), time.Duration(ahead))
+	if d.player.Measuring() && (first || d.player.MeasuringPlayback()) {
 		// Include entry into Go and time descheduled. Read the clock
 		// only for the diagnostic, never in the editor.
 		elapsed := time.Duration(C.syzygoRenderElapsed(started))
 		period := time.Second * time.Duration(frames) / time.Duration(d.player.Rate())
-		d.clock.recordRender(elapsed, period, time.Duration(ahead))
+		d.cost.record(first, elapsed, period, time.Duration(ahead))
 	}
-	d.clock.report(d.player, int(frames), float64(position), time.Duration(ahead))
 	return 1
 }
 
@@ -195,9 +198,8 @@ func (d *Device) prepareQueue(out []float32) int {
 	if d.status.Load() != 0 {
 		return 0
 	}
-	channels := int(d.format.channels)
-	d.pending = d.player.PrepareChannels(out, channels)
-	return len(out) / channels
+	d.pending = d.player.PrepareChannels(out, int(d.format.channels))
+	return d.pending.Frames()
 }
 
 //export syzygoTiming

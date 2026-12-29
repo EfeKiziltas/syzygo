@@ -16,6 +16,7 @@ func TestRenderClock(t *testing.T) {
 		t.Fatal(err)
 	}
 	var c renderClock
+	var out [512]float32
 	for i, tc := range []struct {
 		position   float64
 		frames     int
@@ -33,7 +34,7 @@ func TestRenderClock(t *testing.T) {
 		{2064, 64, 2 * time.Millisecond, 153, 1},
 		{0, 256, 0, 256, 2}, // reset
 	} {
-		c.report(&p, tc.frames, tc.position, tc.untilFirst)
+		c.report(&p, p.PrepareChannels(out[:tc.frames], 1), tc.position, tc.untilFirst)
 		s := p.Timing()
 		if s.Frames != tc.frames || s.Measured != (tc.delay >= 0) || s.LatencyFrames != max(0, tc.delay) || s.Underruns != tc.jumps {
 			t.Fatal("buffer", i, s)
@@ -47,21 +48,47 @@ func TestRenderClock(t *testing.T) {
 	}
 	var next float64 = 256
 	if n := testing.AllocsPerRun(1000, func() {
-		c.report(&p, 256, next, 5*time.Millisecond)
+		c.report(&p, p.PrepareChannels(out[:], 2), next, 5*time.Millisecond)
 		next += 256
 	}); n != 0 || p.Timing().Underruns != 2 {
 		t.Fatal(n, p.Timing())
 	}
 }
 
+func TestAudibleUnitClock(t *testing.T) {
+	p := player.NewMeasured()
+	p.Play(&audio.Plan{Rate: p.Rate(), BPM: 100})
+	var c renderClock
+	var out [512]float32
+	for i := range 12 {
+		before := p.State()
+		buffer := p.PrepareChannels(out[:], 2)
+		if p.State() != before {
+			t.Fatal("new clock exposed with old delay")
+		}
+		// At 48 kHz, alternate between 0 and 48 frames until the
+		// first sample in this buffer. The buffer itself adds 256.
+		c.report(p, buffer, float64(i*256), time.Duration(i%2)*time.Millisecond)
+		s := p.AudibleState()
+		want := float64(i*256-i%2*48) / 28800
+		if !s.Playing || s.Timing.LatencyFrames != 256+i%2*48 || s.Position.Beat != want {
+			t.Fatalf("buffer %d: %+v, want beat %v", i, s, want)
+		}
+	}
+	if stats := p.Measurements(); stats.Buffers != 12 || stats.Missing != 0 || stats.Signal {
+		t.Fatal(stats)
+	}
+}
+
 func TestPrimeAfterInitialClockJump(t *testing.T) {
 	var p player.Player
 	var c renderClock
+	var out [512]float32
 	// The hosted Intel device skipped 1,840 frames after the first 256.
 	// Two contiguous intervals must follow. A later jump stays visible
 	// without parking a running device or concealing the initial gap.
 	for i, pos := range []float64{0, 2096, 2352, 2608, 3200} {
-		c.report(&p, 256, pos, 5*time.Millisecond)
+		c.report(&p, p.PrepareChannels(out[:], 2), pos, 5*time.Millisecond)
 		if c.primed.Load() != (i >= 3) || p.Requested() != (i > 3) {
 			t.Fatal("priming at callback", i, p.Timing())
 		}
@@ -80,13 +107,14 @@ func TestPrimeAfterInitialClockJump(t *testing.T) {
 func TestClockJumpLimit(t *testing.T) {
 	var p player.Player
 	var c renderClock
+	var out [512]float32
 	var before uint64
 	p.Play(&audio.Plan{Rate: p.Rate(), BPM: 100})
 	if n := testing.AllocsPerRun(1000, func() {
 		before = p.Timing().Underruns
 		c = renderClock{}
 		for i := range 11 {
-			c.report(&p, 256, float64(512*i), time.Millisecond)
+			c.report(&p, p.PrepareChannels(out[:], 2), float64(512*i), time.Millisecond)
 		}
 	}); n != 0 {
 		t.Fatal("allocations during clock changes", n)
@@ -108,30 +136,28 @@ func TestClockJumpLimit(t *testing.T) {
 
 func TestCallbackTiming(t *testing.T) {
 	const period = 5 * time.Millisecond
-	var clock renderClock
-	var p player.Player
-	clock.cost.firstNative.Store(int64(4 * time.Millisecond))
-	clock.cost.firstEntry.Store(int64(10 * time.Millisecond))
-	clock.recordRender(11*time.Millisecond, period, -time.Nanosecond)
-	clock.report(&p, 240, 0, -time.Nanosecond)
+	var meter callbackMeter
+	meter.firstNative.Store(int64(4 * time.Millisecond))
+	meter.firstEntry.Store(int64(10 * time.Millisecond))
+	meter.record(true, 11*time.Millisecond, period, -time.Nanosecond)
 	// The driver may provide more or less than a full period's notice.
-	clock.recordRender(2*time.Millisecond, period, noHostTime)
-	clock.recordRender(time.Millisecond, period, -time.Nanosecond)
-	clock.recordRender(period, period, period)
-	clock.recordRender(period+1, period, period+2)
-	clock.recordRender(time.Millisecond, period, time.Millisecond-1)
-	clock.recordRender(2*period, period, period)
+	meter.record(false, 2*time.Millisecond, period, noHostTime)
+	meter.record(false, time.Millisecond, period, -time.Nanosecond)
+	meter.record(false, period, period, period)
+	meter.record(false, period+1, period, period+2)
+	meter.record(false, time.Millisecond, period, time.Millisecond-1)
+	meter.record(false, 2*period, period, period)
 	want := CallbackTiming{
 		FirstNative: 4 * time.Millisecond, FirstEntry: 10 * time.Millisecond, FirstSilent: 11 * time.Millisecond,
 		Buffers: 6, OverPeriod: 2,
 		Longest: 2 * period, LateAtEntry: 1, LateDuringRender: 2,
 	}
-	if got := clock.cost.timing(); got != want {
+	if got := meter.timing(); got != want {
 		t.Fatalf("got %+v, want %+v", got, want)
 	}
 	if n := testing.AllocsPerRun(1000, func() {
-		clock.recordRender(period+1, period, period)
-		clock.recordRender(period, period, -time.Millisecond)
+		meter.record(false, period+1, period, period)
+		meter.record(false, period, period, -time.Millisecond)
 	}); n != 0 {
 		t.Fatal("allocations on delayed buffers", n)
 	}
@@ -143,7 +169,7 @@ func TestReadCallbackTimingDuringPlayback(t *testing.T) {
 	go func() {
 		defer close(done)
 		for n := time.Duration(1); n <= 5000; n++ {
-			meter.record(n, 100, 200)
+			meter.record(false, n, 100, 200)
 		}
 	}()
 	for i := 0; i < 5000; i++ {

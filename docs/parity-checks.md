@@ -857,6 +857,19 @@ also checks that subsequent calls from a failed queue cannot resume
 playback. A missing timestamp on a successful enqueue still allows the
 position to advance with no measured delay.
 
+The [direct unit](../internal/device/clock_test.go) now publishes the
+position together with the corresponding delay. A second simulation
+called the Go side of the direct callback with 256-frame buffers at
+48 kHz. The first sample was due immediately or after 1 ms on alternate
+calls. A concurrent reader checked the delay against the reported beat
+whenever it saw a new buffer. At `57d89dc` it found 1,151 mismatches in
+24,597 observations in ordinary playback and 24,253 in 24,414 with
+diagnostic timing enabled. With the change all 49,505 observations in
+the two modes agreed. Two more pairs with Go’s race detector found no
+mismatch. The simulation reads as fast as possible and uses a stub for
+the native clock. These counts do not estimate how frequently the issue
+could occur on a Mac.
+
 ### Starting the direct output
 
 On hosted Intel Macs the first render remained slow after a private
