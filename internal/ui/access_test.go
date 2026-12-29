@@ -991,13 +991,13 @@ func TestReaderPagesDuringPlayback(t *testing.T) {
 			w.session.Player.Render(make([]float32, 256))
 			w.frame()
 			for _, turn := range []struct {
-				button, beats string
-				page          int
+				button, beats, focus string
+				page                 int
 			}{
-				{"Next beats", "Beats 15–28 of 42", 1},
-				{"Next beats", "Beats 29–42 of 42", 2},
-				{"Previous beats", "Beats 15–28 of 42", 1},
-				{"Follow playhead", "Beats 1–14 of 42", 0},
+				{"Next beats", "Beats 15–28 of 42", "Next beats", 1},
+				{"Next beats", "Beats 29–42 of 42", "Previous beats", 2},
+				{"Previous beats", "Beats 15–28 of 42", "Previous beats", 1},
+				{"Follow playhead", "Beats 1–14 of 42", "Next beats", 0},
 			} {
 				item := w.accessItem(t, "button", turn.button)
 				w.QueueAccess(AccessAction{ID: item.ID, Action: "press"})
@@ -1016,6 +1016,23 @@ func TestReaderPagesDuringPlayback(t *testing.T) {
 				} else if !w.follow || w.controls["follow"] != nil {
 					t.Fatal("expected to follow the audible beat again")
 				}
+				w.frame()
+				if !w.accessItem(t, "button", turn.focus).Focused {
+					t.Fatal("expected focus on", turn.focus, "after", turn.button, "got", w.nav.last.id)
+				}
+			}
+			// A reader can press Follow directly, without tabbing to it
+			// first. Space must not stop playback or change the conflict.
+			s := w.session
+			s.Editor.EditTrack(2, func(row *document.Track) { row.Select(s.Kit[instrument.HiHat][2]) })
+			w.frame()
+			w.frame()
+			w.assisted(w.accessItem(t, "button", "Next beats").ID, "press", "")
+			w.assisted(w.accessItem(t, "button", "Follow playhead").ID, "press", "")
+			w.wantFocus(t, "nextPage")
+			w.shortcut(key.NameSpace, 0)
+			if !s.WantPlay || s.Conflict != 0 || w.page != 1 {
+				t.Fatal("Space should only advance the page")
 			}
 		})
 	}

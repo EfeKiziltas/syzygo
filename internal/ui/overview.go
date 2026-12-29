@@ -267,13 +267,24 @@ func (c canvas) pageControls(sheet analysis.Sheet, playing bool) {
 		c.follow = false
 		c.gtx.Execute(op.InvalidateCmd{})
 	}
+	hasPrevious, hasNext := c.page > 0, c.page < sheet.Lines-1
+	showFollow := playing && !c.follow
+	// A reader can press a button and give it focus in one action.
+	// Check the actual focus before an arrow is disabled or Follow
+	// disappears. The nearest button may change the conflict instead.
+	losesFocus := func(id string, enabled bool) bool {
+		b := c.controls[id]
+		return !enabled && b != nil && c.gtx.Focused(&b.Clickable)
+	}
+	refocus := c.gtx.Enabled() && !c.nav.pointer && c.nav.restore.tag == nil &&
+		(losesFocus("follow", showFollow) || losesFocus("prevPage", hasPrevious) || losesFocus("nextPage", hasNext))
 	prev, next := box{c.width - 188, 12, 30, 29}, box{c.width - 46, 12, 30, 29}
 	for _, b := range []box{prev, next} {
 		c.fill(b, 5, button)
 		c.stroke(b, 5, edge)
 	}
 	area := box{c.width - 158, 8, 112, 37}
-	if playing && !c.follow {
+	if showFollow {
 		follow := box{prev.x - 84, 12, 72, 29}
 		// Leave room for the conflict count in a compact window.
 		if follow.x < 637 {
@@ -282,7 +293,7 @@ func (c canvas) pageControls(sheet analysis.Sheet, playing bool) {
 		}
 		c.chip(follow, "follow", "Follow", "Follow playhead", false, mint)
 	}
-	c.iconButton(prev, "prevPage", "Previous beats", leftIcon, c.page > 0)
+	c.iconButton(prev, "prevPage", "Previous beats", leftIcon, hasPrevious)
 	line := sheet.Line(c.page)
 	label := fmt.Sprintf("%d–%d of %d", line.First+1, line.Last, sheet.Beats)
 	size := 13
@@ -293,7 +304,14 @@ func (c canvas) pageControls(sheet analysis.Sheet, playing bool) {
 	if c.access != nil {
 		c.expose("cyclePage", area, AccessItem{Role: "text", Label: "Beats " + label})
 	}
-	c.iconButton(next, "nextPage", "Next beats", rightIcon, c.page < sheet.Lines-1)
+	c.iconButton(next, "nextPage", "Next beats", rightIcon, hasNext)
+	if refocus {
+		id := "nextPage"
+		if !hasNext {
+			id = "prevPage"
+		}
+		c.nav.restore = focusSite{tag: &c.controls[id].Clickable, id: id}
+	}
 }
 
 func (c canvas) stepConflict(delta, per int) {
