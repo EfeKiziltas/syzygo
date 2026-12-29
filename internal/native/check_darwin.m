@@ -469,9 +469,10 @@ const char *syzygoCheck(uintptr_t view, const char *step, const char *expected, 
             return NULL;
         }
         if ([action isEqualToString:@"focus"]) {
-            id<NSAccessibility> overview = control(content,@"Cycle overview");
-            if (!overview.isAccessibilityFocused || NSApp.accessibilityApplicationFocusedUIElement != overview)
-                return "overview did not receive focus";
+            id<NSAccessibility> target = control(content,[NSString stringWithUTF8String:expected]);
+            if (!target) return "missing focus target";
+            if (!target.isAccessibilityFocused || NSApp.accessibilityApplicationFocusedUIElement != target)
+                return "wait";
             return NULL;
         }
         if ([action hasPrefix:@"scroll "]) {

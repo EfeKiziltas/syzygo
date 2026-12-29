@@ -345,10 +345,12 @@ const char *syzygoCheckClient(const char *action, const char *expected, int *una
         }
         if (strcmp(action, "repair draft") == 0) return checkDraft(item, value);
         if (strcmp(action, "overview") == 0) {
-            if (![attribute(item, kAXRoleAttribute) isEqual:@"AXLink"] ||
-                ![attribute(item, kAXHelpAttribute) isEqual:@"Show the overview"] ||
-                ![attribute(item, kAXFocusedAttribute) boolValue])
-                return "could not identify the focused overview link";
+            if (![attribute(item, kAXRoleAttribute) isEqual:@"AXLink"])
+                return "the focused control was not a link";
+            if (![attribute(item, kAXHelpAttribute) isEqual:@"Show the overview"])
+                return "missing help for the overview link";
+            if (![attribute(item, kAXFocusedAttribute) boolValue])
+                return "the overview link did not report focus";
             return checkChange(application, kAXFocusedUIElementChangedNotification, notice, ^const char *(void) {
                 if (AXUIElementPerformAction((__bridge AXUIElementRef)item, kAXPressAction) != kAXErrorSuccess)
                     return "could not follow the overview link";

@@ -525,10 +525,13 @@ func TestAppKitWindow(t *testing.T) {
 	d.perform("play")
 	d.wait("playback", func() bool { return v.Menu().Playing })
 	d.perform("overview link")
+	// setAccessibilityFocused queues a Gio action. Let the window
+	// publish its new focus before the client asks which item has it.
+	d.check("focus", "Show the overview")
 	if !d.checkClient("overview", "") {
 		d.perform("overview")
 	}
-	d.perform("focus")
+	d.check("focus", "Cycle overview")
 	// Replace the pedal by a hand stroke and check the complete AX text.
 	s.Editor.EditTrack(2, func(row *document.Track) { row.Select(kit[instrument.HiHat][2]) })
 	for i, step := range []string{"conflict", "next conflict"} {
