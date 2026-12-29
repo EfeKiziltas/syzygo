@@ -75,8 +75,9 @@ go test -run '^$' -bench '^BenchmarkDelivery$' -benchmem -count=5 ./internal/app
 Run `go test -tags appkitcheck -count=1 -timeout=3m -v ./internal/native`
 in a logged-in desktop session. It opens a Gio window, checks focus from
 AppKit, uses Command-Z, reads successive conflicts and drives its own
-menus and sheets. It also checks cancellation in a temporary directory,
-a theme change, a dirty quit and closing a clean window. Leave that test
+menus and sheets. It cancels Open and Save As, then accepts Save As and
+the three export sheets in a temporary folder. It checks the saved pattern
+and each export, a theme change, a dirty quit and a clean close. Leave that test
 window alone while it runs. The test uses no personal session files, GPU
 renderer or physical sound device. Test the final app separately with
 VoiceOver, a recording, real output and a second display where available.

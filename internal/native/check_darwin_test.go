@@ -3,8 +3,11 @@
 package native
 
 import (
+	"bytes"
+	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -14,6 +17,7 @@ import (
 	"github.com/EfeKiziltas/syzygo/internal/app"
 	"github.com/EfeKiziltas/syzygo/internal/document"
 	"github.com/EfeKiziltas/syzygo/internal/instrument"
+	"github.com/EfeKiziltas/syzygo/internal/storage"
 	"github.com/EfeKiziltas/syzygo/internal/ui"
 )
 
@@ -47,10 +51,11 @@ func TestAppKitWindow(t *testing.T) {
 	var ops op.Ops
 	var view uintptr
 	var last appearance
+	var sheet, writing string
 	var frames int
 	steps := []string{
 		"window", "controls", "reset tempo", "light", "dark",
-		"open", "sheet open", "saveAs", "sheet json", "midi", "sheet mid",
+		"open", "sheet open", "saveAs", "sheet cancel", "saveAs", "sheet json", "midi", "sheet mid",
 		"wav", "sheet wav", "svg", "sheet svg", "play", "overview", "focus", "conflict", "next conflict",
 		"stop", "new", "undo", "redo", "quit", "locked", "escape",
 		"minimise and quit", "locked", "escape", "clean", "close",
@@ -75,14 +80,19 @@ func TestAppKitWindow(t *testing.T) {
 			return
 		case gio.FrameEvent:
 			gtx := gio.NewContext(&ops, e)
-			adapter.mu.Lock()
-			for _, m := range adapter.pending {
+			items := adapter.take()
+			for _, m := range items {
 				if m.look != 0 {
 					last = m.look
 				}
+				if m.panel != 0 {
+					// Only pass the reply to a real file worker after verifying
+					// a fresh destination in this test's temporary directory.
+					writing = checkDestination(t, dir, sheet, m)
+					sheet = ""
+				}
 			}
-			adapter.mu.Unlock()
-			adapter.BeforeFrame()
+			adapter.apply(items)
 			v.Layout(gtx)
 			if !v.CloseApproved {
 				gtx.Execute(op.InvalidateCmd{At: gtx.Now.Add(35 * time.Millisecond)})
@@ -101,6 +111,16 @@ func TestAppKitWindow(t *testing.T) {
 			}
 			step := steps[0]
 			state := v.Menu()
+			if sheet != "" {
+				continue
+			}
+			if writing != "" {
+				if !state.Files {
+					continue
+				}
+				checkExport(t, s, writing)
+				writing = ""
+			}
 			expected := dir
 			switch step {
 			case "reset tempo":
@@ -164,6 +184,9 @@ func TestAppKitWindow(t *testing.T) {
 			if result != "" {
 				t.Fatalf("%s: %s", step, result)
 			}
+			if ext, ok := strings.CutPrefix(step, "sheet "); ok {
+				sheet = ext
+			}
 			if step == "focus" {
 				// Replace the pedal by a hand stroke while the overview
 				// is in view. The next step checks the complete AX text.
@@ -175,4 +198,43 @@ func TestAppKitWindow(t *testing.T) {
 			deadline = time.Now().Add(25 * time.Second)
 		}
 	}
+}
+
+func checkDestination(t *testing.T, dir, sheet string, m message) string {
+	t.Helper()
+	if sheet == "" || m.replace {
+		t.Fatalf("unexpected sheet answer for %q: %+v", sheet, m)
+	}
+	if sheet == "open" || sheet == "cancel" {
+		if m.path != "" {
+			t.Fatalf("cancel returned %q", m.path)
+		}
+		return ""
+	}
+	folder, err := filepath.EvalSymlinks(filepath.Dir(m.path))
+	if err != nil || folder != dir || filepath.Base(m.path) != "Beat 7."+sheet {
+		t.Fatalf("unexpected %s destination %q in %q: %v", sheet, m.path, dir, err)
+	}
+	if _, err := os.Lstat(m.path); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("expected an unused temporary name, got %v", err)
+	}
+	return m.path
+}
+
+func checkExport(t *testing.T, s *app.Session, path string) {
+	t.Helper()
+	ext := filepath.Ext(path)
+	if ext == ".json" {
+		p, err := storage.Load(path, s.Kit)
+		if err != nil || !p.Equal(s.Editor.Pattern()) || s.Path != path || s.Dirty() {
+			t.Fatalf("saved pattern did not round-trip: %v", err)
+		}
+	} else {
+		b, err := os.ReadFile(path)
+		sig := map[string]string{".mid": "MThd", ".wav": "WAVEfmt ", ".svg": "100 bpm, realigns every "}[ext]
+		if err != nil || sig == "" || len(b) < 44 || !bytes.Contains(b[:min(512, len(b))], []byte(sig)) {
+			t.Fatalf("invalid %s export: %v", ext, err)
+		}
+	}
+	t.Logf("AppKit wrote %s", filepath.Base(path))
 }

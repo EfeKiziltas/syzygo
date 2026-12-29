@@ -85,10 +85,18 @@ func (w *Window) translate(e event.Event) event.Event {
 // BeforeFrame delivers actions in native event order. Gio drains final
 // edits before applying any menu commands to the pattern.
 func (w *Window) BeforeFrame() {
+	w.apply(w.take())
+}
+
+func (w *Window) take() []message {
 	w.mu.Lock()
 	items := w.pending
 	w.pending = nil
 	w.mu.Unlock()
+	return items
+}
+
+func (w *Window) apply(items []message) {
 	for _, m := range items {
 		if m.look != 0 {
 			w.editor.SetLight(m.look == light)

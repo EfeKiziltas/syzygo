@@ -67,8 +67,9 @@ static const char *checkSheet(NSWindow *window, NSString *expected, NSString *fo
     NSSavePanel *panel = [(id)NSApp.delegate valueForKey:@"panel"];
     if (!window.attachedSheet || !panel || !panel.visible || !panel.directoryURL) return "wait";
     BOOL open = [expected isEqualToString:@"open"];
+    BOOL cancel = [expected isEqualToString:@"cancel"];
     if (open != [panel isKindOfClass:NSOpenPanel.class]) return "wrong panel class";
-    NSString *ext = open ? @"json" : expected;
+    NSString *ext = open || cancel ? @"json" : expected;
     if (![panel.allowedFileTypes containsObject:ext]) return "wrong file filter";
     if (!open && ![panel.nameFieldStringValue isEqualToString:[@"Beat 7" stringByAppendingPathExtension:ext]])
         return "wrong proposed name";
@@ -81,7 +82,10 @@ static const char *checkSheet(NSWindow *window, NSString *expected, NSString *fo
         NSLog(@"Panel %@ opened %@, expected %@",expected,panel.directoryURL.path,folder);
         return "wrong starting folder";
     }
-    dispatch_async(dispatch_get_main_queue(), ^{ [panel cancel:nil]; });
+    dispatch_async(dispatch_get_main_queue(), ^{
+        if (open || cancel) [panel cancel:nil];
+        else [panel ok:panel];
+    });
     return NULL;
 }
 
