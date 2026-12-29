@@ -76,6 +76,7 @@ func TestScreenshots(t *testing.T) {
 	w.session.WantPlay = true
 	w.session.Flush()
 	w.session.Player.Render(make([]float32, 42000))
+	w.session.Player.ReportOutput(256, 608)
 	snap("playing", w)
 	w.SetLight(true)
 	snap("light", w)

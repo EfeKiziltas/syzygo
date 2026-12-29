@@ -125,6 +125,30 @@ func TestReaderNotationHelpAndDraft(t *testing.T) {
 	}
 }
 
+func TestReaderCountInAndBeat(t *testing.T) {
+	w := window(t, 820, 480)
+	w.EnableAccess(true)
+	s := w.session
+	s.Attach(new(app.Library))
+	s.Practice.Enabled = true
+	s.Practice.BeatsPerBar = 4
+	s.Practice.CountBars = 1
+	w.activate(t, "play")
+	w.accessItem(t, "text", "Waiting for playback")
+	s.Player.Render(make([]float32, 256))
+	w.frame()
+	w.accessItem(t, "text", "Count-in 4")
+	s.Player.Render(make([]float32, 4*28800))
+	w.frame()
+	w.accessItem(t, "text", "Beat 1")
+	w.activate(t, "play")
+	for _, item := range w.access.items {
+		if item.Role == "text" && (strings.HasPrefix(item.Label, "Count-in") || strings.HasPrefix(item.Label, "Beat ")) {
+			t.Fatal("position stayed visible after Stop", item)
+		}
+	}
+}
+
 func TestReaderNumberLimits(t *testing.T) {
 	w := window(t, 820, 480)
 	w.EnableAccess(true)

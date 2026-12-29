@@ -17,8 +17,8 @@ physical audio still need testing.
 
 ![Syzygo playing the starter groove. The ride, hi-hat, snare and kick repeat independently above a paged view of the 42-beat cycle.](docs/images/syzygo-starter.png)
 
-*The Gio interface during playback, rendered by the
-[screenshot test](internal/ui/screenshots_test.go). See also the
+*The Gio interface during playback, rendered with a simulated output delay
+by the [screenshot test](internal/ui/screenshots_test.go). See also the
 [original design concept](docs/images/syzygo-concept.png).*
 
 ## Try it on macOS
@@ -54,9 +54,12 @@ go build -mod=readonly ./cmd/syzygo
 
 From the repository root, run `go run ./cmd/syzygo` to resume the last session or
 `go run ./cmd/syzygo /path/to/groove.json` to open a specific pattern. Add `--autoplay` to request playback at launch.
-If the output device
-is unavailable, you can still edit, save and export. Retry the output when
-it is ready, then press Play. Run `go run ./cmd/syzygo --version` to identify the build.
+
+The top bar shows output latency when the driver reports it. Hover over
+**Play** or **Stop** for the sample rate, buffer duration and any underruns.
+If the output device is unavailable, you can still edit, save and export.
+Retry the output when it is ready, then press Play. Run
+`go run ./cmd/syzygo --version` to identify the build.
 
 Use `go run ./cmd/syzygo --check` for a short [installation check](docs/macos.md#check-the-installed-editor).
 It opens its own window, plays into memory and deletes its temporary

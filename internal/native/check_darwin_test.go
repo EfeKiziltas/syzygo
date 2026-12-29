@@ -216,6 +216,11 @@ func TestAppKitWindow(t *testing.T) {
 	added := func() bool { return s.Dirty() && len(s.Editor.Pattern().Tracks) == 5 }
 
 	d.perform("window")
+	d.perform("delay unknown")
+	s.Player.ReportOutput(256, 256)
+	d.perform("delay known")
+	s.Player.ReportOutput(256, -1)
+	d.perform("delay unknown")
 	d.perform("controls")
 	d.wait("tempo adjustment", func() bool { return s.Editor.Pattern().BPM == 101 })
 	d.perform("reset tempo")

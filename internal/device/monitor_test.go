@@ -99,6 +99,40 @@ func TestCloseDuringOpen(t *testing.T) {
 	}
 }
 
+func TestFirstLatencyWakesIdleWindowOnce(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		var wakes atomic.Int32
+		m := NewMonitor(func(*player.Player) (Stream, error) { return new(testStream), nil }, func() { wakes.Add(1) })
+		defer m.Close()
+		m.Poll(time.Now(), false)
+		synctest.Wait()
+		c, _ := m.Poll(time.Now(), false)
+		if c.Player == nil {
+			t.Fatal("no output")
+		}
+		c.Player.ReportOutput(256, -1)
+		time.Sleep(time.Second)
+		synctest.Wait()
+		if wakes.Load() != 1 {
+			t.Fatal("invented a measurement")
+		}
+		c.Player.ReportOutput(256, 512)
+		time.Sleep(2 * checkInterval)
+		synctest.Wait()
+		if wakes.Load() != 2 {
+			t.Fatal("first delay never reached the window")
+		}
+		for i := range 10 {
+			c.Player.ReportOutput(256, 500+i)
+			time.Sleep(2 * checkInterval)
+		}
+		synctest.Wait()
+		if wakes.Load() != 2 {
+			t.Fatal("idle output keeps repainting")
+		}
+	})
+}
+
 func TestMissingOutputCallbacks(t *testing.T) {
 	for _, stage := range []string{"before first report", "playing", "stopping", "large period"} {
 		t.Run(stage, func(t *testing.T) {

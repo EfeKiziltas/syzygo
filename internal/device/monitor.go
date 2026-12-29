@@ -57,7 +57,8 @@ func (m *Monitor) Poll(now time.Time, retry bool) (Connection, time.Time) {
 			m.active = result.stream
 			m.stop = make(chan struct{})
 			m.lost = make(chan error, 1)
-			go watch(result, m.stop, m.lost, m.wake)
+			waitForTiming := !result.Player.Timing().Measured
+			go watch(result, waitForTiming, m.stop, m.lost, m.wake)
 			return result, time.Time{}
 		default:
 			return Connection{}, time.Time{}
@@ -83,8 +84,9 @@ func (m *Monitor) Poll(now time.Time, retry bool) (Connection, time.Time) {
 }
 
 // Check the device without forcing idle frames or calling into Gio from
-// the audio callback. Only a genuine loss wakes the window.
-func watch(c Connection, stop <-chan struct{}, lost chan<- error, wake func()) {
+// the audio callback. The first measured delay and a loss can each
+// wake an idle window once.
+func watch(c Connection, waitForTiming bool, stop <-chan struct{}, lost chan<- error, wake func()) {
 	ticker := time.NewTicker(checkInterval)
 	defer ticker.Stop()
 	defer close(lost)
@@ -97,6 +99,10 @@ func watch(c Connection, stop <-chan struct{}, lost chan<- error, wake func()) {
 		case <-ticker.C:
 			err := c.stream.Err()
 			if err == nil {
+				if waitForTiming && c.Player.Timing().Measured {
+					waitForTiming = false
+					wake()
+				}
 				// A driver can still report "running" long after its
 				// callbacks stop. Count observations, so a sleeping Mac
 				// or a single delayed tick cannot cause a reconnection.

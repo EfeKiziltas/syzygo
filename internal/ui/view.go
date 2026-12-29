@@ -45,6 +45,7 @@ type View struct {
 	rows                              map[document.ID]*rowState
 	list                              layout.List
 	state                             player.State
+	output                            outputReadout
 	inspector                         document.ID
 	reveal                            document.ID
 	order                             reorder
@@ -132,6 +133,7 @@ func (v *View) Stop() {
 // Output is called on the window goroutine. Reconnecting always requires
 // another Play, including when a device vanished during a count-in.
 func (v *View) Output(err error) {
+	v.output = outputReadout{}
 	// Retire queued key and pointer releases from the previous stream.
 	// A focused editor elsewhere in the window remains intact.
 	if err == nil || v.ready {

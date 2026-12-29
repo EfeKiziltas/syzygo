@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"errors"
 	"image"
 	"strings"
 	"testing"
@@ -24,6 +25,61 @@ func (w *testWindow) findLabel(t *testing.T, prefix string) input.SemanticDesc {
 	}
 	t.Fatalf("no semantic label starting with %q", prefix)
 	return input.SemanticDesc{}
+}
+
+func TestOutputLatencyInHeader(t *testing.T) {
+	for _, width := range []int{820, 930, 1000, 1200} {
+		w := window(t, width, 736)
+		w.EnableAccess(true)
+		missing := func() {
+			t.Helper()
+			w.frame()
+			for _, node := range w.access.items {
+				if strings.Contains(node.Label, "Output latency") || strings.Contains(node.Hint, "ms latency") {
+					t.Fatal("stale or guessed latency", node)
+				}
+			}
+		}
+		missing()
+		p := w.session.Player
+		p.ReportOutput(256, -1)
+		missing()
+		p.ReportOutput(256, 256)
+		w.frame()
+		item := w.accessItem(t, "text", "Output latency 5.3 ms")
+		if item.CanPress || item.Bounds.Min.X < 140 || item.Bounds.Max.X > width/2-145 || item.Bounds.Max.Y > 48 {
+			t.Fatal("overlapping or active timing label", item)
+		}
+		if width >= 1000 {
+			w.findLabel(t, "Output latency 5.3 ms")
+		} else {
+			w.findLabel(t, "Latency 5.3 ms")
+		}
+		play := w.accessItem(t, "button", "Play")
+		for _, s := range []string{"48000 Hz", "256 frames", "5.3 ms per buffer", "5.3 ms latency"} {
+			if !strings.Contains(play.Hint, s) {
+				t.Error("missing", s, play.Hint)
+			}
+		}
+		w.TakeAccess()
+		p.ReportOutput(256, 264)
+		w.frame()
+		if _, changed := w.TakeAccess(); changed {
+			t.Fatal("republished timing at the frame rate")
+		}
+		w.now = w.now.Add(time.Second)
+		w.frame()
+		if w.accessItem(t, "text", "Output latency 5.5 ms").ID != item.ID {
+			t.Fatal("replaced timing label")
+		}
+		p.ReportOutput(256, -1)
+		missing()
+		p.ReportOutput(256, 0)
+		w.frame()
+		w.accessItem(t, "text", "Output latency 0.0 ms")
+		w.Output(errors.New("disconnected"))
+		missing()
+	}
 }
 
 func (w *testWindow) hoverLabel(t *testing.T, prefix string) {

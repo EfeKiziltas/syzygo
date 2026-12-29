@@ -171,6 +171,18 @@ const char *syzygoCheck(uintptr_t view, const char *step, const char *expected, 
                 return "wrong window minimum";
             return checkMenu(bar,[NSString stringWithUTF8String:version]);
         }
+        if ([action isEqualToString:@"delay unknown"]) {
+            if (control(content,@"Output latency")) return "invented output latency";
+            return NULL;
+        }
+        if ([action isEqualToString:@"delay known"]) {
+            id<NSAccessibility> timing = control(content,@"Output latency");
+            if (![timing.accessibilityRole isEqual:NSAccessibilityStaticTextRole] ||
+                ![timing.accessibilityValue isEqual:@"Output latency 5.3 ms"] ||
+                ![control(content,@"Play").accessibilityHelp containsString:@"5.3 ms per buffer"])
+                return "missing latency or buffer duration";
+            return NULL;
+        }
         if ([action isEqualToString:@"controls"]) {
             if (NSAccessibilityUnignoredAncestor(content) != content ||
                 ![content.accessibilityRole isEqual:NSAccessibilityGroupRole]) return "missing accessible group";

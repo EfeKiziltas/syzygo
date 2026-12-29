@@ -73,6 +73,13 @@ covers a minute of idle time, Play cancelled before its first report,
 recoverable underruns, a half-second period and stalls before, during
 and at the end of playback. The replacement waits for a new Play.
 
+The [latency test](../internal/ui/detail_test.go) checks the top bar at
+four widths from 820 to 1200 points. It distinguishes a measured zero
+from an unavailable timestamp and hides the reading on loss. Rate and
+buffer changes take effect immediately. Smaller delay changes update the
+label at most twice a second. The playhead uses each new report. A
+first measurement after opening wakes an idle window once.
+
 ## Mixer timing
 
 On x86-64 Linux with Go 1.27.5, `SYZYGO_MEASURE_BUFFERS=1 go test -count=3 -v ./internal/audio -run BufferTiming` rendered the
@@ -643,6 +650,21 @@ closed the editor, then timed out opening Sound Lab in the same process.
 Gio was still delivering the first window's detachment. The
 [AppKit tests](../internal/native/check_darwin_test.go) now run one
 process per command.
+
+At `45f0586`, [Apple silicon](https://github.com/EfeKiziltas/syzygo/actions/runs/52432922857/job/162197435301)
+and [Intel](https://github.com/EfeKiziltas/syzygo/actions/runs/52432922857/job/162197435271)
+both passed the two separate window tests. The editor accepted `x?x`
+through AppKit, kept the playable ride, returned the error and the
+notation key, and undid the edit. The [Sound Lab window](../internal/native/lab_darwin_test.go)
+played a kick into memory, saved and read it back, parked and reopened
+its edited copy, cancelled Quit and undid the duplication. The kit file
+was unchanged.
+
+The installed three-limb test on the same hosts reported timing warnings.
+Apple silicon missed one timestamp in 558 buffers and reported one clock
+jump. Intel missed two in 517 and reported three jumps, one before Play.
+The highest available delays were 12.75 and 11.50 ms, respectively.
+Both stopped. The hosted timing results vary between runs.
 
 At `86f70a6` the Linux desktop commands ran under Xvfb with Mesa software
 rendering and ALSA null output. The Sound Lab run opened an isolated copy

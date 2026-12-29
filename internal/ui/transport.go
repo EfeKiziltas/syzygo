@@ -3,6 +3,7 @@ package ui
 import (
 	"fmt"
 	"strings"
+	"time"
 
 	"gioui.org/font"
 	"gioui.org/io/semantic"
@@ -12,6 +13,7 @@ import (
 
 	"github.com/EfeKiziltas/syzygo/internal/document"
 	"github.com/EfeKiziltas/syzygo/internal/music"
+	"github.com/EfeKiziltas/syzygo/internal/player"
 )
 
 var (
@@ -23,11 +25,73 @@ var (
 	stopIcon = newIcon(icons.AVStop)
 )
 
+type outputReadout struct {
+	last                  player.Timing
+	next                  time.Time
+	number, label, detail string
+}
+
+// Keep small changes in the reported delay readable at a glance and
+// avoid publishing new accessibility text on every frame. The playhead
+// always uses the latest measurement, even between label updates.
+func (o *outputReadout) update(now time.Time, t player.Timing) {
+	sample := t
+	if now.Before(o.next) {
+		sample.LatencyFrames = o.last.LatencyFrames
+	}
+	if sample == o.last {
+		return
+	}
+	*o = outputReadout{last: t, next: now.Add(500 * time.Millisecond)}
+	if t.Frames == 0 {
+		return
+	}
+	o.detail = fmt.Sprintf("%d Hz · %d frames · %.1f ms per buffer", t.Rate, t.Frames, t.Buffer().Seconds()*1000)
+	if t.Measured {
+		o.number = fmt.Sprintf("%.1f ms", t.Latency().Seconds()*1000)
+		o.label = "Output latency " + o.number
+		o.detail += " · " + o.number + " latency"
+	}
+	if t.Underruns > 0 {
+		o.detail += fmt.Sprintf(" · %d underrun", t.Underruns)
+		if t.Underruns != 1 {
+			o.detail += "s"
+		}
+	}
+}
+
+func (c canvas) outputLatency() {
+	if !c.ready {
+		return
+	}
+	o := &c.output
+	o.update(c.gtx.Now, c.state.Timing)
+	if o.label == "" {
+		return
+	}
+	const left = 163
+	b := box{left, 8, c.width/2 - 145 - 8 - left, 32}
+	label, size := o.label, 13
+	if b.w < 152 {
+		label = "Latency " + o.number
+	}
+	if b.w < 105 {
+		size = 12
+		if len(o.number) > 8 {
+			label = o.number
+		}
+	}
+	c.line(149, 15, 149, 33, edge)
+	c.label(b, label, size, grey)
+	c.expose("outputDelay", b, AccessItem{Role: "text", Label: o.label})
+}
+
 func (c canvas) header() int {
 	h, w := 48, c.width
 	c.gradient(box{0, 0, w, h}, 0, raised, panel)
 	c.orbit(box{17, 7, 48, h - 14})
-	c.text(box{73, 0, 110, h}, "Syzygo", 18, font.Bold, foreground, layout.W)
+	c.text(box{73, 0, 78, h}, "Syzygo", 18, font.Bold, foreground, layout.W)
+	c.outputLatency()
 	title := c.session.Title()
 	if c.session.Dirty() {
 		title += "  •"
@@ -85,15 +149,8 @@ func (c canvas) transport(y int) int {
 		label, icon = "Stop", stopIcon
 	}
 	clicked, _ := c.bound(s.WantPlay).hit(play, "play", label, c.ready || c.outputError != nil)
-	if report := c.state.Timing; report.Frames != 0 {
-		detail := fmt.Sprintf("%d Hz · %d frames · %.1f ms per buffer", report.Rate, report.Frames, float64(report.Buffer().Microseconds())/1000)
-		if report.Measured {
-			detail += fmt.Sprintf(" · %.1f ms latency", float64(report.Latency().Microseconds())/1000)
-		}
-		if report.Underruns > 0 {
-			detail += fmt.Sprintf(" · %d underruns", report.Underruns)
-		}
-		c.hint(play, "play", detail)
+	if c.output.detail != "" {
+		c.hint(play, "play", c.output.detail)
 	}
 	if clicked {
 		c.command(MenuAction{Name: "play"})
@@ -203,6 +260,18 @@ func (c canvas) beats(b box) {
 	if !c.session.WantPlay {
 		beat = -1
 		status = "Beat —"
+	} else if !c.state.Playing {
+		beat = -1
+		status = "Starting…"
+	}
+	if c.access != nil && c.session.WantPlay {
+		place := status
+		if !c.state.Playing {
+			place = "Waiting for playback"
+		} else if position.CountLeft > 0 {
+			place = fmt.Sprintf("Count-in %d", position.CountLeft)
+		}
+		c.expose("place", box{b.x, b.y, b.w, 21}, AccessItem{Role: "text", Label: place})
 	}
 	c.text(box{b.x, b.y, 70, 23}, status, 14, font.Bold, foreground, layout.W)
 	count := min(n, (b.w-65)/11)

@@ -119,6 +119,9 @@ func (c canvas) exposeButton(w *control, id, name string, b box, role semantic.C
 		item.Role = "link"
 		item.Hint = "Show the overview"
 	}
+	if id == "play" {
+		item.Hint = c.output.detail
+	}
 	c.expose(&w.Clickable, b, item)
 }
 
