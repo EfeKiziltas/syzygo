@@ -5,12 +5,38 @@ package device
 import (
 	"errors"
 	"os"
+	"runtime/cgo"
 	"testing"
 	"time"
 
 	"github.com/EfeKiziltas/syzygo/internal/audio"
 	"github.com/EfeKiziltas/syzygo/internal/player"
 )
+
+// Exercise the real C thread entry without opening an audio output.
+func TestPrepareUnit(t *testing.T) {
+	p := player.NewMeasured()
+	if err := p.Configure(44100); err != nil {
+		t.Fatal(err)
+	}
+	d := Device{player: p}
+	d.token = cgo.NewHandle(&d)
+	defer d.token.Delete()
+	before := p.State()
+	d.format.channels = 2
+	d.prepareUnit()
+	if d.prepared <= 0 {
+		t.Fatal("no preparation on the opening worker")
+	}
+	if p.State() != before || d.clock.frames != 0 || d.clock.primed.Load() || d.clock.cost.timing() != (CallbackTiming{}) {
+		t.Fatal("private render advanced the device or player")
+	}
+	d.format.channels = 257
+	d.prepareUnit()
+	if d.prepared != 0 {
+		t.Fatal("accepted too many channels")
+	}
+}
 
 // Exercise the actual Core Audio callbacks on build hosts with an output.
 // An empty arrangement has a running clock but cannot produce any sound.

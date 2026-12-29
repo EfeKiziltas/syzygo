@@ -606,6 +606,21 @@ The [audio command](../cmd/syzygo/main.go) now starts without launching
 AppKit alongside Core Audio. The desktop continues to open audio from
 the first window frame.
 
+At `fbe4429` the [Intel check](https://github.com/EfeKiziltas/syzygo/actions/runs/52440877408/job/162225036559)
+still took 39.00 ms on the first silent buffer. The
+[Apple silicon check](https://github.com/EfeKiziltas/syzygo/actions/runs/52440877408/job/162225036561)
+took 0.14 ms. On the latter, all 564 playing buffers had timestamps
+and no clock jumps. The longest delay was 12.75 ms and the slowest
+playing render took 0.30 ms. The same job subsequently exposed a
+[Sound Lab Stop problem](#sound-lab).
+
+The [opening worker](../internal/device/unit_darwin.c) now renders
+the private frame on a native thread, as Core Audio does, before
+starting the hardware clock. This is measured separately. The
+[preparation test](../internal/device/clock_darwin_test.go) checks
+that neither the player's position nor the device clock advances.
+Playback can still start if the system declines the temporary thread.
+
 ## Menu actions and file sheets
 
 The [hosted Mac run](https://github.com/EfeKiziltas/syzygo/actions/runs/52405264193)

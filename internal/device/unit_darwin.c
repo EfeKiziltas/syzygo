@@ -3,10 +3,38 @@
 #include "queue_darwin.h"
 #include <CoreAudio/HostTime.h>
 #include <math.h>
+#include <pthread.h>
 #include "_cgo_export.h"
 
 uint64_t syzygoRenderElapsed(uint64_t started) {
     return AudioConvertHostTimeToNanos(AudioGetCurrentHostTime() - started);
+}
+
+// A call on the Go opening worker reuses an existing runtime thread.
+// Core Audio enters Go on its own thread. Exercise that path before
+// the hardware clock starts. No device callbacks run during this join.
+typedef struct {
+    uintptr_t token;
+    UInt32 channels;
+} Preparation;
+
+static void *prepareRenderer(void *context) {
+    Preparation *p = context;
+    float scratch[256];
+    // The queue's entry point renders without publishing a clock.
+    syzygoRender(p->token, scratch, (int)p->channels);
+    return NULL;
+}
+
+uint64_t syzygoPrepareUnit(uintptr_t token, UInt32 channels) {
+    if (!channels || channels > 256) return 0;
+    Preparation p = {token, channels};
+    pthread_t thread;
+    uint64_t started = AudioGetCurrentHostTime();
+    // Preparation is optional. Thread pressure must not prevent playback.
+    if (pthread_create(&thread, NULL, prepareRenderer, &p) != 0) return 0;
+    pthread_join(thread, NULL);
+    return syzygoRenderElapsed(started);
 }
 
 // The HAL output unit supplies the hardware buffer. There is no queue
@@ -44,12 +72,7 @@ invalid:
 
 OSStatus syzygoOpenUnit(uintptr_t token, const SyzygoFormat *fmt, UInt32 period,
                         AudioUnit *unit) {
-    // Warm the C-to-Go bridge and the stopped mixer on the opening
-    // worker. The queue's render-only entry point fills one private
-    // frame without publishing a device timestamp or advancing priming.
-    float scratch[256];
-    if (!fmt->channels || fmt->channels > 256 ||
-        syzygoRender(token, scratch, (int)fmt->channels) != 1)
+    if (!fmt->channels || fmt->channels > 256)
         return kAudioUnitErr_FormatNotSupported;
 
     // Bind this unit to the observed device. If the default changes, the

@@ -26,6 +26,7 @@ type Device struct {
 	unit      C.AudioUnit
 	requested C.UInt32
 	queue     C.AudioQueueRef
+	prepared  time.Duration
 	clock     renderClock
 	format    C.SyzygoFormat
 	token     cgo.Handle
@@ -65,6 +66,7 @@ func openCoreAudio(p *player.Player, direct bool) (*Device, error) {
 	period := int(d.format.period)
 	var unitErr error
 	if direct {
+		d.prepareUnit()
 		unitErr = tryBuffer(preferred, period, d.startUnit)
 		if unitErr == nil {
 			return d, nil
@@ -75,6 +77,11 @@ func openCoreAudio(p *player.Player, direct bool) (*Device, error) {
 		return nil, errors.Join(unitErr, err)
 	}
 	return d, nil
+}
+
+// Prepare once per opening, even if the device refuses the preferred size.
+func (d *Device) prepareUnit() {
+	d.prepared = time.Duration(C.syzygoPrepareUnit(C.uintptr_t(d.token), d.format.channels))
 }
 
 func (d *Device) startUnit(size int) error {
@@ -132,6 +139,9 @@ func (d *Device) Info() Info {
 		info.Backend = "Core Audio unit"
 		info.ClockJumps = d.clock.changes()
 		info.Callbacks = d.clock.cost.timing()
+		if d.player.Measuring() {
+			info.Callbacks.Preparation = d.prepared
+		}
 		if n := d.player.Timing().Frames; n > 0 {
 			info.BufferFrames = n
 		}

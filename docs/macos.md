@@ -146,8 +146,10 @@ When available, the separate device figure uses buffer size, latency
 and safety offset, as in
 the reference Mac backend. The two delays can overlap. Do not add them.
 
-For the direct unit, compare **First silent render** at startup with the
-longest render during playback. These measure time from the native call
+For the direct unit, **Thread preparation before opening** measures a
+private silent render and the lifetime of its thread. This happens
+before the device starts. Compare **First silent render** on the device
+with the longest render during playback. These measure time from the native call
 until the samples are ready, including time entering Go and any pauses
 by the operating system. **Over one buffer period** counts renders that
 took longer than the duration of their own buffer.

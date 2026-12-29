@@ -28,6 +28,7 @@ type Info struct {
 // output check. Compare elapsed wall time with the period and with the
 // time left until the first sample is due. These limits can differ.
 type CallbackTiming struct {
+	Preparation         time.Duration // before the hardware clock starts
 	FirstSilent         time.Duration
 	Buffers, OverPeriod uint64
 	Longest             time.Duration

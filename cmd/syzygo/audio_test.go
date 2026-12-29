@@ -199,13 +199,18 @@ func TestCallbackReport(t *testing.T) {
 		t.Fatal("no direct unit", err, buf.String())
 	}
 	info := device.Info{
-		Callbacks:  device.CallbackTiming{FirstSilent: 3 * time.Millisecond, Buffers: 513, OverPeriod: 1, Longest: 6 * time.Millisecond, LateAtEntry: 2},
+		Callbacks: device.CallbackTiming{
+			Preparation: 32 * time.Millisecond, FirstSilent: 3 * time.Millisecond, Buffers: 513,
+			OverPeriod: 1, Longest: 6 * time.Millisecond, LateAtEntry: 2,
+		},
 		ClockJumps: []device.ClockJump{{AfterFrames: 256, Delta: 1868}},
 	}
 	if err := callbackReport(&buf, info); err != nil {
 		t.Fatal("a long render can still finish on time", err)
 	}
-	for _, s := range []string{"First silent render 3ms", "Timed 513 playing callbacks", "longest render 6ms", "over one buffer period 1", "late at entry 2 · late during render 0", "moved by +1868 frames after 256", "Play requested false"} {
+	for _, s := range []string{"Thread preparation before opening 32ms", "First silent render 3ms",
+		"Timed 513 playing callbacks", "longest render 6ms", "over one buffer period 1",
+		"late at entry 2 · late during render 0", "moved by +1868 frames after 256", "Play requested false"} {
 		if !strings.Contains(buf.String(), s) {
 			t.Fatal("missing", s, buf.String())
 		}
