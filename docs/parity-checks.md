@@ -901,6 +901,13 @@ the clipboard, a held pointer, final digits, Stop during checks and
 close after a failed save. See the [manual steps](../TESTING.md#check-sound-lab)
 for an isolated trial.
 
+Five copies of `TestLabSaveWhilstPlaying` sharing one CPU with the race
+detector each timed out before the six-rate check finished. All five
+passed with the [virtual test clock](../internal/ui/lab_test.go),
+taking 32.4 to 32.7 seconds each. In a separate run, suppressing the
+save notification made both Stop delivery cases fail. The checks still
+require the worker to wake the window.
+
 The [Apple silicon run at `fbe4429`](https://github.com/EfeKiziltas/syzygo/actions/runs/52440877408/job/162225036561)
 lost a Stop selected whilst saving a kick. Finishing the save had retired
 the draft's menu commands, including Stop. [Two reproductions](../internal/ui/lab_test.go)

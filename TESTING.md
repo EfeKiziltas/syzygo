@@ -140,8 +140,10 @@ and listening separately.
 
 Run `go test -count=1 ./internal/lab` and `go test -count=1 -run TestLab ./internal/ui`.
 The tests copy the kit into temporary folders. The full tests include real
-six-rate synthesis. The competing-writer tests control the check results
-to exercise more file histories without waiting for each synthesis pass.
+six-rate synthesis. The Gio save tests use `testing/synctest` so their
+notification deadlines advance only when the workers are blocked.
+The competing-writer tests control the check results to exercise more
+file histories without waiting for each synthesis pass.
 
 For manual checks use the [disposable folder](README.md#sound-lab). Choose
 a kick from New, press Space, change the backing and compare with a pedal

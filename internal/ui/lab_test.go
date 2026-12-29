@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"gioui.org/f32"
@@ -251,58 +252,66 @@ func TestLabParkDuringDrag(t *testing.T) {
 	}
 }
 
+// The save worker synthesises six sample rates. Use virtual time so
+// a missing notification still times out, however long synthesis takes.
 func TestLabStopAtSaveCompletion(t *testing.T) {
 	for _, delivery := range []string{"same frame", "next frame"} {
 		t.Run(delivery, func(t *testing.T) {
-			w := labWindow(t)
-			w.activate(t, "lab/new")
-			w.activate(t, "choice/kick")
-			w.activate(t, "choice/kick/0")
-			w.menu("play")
-			if !w.Menu().Playing {
-				t.Fatal("playback was not requested")
-			}
-			// Wait for the worker's own notification, without collecting
-			// the result or advancing the window yet.
-			done := make(chan struct{}, 1)
-			w.invalidate = func() {
-				select {
-				case done <- struct{}{}:
-				default:
-				}
-			}
-			w.controls["lab/save"].Click()
-			w.frame()
-			during := w.Menu()
-			if !w.busy || !during.Playback || !during.Playing || during.Files {
-				t.Fatal("missing Stop during save", during)
-			}
-			select {
-			case <-done:
-			case <-time.After(15 * time.Second):
-				t.Fatal("no save result")
-			}
-			stop := MenuAction{Name: "play", Version: during.Version}
-			if delivery == "next frame" {
-				w.frame()
-			}
-			w.QueueMenu(stop)
-			w.QueueMenu(MenuAction{Name: "save", Version: during.Version})
-			w.frame()
-			w.frame()
-			if w.busy || w.modalOpen() || len(w.lab.work.Supplied) != 1 {
-				t.Fatal("save lost or repeated", w.Menu())
-			}
-			if w.Menu().Playing || w.session.WantPlay || w.session.Player.Requested() {
-				t.Fatal("save dropped Stop", during, w.Menu())
-			}
-			w.menu("play")
-			w.QueueMenu(stop)
-			w.frame()
-			if !w.Menu().Playing {
-				t.Fatal("old Stop interrupted a fresh Play")
-			}
+			synctest.Test(t, func(t *testing.T) {
+				stopAtSaveCompletion(t, delivery)
+			})
 		})
+	}
+}
+
+func stopAtSaveCompletion(t *testing.T, delivery string) {
+	w := labWindow(t)
+	w.activate(t, "lab/new")
+	w.activate(t, "choice/kick")
+	w.activate(t, "choice/kick/0")
+	w.menu("play")
+	if !w.Menu().Playing {
+		t.Fatal("playback was not requested")
+	}
+	// Wait for the worker's own notification, without collecting
+	// the result or advancing the window yet.
+	done := make(chan struct{}, 1)
+	w.invalidate = func() {
+		select {
+		case done <- struct{}{}:
+		default:
+		}
+	}
+	w.controls["lab/save"].Click()
+	w.frame()
+	during := w.Menu()
+	if !w.busy || !during.Playback || !during.Playing || during.Files {
+		t.Fatal("missing Stop during save", during)
+	}
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("no save result")
+	}
+	stop := MenuAction{Name: "play", Version: during.Version}
+	if delivery == "next frame" {
+		w.frame()
+	}
+	w.QueueMenu(stop)
+	w.QueueMenu(MenuAction{Name: "save", Version: during.Version})
+	w.frame()
+	w.frame()
+	if w.busy || w.modalOpen() || len(w.lab.work.Supplied) != 1 {
+		t.Fatal("save lost or repeated", w.Menu())
+	}
+	if w.Menu().Playing || w.session.WantPlay || w.session.Player.Requested() {
+		t.Fatal("save dropped Stop", during, w.Menu())
+	}
+	w.menu("play")
+	w.QueueMenu(stop)
+	w.frame()
+	if !w.Menu().Playing {
+		t.Fatal("old Stop interrupted a fresh Play")
 	}
 }
 
@@ -343,6 +352,10 @@ func TestLabStopExpires(t *testing.T) {
 }
 
 func TestLabSaveWhilstPlaying(t *testing.T) {
+	synctest.Test(t, saveWhilstPlaying)
+}
+
+func saveWhilstPlaying(t *testing.T) {
 	w := labWindow(t)
 	s := w.lab.work
 	w.activate(t, "lab/new")
@@ -393,6 +406,10 @@ func TestLabSaveWhilstPlaying(t *testing.T) {
 func (w *testWindow) activityText() string { return canvas{View: w.View}.activity() }
 
 func TestLabWaitAndRetry(t *testing.T) {
+	synctest.Test(t, waitAndRetry)
+}
+
+func waitAndRetry(t *testing.T) {
 	w := labWindow(t)
 	s := w.lab.work
 	w.activate(t, "lab/new")
