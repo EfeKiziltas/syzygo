@@ -200,6 +200,29 @@ const char *syzygoCheck(uintptr_t view, const char *step, const char *expected, 
                 return "application focus did not follow slider";
             return undoByKey(window,bar);
         }
+        if ([action isEqualToString:@"type notation"]) {
+            id<NSAccessibility> field = control(content,@"Track 1 notation");
+            if (![field.accessibilityRole isEqual:NSAccessibilityTextFieldRole] ||
+                ![field.accessibilityValue isEqual:@"X.x.x.."] ||
+                ![field.accessibilityHelp containsString:@"capital X"] ||
+                ![field.accessibilityHelp containsString:@"lower-case x"] ||
+                ![field isAccessibilitySelectorAllowed:@selector(setAccessibilityValue:)])
+                return "missing notation key or editable field";
+            [field setAccessibilityValue:@"x?x"];
+            return NULL;
+        }
+        if ([action isEqualToString:@"notation error"]) {
+            NSString *issue = [NSString stringWithUTF8String:expected];
+            id<NSAccessibility> field = control(content,@"Track 1 notation");
+            id<NSAccessibility> warning = control(content,@"Track 1 notation · ");
+            if (![field.accessibilityValue isEqual:@"x?x"] || !field.isAccessibilityFocused ||
+                NSApp.accessibilityApplicationFocusedUIElement != field ||
+                ![field.accessibilityHelp containsString:issue] ||
+                ![warning.accessibilityRole isEqual:NSAccessibilityStaticTextRole] ||
+                ![warning.accessibilityValue containsString:issue] || [warning accessibilityPerformPress])
+                return "draft focus or error missing";
+            return NULL;
+        }
         if ([action isEqualToString:@"move track"]) {
             position = control(content,@"Track 1 position");
             if (![position.accessibilityRole isEqual:NSAccessibilitySliderRole] ||

@@ -479,6 +479,13 @@ buffers lacked a usable timestamp. There was also one jump before Play.
 The diagnostic flagged both. Both silent direct openings on that host
 had complete timing and no underruns.
 
+The [same trial on Apple silicon](https://github.com/EfeKiziltas/syzygo/actions/runs/52430033563/job/162187865740)
+reported a 48 kHz built-in route, 5.022 beats in 3.01 seconds and a clean
+Stop. All 565 buffers had timestamps. The maximum was 12.77 ms with no
+underruns. Both silent direct openings returned the period from 256 to
+512 frames on close. The forced queue fallback reached 39.33 ms. These
+are hosted results. Confirm the direct path on a physical Mac.
+
 ## Menu actions and file sheets
 
 The [hosted Mac run](https://github.com/EfeKiziltas/syzygo/actions/runs/52405264193)
@@ -517,6 +524,8 @@ sheet and simulated a choice only for a new file in the temporary folder.
 The JSON reopened exactly and the MIDI, WAV and SVG files had the expected
 headers. The test also moved the ride with an accessibility action, then
 back with the Up Arrow, checking keyboard and application focus.
+The [Apple silicon job](https://github.com/EfeKiziltas/syzygo/actions/runs/52430033563/job/162187865740)
+passed the same window and file checks.
 
 ## Appearance and small windows
 
@@ -600,6 +609,15 @@ tests now send those presses while a name edit is pending. The old
 confirmation expires, including when switching between two saved instruments.
 The new confirmation still saves to the chosen destination.
 
+The [reader tests](../internal/ui/access_test.go) enter `x?x`, keep the
+last playable steps, read the warning, close the inspector and Undo.
+The notation key spells out letter case and the full stop. The tests
+also check the warning before opening a file over edits, the explanation
+for an invalid filename and the allowed range of a typed tempo.
+Pressing an already focused number used to close its field immediately.
+Both the reader press and [Return](../internal/ui/input_test.go) now
+leave the typed value editable while Gio hands over focus.
+
 At 820 × 480 with the ride set to 103 BPM, the
 [rendered frames](../internal/ui/screenshots_test.go) `cycle-wrap` and
 `light-cycle-wrap` showed both “1050 beats” and “262½ bars” underlined
@@ -609,6 +627,12 @@ Shift-Tab now stop on the link once between them. Pressing either line
 opens the overview. The metronome has its own separate hit target.
 
 ## Sound Lab
+
+The [Intel window test at `80fca11`](https://github.com/EfeKiziltas/syzygo/actions/runs/52430753878/job/162190660183)
+closed the editor, then timed out opening Sound Lab in the same process.
+Gio was still delivering the first window's detachment. The
+[AppKit tests](../internal/native/check_darwin_test.go) now run one
+process per command.
 
 At `86f70a6` the Linux desktop commands ran under Xvfb with Mesa software
 rendering and ALSA null output. The Sound Lab run opened an isolated copy

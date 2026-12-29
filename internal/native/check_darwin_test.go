@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"testing"
 	"time"
@@ -20,10 +21,36 @@ import (
 	"github.com/EfeKiziltas/syzygo/internal/ui"
 )
 
-// AppKit runs on the initial thread, as in cmd/syzygo.
+const appKitTestName = "SYZYGO_APPKIT_TEST"
+
+// Each command has one window and its own AppKit loop on the initial
+// thread. Once the view detaches the command exits. Gio can still be
+// flushing that event and cannot start another window on the same thread.
 func TestMain(m *testing.M) {
+	if os.Getenv(appKitTestName) == "" {
+		os.Exit(m.Run())
+	}
 	go func() { os.Exit(m.Run()) }()
 	gio.Main()
+}
+
+func inAppKit(t *testing.T) bool {
+	t.Helper()
+	if os.Getenv(appKitTestName) == t.Name() {
+		return true
+	}
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.CommandContext(t.Context(), exe, "-test.run=^"+t.Name()+"$", "-test.timeout=2m", "-test.v")
+	cmd.Env = append(os.Environ(), appKitTestName+"="+t.Name())
+	output, err := cmd.CombinedOutput()
+	t.Logf("%s", output)
+	if err != nil {
+		t.Fatalf("%s failed: %v", t.Name(), err)
+	}
+	return false
 }
 
 // Exercise the actual Gio and AppKit event loop. Tests supply their own
@@ -167,6 +194,9 @@ func (d *macWindow) file(s *app.Session, dir, command, ext string) {
 }
 
 func TestAppKitWindow(t *testing.T) {
+	if !inAppKit(t) {
+		return
+	}
 	dir, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
@@ -195,6 +225,16 @@ func TestAppKitWindow(t *testing.T) {
 	d.perform("move back")
 	d.wait("move up", clean)
 	d.perform("check position")
+	d.check("press", "Track 1 settings")
+	d.perform("type notation")
+	d.wait("notation error", func() bool {
+		row := s.Editor.Pattern().Tracks[0]
+		return row.Notation() == "x?x" && row.Cell == "X.x.x.." && row.Error != ""
+	})
+	d.check("notation error", s.Editor.Pattern().Tracks[0].Error)
+	d.check("press", "Close track settings")
+	d.perform("undo")
+	d.wait("undo notation", clean)
 
 	d.perform("light")
 	d.wait("light appearance", func() bool { return d.look == light })

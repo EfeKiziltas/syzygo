@@ -18,6 +18,9 @@ import (
 )
 
 func TestAppKitSoundLab(t *testing.T) {
+	if !inAppKit(t) {
+		return
+	}
 	dir := t.TempDir()
 	kit, err := os.ReadFile(filepath.Join("..", "instrument", "kit.json"))
 	if err != nil {

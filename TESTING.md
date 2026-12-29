@@ -73,9 +73,11 @@ go test -run '^$' -bench '^BenchmarkDelivery$' -benchmem -count=5 ./internal/app
 ## Check AppKit on a Mac
 
 Run `go test -tags appkitcheck -count=1 -timeout=3m -v ./internal/native`
-in a logged-in desktop session. The first test opens a Gio window, checks focus from
+in a logged-in desktop session. Each window runs in its own process,
+as it does when you start the two commands. The first test opens a Gio window, checks focus from
 AppKit, uses Command-Z and Up Arrow, checks that the track handle stays
-focused on a move, reads successive conflicts and drives its own
+focused on a move, types unfinished notation and reads its warning.
+It reads successive conflicts and drives its own
 menus and sheets. It cancels each sheet, as [AppKit requires a person
 to confirm](https://developer.apple.com/documentation/appkit/nssavepanel/ok%28_%3A%29).
 For Save As and the three exports, the test also feeds the suggested
