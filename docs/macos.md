@@ -122,12 +122,14 @@ follow a link.
 2. Find the **Master tempo** slider. Increase it once and check for a
    change from 100 to 101 BPM. Press **Undo** and check for 100 again.
 3. Follow **Show the overview**. The focus should move to **Cycle
-   overview**. Find the conflict text. At beat 2, tracks 1, 2 and 3 need
-   more than two hands. Check for steps 5, 1 and 5 respectively, followed
-   by a suggestion to choose **Pedal · Chick** on track 2.
-4. Press **Next conflict** and return to the conflict text. Check that
-   it now describes beat 8. Open the File menu, choose **Open…** and
-   cancel. The tempo should stay at 100 while the sheet has focus.
+   overview**. Look for **Beats 1–14 of 42** and **Conflict 1 of 9**.
+   At beat 2, tracks 1, 2 and 3 need more than two hands. Check for
+   steps 5, 1 and 5 respectively, followed by a suggestion to choose
+   **Pedal · Chick** on track 2.
+4. Press **Next conflict** and return to the conflict text. Check for
+   **Conflict 2 of 9** and an explanation of beat 8. Open the File menu,
+   choose **Open…** and cancel. The tempo should stay at 100 while
+   the sheet has focus.
 5. If the first track is out of view, find the **Tracks and overview**
    scrollbar. Decrease it until you reach 0%. Each adjustment scrolls
    by a little less than one page. Check for **1 of 4** on **Track 1

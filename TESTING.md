@@ -109,8 +109,9 @@ the caret and selects the ghost note.
 AppKit then requests a change immediately after closing the settings.
 On reopening, the field should still show `X.g.x..`, even after another
 edit through the old field.
-The client also looks up the complete text of each conflict through
-the editor group. It addresses only its own process and never prompts
+The client follows the overview link and checks the first page of
+beats and the first two conflict numbers alongside the full text of
+each conflict. It addresses only its own process and never prompts
 for permission. Look for `Accessibility client read` or `Accessibility
 client unavailable` in the log.
 
@@ -121,10 +122,11 @@ Both presses must leave the pattern unchanged.
 
 On Macs that allow observers the client listens for a value change
 after adjusting the tempo, replacing the stroke, pressing **Next
-conflict** and scrolling in each direction. It also checks for a focus
-change on entering the notation field and a selection change after
-selecting the ghost. Expect seven `received change notification`
-messages. If the observer is unavailable, the test logs the error and
+conflict** and scrolling in each direction. It also checks for focus
+changes on entering the notation field and following the overview link,
+and a selection change after selecting the ghost. Expect eight
+`received change notification` messages. If the observer is unavailable,
+the test logs the error and
 still tries the actions. Check [VoiceOver](docs/macos.md#check-voiceover)
 separately to hear what the reader speaks.
 

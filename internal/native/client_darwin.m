@@ -56,19 +56,25 @@ static const char *checkChange(id item, CFStringRef event, int *notice,
     return NULL;
 }
 
-static const char *checkExplanation(NSArray *children, NSString *expected, int *advance) {
+static const char *checkExplanation(NSArray *children, NSString *expected, NSString *position, int *advance) {
     id note = nil, next = nil;
+    BOOL foundPosition = !position, foundPage = !advance;
     for (id item in children) {
         id role = attribute(item, kAXRoleAttribute);
-        if ([role isEqual:NSAccessibilityStaticTextRole] && [attribute(item, kAXValueAttribute) isEqual:expected])
-            note = item;
+        if ([role isEqual:NSAccessibilityStaticTextRole]) {
+            id value = attribute(item, kAXValueAttribute);
+            if ([value isEqual:expected]) note = item;
+            if ([value isEqual:position]) foundPosition = YES;
+            if ([value isEqual:@"Beats 1–14 of 42"]) foundPage = YES;
+        }
         if (advance && [role isEqual:NSAccessibilityButtonRole]) {
             NSString *label = attribute(item, kAXDescriptionAttribute) ?: attribute(item, kAXTitleAttribute);
             if ([label isEqual:@"Next conflict"]) next = item;
         }
-        if (note && (!advance || next)) break;
+        if (note && foundPosition && foundPage && (!advance || next)) break;
     }
     if (!note) return "could not read the full explanation";
+    if (!foundPosition || !foundPage) return "missing the conflict number or beat range";
     if (!advance) return NULL;
     if (!next) return "could not find Next conflict";
     return checkChange(note, kAXValueChangedNotification, advance, ^const char *(void) {
@@ -312,7 +318,7 @@ const char *syzygoCheckClient(const char *action, const char *expected, int *una
             NSArray *children = siblings(item);
             if (![button(children, @"Track 1 settings") isEqual:item])
                 return "closing notation did not return focus to track settings";
-            return checkExplanation(children, value, NULL);
+            return checkExplanation(children, value, nil, NULL);
         }
         if (strcmp(action, "focus notation") == 0) return focusNotation(application, item, notice);
         if (strcmp(action, "notation help") == 0) {
@@ -338,10 +344,22 @@ const char *syzygoCheckClient(const char *action, const char *expected, int *una
             });
         }
         if (strcmp(action, "repair draft") == 0) return checkDraft(item, value);
+        if (strcmp(action, "overview") == 0) {
+            if (![attribute(item, kAXRoleAttribute) isEqual:@"AXLink"] ||
+                ![attribute(item, kAXHelpAttribute) isEqual:@"Show the overview"] ||
+                ![attribute(item, kAXFocusedAttribute) boolValue])
+                return "could not identify the focused overview link";
+            return checkChange(application, kAXFocusedUIElementChangedNotification, notice, ^const char *(void) {
+                if (AXUIElementPerformAction((__bridge AXUIElementRef)item, kAXPressAction) != kAXErrorSuccess)
+                    return "could not follow the overview link";
+                return NULL;
+            });
+        }
         BOOL advance = strcmp(action, "next conflict") == 0;
         if (advance || strcmp(action, "conflict") == 0) {
             if (!value.length) return "missing conflict to check";
-            return checkExplanation(siblings(item), value, advance ? notice : NULL);
+            NSString *position = advance ? @"Conflict 1 of 9" : @"Conflict 2 of 9";
+            return checkExplanation(siblings(item), value, position, advance ? notice : NULL);
         }
         if (![attribute(item, kAXRoleAttribute) isEqual:NSAccessibilitySliderRole] ||
             ![attribute(item, kAXValueAttribute) isEqual:@(value.integerValue)] ||

@@ -460,11 +460,12 @@ const char *syzygoCheck(uintptr_t view, const char *step, const char *expected, 
             if ([note accessibilityPerformPress]) return "conflict text accepted a press";
             return NULL;
         }
-        if ([action isEqualToString:@"overview"]) {
+        if ([action isEqualToString:@"overview link"] || [action isEqualToString:@"overview"]) {
             id<NSAccessibility> link = control(content,@"Show the overview");
             if (![link.accessibilityRole isEqual:@"AXLink"] ||
-                ![link.accessibilityHelp isEqual:@"Show the overview"] ||
-                ![link accessibilityPerformPress]) return "overview link not available";
+                ![link.accessibilityHelp isEqual:@"Show the overview"]) return "overview link not available";
+            if ([action isEqualToString:@"overview link"]) [link setAccessibilityFocused:YES];
+            else if (![link accessibilityPerformPress]) return "could not follow the overview link";
             return NULL;
         }
         if ([action isEqualToString:@"focus"]) {

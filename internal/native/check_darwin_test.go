@@ -243,7 +243,13 @@ func (d *macWindow) checkClient(action, expected string) bool {
 		d.t.Log("Accessibility client found the caret after the g in", expected, "and selected the ghost note")
 	case "repair draft":
 		d.t.Log("Accessibility client located both pasted characters in", expected, "and replaced them with a rest")
-	case "conflict", "next conflict", "closed warning":
+	case "overview":
+		d.t.Log("Accessibility client followed the overview link")
+	case "next conflict":
+		d.t.Log("Accessibility client read Beats 1–14 of 42 and Conflict 1 of 9", expected)
+	case "conflict":
+		d.t.Log("Accessibility client read Conflict 2 of 9", expected)
+	case "closed warning":
 		d.t.Log("Accessibility client read", expected)
 	}
 	return true
@@ -518,7 +524,10 @@ func TestAppKitWindow(t *testing.T) {
 
 	d.perform("play")
 	d.wait("playback", func() bool { return v.Menu().Playing })
-	d.perform("overview")
+	d.perform("overview link")
+	if !d.checkClient("overview", "") {
+		d.perform("overview")
+	}
 	d.perform("focus")
 	// Replace the pedal by a hand stroke and check the complete AX text.
 	s.Editor.EditTrack(2, func(row *document.Track) { row.Select(kit[instrument.HiHat][2]) })

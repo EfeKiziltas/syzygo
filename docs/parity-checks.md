@@ -1207,6 +1207,14 @@ a file arriving before the reply, cancellation, a different extension
 and a file changing on either side of the reply. A missing or unmatched
 proposal permits only creation of a new file without further approval.
 
+At `4c2a6e6` the [Intel](https://github.com/EfeKiziltas/syzygo/actions/runs/52506420464/job/162441433036)
+and [Apple silicon](https://github.com/EfeKiziltas/syzygo/actions/runs/52506420464/job/162441433077)
+tests called Syzygo's delegate while each Save sheet was visible.
+It found the existing `Beat 7.json` when given `Beat 7`, kept `.MIDI`
+in capitals and ignored a provisional name. The tests cancelled the
+system sheets, then verified the file workers and the separate MIDI
+replacement question in Syzygo.
+
 ## Appearance and small windows
 
 At `3b2b84e` the [window tests](../internal/ui/viewport_test.go) measure
@@ -1250,6 +1258,23 @@ selection, increment, Undo and overview sequence in the Gio input router
 at 1000 × 736 and 820 × 480. It found the expected steps on beat 2 and
 the next conflict on beat 8. The pinned Rust reader also accepted and
 reopened this pattern. Spoken feedback still requires a VoiceOver check.
+
+At `4c2a6e6` the beat range and conflict number were missing from
+the reader's view. Moving from beat 2 back to beat 40 could also
+show the new score under the old explanation for one frame.
+The [overview](../internal/ui/overview.go) now applies both arrows
+before drawing the page. The [example check](../internal/ui/access_test.go)
+reads **Conflict 9 of 9**, **Beats 29–42 of 42** and the explanation
+of beat 40 in the first layout that handles the press. It checks the
+return to beat 2 and the next step to beat 8 in the same way.
+
+A separate Linux run used the same file at ten sizes from 640 × 396
+to 1440 × 900 and scales of 1, 1.25, 1.5 and 2. All 40 runs found
+the selected accent, adjusted and restored the tempo, read all nine
+conflicts across three pages, returned to the first track, moved it
+down and back, entered and undid an invalid notation, replaced one
+stroke with a ghost note and undid the edit. The Gio router processed
+the input. The test did not run VoiceOver.
 
 On [Intel at `488ed57`](https://github.com/EfeKiziltas/syzygo/actions/runs/52425020307/job/162170250523)
 AppKit found the selected accent by screen position, handled Command-Z
