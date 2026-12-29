@@ -41,7 +41,9 @@
 
 - (BOOL)send:(char *)action value:(NSString *)value {
     if (!self.isAccessibilityEnabled || self.readOnly) return NO;
-    syzygoAccessAction(self.serial, action, (char *)value.UTF8String);
+    NSData *data = [value dataUsingEncoding:NSUTF8StringEncoding];
+    if (value && !data) return NO;
+    syzygoAccessAction(self.serial, action, (void *)data.bytes, data.length);
     return YES;
 }
 - (void)setAccessibilityFocused:(BOOL)focused {
@@ -134,6 +136,14 @@ static NSRect textRect(SyzygoTextBox box) {
 - (NSInteger)accessibilityLineForIndex:(NSInteger)index {
     return index >= 0 && index <= self.accessibilityNumberOfCharacters ? 0 : NSNotFound;
 }
+- (void)sendSelection:(NSRange)range replacement:(NSString *)value {
+    NSData *before = [self.reading dataUsingEncoding:NSUTF8StringEncoding];
+    NSData *replacement = [value dataUsingEncoding:NSUTF8StringEncoding];
+    if (!before || (value && !replacement)) return;
+    syzygoAccessSelection(self.serial, (void *)before.bytes, before.length,
+                          range.location, NSMaxRange(range),
+                          (void *)replacement.bytes, replacement.length, value != nil);
+}
 - (void)setAccessibilitySelectedTextRange:(NSRange)range {
     self.requested = NSMakeRange(NSNotFound, 0);
     if (!self.isAccessibilityEnabled || ![self containsRange:range]) return;
@@ -141,14 +151,12 @@ static NSRect textRect(SyzygoTextBox box) {
     if ([self accessibilityRangeForIndex:range.location].location != range.location ||
         [self accessibilityRangeForIndex:NSMaxRange(range)].location != NSMaxRange(range)) return;
     self.requested = range;
-    syzygoAccessSelection(self.serial, (char *)[self.reading UTF8String], range.location, NSMaxRange(range), NULL);
+    [self sendSelection:range replacement:nil];
 }
 - (void)setAccessibilitySelectedText:(NSString *)value {
     if (!self.isAccessibilityEnabled || ![value isKindOfClass:NSString.class]) return;
     NSRange range = self.requested;
-    if (![self containsRange:range] || !value.UTF8String) return;
-    syzygoAccessSelection(self.serial, (char *)[self.reading UTF8String], range.location, NSMaxRange(range),
-                          (char *)value.UTF8String);
+    if ([self containsRange:range]) [self sendSelection:range replacement:value];
 }
 - (BOOL)isAccessibilitySelectorAllowed:(SEL)action {
     if (action == @selector(setAccessibilitySelectedTextRange:) || action == @selector(setAccessibilitySelectedText:))
@@ -204,7 +212,8 @@ void syzygoAccessItems(const SyzygoAccessItem *items, size_t count, const char *
             NSNumber *key = @(item->serial);
             NSString *kind = [NSString stringWithUTF8String:text+item->role];
             NSString *label = [NSString stringWithUTF8String:text+item->label];
-            NSString *value = [NSString stringWithUTF8String:text+item->value];
+            NSString *value = [[NSString alloc] initWithBytes:text+item->value
+                                                      length:item->valueBytes encoding:NSUTF8StringEncoding];
             NSString *hint = [NSString stringWithUTF8String:text+item->hint];
             SyzygoControl *node = active[key];
             if (!node) {

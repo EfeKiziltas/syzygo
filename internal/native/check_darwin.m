@@ -393,6 +393,23 @@ const char *syzygoCheck(uintptr_t view, const char *step, const char *expected, 
             [notation setAccessibilitySelectedText:@"."];
             return NULL;
         }
+        if ([action isEqualToString:@"paste null"]) {
+            notation = control(content,@"Track 1 notation");
+            [notation setAccessibilityValue:[NSString stringWithCharacters:(unichar[]){'X','.',0,'x','.','.'} length:6]];
+            return NULL;
+        }
+        if ([action isEqualToString:@"replace null"] || [action isEqualToString:@"delete null"]) {
+            BOOL replace = [action isEqualToString:@"replace null"];
+            NSUInteger index = replace ? 2 : 3;
+            NSString *text = notation.accessibilityValue;
+            if (text.length != (replace ? 6 : 8) || [text characterAtIndex:index] != 0 ||
+                ![text hasSuffix:@"x.."] || ![notation.accessibilityHelp containsString:@"Null character"])
+                return "missing null character, suffix or warning";
+            [notation setAccessibilitySelectedTextRange:NSMakeRange(index,1)];
+            NSString *value = replace ? [NSString stringWithCharacters:(unichar[]){'x',0,'.'} length:3] : @"";
+            [notation setAccessibilitySelectedText:value];
+            return NULL;
+        }
         if ([action isEqualToString:@"select notation"]) {
             notation = control(content,@"Track 1 notation");
             if (![notation.accessibilityValue isEqual:@"X.x.x.."] ||

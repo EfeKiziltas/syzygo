@@ -119,6 +119,9 @@ the caret and selects the ghost note.
 AppKit then requests a change immediately after closing the settings.
 On reopening, the field should still show `X.g.x..`, even after another
 edit through the old field.
+AppKit also pastes and replaces text containing a null character. The
+field must keep both sides of it, report its position and keep playing
+the original steps. Deleting the null character restores the seven steps.
 The client follows the overview link. With the in-memory player on
 the first beat, it presses **Next beats** to read beats 15–28, then
 **Follow playhead** to read beats 1–14 again. Focus must return to

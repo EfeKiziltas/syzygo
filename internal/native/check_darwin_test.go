@@ -578,6 +578,23 @@ func TestAppKitWindow(t *testing.T) {
 	d.perform("undo")
 	d.wait("undo repair", clean)
 
+	// Preserve both sides of a null character on paste and replacement.
+	// Deleting just that character restores the original seven steps.
+	d.check("press", "Track 1 settings")
+	for _, step := range []struct{ action, draft string }{
+		{"paste null", "X.\x00x.."}, {"replace null", "X.x\x00.x.."},
+	} {
+		d.perform(step.action)
+		d.wait(step.action, func() bool {
+			row := s.Editor.Pattern().Tracks[0]
+			return row.Notation() == step.draft && row.Cell == "X.x.x.." && row.Error != ""
+		})
+	}
+	d.perform("delete null")
+	d.wait("original steps", clean)
+	d.check("press", "Close track settings")
+	d.perform("retired notation")
+
 	d.perform("light")
 	d.wait("light appearance", func() bool { return d.look == light })
 	d.perform("dark")
