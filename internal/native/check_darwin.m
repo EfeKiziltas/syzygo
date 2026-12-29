@@ -242,18 +242,19 @@ const char *syzygoCheck(uintptr_t view, const char *step, const char *expected, 
                 [note accessibilityPerformPress]) return "fixed click is still interactive";
             return NULL;
         }
-        if ([action isEqualToString:@"focus mute"]) {
-            id<NSAccessibility> mute = control(content,@"Track 1 mute");
-            if (!mute.isAccessibilityEnabled) return "cannot focus Mute";
-            [mute setAccessibilityFocused:YES];
+        if ([action isEqualToString:@"set focus"]) {
+            id<NSAccessibility> target = control(content,[NSString stringWithUTF8String:expected]);
+            if (!target.isAccessibilityEnabled) return "cannot focus control";
+            [target setAccessibilityFocused:YES];
             return NULL;
         }
         if ([action isEqualToString:@"hold Space"]) {
             dispatch_async(dispatch_get_main_queue(), ^{ sendKey(content,@" ",49,0,YES,NO); });
             return NULL;
         }
-        if ([action isEqualToString:@"Tab"]) {
-            pressKey(content,@"\t",48,0);
+        if ([action isEqualToString:@"Tab"] || [action isEqualToString:@"Shift-Tab"]) {
+            BOOL reverse = [action isEqualToString:@"Shift-Tab"];
+            pressKey(content,reverse ? @"\031" : @"\t",48,reverse ? NSEventModifierFlagShift : 0);
             return NULL;
         }
         if ([action isEqualToString:@"repeat Space"]) {

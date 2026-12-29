@@ -399,7 +399,7 @@ func TestAppKitWindow(t *testing.T) {
 	d.wait("reader Play", func() bool { return v.Menu().Playing })
 	d.stopFromReader()
 	d.wait("stop before editing", func() bool { return !v.Menu().Playing && clean() })
-	d.perform("focus mute")
+	d.check("set focus", "Track 1 mute")
 	d.check("focus", "Track 1 mute")
 	d.perform("hold Space")
 	d.perform("Tab")
@@ -634,6 +634,27 @@ func TestAppKitWindow(t *testing.T) {
 		}
 	}
 	d.wait("clean after scrolling", clean)
+	// At capacity, Add and New Instrument are disabled. The last track
+	// and the overview can be in separate layouts on either side of them.
+	s.Editor.Begin()
+	for i := len(s.Editor.Pattern().Tracks); i < document.MaxTracks; i++ {
+		if !s.Editor.Add(kit) {
+			t.Fatal("could not fill the last track")
+		}
+	}
+	s.Editor.End()
+	d.check("set focus", "Open pattern")
+	d.check("focus", "Open pattern")
+	d.perform("Shift-Tab")
+	d.check("focus", "Next conflict")
+	d.check("set focus", "Cycle overview")
+	d.check("focus", "Cycle overview")
+	d.perform("Shift-Tab")
+	d.check("focus", "Track 16 settings")
+	d.perform("Tab")
+	d.check("focus", "Cycle overview")
+	d.perform("undo")
+	d.wait("undo extra tracks", clean)
 	d.close()
 }
 

@@ -96,6 +96,10 @@ Focus should return to **Play**. It presses the old **Stop** reference
 again to check that playback cannot restart. It holds Space on **Mute**,
 tabs to **Solo**, then sends a repeated press and release to the window.
 Both controls must stay off. A fresh press should turn on Solo once.
+In the compact window with all 16 tracks in use, Shift-Tab from
+**Open** must reach **Next conflict**. From **Cycle overview**,
+Shift-Tab should reach the last track's settings. Tab should return
+to the overview.
 
 After Command-Z it reads the focused slider at 100 BPM, adjusts it
 and reads back 101 BPM. It finds the selected accent, presses **Undo**

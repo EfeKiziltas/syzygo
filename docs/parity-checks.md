@@ -445,6 +445,35 @@ stop playback. Two Down presses took the ride from 80% to 78%. One
 Undo restored 79%. Releasing Control before Q, cancelling Quit and
 trying again brought back the question. The saved pattern read 79%.
 
+On [Intel](https://github.com/EfeKiziltas/syzygo/actions/runs/52521895605/job/162493648030)
+and [Apple silicon](https://github.com/EfeKiziltas/syzygo/actions/runs/52521895605/job/162493648079)
+at `3d79e8f` the AppKit window held Space on Mute, moved focus to
+Solo with Tab, then received a repeat and release. Neither track
+setting changed. A fresh press turned on Solo and Undo restored
+the clean pattern.
+
+At `fc8d160`, Shift-Tab from Open could skip the overview. At 16
+tracks the disabled Add row could block Tab in both directions.
+The [Tab tests](../internal/ui/navigation_test.go) cover that last
+track and the overview at both target sizes. A separate Linux run
+checked 19,152 stops in both directions across 13 editor and Sound
+Lab states at four window sizes and two scales. Each focused control
+was visible to the reader. Up to 80 reverse Tabs delivered together
+landed on the same control as individual presses.
+
+The [wheel check](../internal/ui/scroll_test.go) keeps focus on a
+visible control and transfers it to the scrollbar once clipped. In
+an 820 × 480 X11 trial, Shift-Tab from Open reached **Next beats**.
+Return advanced to beats 15–28. After scrolling past Mute with Space
+held, neither release nor a fresh Space changed the pattern or started
+playback. The [resize tests](../internal/ui/viewport_test.go) keep
+the original control in view, including after a cancelled file
+request. On Linux, 24 combinations of two sizes, four starting
+controls and three cancellations returned to the original control.
+They covered the Open sheet reply, portable Open dialog and Quit
+question. Separate checks kept the text and selection in track 15's
+volume and notation fields at four scales.
+
 The Linux desktop run at Syzygo revision `bdeb018` used an isolated
 configuration folder, Xvfb and an ALSA null device. With a disposable copy
 of the reference pattern open, an X11 observer counted changes to
@@ -1325,6 +1354,12 @@ conflicts across three pages, returned to the first track, moved it
 down and back, entered and undid an invalid notation, replaced one
 stroke with a ghost note and undid the edit. The Gio router processed
 the input. The test did not run VoiceOver.
+
+A geometry check used the [screenshot scenes](../internal/ui/screenshots_test.go)
+in both windows at four scales, seven size settings per scene and up to three
+scroll positions. Among 149,918 entries each had a label and non-empty
+bounds inside the window. Each tree had unique IDs, at most one focused
+item and no overlaps between interactive controls.
 
 The [Intel accessibility client at `b3b68c1`](https://github.com/EfeKiziltas/syzygo/actions/runs/52509414973/job/162451702885)
 followed the link, received the focus change and read the first two
