@@ -9,12 +9,29 @@ import (
 	"github.com/EfeKiziltas/syzygo/internal/document"
 )
 
+// Stop and an output change take priority over edits still waiting for
+// Gio. Keep the edits, but discard their requests to play a sound.
+func (v *View) cancelAuditions() {
+	v.pendingKnob = nil
+	if a := v.access; a != nil {
+		a.quiet = true
+		for i := range a.pending {
+			a.pending[i].quiet = true
+		}
+	}
+}
+
+func (v *View) canPreview() bool {
+	stopping := v.playPressed && !v.session.WantPlay
+	return v.ready && !v.changedOutput && !stopping && (v.access == nil || !v.access.quiet)
+}
+
 func (v *View) hearChange(before document.Track) {
 	if v.lab != nil {
 		v.hearLabChange(before)
 		return
 	}
-	if v.ready {
+	if v.canPreview() {
 		v.session.HearChange(before)
 	}
 }
@@ -29,7 +46,7 @@ func (c canvas) listen(b box, t document.Track, id, name string, tint ink) {
 	} else if !available {
 		hint = "Unmute this track and include it in the solo mix to listen."
 	}
-	if hit, _ := c.hit(b, id+"listen", name+"Listen. "+hint, available); hit {
+	if hit, _ := c.hit(b, id+"listen", name+"Listen. "+hint, available); hit && c.canPreview() {
 		if k := c.pendingKnob; k != nil && k.before.ID == t.ID {
 			c.pendingKnob = nil
 		}
@@ -53,7 +70,7 @@ type knobEdit struct {
 }
 
 func (c canvas) queueKnob(t document.Track, id string) {
-	if !c.ready || c.session.WantPlay {
+	if !c.canPreview() || c.session.WantPlay {
 		return
 	}
 	s := c.sliders[id]

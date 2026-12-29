@@ -347,7 +347,7 @@ func (c canvas) practice(y int) int {
 	sound := sounds[p.Sound]
 	if c.chip(box{70, y + 10, 100, 28}, "click.tone", sound, "Change click sound · "+sound, false, mint) {
 		p.Sound = (p.Sound + 1) % len(sounds)
-		if c.ready {
+		if c.canPreview() {
 			c.session.TestClick()
 		}
 	}

@@ -91,7 +91,7 @@ func (c canvas) labTransport(y int) int {
 	}
 	target := s.Target()
 	c = c.bound(target)
-	if c.chip(box{132, y + 16, 82, 34}, "lab/listen", "Listen", "Listen to one accent", false, mint) {
+	if c.chip(box{132, y + 16, 82, 34}, "lab/listen", "Listen", "Listen to one accent", false, mint) && c.canPreview() {
 		c.pendingKnob = nil
 		c.lab.audio.Listen(s, target)
 	}

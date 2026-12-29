@@ -132,6 +132,7 @@ func (v *View) Connect(p *player.Player, autoplay bool) {
 }
 
 func (v *View) Stop() {
+	v.cancelAuditions()
 	if v.lab != nil {
 		v.lab.audio.Stop()
 	}
@@ -175,7 +176,7 @@ func (v *View) Output(err error) {
 			}
 		}
 	}
-	v.pendingKnob = nil
+	v.cancelAuditions()
 }
 
 func (v *View) Layout(gtx layout.Context) layout.Dimensions {

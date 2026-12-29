@@ -43,6 +43,7 @@ type accessEvent struct {
 	AccessAction
 	menu     MenuAction
 	moveText func() bool
+	quiet    bool
 }
 
 type accessTarget struct {
@@ -62,6 +63,7 @@ type accessState struct {
 	items, previous     []AccessItem
 	pending             []accessEvent
 	changed, committing bool
+	quiet               bool
 }
 
 func (a *accessState) busy() bool {
@@ -94,9 +96,20 @@ func (v *View) TakeAccess() ([]AccessItem, bool) {
 // QueueAccess is called on the window goroutine. Recheck the target after
 // input, clipping, scrolling and modal changes before delivering the action.
 func (v *View) QueueAccess(action AccessAction) {
-	if a := v.access; a != nil && !v.CloseApproved && !v.windowClose && action.ID != 0 {
-		a.pending = append(a.pending, accessEvent{AccessAction: action})
+	a := v.access
+	if a == nil || v.CloseApproved || v.windowClose || action.ID == 0 {
+		return
 	}
+	// Stop must reach menuInput on the next frame even if earlier edits
+	// still need several layouts. The current button retires on a change
+	// of output, playback or modal state, so this cannot become a Play.
+	if action.Action == "press" && v.session.WantPlay {
+		if b := v.controls["play"]; b != nil && b.binding == true && a.ids[&b.Clickable] == action.ID {
+			b.Click()
+			return
+		}
+	}
+	a.pending = append(a.pending, accessEvent{AccessAction: action, quiet: v.changedOutput})
 }
 
 func (a *accessState) reset() {
@@ -223,6 +236,7 @@ func (c canvas) finishAccess(top int, heights []int) {
 func (a *accessState) dispatch(c canvas) {
 	a.committing = false
 	for i, cmd := range a.pending {
+		a.quiet = cmd.quiet
 		if cmd.menu.Name != "" {
 			// The preceding change is now part of the document. Run
 			// the command at the start of the next layout as usual.
@@ -255,12 +269,16 @@ func (a *accessState) dispatch(c canvas) {
 			// Recheck visibility after scrolling or moving a track.
 			// Give Undo the exact selection before replacing any text.
 			a.committing = true
+			// A click takes effect in the next layout. Keep the
+			// preview decision with it until Gio consumes it.
+			a.quiet = cmd.quiet && cmd.Action == "press"
 			a.pending = slices.Delete(a.pending, 0, i+1)
 			return
 		}
 	}
 	clear(a.pending)
 	a.pending = a.pending[:0]
+	a.quiet = false
 }
 
 func selection(field *widget.Editor) TextRange {

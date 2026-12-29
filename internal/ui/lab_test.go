@@ -315,6 +315,38 @@ func stopAtSaveCompletion(t *testing.T, delivery string) {
 	}
 }
 
+func TestLabStopBeforePendingKnob(t *testing.T) {
+	w := labWindow(t)
+	w.EnableAccess(true)
+	w.menu("play")
+	stop := AccessAction{ID: w.accessItem(t, "button", "Stop").ID, Action: "press"}
+	length := w.accessItem(t, "slider", "Sound Lab Bright Length")
+	for range 4 {
+		w.QueueAccess(AccessAction{ID: length.ID, Action: "decrement"})
+	}
+	w.QueueAccess(stop)
+	for range 6 {
+		w.frame()
+		if w.Menu().Playing || w.session.Player.Requested() || w.pendingKnob != nil {
+			t.Fatal("delayed Stop or pending preview")
+		}
+	}
+	if got := w.accessItem(t, "slider", length.Label).Value; got != fmt.Sprintf("%.2f s", length.Number-.04) {
+		t.Fatal("lost a knob edit", got)
+	}
+	w.assisted(length.ID, "increment", "")
+	if w.pendingKnob == nil {
+		t.Fatal("fresh edit cannot preview")
+	}
+	w.menu("play")
+	w.QueueAccess(stop)
+	w.frame()
+	w.frame()
+	if !w.Menu().Playing {
+		t.Fatal("old Stop interrupted another loop")
+	}
+}
+
 func TestLabStopExpires(t *testing.T) {
 	w := labWindow(t)
 	w.menu("play")

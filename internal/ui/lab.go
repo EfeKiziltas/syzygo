@@ -55,7 +55,7 @@ func (v *View) bindDraft() {
 func (v *View) hearLabChange(before document.Track) {
 	s := v.lab.work
 	s.Observe()
-	if !v.lab.audio.Playing() && s.Current.Row().Sound.Design != before.Sound.Design {
+	if v.canPreview() && !v.lab.audio.Playing() && s.Current.Row().Sound.Design != before.Sound.Design {
 		v.lab.audio.Listen(s, s.Target())
 	}
 }

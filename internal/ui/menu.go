@@ -116,6 +116,9 @@ func (c canvas) command(a MenuAction) {
 			return
 		}
 		c.playPressed = true
+		if c.session.WantPlay {
+			c.cancelAuditions()
+		}
 	}
 	if c.lab != nil {
 		c.labCommand(a)
@@ -186,7 +189,7 @@ func (c canvas) makeTrack(preset *instrument.Preset) error {
 	c.inspector = 0
 	c.row(id).making = true
 	c.reveal = id
-	if c.ready && !c.session.WantPlay {
+	if c.canPreview() && !c.session.WantPlay {
 		p := e.Pattern()
 		c.session.Listen(p.Tracks[p.Index(id)])
 	}
