@@ -338,6 +338,25 @@ const char *syzygoCheck(uintptr_t view, const char *step, const char *expected, 
                 return "expected all seven steps to be selected";
             return NULL;
         }
+        if ([action isEqualToString:@"insert volume"]) {
+            id<NSAccessibility> field = control(content,@"Edit Track 1 volume");
+            if (!field.isAccessibilityFocused || ![field.accessibilitySelectedText isEqual:@"80"] ||
+                ![content respondsToSelector:@selector(insertText:replacementRange:)])
+                return "volume is not ready for text input";
+            dispatch_async(dispatch_get_main_queue(), ^{
+                id<NSTextInputClient> client = (id<NSTextInputClient>)content;
+                [client insertText:@"7🥁3 percent" replacementRange:NSMakeRange(NSNotFound,0)];
+            });
+            return NULL;
+        }
+        if ([action isEqualToString:@"undo inserted volume"]) {
+            id<NSAccessibility> field = control(content,@"Edit Track 1 volume");
+            if (!field.isAccessibilityFocused || ![field.accessibilityValue isEqual:@"73"] ||
+                !NSEqualRanges(field.accessibilitySelectedTextRange,NSMakeRange(2,0)))
+                return "expected the caret after the volume";
+            pressKey(content,@"z",6,NSEventModifierFlagCommand);
+            return NULL;
+        }
         if ([action isEqualToString:@"type ghost"]) {
             pressKey(content,@"g",5,0);
             return NULL;

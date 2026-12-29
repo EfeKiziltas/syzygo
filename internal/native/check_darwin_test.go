@@ -488,6 +488,10 @@ func TestAppKitWindow(t *testing.T) {
 			}
 			return false
 		})
+		d.perform("insert volume")
+		d.wait("filter volume through text input", func() bool { return s.Editor.Pattern().Tracks[0].Volume == 73 })
+		d.perform("undo inserted volume")
+		d.wait("restore selected volume", clean)
 		if !d.checkClient("type volume", "80") {
 			t.Fatal("lost access to the selected volume")
 		}
