@@ -1208,6 +1208,15 @@ the field regained focus. The editor now retires the field before
 dispatching any more input, even if the same track reopens on the
 next frame. The checks also cover the master EQ and instrument knobs.
 
+At `f41a16c` on [Apple silicon](https://github.com/EfeKiziltas/syzygo/actions/runs/52488841770/job/162382960151)
+and [Intel](https://github.com/EfeKiziltas/syzygo/actions/runs/52488841770/job/162382960245),
+AppKit sent a notation change in the same turn as closing the panel.
+Reopening it showed `X.g.x..` both before and after a second attempt
+through the retired field. In the [editor with Core Audio](../internal/native/playback_darwin_test.go)
+the accessibility client found focus on Stop, pressed it and found
+focus back on Play. Another press through the old Stop could not start
+playback. Both hosts reported underruns during the editor check.
+
 At `6c9e729` on [Apple silicon](https://github.com/EfeKiziltas/syzygo/actions/runs/52458732591/job/162283567419)
 and [Intel](https://github.com/EfeKiziltas/syzygo/actions/runs/52458732591/job/162283567255),
 the [window test](../internal/native/check_darwin_test.go) used the public
