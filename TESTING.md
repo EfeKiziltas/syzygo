@@ -93,7 +93,9 @@ checks the insertion point. The hidden field must refuse further edits.
 The test also tries macOS's accessibility client API. After an AppKit
 press on **Play**, it looks for focus on **Stop** and presses it.
 Focus should return to **Play**. It presses the old **Stop** reference
-again to check that playback cannot restart.
+again to check that playback cannot restart. It holds Space on **Mute**,
+tabs to **Solo**, then sends a repeated press and release to the window.
+Both controls must stay off. A fresh press should turn on Solo once.
 
 After Command-Z it reads the focused slider at 100 BPM, adjusts it
 and reads back 101 BPM. It finds the selected accent, presses **Undo**

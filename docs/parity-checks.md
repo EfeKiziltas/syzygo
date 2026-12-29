@@ -420,6 +420,22 @@ at the smaller size shows all four rows with Edge half-open focused and
 Pedal Chick selected. The notices fixture leaves the first track usable
 with nine notices and both optional panels open.
 
+At `8398bf2`, a repeated Space or Return could follow focus from Mute
+to Solo. Holding Stop over a device change could start the new output.
+The [button](../internal/ui/navigation_test.go) and
+[output checks](../internal/ui/view_test.go) now require a fresh press.
+They also check that releasing Space in another window leaves the
+next press available. A separate Gio run checked 2,360 cases of focus
+on surviving controls through Undo and Redo in the editor and Sound Lab.
+
+On an isolated X11 display with repeat at 25 Hz, the window title
+showed an edit in 11 of 32 observations while holding Space on Solo.
+With [detectable repeat](../internal/native/repeat_linux.go) requested
+on the window's connection, none of the 32 observations showed an edit
+for either Space or Return. Releasing the key turned on Solo. Holding
+Space on Mute and tabbing to Solo left both off until a fresh press.
+Each run saved the expected track settings and quit normally.
+
 The Linux desktop run at Syzygo revision `bdeb018` used an isolated
 configuration folder, Xvfb and an ALSA null device. With a disposable copy
 of the reference pattern open, an X11 observer counted changes to
@@ -1323,6 +1339,12 @@ another page could move focus to a conflict button. The
 available arrow. Repeating the 1,008 actions also checked keyboard and
 reader focus after each turn. Clicking with the mouse left Space free
 for playback.
+
+At `8398bf2` the [Intel](https://github.com/EfeKiziltas/syzygo/actions/runs/52518496715/job/162482139940)
+and [Apple silicon](https://github.com/EfeKiziltas/syzygo/actions/runs/52518496715/job/162482139921)
+accessibility clients pressed **Next beats** and **Follow playhead**
+during playback. Both received the two change notifications. They read
+beats 1–14, then 15–28, then 1–14 again, with **Next beats** focused.
 
 At `5c8e455` the [Intel](https://github.com/EfeKiziltas/syzygo/actions/runs/52514343007/job/162468261844)
 and [Apple silicon](https://github.com/EfeKiziltas/syzygo/actions/runs/52514343007/job/162468261886)

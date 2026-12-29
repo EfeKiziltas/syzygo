@@ -399,6 +399,25 @@ func TestAppKitWindow(t *testing.T) {
 	d.wait("reader Play", func() bool { return v.Menu().Playing })
 	d.stopFromReader()
 	d.wait("stop before editing", func() bool { return !v.Menu().Playing && clean() })
+	d.perform("focus mute")
+	d.check("focus", "Track 1 mute")
+	d.perform("hold Space")
+	d.perform("Tab")
+	d.check("focus", "Track 1 solo")
+	d.perform("repeat Space")
+	d.wait("held Space over Solo", func() bool {
+		if !clean() || v.Menu().Playing {
+			t.Fatal("held Space followed focus from Mute to Solo or started playback")
+		}
+		return true
+	})
+	d.perform("fresh Space")
+	d.wait("Solo after release", func() bool {
+		track := s.Editor.Pattern().Tracks[0]
+		return track.Solo && !track.Muted && !v.Menu().Playing
+	})
+	d.perform("undo")
+	d.wait("undo Solo", clean)
 	d.perform("controls")
 	d.wait("tempo adjustment", func() bool { return s.Editor.Pattern().BPM == 101 })
 	d.perform("reset tempo")

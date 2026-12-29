@@ -145,16 +145,20 @@ static const char *undoByKey(NSWindow *window, NSMenu *bar) {
     return [bar performKeyEquivalent:event] ? NULL : "Command-Z did not reach the menu";
 }
 
+static void sendKey(NSView *content, NSString *key, unsigned short code, NSEventModifierFlags mods,
+                    BOOL down, BOOL repeat) {
+    NSEvent *event = [NSEvent keyEventWithType:down ? NSEventTypeKeyDown : NSEventTypeKeyUp
+        location:NSZeroPoint modifierFlags:mods timestamp:NSProcessInfo.processInfo.systemUptime
+        windowNumber:content.window.windowNumber context:nil characters:key
+        charactersIgnoringModifiers:key isARepeat:repeat keyCode:code];
+    if (down) [content keyDown:event];
+    else [content keyUp:event];
+}
+
 static void pressKey(NSView *content, NSString *key, unsigned short code, NSEventModifierFlags mods) {
     dispatch_async(dispatch_get_main_queue(), ^{
-        for (int down = 1; down >= 0; --down) {
-            NSEvent *event = [NSEvent keyEventWithType:down ? NSEventTypeKeyDown : NSEventTypeKeyUp
-                location:NSZeroPoint modifierFlags:mods timestamp:NSProcessInfo.processInfo.systemUptime
-                windowNumber:content.window.windowNumber context:nil characters:key
-                charactersIgnoringModifiers:key isARepeat:NO keyCode:code];
-            if (down) [content keyDown:event];
-            else [content keyUp:event];
-        }
+        sendKey(content,key,code,mods,YES,NO);
+        sendKey(content,key,code,mods,NO,NO);
     });
 }
 
@@ -236,6 +240,31 @@ const char *syzygoCheck(uintptr_t view, const char *step, const char *expected, 
             if (oldClick.isAccessibilityEnabled || [oldClick accessibilityPerformPress] ||
                 ![note.accessibilityRole isEqual:NSAccessibilityStaticTextRole] ||
                 [note accessibilityPerformPress]) return "fixed click is still interactive";
+            return NULL;
+        }
+        if ([action isEqualToString:@"focus mute"]) {
+            id<NSAccessibility> mute = control(content,@"Track 1 mute");
+            if (!mute.isAccessibilityEnabled) return "cannot focus Mute";
+            [mute setAccessibilityFocused:YES];
+            return NULL;
+        }
+        if ([action isEqualToString:@"hold Space"]) {
+            dispatch_async(dispatch_get_main_queue(), ^{ sendKey(content,@" ",49,0,YES,NO); });
+            return NULL;
+        }
+        if ([action isEqualToString:@"Tab"]) {
+            pressKey(content,@"\t",48,0);
+            return NULL;
+        }
+        if ([action isEqualToString:@"repeat Space"]) {
+            dispatch_async(dispatch_get_main_queue(), ^{
+                sendKey(content,@" ",49,0,YES,YES);
+                sendKey(content,@" ",49,0,NO,NO);
+            });
+            return NULL;
+        }
+        if ([action isEqualToString:@"fresh Space"]) {
+            pressKey(content,@" ",49,0);
             return NULL;
         }
         if ([action isEqualToString:@"controls"]) {
