@@ -257,6 +257,33 @@ before each little-endian float32 sequence, with count zero for each
 missing alternative. Set `SYZYGO_REFERENCE_CONTACTS` to the file path
 and run `go test -count=1 -v -run TestRustContacts ./internal/synth`.
 
+## Kit and groove comparison
+
+On Linux amd64, Syzygo at `0df6779` generated 114 patterns. A temporary
+build of [Syzygy v2.1.0](compatibility.md#reference) loaded, saved and
+reopened each, checking equality of the two Rust models. It rendered
+`WavFile::of` with a fresh `SoundLibrary` per pattern and `MidiFile::of`
+from the loaded model. All 114 WAV and 114 MIDI files matched the Go
+exports byte for byte, including headers and tails. That covers
+16,256,079 mono frames per application at 48 kHz, 16 bits.
+
+[TestListeningSet](../internal/export/listening_test.go) checks the
+reference digests in ordinary full test runs. Each digest covers a family
+in kit order, or the six grooves in the order below. Feed each whole WAV
+then its MIDI file to SHA-256 without separators. To keep a fresh set of
+patterns and exports for [listening](macos.md#compare-the-sounds), run
+
+```sh
+SYZYGO_LISTEN_DIR="$(mktemp -d)" go test -count=1 -v -run '^TestListeningSet$' ./internal/export
+```
+
+The test prints a new folder. Each of the 36 kit sounds has an accent at
+100 BPM, then `ggggxxxxXXXX` in sixteenths at 140 BPM and eighths at
+164 BPM. The first two grooves are the starter and the three-limb check
+at 100 BPM. Grooves 03 and 04 cover hi-hat closures and a five-part mix
+at 140 BPM. Grooves 05 and 06 repeat those at 164 BPM on the slower grid.
+Matching bytes do not establish how the output sounds on a particular Mac.
+
 ## Streaming WAV
 
 At `b57909e` on Linux amd64, `SYZYGO_LONG_WAV=1 go test -count=1 -v -run

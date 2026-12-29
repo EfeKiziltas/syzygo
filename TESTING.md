@@ -228,7 +228,8 @@ Compare stored meaning, including the next edit, across reopenings.
 - Check every kit sound and strength at 44.1, 48, 88.2, 96, 176.4 and 192 kHz.
   Compare attack, peak, decay, brightness, repeated strikes and hi-hat closure.
   Listen to isolated hits, sixteenths at 140 BPM and eighths at 164 BPM.
-  Record what a person actually heard.
+  Use the [114 patterns and reference digests](docs/parity-checks.md#kit-and-groove-comparison).
+  Record what a person actually heard [on their output](docs/macos.md#compare-the-sounds).
 - Use the [21 reference views](https://github.com/EfeKiziltas/syzygy/tree/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/app/tests/snapshots)
   as scenarios for the new design. Review both themes at 1000 × 736, 820 × 480,
   narrower available space and wide layouts. Include long names, count-in,

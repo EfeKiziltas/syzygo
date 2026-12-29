@@ -86,6 +86,26 @@ version and the output you used. Include any gap, click or lag you heard.
 When trying another output, check that the normal app stops on a device
 change and waits for Play after reconnecting.
 
+## Compare the sounds
+
+Use the [listening set](parity-checks.md#kit-and-groove-comparison).
+Open the same JSON in each application, or play the two WAV exports on
+the same output at the same volume. Leave the metronome and count-in off.
+Start quietly. Take breaks between families.
+
+1. Compare each single accent. Listen for changes to the first strike,
+   the ring and the way the sound dies away.
+2. In each roll, listen for four quiet taps, four ordinary strokes and
+   four accents. Try both 140 and 164 BPM. Note any missing strike,
+   abrupt change in level or identical-sounding repeats.
+3. Compare the starter and the three-limb pattern. In grooves 03 and 05
+   listen for the pedal closing the open hi-hat. Listen for the same
+   effect in the full mix in 04 and 06.
+
+Keep the build revisions, output, sample rate, file names and whether
+you heard live playback or exports. Report the first different hit or
+beat, or say which comparisons sounded the same.
+
 ## If macOS warns about opening
 
 The trial has an **ad hoc signature**. This seals the app's contents but
