@@ -12,6 +12,35 @@ import (
 	"github.com/EfeKiziltas/syzygo/internal/player"
 )
 
+// Exercise the queue writer without opening a device. A failed enqueue
+// can leave one or two further callbacks from the three primed buffers.
+func TestRejectedQueueBuffer(t *testing.T) {
+	for _, acceptFirst := range []bool{false, true} {
+		p := player.NewMeasured()
+		p.Play(&audio.Plan{Rate: p.Rate(), BPM: 100})
+		d := Device{player: p}
+		d.format.channels = 2
+		var out [512]float32
+		if acceptFirst {
+			if d.prepareQueue(out[:]) != 256 {
+				t.Fatal("wrong number of frames")
+			}
+			d.pending.Submit(456)
+			if s := p.State(); !s.Playing || s.Timing.LatencyFrames != 456 {
+				t.Fatal("first buffer never arrived", s)
+			}
+		}
+		last, stats := p.State(), p.Measurements()
+		if d.prepareQueue(out[:]) != 256 {
+			t.Fatal("failed to fill the queue")
+		}
+		d.status.Store(-99) // AudioQueueEnqueueBufferWithParameters failed
+		if d.Err() == nil || d.prepareQueue(out[:]) != 0 || p.State() != last || p.Measurements() != stats {
+			t.Fatal("reported progress on a failed queue", acceptFirst, p.State(), p.Measurements())
+		}
+	}
+}
+
 // Exercise the actual Core Audio callbacks on build hosts with an output.
 // Empty arrangements and the dense edit test both play silence.
 func TestCoreAudioClock(t *testing.T) {

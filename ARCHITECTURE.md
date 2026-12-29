@@ -34,9 +34,9 @@ The [parity checklist](docs/parity.md) links each verified result to its evidenc
   actually used. The UI can distinguish a request from a rendered buffer.
   The renderer publishes [integer clocks](internal/audio/clock.go).
   `State` reports the end of the last delivered buffer. The blocking
-  [ALSA writer](internal/device/device_linux.go) prepares the next one
-  during playback and publishes its clock, peak and delay together once
-  the device accepts all its frames. Both windows use
+  [ALSA writer](internal/device/device_linux.go) and [Core Audio queue](internal/device/queue_darwin.c)
+  prepare the next one during playback and publish its clock, peak and
+  delay together once the device accepts all its frames. Both windows use
   `AudibleState`, which subtracts the [reported delay](internal/player/output.go)
   at each track's tempo before converting to beats.
   Physical output latency still needs measuring on a Mac.

@@ -93,6 +93,7 @@ static void fill(void *context, AudioQueueRef queue, AudioQueueBufferRef buffer)
     buffer->mAudioDataByteSize = buffer->mAudioDataBytesCapacity;
     int frames = syzygoRender((uintptr_t)context, buffer->mAudioData,
                               (int)(buffer->mAudioDataByteSize / sizeof(float)));
+    if (frames == 0) return;
     AudioTimeStamp start = {0}, playing = {0};
     OSStatus status = AudioQueueEnqueueBufferWithParameters(
         queue, buffer, 0, NULL, 0, 0, 0, NULL, NULL, &start);
@@ -111,7 +112,7 @@ static void fill(void *context, AudioQueueRef queue, AudioQueueBufferRef buffer)
         double delay = start.mSampleTime + frames - playing.mSampleTime;
         if (delay >= 0 && delay < INT_MAX) queued = (int)ceil(delay);
     }
-    syzygoTiming((uintptr_t)context, frames, queued, status == noErr && jumped);
+    syzygoTiming((uintptr_t)context, queued, status == noErr && jumped);
 }
 
 // Prime with silence. Core Audio serialises the callbacks on its own thread.

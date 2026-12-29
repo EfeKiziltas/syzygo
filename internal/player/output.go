@@ -46,7 +46,7 @@ type PendingBuffer struct {
 	peak   float32
 }
 
-// PrepareChannels fills a blocking writer's buffer without moving the
+// PrepareChannels fills the device's buffer without moving the
 // reported playheads. Render once, then expand in reverse in place.
 func (p *Player) PrepareChannels(out []float32, channels int) PendingBuffer {
 	if channels < 1 || len(out) == 0 || len(out)%channels != 0 {

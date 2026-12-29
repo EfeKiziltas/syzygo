@@ -846,6 +846,17 @@ used 256 frames. The fallback queue received 256 frames per render while
 the device used 512. The safety offset was zero on Intel and 100 frames
 on Apple silicon.
 
+A Linux simulation of the [queue callback](../internal/device/queue_darwin.c)
+supplied a two-channel buffer and a stub for Core Audio's enqueue and
+timestamp calls. At `412083c` a rejected first buffer advanced the clock
+by 256 frames and showed the accent on the meter. Rejecting the second
+advanced the clock twice. After the change the rejected first buffer
+left the clock and peak at zero. The rejected second preserved the
+first position and its 456-frame delay. The [Mac test](../internal/device/clock_darwin_test.go)
+also checks that subsequent calls from a failed queue cannot resume
+playback. A missing timestamp on a successful enqueue still allows the
+position to advance with no measured delay.
+
 ### Starting the direct output
 
 On hosted Intel Macs the first render remained slow after a private

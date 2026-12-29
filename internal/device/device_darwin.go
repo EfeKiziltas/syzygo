@@ -26,6 +26,7 @@ type Device struct {
 	unit      C.AudioUnit
 	requested C.UInt32
 	queue     C.AudioQueueRef
+	pending   player.PendingBuffer // serial queue callbacks only
 	clock     renderClock
 	format    C.SyzygoFormat
 	token     cgo.Handle
@@ -185,18 +186,27 @@ func syzygoUnitRender(token C.uintptr_t, data unsafe.Pointer, frames, channels C
 //export syzygoRender
 func syzygoRender(token C.uintptr_t, data unsafe.Pointer, samples C.int) C.int {
 	d := cgo.Handle(token).Value().(*Device)
+	return C.int(d.prepareQueue(unsafe.Slice((*float32)(data), int(samples))))
+}
+
+// The queue can refuse a filled buffer. Keep its position private until
+// enqueue succeeds and ignore further callbacks from a failed stream.
+func (d *Device) prepareQueue(out []float32) int {
+	if d.status.Load() != 0 {
+		return 0
+	}
 	channels := int(d.format.channels)
-	d.player.RenderChannels(unsafe.Slice((*float32)(data), int(samples)), channels)
-	return C.int(int(samples) / channels)
+	d.pending = d.player.PrepareChannels(out, channels)
+	return len(out) / channels
 }
 
 //export syzygoTiming
-func syzygoTiming(token C.uintptr_t, frames, latency C.int, jumped C.int) {
-	p := cgo.Handle(token).Value().(*Device).player
+func syzygoTiming(token C.uintptr_t, latency, jumped C.int) {
+	d := cgo.Handle(token).Value().(*Device)
 	if jumped != 0 {
-		p.Underrun()
+		d.player.Underrun()
 	}
-	p.ReportOutput(int(frames), int(latency))
+	d.pending.Submit(int(latency))
 }
 
 //export syzygoOutputError
