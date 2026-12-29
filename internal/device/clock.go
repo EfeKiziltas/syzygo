@@ -28,39 +28,62 @@ const noHostTime = time.Duration(math.MinInt64)
 type callbackMeter struct {
 	buffers, overPeriod, lateEntry, lateRender    atomic.Uint64
 	firstNative, firstEntry, firstSilent, longest atomic.Int64
+	longestEntry, longestMix                      atomic.Int64
+	lateBeforeMix                                 atomic.Uint64
+}
+
+// All three times start when the native callback reads the clock.
+type renderCost struct {
+	native, entry, total time.Duration
 }
 
 // Time startup once. All subsequent measurements cover the same
 // playing buffers as the player's output delay check.
-func (m *callbackMeter) record(first bool, elapsed, period, lead time.Duration) {
+func (m *callbackMeter) record(first bool, cost renderCost, period, lead time.Duration) {
 	if first {
-		m.firstSilent.Store(int64(elapsed))
+		m.firstNative.Store(int64(cost.native))
+		m.firstEntry.Store(int64(cost.entry))
+		m.firstSilent.Store(int64(cost.total))
 		return
 	}
-	if int64(elapsed) > m.longest.Load() {
-		m.longest.Store(int64(elapsed))
+	if int64(cost.total) > m.longest.Load() {
+		m.longest.Store(int64(cost.total))
 	}
-	if elapsed > period {
+	if int64(cost.entry) > m.longestEntry.Load() {
+		m.longestEntry.Store(int64(cost.entry))
+	}
+	if mix := int64(cost.total - cost.entry); mix > m.longestMix.Load() {
+		m.longestMix.Store(mix)
+	}
+	if cost.total > period {
 		m.overPeriod.Add(1)
 	}
 	switch {
 	case lead == noHostTime:
 	case lead < 0:
 		m.lateEntry.Add(1)
-	case elapsed > lead:
+	case cost.total > lead:
 		m.lateRender.Add(1)
+		if cost.entry > lead {
+			m.lateBeforeMix.Add(1)
+		}
 	}
 	m.buffers.Add(1)
 }
 
 func (m *callbackMeter) timing() CallbackTiming {
 	return CallbackTiming{
-		FirstNative: time.Duration(m.firstNative.Load()),
-		FirstEntry:  time.Duration(m.firstEntry.Load()),
-		FirstSilent: time.Duration(m.firstSilent.Load()),
-		Buffers:     m.buffers.Load(), OverPeriod: m.overPeriod.Load(),
-		Longest:     time.Duration(m.longest.Load()),
-		LateAtEntry: m.lateEntry.Load(), LateDuringRender: m.lateRender.Load(),
+		FirstNative:      time.Duration(m.firstNative.Load()),
+		FirstEntry:       time.Duration(m.firstEntry.Load()),
+		FirstSilent:      time.Duration(m.firstSilent.Load()),
+		Buffers:          m.buffers.Load(),
+		OverPeriod:       m.overPeriod.Load(),
+		Longest:          time.Duration(m.longest.Load()),
+		LongestEntry:     time.Duration(m.longestEntry.Load()),
+		LongestMix:       time.Duration(m.longestMix.Load()),
+		LateAtEntry:      m.lateEntry.Load(),
+		LateDuringRender: m.lateRender.Load(),
+		LateBeforeMix:    m.lateBeforeMix.Load(),
 	}
 }
 

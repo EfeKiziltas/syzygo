@@ -224,6 +224,7 @@ func TestCallbackReport(t *testing.T) {
 		Callbacks: device.CallbackTiming{
 			FirstNative: time.Millisecond, FirstEntry: 2 * time.Millisecond, FirstSilent: 3 * time.Millisecond, Buffers: 513,
 			OverPeriod: 1, Longest: 6 * time.Millisecond, LateAtEntry: 2,
+			LongestEntry: 5 * time.Millisecond, LongestMix: 4 * time.Millisecond,
 		},
 		ClockJumps: []device.ClockJump{{AfterFrames: 256, Delta: 1868}},
 	}
@@ -232,13 +233,18 @@ func TestCallbackReport(t *testing.T) {
 	}
 	for _, s := range []string{"First silent render 3ms · including 2ms before mixing (1ms before calling Go)",
 		"Timed 513 playing callbacks", "longest render 6ms", "over one buffer period 1",
+		"Longest wait before mixing 5ms · longest mix and report 4ms",
 		"late at entry 2 · late during render 0", "moved by +1868 frames after 256", "Play requested false"} {
 		if !strings.Contains(buf.String(), s) {
 			t.Fatal("missing", s, buf.String())
 		}
 	}
 	info.Callbacks.LateDuringRender = 1
+	info.Callbacks.LateBeforeMix = 1
 	if err := callbackReport(&buf, info); err == nil || !strings.Contains(err.Error(), "missed the presentation time") {
 		t.Fatal("missed deadline", err)
+	}
+	if !strings.Contains(buf.String(), "late during render 1 (1 before mixing)") {
+		t.Fatal("lost late mixer start", buf.String())
 	}
 }

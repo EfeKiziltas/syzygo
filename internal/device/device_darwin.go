@@ -86,6 +86,7 @@ func (d *Device) startUnit(size int) error {
 	}
 	d.status.Store(0)
 	d.clock = renderClock{}
+	d.cost = callbackMeter{}
 	var unit C.AudioUnit
 	measure := C.bool(d.player.Measuring())
 	if n := C.syzygoOpenUnit(C.uintptr_t(d.token), &d.format, C.UInt32(size), measure, &unit); n != 0 {
@@ -167,11 +168,10 @@ func syzygoUnitRender(token C.uintptr_t, data unsafe.Pointer, frames, channels C
 		return 0
 	}
 	first := d.clock.frames == 0
-	if first && d.player.Measuring() {
-		// Both readings start at the same native timestamp. The second
-		// also includes the call into Go and the handle lookup.
-		d.cost.firstNative.Store(int64(native))
-		d.cost.firstEntry.Store(int64(C.syzygoRenderElapsed(started)))
+	var cost renderCost
+	if d.player.Measuring() {
+		cost.native = time.Duration(native)
+		cost.entry = time.Duration(C.syzygoRenderElapsed(started))
 	}
 	out := unsafe.Slice((*float32)(data), int(frames)*int(channels))
 	buffer := d.player.PrepareChannels(out, int(channels))
@@ -179,9 +179,9 @@ func syzygoUnitRender(token C.uintptr_t, data unsafe.Pointer, frames, channels C
 	if d.player.Measuring() && (first || d.player.MeasuringPlayback()) {
 		// Include entry into Go and time descheduled. Read the clock
 		// only for the diagnostic, never in the editor.
-		elapsed := time.Duration(C.syzygoRenderElapsed(started))
+		cost.total = time.Duration(C.syzygoRenderElapsed(started))
 		period := time.Second * time.Duration(frames) / time.Duration(d.player.Rate())
-		d.cost.record(first, elapsed, period, time.Duration(ahead))
+		d.cost.record(first, cost, period, time.Duration(ahead))
 	}
 	return 1
 }

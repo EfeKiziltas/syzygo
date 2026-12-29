@@ -137,27 +137,29 @@ func TestClockJumpLimit(t *testing.T) {
 func TestCallbackTiming(t *testing.T) {
 	const period = 5 * time.Millisecond
 	var meter callbackMeter
-	meter.firstNative.Store(int64(4 * time.Millisecond))
-	meter.firstEntry.Store(int64(10 * time.Millisecond))
-	meter.record(true, 11*time.Millisecond, period, -time.Nanosecond)
+	meter.record(true, renderCost{native: 4 * time.Millisecond, entry: 10 * time.Millisecond, total: 11 * time.Millisecond}, period, -time.Nanosecond)
+	record := func(entry, total, lead time.Duration) {
+		meter.record(false, renderCost{entry: entry, total: total}, period, lead)
+	}
 	// The driver may provide more or less than a full period's notice.
-	meter.record(false, 2*time.Millisecond, period, noHostTime)
-	meter.record(false, time.Millisecond, period, -time.Nanosecond)
-	meter.record(false, period, period, period)
-	meter.record(false, period+1, period, period+2)
-	meter.record(false, time.Millisecond, period, time.Millisecond-1)
-	meter.record(false, 2*period, period, period)
+	record(time.Millisecond, 2*time.Millisecond, noHostTime)
+	record(time.Millisecond, time.Millisecond, -time.Nanosecond)
+	record(time.Millisecond, period, period)
+	record(time.Millisecond, period+1, period+2)
+	record(time.Millisecond/2, time.Millisecond, time.Millisecond-1)
+	record(7*time.Millisecond, 2*period, period)
 	want := CallbackTiming{
 		FirstNative: 4 * time.Millisecond, FirstEntry: 10 * time.Millisecond, FirstSilent: 11 * time.Millisecond,
 		Buffers: 6, OverPeriod: 2,
-		Longest: 2 * period, LateAtEntry: 1, LateDuringRender: 2,
+		Longest: 2 * period, LongestEntry: 7 * time.Millisecond, LongestMix: 4*time.Millisecond + 1,
+		LateAtEntry: 1, LateDuringRender: 2, LateBeforeMix: 1,
 	}
 	if got := meter.timing(); got != want {
 		t.Fatalf("got %+v, want %+v", got, want)
 	}
 	if n := testing.AllocsPerRun(1000, func() {
-		meter.record(false, period+1, period, period)
-		meter.record(false, period, period, -time.Millisecond)
+		record(period+1, period+1, period)
+		record(0, period, -time.Millisecond)
 	}); n != 0 {
 		t.Fatal("allocations on delayed buffers", n)
 	}
@@ -169,7 +171,7 @@ func TestReadCallbackTimingDuringPlayback(t *testing.T) {
 	go func() {
 		defer close(done)
 		for n := time.Duration(1); n <= 5000; n++ {
-			meter.record(false, n, 100, 200)
+			meter.record(false, renderCost{entry: n / 2, total: n}, 100, 200)
 		}
 	}()
 	for i := 0; i < 5000; i++ {
@@ -179,7 +181,9 @@ func TestReadCallbackTimingDuringPlayback(t *testing.T) {
 		}
 	}
 	<-done
-	if got := meter.timing(); got.Buffers != 5000 || got.OverPeriod != 4900 || got.LateDuringRender != 4800 || got.Longest != 5000 {
+	if got := meter.timing(); got.Buffers != 5000 || got.OverPeriod != 4900 ||
+		got.LateDuringRender != 4800 || got.LateBeforeMix != 4599 ||
+		got.Longest != 5000 || got.LongestEntry != 2500 || got.LongestMix != 2500 {
 		t.Fatal(got)
 	}
 }

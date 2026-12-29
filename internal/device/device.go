@@ -33,8 +33,11 @@ type CallbackTiming struct {
 	FirstSilent         time.Duration
 	Buffers, OverPeriod uint64
 	Longest             time.Duration
+	LongestEntry        time.Duration // largest wait before mixing during playback
+	LongestMix          time.Duration // largest mix and report interval, possibly a different buffer
 	LateAtEntry         uint64
 	LateDuringRender    uint64
+	LateBeforeMix       uint64 // subset of LateDuringRender
 }
 
 // ClockJump describes a break between successive device sample timestamps.

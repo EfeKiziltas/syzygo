@@ -59,7 +59,9 @@ func callbackReport(w io.Writer, info device.Info) error {
 	if c.Buffers > 0 {
 		fmt.Fprintf(w, "Timed %d playing callbacks · longest render %s · over one buffer period %d\n",
 			c.Buffers, c.Longest, c.OverPeriod)
-		fmt.Fprintf(w, "First sample late at entry %d · late during render %d\n", c.LateAtEntry, c.LateDuringRender)
+		fmt.Fprintf(w, "Longest wait before mixing %s · longest mix and report %s\n", c.LongestEntry, c.LongestMix)
+		fmt.Fprintf(w, "First sample late at entry %d · late during render %d (%d before mixing)\n",
+			c.LateAtEntry, c.LateDuringRender, c.LateBeforeMix)
 	}
 	for _, jump := range info.ClockJumps {
 		fmt.Fprintf(w, "Sample clock moved by %+d frames after %d output frames, Play requested %t\n",

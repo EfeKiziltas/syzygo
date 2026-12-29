@@ -128,6 +128,11 @@ func TestCoreAudioClock(t *testing.T) {
 					info.Callbacks.FirstEntry <= 0 || info.Callbacks.FirstEntry > info.Callbacks.FirstSilent {
 					t.Fatal("first callback entry outside its measured duration")
 				}
+				cost := info.Callbacks
+				if cost.LongestEntry <= 0 || cost.LongestMix <= 0 || cost.LateBeforeMix > cost.LateDuringRender ||
+					max(cost.LongestEntry, cost.LongestMix) > cost.Longest || cost.LongestEntry+cost.LongestMix < cost.Longest {
+					t.Fatal("inconsistent time before and after the mixer started")
+				}
 			} else if info.Callbacks != (CallbackTiming{}) {
 				t.Fatal("reported direct callback timing for the queue")
 			}

@@ -189,12 +189,19 @@ mixing and, within that, how much elapsed before calling Go. All three
 times start when the native callback reads the clock. **Over one buffer
 period** counts renders that took longer than their own buffer.
 
+During playback, **Longest wait before mixing** covers the time from
+the native call to the start of the mixer. **Longest mix and report**
+covers the work from then until the buffer and position are ready.
+Each includes any time when the operating system paused that thread.
+The two longest intervals may come from different buffers.
+
 The first sample has a separate presentation time. **Late at entry**
 means it was already due when Core Audio called Syzygo. This also counts
-as an unavailable delay. **Late during render** means it became due while
-Syzygo was filling the buffer. A missing timestamp alone counts towards
-neither late total. These measurements do not identify what caused a
-pause.
+as an unavailable delay. **Late during render** counts first samples
+that were still on time at entry but late by the end of the callback.
+The number in brackets shows how many of those were already late when
+mixing started. A missing timestamp alone counts towards neither late
+total. These measurements do not identify what caused a pause.
 
 The check exits with an error for a missing timestamp, a delay above
 20 ms, a late first sample, a stuck or implausibly fast clock, a lost

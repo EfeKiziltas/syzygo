@@ -960,6 +960,21 @@ opens. Some jumps can precede Play. The separate [three-limb
 check](macos.md#check-playback-and-output-delay) measures the playing
 buffers and reports the number of underruns before Play.
 
+At `412083c` the [Intel window](https://github.com/EfeKiziltas/syzygo/actions/runs/52479604779/job/162354419675)
+delivered 258 buffers on time with a longest render of 270 µs and no
+clock jumps. The [Apple silicon window](https://github.com/EfeKiziltas/syzygo/actions/runs/52479604779/job/162354419629)
+started Play at zero underruns and ended with one. One of 246 playing
+callbacks took 8.41 ms, missing the first sample. The clock skipped
+412 frames during playback. These tests run on shared hosts.
+
+To separate a wait before the mixer from the time spent filling a
+buffer, the diagnostic now reads the clock again just before mixing.
+A simulation of the Go callback at 48 kHz included a late arrival,
+a 7 ms wait before a 2 ms mix and a 20 µs wait before a 7.98 ms mix.
+The [timing counters](../internal/device/clock_test.go) recorded one
+late arrival and two late completions, one already late at the start
+of mixing. The ordinary player made no diagnostic clock reads.
+
 ### Changing 16 faders on the Mac
 
 The [Core Audio check](../internal/device/clock_darwin_test.go) at
