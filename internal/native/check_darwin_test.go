@@ -54,8 +54,8 @@ func inAppKit(t *testing.T) bool {
 	return false
 }
 
-// Exercise the actual Gio and AppKit event loop. Tests supply their own
-// data and player and use no GPU, external input or sound device.
+// Exercise the actual Gio and AppKit event loop. Only the opt-in clock
+// check uses the normal renderer and opens a sound device.
 type macWindow struct {
 	t *testing.T
 	*Window
@@ -64,6 +64,7 @@ type macWindow struct {
 	look      appearance
 	title     string
 	destroyed bool
+	liveClock bool
 	sheet     func(*message)
 }
 
@@ -114,7 +115,9 @@ func (d *macWindow) event() bool {
 		}
 		d.apply(items)
 		d.editor.Layout(gtx)
-		if !d.editor.CloseApproved {
+		// During the clock check the editor must schedule its own
+		// frames as the output advances.
+		if !d.editor.CloseApproved && !(d.liveClock && d.editor.Menu().Playing) {
 			gtx.Execute(op.InvalidateCmd{At: gtx.Now.Add(35 * time.Millisecond)})
 		}
 		e.Frame(&d.ops)

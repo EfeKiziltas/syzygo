@@ -377,6 +377,21 @@ const char *syzygoCheck(uintptr_t view, const char *step, const char *expected, 
             if (control(content,@"Output latency")) return "invented output latency";
             return NULL;
         }
+        if ([action isEqualToString:@"live beat"]) {
+            NSString *beat = [NSString stringWithUTF8String:expected];
+            id<NSAccessibility> place = control(content,@"Beat ");
+            if (![place.accessibilityValue isEqual:beat]) return "wait";
+            if (![place.accessibilityRole isEqual:NSAccessibilityStaticTextRole] ||
+                !find(bar,@"Stop").enabled || !control(content,@"Stop"))
+                return "missing beat or Stop during playback";
+            return NULL;
+        }
+        if ([action isEqualToString:@"stopped beat"]) {
+            if (control(content,@"Beat ") || control(content,@"Stop") ||
+                !control(content,@"Play") || !find(bar,@"Play").enabled)
+                return "beat or transport did not reset after Stop";
+            return NULL;
+        }
         if ([action isEqualToString:@"delay known"]) {
             id<NSAccessibility> timing = control(content,@"Output latency");
             if (![timing.accessibilityRole isEqual:NSAccessibilityStaticTextRole] ||

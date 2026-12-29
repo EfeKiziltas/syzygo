@@ -116,8 +116,24 @@ Syzygo. It also checks a theme change, a dirty quit and a clean close.
 The [Sound Lab test](internal/native/lab_darwin_test.go) checks the
 separate menus, starts and stops a kick in memory, saves to a temporary
 copy of the supplied list, parks a two-sound instrument and checks the
-discard question and Undo. Leave both windows alone during the tests.
-They use no personal session files, GPU renderer or physical sound device.
+discard question and Undo. Leave the windows alone during the tests.
+The two checks above use no personal session files, GPU renderer or
+physical sound device.
+
+To connect the rendered editor to Core Audio as in the two Mac jobs,
+quit Syzygo and run
+
+```sh
+SYZYGO_TEST_SILENCE=1 go test -tags appkitcheck -count=1 -timeout=3m -v -run '^TestAppKitCoreAudio$' ./internal/native
+```
+
+The [window check](internal/native/playback_darwin_test.go) uses the
+starter at 100 BPM with each track muted and the master at zero.
+It presses Play, reads beats 2 and 3 from AppKit, compares them with
+the player’s delay-adjusted position and uses the Stop menu command.
+Look for `AppKit Beat` and a non-zero buffer count with `Signal:false`.
+A Mac without a default output skips this check.
+
 Test the final app separately with
 VoiceOver, a recording, real output and a second display where available.
 

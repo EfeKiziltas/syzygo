@@ -22,7 +22,7 @@ func TestCoreAudioClock(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			p := player.NewMeasured()
 			d, err := openCoreAudio(p, name != "queue fallback")
-			if errors.Is(err, errNoDevice) {
+			if errors.Is(err, ErrNoDevice) {
 				t.Skip(err)
 			}
 			if err != nil {

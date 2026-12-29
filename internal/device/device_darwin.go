@@ -33,7 +33,8 @@ type Device struct {
 	status    atomic.Int32
 }
 
-var errNoDevice = errors.New("no default Core Audio output")
+// ErrNoDevice distinguishes a Mac without an output from a failed stream.
+var ErrNoDevice = errors.New("no default Core Audio output")
 
 func Open(p *player.Player) (*Device, error) {
 	return openCoreAudio(p, true)
@@ -43,7 +44,7 @@ func defaultFormat() (C.SyzygoFormat, error) {
 	var f C.SyzygoFormat
 	if status := C.syzygoDefault(&f); status != 0 {
 		if status == C.kAudioHardwareBadDeviceError && f.device == C.kAudioObjectUnknown {
-			return f, errNoDevice
+			return f, ErrNoDevice
 		}
 		return f, fmt.Errorf("read default Core Audio output (status %d)", status)
 	}
