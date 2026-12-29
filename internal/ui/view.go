@@ -51,7 +51,6 @@ type View struct {
 	explanation                       conflictSize
 	state                             player.State
 	awaitingUntil                     time.Time
-	cursorTop                         int
 	output                            outputReadout
 	inspector                         document.ID
 	reveal                            document.ID
@@ -250,7 +249,7 @@ func (v *View) Layout(gtx layout.Context) layout.Dimensions {
 	body := c.gtx
 	body.Constraints = layout.Exact(image.Pt(size.X, h))
 	pos := op.Offset(image.Pt(0, c.px(y))).Push(gtx.Ops)
-	v.cursorTop = 0
+	var plot cyclePlot
 	var heights [document.MaxTracks + 3]int
 	v.list.Layout(body, len(p.Tracks)+3, func(ctx layout.Context, i int) layout.Dimensions {
 		row := canvas{View: v, gtx: ctx, width: c.width, slot: i}
@@ -261,17 +260,22 @@ func (v *View) Layout(gtx layout.Context) layout.Dimensions {
 		case len(p.Tracks) + 1:
 			height = row.addTrack()
 		case len(p.Tracks) + 2:
-			height = row.overview(p)
+			height = row.overview(len(p.Tracks), &plot)
 		default:
 			height = row.track(g, p, i-1)
 		}
 		heights[i] = c.px(height)
 		return layout.Dimensions{Size: image.Pt(size.X, heights[i])}
 	})
+	cursorVisible := false
+	if plot.y != 0 {
+		offset := rowTop(v.list.Position, heights[:], len(p.Tracks)+2)
+		v.mark.scrollTo(c.px(y) + offset)
+		cursorVisible = c.drawPlot(plot, p, offset, h)
+	}
 	pos.Pop()
 	c.reorderTracks(p, g, heights[:], c.px(y), size.Y)
 	c.completeHeights(p, g, heights[:])
-	cursorVisible := v.cursorTop > 0 && rowTop(v.list.Position, heights[:], len(p.Tracks)+2)+v.cursorTop < h
 	c.scrollbar(y, heights[:len(p.Tracks)+3], "Tracks and overview")
 
 	if v.modalOpen() {

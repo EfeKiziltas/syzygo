@@ -121,6 +121,41 @@ func TestConflictDetailsAndKeys(t *testing.T) {
 	}
 }
 
+func TestConflictHintFollowsScroll(t *testing.T) {
+	w := window(t, 820, 480)
+	s := w.session
+	for s.Editor.Add(s.Kit) {
+	}
+	s.Editor.EditTrack(2, func(row *document.Track) { row.Select(s.Kit[instrument.HiHat][2]) })
+	s.Editor.Change(fillAllPads)
+	w.list.ScrollTo(len(s.Editor.Pattern().Tracks) + 2)
+	w.frame()
+	ride, kick := s.Score.Lanes[0][0].Mark, s.Score.Lanes[3][0].Mark
+	if ride == "" || kick == "" || ride == kick {
+		t.Fatal("expected separate ride and kick conflicts")
+	}
+	start := w.findLabel(t, ride).Bounds
+	end := w.findLabel(t, kick).Bounds
+	centre := start.Min.Add(start.Max).Div(2)
+	point := f32.Pt(float32(centre.X), float32(centre.Y))
+	distance := float32(end.Min.Y - start.Min.Y)
+	for _, step := range []struct {
+		kind pointer.Kind
+		dy   float32
+		want string
+	}{
+		{pointer.Move, 0, ride},
+		{pointer.Scroll, distance, kick},
+		{pointer.Scroll, -distance, ride},
+	} {
+		w.router.Queue(pointer.Event{Source: pointer.Mouse, Kind: step.kind, Position: point, Scroll: f32.Pt(0, step.dy)})
+		w.frame()
+		if w.markText != step.want {
+			t.Fatalf("read %q at the pointer, want %q", w.markText, step.want)
+		}
+	}
+}
+
 func TestLimbControls(t *testing.T) {
 	w := window(t, 1200, 1100)
 	s := w.session

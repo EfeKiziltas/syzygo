@@ -18,7 +18,15 @@ import (
 // strokes use one target for the visible sheet, even in a dense tuplet.
 type hoverArea struct {
 	pos    image.Point
+	origin int
 	inside bool
+}
+
+// Gio reports the pointer relative to the row at the time of the
+// event. A wheel or key can move the row without moving the pointer.
+func (h *hoverArea) scrollTo(origin int) {
+	h.pos.Y += h.origin - origin
+	h.origin = origin
 }
 
 func (c canvas) underlined(b box, s string) {

@@ -2,14 +2,17 @@ package ui
 
 import (
 	"fmt"
+	"image"
 	"math"
 
 	"gioui.org/font"
 	"gioui.org/io/key"
 	"gioui.org/layout"
 	"gioui.org/op"
+	"gioui.org/op/clip"
 	"gioui.org/unit"
 
+	"github.com/EfeKiziltas/syzygo/internal/analysis"
 	"github.com/EfeKiziltas/syzygo/internal/document"
 	"github.com/EfeKiziltas/syzygo/internal/music"
 )
@@ -56,7 +59,17 @@ func (c canvas) overviewHeight(rows int) int {
 	return h
 }
 
-func (c canvas) overview(p document.Pattern) int {
+// Gio can lay out an extra row beyond the bottom of the window for
+// keyboard navigation. Leave the controls in the list and draw the
+// score once the list has settled on its final scroll position.
+type cyclePlot struct {
+	sheet    analysis.Sheet
+	y        int
+	position float64
+	playing  bool
+}
+
+func (c canvas) overview(rows int, plot *cyclePlot) int {
 	score := &c.session.Score
 	h := overviewTitle
 	c.fill(box{0, 0, c.width, h}, 0, scoreSurface)
@@ -150,14 +163,31 @@ func (c canvas) overview(p document.Pattern) int {
 	if len(score.Conflicts) > 0 {
 		y += c.conflict(y, per)
 	}
-	line := sheet.Line(c.page)
-	left, first, stop, xAt := sheet.Left, line.First, line.Stop, line.X
+	*plot = cyclePlot{sheet: sheet, y: y, position: position, playing: playing}
+	top := y + beatRuler
+	floor := top + rows*c.laneHeight()
+	if score.HasChokes || len(score.Conflicts) > 0 {
+		c.trackHover(box{sheet.Left, top - 5, c.width - sheet.Left, floor - top + 5}, &c.mark)
+	}
+	return floor + overviewMargin
+}
+
+// Offset and height are in pixels, relative to the scrolling viewport.
+// Only a visible cursor needs continuous redraws.
+func (c canvas) drawPlot(plot cyclePlot, p document.Pattern, offset, height int) bool {
+	y := plot.y
+	if offset+c.px(y) >= height {
+		return false
+	}
+	ops := c.gtx.Ops
+	defer clip.Rect(image.Rect(0, 0, c.gtx.Constraints.Max.X, height)).Push(ops).Pop()
+	defer op.Offset(image.Pt(0, offset)).Push(ops).Pop()
+	score := &c.session.Score
+	line := plot.sheet.Line(c.page)
+	left, first, stop, xAt := plot.sheet.Left, line.First, line.Stop, line.X
 	rowH := c.laneHeight()
 	top := y + beatRuler
 	floor := top + len(p.Tracks)*rowH
-	if score.HasChokes || len(score.Conflicts) > 0 {
-		c.trackHover(box{left, top - 5, c.width - left, floor - top + 5}, &c.mark)
-	}
 	c.line(left, y+33, xAt(stop), y+33, soft)
 	for j := first; j < int(math.Ceil(stop)); j++ {
 		x := xAt(float64(j))
@@ -175,6 +205,11 @@ func (c canvas) overview(p document.Pattern) int {
 		c.fill(box{band.X, top + band.Top*rowH + 1, band.Width, (band.Bottom-band.Top+1)*rowH - 2}, 4, alpha(mint, 44))
 	}
 	for i, lane := range score.Lanes {
+		// Include the hit area just above a marked step.
+		start := top + i*rowH
+		if offset+c.px(start-6) >= height {
+			break
+		}
 		col := trackTint(p.Tracks[i])
 		label, ring := foreground, alpha(foreground, 173)
 		diamond, slash := warning, onAccent
@@ -184,7 +219,7 @@ func (c canvas) overview(p document.Pattern) int {
 			ring = alpha(foreground, 73)
 			diamond, slash = alpha(warning, 110), alpha(onAccent, 140)
 		}
-		centre := top + i*rowH + rowH/2
+		centre := start + rowH/2
 		c.text(box{16, centre - rowH/2, left - 23, rowH}, score.Labels[i], 12, font.Medium, label, layout.W)
 		for piece := range line.Pieces(lane) {
 			pad := box{piece.X, centre - rowH/3, piece.Width, rowH * 2 / 3}
@@ -221,18 +256,18 @@ func (c canvas) overview(p document.Pattern) int {
 			}
 		}
 	}
-	if stop == cycle {
+	if stop == score.Cycle.Float64() {
 		c.line(xAt(stop), y+23, xAt(stop), floor, grey)
 	}
-	if playing && position >= float64(first) && position < stop {
-		x := xAt(position)
-		c.cursorTop = c.px(y + 20)
+	if plot.playing && plot.position >= float64(first) && plot.position < stop && offset+c.px(y+20) < height {
+		x := xAt(plot.position)
 		c.fill(box{x - 1, y + 25, 2, floor - y - 23}, 0, foreground)
 		for j := range 6 {
 			c.fill(box{x - 6 + j, y + 20 + j, 12 - 2*j, 1}, 0, foreground)
 		}
+		return true
 	}
-	return floor + overviewMargin
+	return false
 }
 
 func (c canvas) stepConflict(delta, per int) {
