@@ -293,6 +293,12 @@ func TestAppKitWindow(t *testing.T) {
 	}
 	d.perform("undo")
 	d.wait("undo before close", clean)
+	w.Option(gio.Size(ui.MinWidth, ui.MinHeight))
+	d.perform("scroll top")
+	d.perform("scroll down")
+	d.perform("scroll back")
+	d.perform("scroll restored")
+	d.wait("clean after scrolling", clean)
 	d.close()
 }
 

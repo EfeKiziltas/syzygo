@@ -280,9 +280,14 @@ func TestVoiceOverExample(t *testing.T) {
 			}
 			w.assisted(w.accessItem(t, "button", "Next conflict").ID, "press", "")
 			w.accessItem(t, "text", "Beat 8 · Tracks 1, 2, 3")
-			w.list.ScrollTo(0)
-			w.frame()
-			w.frame()
+			bar := w.accessItem(t, "scrollbar", "Tracks and overview")
+			if bar.Number <= 0 {
+				t.Fatal("expected to have scrolled to the conflict", bar)
+			}
+			w.assisted(bar.ID, "set", "0")
+			if bar = w.accessItem(t, "scrollbar", "Tracks and overview"); !bar.Focused || bar.Number != 0 {
+				t.Fatal("did not return to top", bar)
+			}
 			position := w.accessItem(t, "slider", "Track 1 position")
 			w.assisted(position.ID, "increment", "")
 			moved := w.accessItem(t, "slider", "Track 2 position")

@@ -104,7 +104,7 @@ void syzygoAccessItems(const SyzygoAccessItem *items, size_t count, const char *
         NSDictionary *roles = @{@"checkbox":NSAccessibilityCheckBoxRole,
             @"radio":NSAccessibilityRadioButtonRole, @"link":@"AXLink",
             @"text":NSAccessibilityStaticTextRole, @"slider":NSAccessibilitySliderRole,
-            @"editor":NSAccessibilityTextFieldRole};
+            @"scrollbar":NSAccessibilityScrollBarRole, @"editor":NSAccessibilityTextFieldRole};
         NSMutableDictionary *next = [NSMutableDictionary dictionaryWithCapacity:count];
         NSMutableArray *children = [NSMutableArray arrayWithCapacity:count];
         SyzygoControl *newFocus = nil;
@@ -122,7 +122,9 @@ void syzygoAccessItems(const SyzygoAccessItem *items, size_t count, const char *
                 node.serial = item->serial;
                 node.accessibilityParent = host;
                 node.accessibilityRole = roles[kind] ?: NSAccessibilityButtonRole;
-                node.adjustable = [kind isEqualToString:@"slider"];
+                BOOL vertical = [kind isEqualToString:@"scrollbar"];
+                node.adjustable = vertical || [kind isEqualToString:@"slider"];
+                if (vertical) node.accessibilityOrientation = NSAccessibilityOrientationVertical;
                 node.editable = [kind isEqualToString:@"editor"];
                 node.readOnly = [kind isEqualToString:@"text"];
             }

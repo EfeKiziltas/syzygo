@@ -140,6 +140,7 @@ static void pressKey(NSView *content, NSString *key, unsigned short code) {
 const char *syzygoCheck(uintptr_t view, const char *step, const char *expected, const char *version, char **suggested) {
     static id<NSAccessibility> oldTempo;
     static id<NSAccessibility> oldClick;
+    static id<NSAccessibility> oldStep;
     static id<NSAccessibility> position;
     @autoreleasepool {
         if (!NSThread.isMainThread) return "not on the AppKit thread";
@@ -300,6 +301,35 @@ const char *syzygoCheck(uintptr_t view, const char *step, const char *expected, 
             id<NSAccessibility> overview = control(content,@"Cycle overview");
             if (!overview.isAccessibilityFocused || NSApp.accessibilityApplicationFocusedUIElement != overview)
                 return "overview did not receive focus";
+            return NULL;
+        }
+        if ([action hasPrefix:@"scroll "]) {
+            id<NSAccessibility> scroll = control(content,@"Tracks and overview");
+            if ([action isEqualToString:@"scroll top"]) {
+                if (!scroll || NSHeight(content.bounds)>481) return "wait";
+                if (![scroll.accessibilityRole isEqual:NSAccessibilityScrollBarRole] ||
+                    scroll.accessibilityOrientation != NSAccessibilityOrientationVertical ||
+                    ![scroll.accessibilityMinValue isEqual:@0] || ![scroll.accessibilityMaxValue isEqual:@1] ||
+                    [scroll accessibilityPerformPress]) return "wrong vertical scrollbar";
+                scroll.accessibilityValue = @0;
+                return NULL;
+            }
+            if (!scroll.isAccessibilityFocused || NSApp.accessibilityApplicationFocusedUIElement != scroll)
+                return "missing scroll focus";
+            id<NSAccessibility> step = control(content,@"Track 1 step 1:");
+            if ([action isEqualToString:@"scroll back"]) {
+                if (step || [oldStep accessibilityPerformPress] || [scroll.accessibilityValue doubleValue] <= 0 ||
+                    ![scroll accessibilityPerformDecrement]) return "covered step or failed reverse scroll";
+                return NULL;
+            }
+            if (!step || ![scroll.accessibilityValue isEqual:@0]) return "first step missing at top";
+            if ([action isEqualToString:@"scroll down"]) {
+                oldStep = step;
+                if (![scroll accessibilityPerformIncrement]) return "cannot scroll down";
+                return NULL;
+            }
+            if (oldStep == step || [oldStep accessibilityPerformPress]) return "revived a stale step";
+            oldStep = nil;
             return NULL;
         }
         if ([action isEqualToString:@"light"] || [action isEqualToString:@"dark"]) {

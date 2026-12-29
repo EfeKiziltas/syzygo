@@ -43,6 +43,36 @@ func rowTop(pos layout.Position, heights []int, row int) int {
 	return start
 }
 
+func (c canvas) trackHeight(g geometry, t document.Track, bpm int) int {
+	_, _, _, _, height := g.pads(t, bpm)
+	if t.ID == c.inspector {
+		_, _, _, h := c.inspectorGrid(t, len(t.Sounds(c.session.Kit)))
+		height += h
+	} else if t.Error != "" {
+		height += notationHeight
+	}
+	if w := c.rows[t.ID]; w != nil && w.making && t.Made != nil {
+		_, _, _, _, h := c.makerGrid(t)
+		height += h
+	}
+	return c.px(height)
+}
+
+// Include unopened rows at their real height to keep the thumb stable
+// as a tall inspector enters the window. Reuse rows Gio already drew.
+func (c canvas) completeHeights(p document.Pattern, g geometry, heights []int) {
+	heights[0] = c.px(columnHeight)
+	for i, t := range p.Tracks {
+		if heights[i+1] == 0 {
+			heights[i+1] = c.trackHeight(g, t, p.BPM)
+		}
+	}
+	heights[len(p.Tracks)+1] = c.px(addTrackHeight)
+	if last := len(p.Tracks) + 2; heights[last] == 0 {
+		heights[last] = c.px(c.overviewHeight(len(p.Tracks)))
+	}
+}
+
 // Use the same dimensions as the next layout. The list can still hold
 // the previous order or a closed panel, and the newly opened controls
 // must be in place before the next pointer event.
@@ -62,19 +92,7 @@ func (c canvas) showRow(p document.Pattern, g geometry, space int) {
 			start += c.px(columnHeight)
 			continue
 		}
-		t := p.Tracks[i-1]
-		_, _, _, _, height := g.pads(t, p.BPM)
-		if t.ID == c.inspector {
-			_, _, _, h := c.inspectorGrid(t, len(t.Sounds(c.session.Kit)))
-			height += h
-		} else if t.Error != "" {
-			height += notationHeight
-		}
-		if w := c.rows[t.ID]; w != nil && w.making && t.Made != nil {
-			_, _, _, _, h := c.makerGrid(t)
-			height += h
-		}
-		h := c.px(height)
+		h := c.trackHeight(g, p.Tracks[i-1], p.BPM)
 		if i == row {
 			if h >= space || start < 0 {
 				c.list.ScrollTo(row)

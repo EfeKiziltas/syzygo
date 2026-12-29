@@ -657,6 +657,17 @@ sounds and count-in lengths. Without a count-in the click is fixed on.
 The inactive checkbox gives way to an explanation, and the previous
 choice returns with a fresh control when the count-in comes back.
 
+The [walkthrough](../internal/ui/access_test.go) now returns from the
+second conflict to the first step through the **Tracks and overview**
+scrollbar. It used to move the list directly in the test. The
+[scrolling checks](../internal/ui/scroll_test.go) cover 16 tracks with
+an expanded 32-step part at 820 × 480, 1000 × 736 and 690 × 410. Every
+track handle, the notation field and the overview can be reached.
+They also check dragging, keyboard paging, the separate Sound Lab
+scrollbar and stale actions on a pad that left the window. Rendering
+at 820 × 480 showed the thumb clear of the track settings buttons
+in the dark editor and of the light Sound Lab's knobs.
+
 At 820 × 480 with the ride set to 103 BPM, the
 [rendered frames](../internal/ui/screenshots_test.go) `cycle-wrap` and
 `light-cycle-wrap` showed both “1050 beats” and “262½ bars” underlined

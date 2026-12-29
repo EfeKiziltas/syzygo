@@ -75,8 +75,10 @@ follow a link.
 4. Press **Next conflict** and return to the conflict text. Check that
    it now describes beat 8. Open the File menu, choose **Open…** and
    cancel. The tempo should stay at 100 while the sheet has focus.
-5. Return to the top of the track list. Find **Track 1 position** and
-   check for **1 of 4**. Increase it once. The ride should move down to
+5. If the first track is out of view, find the **Tracks and overview**
+   scrollbar. Decrease it until you reach 0%. Each adjustment scrolls
+   by a little less than one page. Check for **1 of 4** on **Track 1
+   position**. Increase it once. The ride should move down to
    track 2, keeping focus with it. Decrease it once to restore the
    original order. You can also use Up Arrow or Down Arrow on the handle.
 6. Open **Track 1 settings** and find **Track 1 notation**. The field’s

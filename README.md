@@ -106,6 +106,11 @@ copy with `go run ./cmd/render starter.json` and open that file.
    Use an independent copy to edit a single track. Save a design to the
    local instrument list to use it again in other patterns.
 
+When the tracks or Sound Lab controls extend below the window, use
+the wheel, drag the scrollbar or press Page Up and Page Down. With the
+scrollbar focused, use the arrows for small steps and Home or End to
+jump to the top or bottom. Escape returns Space to the transport.
+
 ### Keep your work
 
 **Save updates the open file.** Use Save As to try changes on a separate

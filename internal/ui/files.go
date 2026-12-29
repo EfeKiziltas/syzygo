@@ -388,6 +388,7 @@ func (v *View) finishJob(gtx layout.Context) {
 			v.drag, v.released = nil, nil
 			v.order.cancel()
 			v.list.Position = layout.Position{}
+			v.scroll = nil
 			clear(v.rows)
 			clear(v.controls)
 			clear(v.sliders)

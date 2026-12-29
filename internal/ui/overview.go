@@ -8,6 +8,7 @@ import (
 	"gioui.org/io/key"
 	"gioui.org/layout"
 	"gioui.org/op"
+	"gioui.org/unit"
 
 	"github.com/EfeKiziltas/syzygo/internal/document"
 	"github.com/EfeKiziltas/syzygo/internal/music"
@@ -20,9 +21,44 @@ func countLabel(n int, noun string) string {
 	return fmt.Sprintf("%d %ss", n, noun)
 }
 
+const (
+	overviewTitle  = 53
+	overviewNote   = 56
+	beatRuler      = 43
+	overviewMargin = 24
+	conflictGap    = 8
+)
+
+func (c canvas) laneHeight() int { return min(36, max(27, c.width/38)) }
+
+// Only wrapped text needs measuring when the overview is off screen.
+type conflictSize struct {
+	metric        unit.Metric
+	width, height int
+	text          string
+}
+
+func (c canvas) overviewHeight(rows int) int {
+	if c.folded {
+		return overviewTitle
+	}
+	if c.session.Score.Hidden != "" {
+		return overviewTitle + overviewNote
+	}
+	h := overviewTitle + beatRuler + rows*c.laneHeight() + overviewMargin
+	if len(c.session.Score.Conflicts) != 0 {
+		m := &c.explanation
+		if m.width != c.width || m.metric != c.gtx.Metric || m.text != c.session.Advice.Text {
+			c.conflictText(overviewTitle)
+		}
+		h += m.height + conflictGap
+	}
+	return h
+}
+
 func (c canvas) overview(p document.Pattern) int {
 	score := &c.session.Score
-	h := 53
+	h := overviewTitle
 	c.fill(box{0, 0, c.width, h}, 0, scoreSurface)
 	b := box{15, 8, 189, 37}
 	heading := "Cycle overview"
@@ -47,7 +83,7 @@ func (c canvas) overview(p document.Pattern) int {
 			return h
 		}
 		c.label(box{24, h, c.width - 48, 48}, score.Hidden, 14, grey)
-		return h + 56
+		return h + overviewNote
 	}
 	cycle := score.Cycle.Float64()
 	sheet := score.Layout(c.width, 14)
@@ -116,8 +152,8 @@ func (c canvas) overview(p document.Pattern) int {
 	}
 	line := sheet.Line(c.page)
 	left, first, stop, xAt := sheet.Left, line.First, line.Stop, line.X
-	rowH := min(36, max(27, c.width/38))
-	top := y + 43
+	rowH := c.laneHeight()
+	top := y + beatRuler
 	floor := top + len(p.Tracks)*rowH
 	if score.HasChokes || len(score.Conflicts) > 0 {
 		c.trackHover(box{left, top - 5, c.width - left, floor - top + 5}, &c.mark)
@@ -195,7 +231,7 @@ func (c canvas) overview(p document.Pattern) int {
 			c.fill(box{x - 6 + j, y + 20 + j, 12 - 2*j, 1}, 0, foreground)
 		}
 	}
-	return floor + 24
+	return floor + overviewMargin
 }
 
 func (c canvas) stepConflict(delta, per int) {
@@ -229,15 +265,22 @@ func (c canvas) navigateConflicts(per int) {
 	}
 }
 
-func (c canvas) conflict(y, per int) int {
+func (c canvas) conflictText(y int) op.CallOp {
 	s := c.session
-	n := len(s.Score.Conflicts)
 	macro := op.Record(c.gtx.Ops)
 	height := 9
 	height += max(23, c.paragraph(29, y+height, c.width-235, s.Advice.Reason, 14, font.Bold, warning)+5)
 	height += c.paragraph(29, y+height, c.width-60, s.Advice.Steps, 12, font.Normal, grey) + 6
 	height += c.paragraph(29, y+height, c.width-60, s.Advice.Suggestion, 14, font.Normal, foreground) + 9
-	text := macro.Stop()
+	c.explanation = conflictSize{c.gtx.Metric, c.width, height, s.Advice.Text}
+	return macro.Stop()
+}
+
+func (c canvas) conflict(y, per int) int {
+	s := c.session
+	n := len(s.Score.Conflicts)
+	text := c.conflictText(y)
+	height := c.explanation.height
 	c.fill(box{16, y, c.width - 32, height}, 6, conflictSurface)
 	if c.access != nil {
 		c.expose("conflict", box{24, y, c.width - 220, height}, AccessItem{Role: "text", Label: s.Advice.Text})
@@ -252,5 +295,5 @@ func (c canvas) conflict(y, per int) int {
 			c.stepConflict(1, per)
 		}
 	}
-	return height + 8
+	return height + conflictGap
 }

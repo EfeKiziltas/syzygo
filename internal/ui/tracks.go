@@ -30,6 +30,7 @@ func (c canvas) geometry() geometry {
 }
 
 const columnHeight = 38
+const addTrackHeight = 49
 const notationHeight = 22
 
 func (c canvas) columns(g geometry) int {
@@ -228,7 +229,7 @@ func (c canvas) pad(b box, t document.Track, i int, id, name string, col ink, cu
 }
 
 func (c canvas) addTrack() int {
-	h := 49
+	h := addTrackHeight
 	b := box{18, 7, 125, 35}
 	allowed := len(c.session.Editor.Pattern().Tracks) < document.MaxTracks
 	clicked, _ := c.hit(b, "add", "Add track", allowed)

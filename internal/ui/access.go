@@ -42,6 +42,7 @@ type accessTarget struct {
 	area   box
 	number integer
 	scale  float64
+	step   int
 }
 
 type accessState struct {
@@ -226,9 +227,10 @@ func (a *accessState) dispatch(c canvas) {
 				continue
 			}
 			t.act(c, cmd.AccessAction)
-			// A move is applied after layout. The next command must
-			// see the new row order and updated control positions.
-			if c.order.keyMove != 0 || cmd.Action == "press" || (cmd.Action == "set" && t.item.Role == "editor") {
+			// Moves and scrolling take effect after layout. Recheck the
+			// next action against the resulting visible controls.
+			scrolling := c.scroll != nil && c.scroll.pending
+			if c.order.keyMove != 0 || scrolling || cmd.Action == "press" || (cmd.Action == "set" && t.item.Role == "editor") {
 				a.committing = true
 				a.pending = slices.Delete(a.pending, 0, i+1)
 				return
@@ -272,9 +274,9 @@ func (a *accessTarget) act(c canvas, action AccessAction) {
 			}
 			value = int(math.Round(v * a.scale))
 		case "increment":
-			value++
+			value = min(n.high, value+max(1, a.step))
 		case "decrement":
-			value--
+			value = max(n.low, value-max(1, a.step))
 		}
 		focus()
 		if value >= n.low && value <= n.high && value != n.value {

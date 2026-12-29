@@ -47,6 +47,7 @@ func (v *View) bindDraft() {
 	v.pendingKnob = nil
 	v.session.Kit, v.session.Editor = s.Kit, s.Current.Editor
 	v.list.Position = layout.Position{}
+	v.scroll = nil
 	v.menuVersion++
 }
 
@@ -135,6 +136,7 @@ func (v *View) layoutLab(gtx layout.Context) layout.Dimensions {
 		return layout.Dimensions{Size: image.Pt(size.X, heights[1])}
 	})
 	pos.Pop()
+	c.scrollbar(y, heights[1:], "Sound controls")
 	c.gtx = gtx
 	if v.modalOpen() {
 		v.nav.scope(true)
@@ -153,6 +155,7 @@ func (v *View) layoutLab(gtx layout.Context) layout.Dimensions {
 	}
 	v.navigate(gtx, c.px(y), heights[:])
 	c.finishAccess(c.px(y), heights[:])
+	v.finishScroll(heights[1:])
 	v.finishInputs(gtx)
 	s.Observe()
 	c.startLabWrite()

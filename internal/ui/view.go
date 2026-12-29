@@ -44,6 +44,8 @@ type View struct {
 	sliders                           map[string]*slider
 	rows                              map[document.ID]*rowState
 	list                              layout.List
+	scroll                            *bodyScroll
+	explanation                       conflictSize
 	state                             player.State
 	output                            outputReadout
 	inspector                         document.ID
@@ -264,6 +266,8 @@ func (v *View) Layout(gtx layout.Context) layout.Dimensions {
 	})
 	pos.Pop()
 	c.reorderTracks(p, g, heights[:], c.px(y), size.Y)
+	c.completeHeights(p, g, heights[:])
+	c.scrollbar(y, heights[:len(p.Tracks)+3], "Tracks and overview")
 
 	if v.modalOpen() {
 		v.nav.scope(true)
@@ -302,6 +306,7 @@ func (v *View) Layout(gtx layout.Context) layout.Dimensions {
 	if v.access != nil {
 		canvas{View: v, gtx: gtx, width: c.width}.finishAccess(c.px(y), heights[:])
 	}
+	v.finishScroll(heights[:len(p.Tracks)+3])
 	v.finishMove(gtx)
 	v.finishInputs(gtx)
 	if v.CloseApproved {
