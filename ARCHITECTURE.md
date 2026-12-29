@@ -138,6 +138,15 @@ exercises a mute before the first buffer, an edit during playback and Undo.
 Use direct calls and explicit results. Keep input ordering in one place. A
 widget has no reason to write files or notify every consumer of a mute.
 
+For the focused text field, [textKeys](internal/ui/text_keys.go) passes
+keystrokes and clipboard replies to the same Gio editor in order. A letter
+typed immediately after Select All can still carry the old insertion point.
+Apply earlier edits first, then replace the selection. A reusable Gio input
+router lets the editor handle its ordinary commands and report the resulting
+selection, surrounding text and clipboard writes to the window. Pointer
+input stays with the window and Undo stays with the field history. When
+upgrading Gio, check the filters in `newTextKeys` against `widget.Editor`.
+
 ## What survives a change
 
 | State | Owner and lifetime | Example |

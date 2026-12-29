@@ -1393,12 +1393,20 @@ The [selection check](../internal/ui/text_test.go)
 undoes a correction to a pasted draft, restores the selected characters
 and redoes the correction with the caret after the new rest.
 
+In a private Linux window at `f9a3733`, pressing Control-A then `X` quickly
+could leave `X.x.x..X`. The letter still carried the previous insertion
+point. With [ordered input](../internal/ui/text_keys.go), all ten trials
+at key delays from 1 to 80 ms left just `X`. Undo selected all seven steps,
+including the identical first accent. The field checks also start at the
+beginning and middle of the line and type two steps before the next frame.
+
 The [paste checks](../internal/ui/paste_test.go) cover a failed clipboard
 read, a signed gain, extra text between digits, a partial selection and
-Undo. Limit the recognised digits and signs in one pass. Gio handles
-ordinary text pastes in input order. When a draft fills the field,
-release the extra copy of the input held by Gio. Keep the 256 characters,
-the selection and the field's own Undo history.
+Undo. Limit the recognised digits and signs in one pass. A clipboard
+reply arriving before Select All must be included in the selection.
+Cut must clear the text reported to the input method. When a draft fills
+the field, release the extra copy of the input held by Gio. Keep the 256
+characters, the selection and the field's own Undo history.
 
 In a Linux window on a private X display, the clipboard round trip
 returned 142 BPM and all 256 characters of a long draft ending in 🥁.
