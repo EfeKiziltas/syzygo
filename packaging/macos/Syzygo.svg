@@ -1,0 +1,82 @@
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <title>Syzygo</title>
+  <desc>A mint drum ring with three beats on a dark graphite tile.</desc>
+  <defs>
+    <linearGradient id="tile" x2="0.22" y2="1">
+      <stop stop-color="#343c43"/>
+      <stop offset=".54" stop-color="#192025"/>
+      <stop offset="1" stop-color="#0b1014"/>
+    </linearGradient>
+    <linearGradient id="rim" x2="0.25" y2="1">
+      <stop stop-color="#73828a"/>
+      <stop offset=".39" stop-color="#3a454b"/>
+      <stop offset="1" stop-color="#070b0e"/>
+    </linearGradient>
+    <linearGradient id="band" x2="1" y2=".08">
+      <stop stop-color="#195846"/>
+      <stop offset=".06" stop-color="#359677"/>
+      <stop offset=".16" stop-color="#0f493d"/>
+      <stop offset=".47" stop-color="#19795d"/>
+      <stop offset=".7" stop-color="#15473e"/>
+      <stop offset=".94" stop-color="#217e65"/>
+      <stop offset="1" stop-color="#12332f"/>
+    </linearGradient>
+    <linearGradient id="hoop" x2=".35" y2="1">
+      <stop stop-color="#b4ffe1"/>
+      <stop offset=".54" stop-color="#70eebe"/>
+      <stop offset="1" stop-color="#37c399"/>
+    </linearGradient>
+    <radialGradient id="head" cx=".51" cy=".35" r=".7">
+      <stop stop-color="#263b40"/>
+      <stop offset=".64" stop-color="#1b3035"/>
+      <stop offset="1" stop-color="#0c141b"/>
+    </radialGradient>
+    <radialGradient id="mint" cx=".38" cy=".24" r=".82">
+      <stop stop-color="#dcfff2"/>
+      <stop offset=".33" stop-color="#9cffe0"/>
+      <stop offset=".77" stop-color="#56eaba"/>
+      <stop offset="1" stop-color="#27be94"/>
+    </radialGradient>
+    <radialGradient id="amber" cx=".35" cy=".25" r=".76">
+      <stop stop-color="#fff5c3"/>
+      <stop offset=".42" stop-color="#ffdc84"/>
+      <stop offset=".85" stop-color="#ffb448"/>
+      <stop offset="1" stop-color="#f38a31"/>
+    </radialGradient>
+    <radialGradient id="coral" cx=".33" cy=".24" r=".77">
+      <stop stop-color="#ffe4d6"/>
+      <stop offset=".62" stop-color="#ff9d87"/>
+      <stop offset="1" stop-color="#ea605f"/>
+    </radialGradient>
+    <filter id="soft" x="-35%" y="-40%" width="170%" height="190%">
+      <feGaussianBlur stdDeviation="13"/>
+    </filter>
+    <path id="shape" d="M383 105H641Q789 105 850 174Q919 235 919 383V641Q919 789 850 850Q789 919 641 919H383Q235 919 174 850Q105 789 105 641V383Q105 235 174 174Q235 105 383 105Z"/>
+  </defs>
+  <use xlink:href="#shape" transform="translate(0 13)" fill="#11161b" opacity=".31" filter="url(#soft)"/>
+  <use xlink:href="#shape" fill="url(#tile)" stroke="url(#rim)" stroke-width="6"/>
+  <g transform="rotate(-16 512 512)">
+    <ellipse cx="512" cy="584" rx="339" ry="186" opacity=".62" fill="#030506" filter="url(#soft)"/>
+    <path d="M180 474V532A332 182 0 0 0 844 532V474Z" fill="url(#band)" stroke="#11201e" stroke-width="6"/>
+    <path d="M185 533A327 176 0 0 0 839 533" stroke="#52dbad" stroke-width="11" fill="none" opacity=".78"/>
+    <ellipse cx="512" cy="475" rx="316" ry="170" fill="url(#head)" stroke="url(#hoop)" stroke-width="36"/>
+    <ellipse cx="512" cy="472" rx="330" ry="181" fill="none" stroke="#d3fff2" opacity=".62" stroke-width="4"/>
+    <ellipse cx="512" cy="479" rx="269" ry="133" fill="none" stroke="#4aa38a" opacity=".38" stroke-width="4"/>
+    <path d="M306 478H383M641 478H718" stroke="#9cecd5" opacity=".63" stroke-width="13" stroke-linecap="round"/>
+    <g fill="url(#mint)">
+      <rect x="406" y="445" width="24" height="66" rx="12"/>
+      <rect x="453" y="412" width="24" height="132" rx="12"/>
+      <rect x="500" y="438" width="24" height="80" rx="12"/>
+      <rect x="547" y="390" width="24" height="176" rx="12"/>
+      <rect x="594" y="445" width="24" height="66" rx="12"/>
+    </g>
+    <g fill="#071013" opacity=".69" filter="url(#soft)">
+      <circle cx="451" cy="322" r="63"/>
+      <circle cx="641" cy="651" r="56"/>
+      <circle cx="776" cy="394" r="34"/>
+    </g>
+    <circle cx="451" cy="306" r="65" fill="url(#mint)"/>
+    <circle cx="641" cy="632" r="55" fill="url(#amber)"/>
+    <circle cx="776" cy="378" r="34" fill="url(#coral)"/>
+  </g>
+</svg>

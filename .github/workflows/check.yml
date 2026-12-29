@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -39,6 +40,9 @@ jobs:
         run: |
           go version
           test -z "$(gofmt -l cmd internal)"
+          for script in scripts/*.sh; do bash -n "$script"; done
+          scripts/check-version.sh "v$(cat VERSION)"
+          if scripts/check-version.sh v0.invalid; then exit 1; fi
           go mod download
           go mod verify
           go vet -mod=readonly ./...
@@ -50,10 +54,37 @@ jobs:
           go build -mod=readonly ./cmd/...
           go test -mod=readonly -count=1 ./...
           go test -mod=readonly -race -short -count=1 ./...
-      - name: Check both Mac architectures
+      - name: Build, sign and verify the universal Mac trial
         if: runner.os == 'macOS' && runner.arch == 'ARM64'
-        run: |
-          for arch in arm64 amd64; do
-            CGO_ENABLED=1 GOOS=darwin GOARCH="$arch" go build -mod=readonly -o "$RUNNER_TEMP/syzygo-$arch" ./cmd/syzygo
-            file "$RUNNER_TEMP/syzygo-$arch"
-          done
+        run: scripts/package-macos.sh "$RUNNER_TEMP/trial"
+      - name: Keep the trial ZIP and its checksum with this run
+        if: runner.os == 'macOS' && runner.arch == 'ARM64' && github.event_name != 'pull_request'
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: Syzygo-macOS-trial
+          path: ${{ runner.temp }}/trial/
+          if-no-files-found: error
+          retention-days: 30
+          compression-level: 0
+
+  install:
+    name: Install trial on ${{ matrix.os }}
+    if: github.event_name != 'pull_request'
+    needs: checks
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, macos-15-intel]
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: Syzygo-macOS-trial
+          path: ${{ runner.temp }}/trial
+      - name: Verify the downloaded archive and run its native executable
+        run: scripts/verify-macos.sh "$RUNNER_TEMP/trial" "$GITHUB_SHA" "$RUNNER_TEMP/Applications"

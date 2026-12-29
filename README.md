@@ -21,6 +21,12 @@ physical audio still need testing.
 [screenshot test](internal/ui/screenshots_test.go). See also the
 [original design concept](docs/images/syzygo-concept.png).*
 
+## Try it on macOS
+
+See the [trial download and installation guide](docs/macos.md) for
+the universal app, checksum, launch warnings and audio troubleshooting.
+Trials are attached to tested GitHub Actions runs.
+
 ## Run from source
 
 Use Go 1.26 or newer. The [module](go.mod) pins Gio v0.10.3. The desktop

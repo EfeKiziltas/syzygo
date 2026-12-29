@@ -3,6 +3,7 @@
 /soundlab
 /internal/instrument/*.json.lock
 /bin/
+/dist/
 /coverage.out
 /screenshots/
 *.test
