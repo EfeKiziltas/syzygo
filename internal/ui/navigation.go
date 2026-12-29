@@ -1,9 +1,7 @@
 package ui
 
 import (
-	"cmp"
 	"image"
-	"slices"
 
 	"gioui.org/io/event"
 	"gioui.org/io/key"
@@ -31,6 +29,7 @@ type navigation struct {
 	last, back               focusSite
 	modal, entering, pointer bool
 	restore                  focusSite
+	tab                      tabMove
 	space, enter             buttonKey
 	block                    struct{ marker byte }
 }
@@ -124,6 +123,7 @@ func (n *navigation) scope(modal bool) {
 	}
 	n.sites = n.sites[:0]
 	n.modal, n.entering = modal, modal
+	n.tab = tabMove{}
 	n.last = focusSite{}
 }
 
@@ -253,7 +253,12 @@ func (v *View) navigate(gtx layout.Context, top int, heights []int) {
 		}
 	}
 	target := current
-	if n.restore.tag != nil {
+	if n.pointer || n.restore.tag != nil {
+		n.tab = tabMove{}
+	}
+	if n.tab.row != 0 {
+		target = n.resumeTab()
+	} else if n.restore.tag != nil {
 		target = n.find(n.restore)
 		if target < 0 {
 			target = n.nearby(n.restore)
@@ -283,31 +288,9 @@ func (v *View) navigate(gtx layout.Context, top int, heights []int) {
 		}
 	}
 	n.entering = false
-	for {
-		ev, ok := gtx.Event(key.Filter{Name: key.NameTab, Optional: key.ModShift})
-		if !ok {
-			break
-		}
-		k, ok := ev.(key.Event)
-		if !ok || k.State != key.Press {
-			continue
-		}
-		var old focusSite
-		if target >= 0 {
-			old = n.sites[target]
-		}
-		slices.SortStableFunc(n.sites, func(a, b focusSite) int {
-			return cmp.Or(cmp.Compare(a.row, b.row), cmp.Compare(a.line, b.line), cmp.Compare(a.b.x, b.b.x))
-		})
-		target = n.find(old)
-		if k.Modifiers.Contain(key.ModShift) {
-			if target < 0 {
-				target = 0
-			}
-			target = (target + len(n.sites) - 1) % len(n.sites)
-		} else {
-			target = (target + 1) % len(n.sites)
-		}
+	target = v.tabTarget(gtx, target, heights)
+	if n.tab.row != 0 {
+		return
 	}
 	if target >= 0 && n.sites[target].group != "" {
 		tag := n.sites[target].tag

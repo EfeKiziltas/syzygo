@@ -126,6 +126,42 @@ func TestKeyboardChooser(t *testing.T) {
 	w.wantFocus(t, "5/make/note")
 }
 
+func TestTabAcrossHiddenRows(t *testing.T) {
+	for _, size := range []image.Point{image.Pt(820, 480), image.Pt(1000, 736)} {
+		w := window(t, size.X, size.Y)
+		w.EnableAccess(true)
+		e := w.session.Editor
+		for len(e.Pattern().Tracks) < document.MaxTracks {
+			if !e.Add(w.session.Kit) {
+				t.Fatal("could not fill the pattern")
+			}
+		}
+		w.frame()
+		w.focusButton(t, "open")
+		tab := func(count int, mods key.Modifiers, id string) {
+			t.Helper()
+			for range count {
+				w.router.Queue(key.Event{Name: key.NameTab, State: key.Press, Modifiers: mods},
+					key.Event{Name: key.NameTab, State: key.Release, Modifiers: mods})
+			}
+			for range 5 {
+				w.frame()
+			}
+			w.wantFocus(t, id)
+			if w.access.ids[w.nav.last.tag] == 0 {
+				t.Fatal("focused control not visible to a reader", size, id)
+			}
+		}
+		tab(2, key.ModShift, "prevConflict")
+		tab(3, key.ModShift, "overview")
+		tab(1, key.ModShift, "16/edit")
+		tab(1, 0, "overview")
+		w.router.Source().Execute(key.FocusCmd{Tag: w.scroll})
+		w.frame()
+		tab(1, 0, "1/grip")
+	}
+}
+
 func TestTabTraversal(t *testing.T) {
 	for _, size := range []image.Point{image.Pt(820, 480), image.Pt(1000, 736)} {
 		w := window(t, size.X, size.Y)

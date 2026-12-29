@@ -307,7 +307,7 @@ func (v *View) Layout(gtx layout.Context) layout.Dimensions {
 		}
 		modal.bound(v.dialog).fileDialog(c.dp(size.Y))
 	}
-	v.navigate(gtx, c.px(y), heights[:])
+	v.navigate(gtx, c.px(y), heights[:len(p.Tracks)+3])
 	if v.access != nil {
 		canvas{View: v, gtx: gtx, width: c.width}.finishAccess(c.px(y), heights[:])
 	}
