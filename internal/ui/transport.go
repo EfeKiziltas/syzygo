@@ -107,7 +107,11 @@ func (c canvas) header() int {
 		c.ask(openFile)
 	}
 	if c.iconButton(box{x + 36, 8, 32, 32}, "save", "Save pattern", saveIcon, !c.busy) {
-		c.saveRequested = true
+		if c.session.Path == "" {
+			c.ask(saveFile)
+		} else {
+			c.saveRequested = true
+		}
 	}
 	if c.iconButton(box{x + 76, 8, 32, 32}, "undo", "Undo", undoIcon, editor.CanUndo()) {
 		editor.Undo()

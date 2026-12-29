@@ -469,3 +469,24 @@ func waitAndRetry(t *testing.T) {
 		t.Fatal("clean write did not finish close", w.alerts)
 	}
 }
+
+func TestLabChooserOnOpeningFrame(t *testing.T) {
+	w := labWindow(t)
+	w.EnableAccess(true)
+	w.frame()
+	for _, tc := range []struct {
+		name  key.Name
+		title string
+	}{{"O", "Open instrument"}, {"N", "New instrument"}} {
+		name := tc.name
+		w.router.Queue(key.Event{Name: name, Modifiers: key.ModShortcut, State: key.Press},
+			key.Event{Name: name, Modifiers: key.ModShortcut, State: key.Release})
+		w.frame()
+		w.accessItem(t, "text", tc.title)
+		w.accessItem(t, "button", "Cancel")
+		w.shortcut(key.NameEscape, 0)
+		if w.chooser != nil {
+			t.Fatalf("could not cancel %s", name)
+		}
+	}
+}

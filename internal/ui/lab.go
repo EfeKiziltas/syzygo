@@ -138,20 +138,14 @@ func (v *View) layoutLab(gtx layout.Context) layout.Dimensions {
 	pos.Pop()
 	c.scrollbar(y, heights[1:], "Sound controls")
 	c.gtx = gtx
-	if v.modalOpen() {
-		v.nav.scope(true)
-		v.access.reset()
-		v.shield(gtx)
-		switch {
-		case v.details != nil:
-			c.readNotice(c.dp(size.Y))
-		case v.confirmClose:
-			c.bound(v.question).labCloseDialog(c.dp(size.Y))
-		case v.chooser != nil:
-			c.bound(v.chooser).choiceDialog(c.dp(size.Y))
-		}
-	} else {
-		c.shortcuts(gtx)
+	c.prepareDialog(gtx)
+	switch {
+	case v.details != nil:
+		c.readNotice(c.dp(size.Y))
+	case v.confirmClose:
+		c.bound(v.question).labCloseDialog(c.dp(size.Y))
+	case v.chooser != nil:
+		c.bound(v.chooser).choiceDialog(c.dp(size.Y))
 	}
 	v.navigate(gtx, c.px(y), heights[:])
 	c.finishAccess(c.px(y), heights[:])

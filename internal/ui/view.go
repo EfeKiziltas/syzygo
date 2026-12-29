@@ -278,11 +278,7 @@ func (v *View) Layout(gtx layout.Context) layout.Dimensions {
 	c.completeHeights(p, g, heights[:])
 	c.scrollbar(y, heights[:len(p.Tracks)+3], "Tracks and overview")
 
-	if v.modalOpen() {
-		v.nav.scope(true)
-		v.access.reset()
-		v.shield(gtx)
-	}
+	c.prepareDialog(gtx)
 	if v.session.Offer != nil {
 		modal := c
 		modal.gtx = gtx
@@ -308,8 +304,6 @@ func (v *View) Layout(gtx layout.Context) layout.Dimensions {
 			modal.gtx = gtx
 		}
 		modal.bound(v.dialog).fileDialog(c.dp(size.Y))
-	} else {
-		c.shortcuts(gtx)
 	}
 	v.navigate(gtx, c.px(y), heights[:])
 	if v.access != nil {
@@ -354,6 +348,19 @@ func (v *View) Layout(gtx layout.Context) layout.Dimensions {
 		v.schedulePlayback(gtx, cursorVisible || masterMeterWidth(c.width) > 0)
 	}
 	return layout.Dimensions{Size: size}
+}
+
+// A shortcut can open a dialog. Draw it and register its input targets
+// in this frame so the next keystroke reaches the new field.
+func (c canvas) prepareDialog(gtx layout.Context) {
+	if !c.modalOpen() {
+		c.shortcuts(gtx)
+	}
+	if c.modalOpen() {
+		c.nav.scope(true)
+		c.access.reset()
+		c.shield(gtx)
+	}
 }
 
 func (c canvas) shortcuts(gtx layout.Context) {

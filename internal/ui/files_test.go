@@ -432,3 +432,52 @@ func TestExportRefreshesWorkingSample(t *testing.T) {
 		}
 	}
 }
+
+func TestFileFieldOnOpeningFrame(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		key    key.Name
+		mod    key.Modifiers
+		action fileAction
+	}{
+		{"open", "O", 0, openFile},
+		{"save", "S", 0, saveFile},
+		{"save as", "S", key.ModShift, saveFile},
+		{"MIDI", "E", 0, midiFile},
+		{"WAV", "E", key.ModShift, wavFile},
+		{"SVG", "E", key.ModAlt, svgFile},
+		{"first save button", "", 0, saveFile},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			w := window(t, 1000, 736)
+			w.EnableAccess(true)
+			w.frame()
+			if tc.key == "" {
+				w.controls["save"].Click()
+			} else {
+				mod := key.ModShortcut | tc.mod
+				w.router.Queue(key.Event{Name: tc.key, Modifiers: mod, State: key.Press},
+					key.Event{Name: tc.key, Modifiers: mod, State: key.Release})
+			}
+			w.frame()
+			d := w.dialog
+			if d == nil || d.action != tc.action {
+				t.Fatal("wrong dialog")
+			}
+			w.accessItem(t, "editor", "File path")
+			if !w.router.Source().Focused(&d.path) {
+				t.Error("file path did not receive focus in the opening frame")
+			}
+			start, n := d.path.Text(), d.path.Len()
+			w.router.Queue(key.EditEvent{Range: key.Range{Start: n, End: n}, Text: "T"})
+			w.frame()
+			if d.path.Text() != start+"T" {
+				t.Fatal("lost the first letter")
+			}
+			w.shortcut(key.NameEscape, 0)
+			if w.dialog != nil || w.busy || w.session.Dirty() {
+				t.Fatal("Escape should cancel without edits or file access")
+			}
+		})
+	}
+}
