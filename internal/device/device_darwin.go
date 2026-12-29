@@ -131,6 +131,7 @@ func (d *Device) Info() Info {
 	if d.unit != nil {
 		info.Backend = "Core Audio unit"
 		info.ClockJumps = d.clock.changes()
+		info.Callbacks = d.clock.cost.timing()
 		if n := d.player.Timing().Frames; n > 0 {
 			info.BufferFrames = n
 		}
@@ -157,12 +158,19 @@ func (d *Device) Info() Info {
 }
 
 //export syzygoUnitRender
-func syzygoUnitRender(token C.uintptr_t, data unsafe.Pointer, frames, channels C.UInt32, position C.double, ahead C.int64_t) C.int {
+func syzygoUnitRender(token C.uintptr_t, data unsafe.Pointer, frames, channels C.UInt32, position C.double, ahead C.int64_t, started C.uint64_t) C.int {
 	d := cgo.Handle(token).Value().(*Device)
 	if channels != d.format.channels {
 		return 0
 	}
 	d.player.RenderChannels(unsafe.Slice((*float32)(data), int(frames)*int(channels)), int(channels))
+	if d.player.Measuring() && (d.clock.frames == 0 || d.player.MeasuringPlayback()) {
+		// Include entry into Go and time descheduled. Take this second
+		// reading only for the diagnostic, never in the editor.
+		elapsed := time.Duration(C.syzygoRenderElapsed(started))
+		period := time.Second * time.Duration(frames) / time.Duration(d.player.Rate())
+		d.clock.recordRender(elapsed, period, time.Duration(ahead))
+	}
 	d.clock.report(d.player, int(frames), float64(position), time.Duration(ahead))
 	return 1
 }

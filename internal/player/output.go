@@ -61,7 +61,7 @@ func (p *Player) ReportOutput(frames, queued int) {
 		delay = uint32(queued) + 1
 	}
 	p.timing.Store(uint64(uint32(frames))<<32 | uint64(delay))
-	if p.meter != nil && p.status.active.Load() != nil {
+	if p.MeasuringPlayback() {
 		p.meter.record(delay, p.status.peak.Load() != 0)
 	}
 }
@@ -69,6 +69,15 @@ func (p *Player) ReportOutput(frames, queued int) {
 // NewMeasured creates a diagnostic player. The usual player only needs
 // the most recent report to draw the playhead.
 func NewMeasured() *Player { return &Player{meter: new(outputMeter)} }
+
+// Measuring is fixed before a driver opens, including its initial silence.
+func (p *Player) Measuring() bool { return p.meter != nil }
+
+// MeasuringPlayback lets a driver time the same buffers as ReportOutput.
+// Check the last render, even if Stop has since been requested.
+func (p *Player) MeasuringPlayback() bool {
+	return p.Measuring() && p.status.active.Load() != nil
+}
 
 type outputMeter struct {
 	buffers, missing atomic.Uint64

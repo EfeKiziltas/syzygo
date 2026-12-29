@@ -146,6 +146,9 @@ func TestOutputMeasurements(t *testing.T) {
 	}
 	send(-1) // silent priming
 	p.Play(a)
+	if !p.Measuring() || p.MeasuringPlayback() {
+		t.Fatal("measured a pending Play")
+	}
 	send(0) // the only signal, with a measured zero delay
 	send(882)
 	send(-1)
@@ -154,7 +157,13 @@ func TestOutputMeasurements(t *testing.T) {
 		t.Fatal("wanted a quiet final callback at 10 ms")
 	}
 	p.Stop()
+	if !p.MeasuringPlayback() {
+		t.Fatal("lost the final playing buffer")
+	}
 	send(44100) // outside playback
+	if p.MeasuringPlayback() {
+		t.Fatal("measured the stopped output")
+	}
 	if got, want := p.Measurements(), (OutputStats{Buffers: 4, Missing: 1, Longest: 20 * time.Millisecond, Signal: true}); got != want {
 		t.Fatalf("got %+v, want %+v", got, want)
 	}
@@ -169,7 +178,7 @@ func TestOutputMeasurements(t *testing.T) {
 	p = new(Player)
 	p.Play(plan())
 	send(480)
-	if p.Timing().Latency() != 10*time.Millisecond || p.Measurements() != (OutputStats{}) {
+	if p.Measuring() || p.MeasuringPlayback() || p.Timing().Latency() != 10*time.Millisecond || p.Measurements() != (OutputStats{}) {
 		t.Fatal("ordinary playback recorded extra measurements")
 	}
 }

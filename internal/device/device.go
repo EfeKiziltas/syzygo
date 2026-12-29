@@ -4,6 +4,7 @@ package device
 
 import (
 	"fmt"
+	"time"
 
 	"github.com/EfeKiziltas/syzygo/internal/audio"
 )
@@ -17,9 +18,21 @@ type Info struct {
 	Channels       int
 	Wireless       bool
 	ClockJumps     []ClockJump
+	Callbacks      CallbackTiming
 
 	HasHardwareTiming                         bool
 	BufferFrames, LatencyFrames, SafetyFrames int
+}
+
+// CallbackTiming describes direct Core Audio playback during the optional
+// output check. Compare elapsed wall time with the period and with the
+// time left until the first sample is due. These limits can differ.
+type CallbackTiming struct {
+	FirstSilent         time.Duration
+	Buffers, OverPeriod uint64
+	Longest             time.Duration
+	LateAtEntry         uint64
+	LateDuringRender    uint64
 }
 
 // ClockJump describes a break between successive device sample timestamps.

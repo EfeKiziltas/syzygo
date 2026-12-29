@@ -5,6 +5,10 @@
 #include <math.h>
 #include "_cgo_export.h"
 
+uint64_t syzygoRenderElapsed(uint64_t started) {
+    return AudioConvertHostTimeToNanos(AudioGetCurrentHostTime() - started);
+}
+
 // The HAL output unit supplies the hardware buffer. There is no queue
 // to refill. Ask for interleaved floats and check the returned shape
 // before exposing the buffer to Go.
@@ -20,15 +24,17 @@ static OSStatus render(void *context, AudioUnitRenderActionFlags *flags,
         goto invalid;
 
     double sample = NAN;
-    int64_t ahead = -1;
+    uint64_t started = AudioGetCurrentHostTime();
+    int64_t ahead = INT64_MIN;
     if (time && (time->mFlags & kAudioTimeStampSampleTimeValid))
         sample = time->mSampleTime;
     if (time && (time->mFlags & kAudioTimeStampHostTimeValid)) {
-        UInt64 now = AudioGetCurrentHostTime();
-        if (time->mHostTime >= now)
-            ahead = (int64_t)AudioConvertHostTimeToNanos(time->mHostTime - now);
+        if (time->mHostTime >= started)
+            ahead = (int64_t)AudioConvertHostTimeToNanos(time->mHostTime - started);
+        else
+            ahead = -(int64_t)AudioConvertHostTimeToNanos(started - time->mHostTime);
     }
-    if (syzygoUnitRender((uintptr_t)context, b->mData, frames, channels, sample, ahead))
+    if (syzygoUnitRender((uintptr_t)context, b->mData, frames, channels, sample, ahead, started))
         return noErr;
 invalid:
     if (flags) *flags |= kAudioUnitRenderAction_OutputIsSilence;

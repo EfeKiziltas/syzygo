@@ -75,7 +75,16 @@ func TestCoreAudioClock(t *testing.T) {
 			if stats.Buffers == 0 || stats.Signal {
 				t.Fatal("expected reports for silent buffers")
 			}
-			if changes := d.Info().ClockJumps; len(changes) > 0 {
+			info := d.Info()
+			if d.unit != nil {
+				t.Logf("timed callbacks %+v", info.Callbacks)
+				if info.Callbacks.Buffers != stats.Buffers || info.Callbacks.Longest <= 0 || info.Callbacks.FirstSilent <= 0 {
+					t.Fatal("missing direct callback timing")
+				}
+			} else if info.Callbacks != (CallbackTiming{}) {
+				t.Fatal("reported direct callback timing for the queue")
+			}
+			if changes := info.ClockJumps; len(changes) > 0 {
 				t.Logf("sample clock changes %+v", changes)
 			}
 		})

@@ -503,6 +503,16 @@ underruns. Both silent direct openings returned the period from 256 to
 512 frames on close. The forced queue fallback reached 39.33 ms. These
 are hosted results. Confirm the direct path on a physical Mac.
 
+On [Intel at `96d67e2`](https://github.com/EfeKiziltas/syzygo/actions/runs/52434243494/job/162202164798)
+the clock skipped 1,868 frames after the first 256, before Play. The
+518 playing buffers had a maximum delay of 11.50 ms. To investigate,
+the direct unit now times the first silent render and every playing
+render during the [output check](macos.md#check-playback-and-output-delay).
+The [timing tests](../internal/device/clock_test.go) distinguish a
+missing timestamp, late arrival, late completion and a render that ran
+longer than one period but still finished on time. The editor takes no
+extra clock reading.
+
 ## Menu actions and file sheets
 
 The [hosted Mac run](https://github.com/EfeKiziltas/syzygo/actions/runs/52405264193)

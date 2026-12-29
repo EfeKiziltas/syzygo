@@ -105,3 +105,52 @@ func TestClockJumpLimit(t *testing.T) {
 		t.Fatal("exposed the live buffer")
 	}
 }
+
+func TestCallbackTiming(t *testing.T) {
+	const period = 5 * time.Millisecond
+	var clock renderClock
+	var p player.Player
+	clock.recordRender(11*time.Millisecond, period, -time.Nanosecond)
+	clock.report(&p, 240, 0, -time.Nanosecond)
+	// The driver may provide more or less than a full period's notice.
+	clock.recordRender(2*time.Millisecond, period, noHostTime)
+	clock.recordRender(time.Millisecond, period, -time.Nanosecond)
+	clock.recordRender(period, period, period)
+	clock.recordRender(period+1, period, period+2)
+	clock.recordRender(time.Millisecond, period, time.Millisecond-1)
+	clock.recordRender(2*period, period, period)
+	want := CallbackTiming{
+		FirstSilent: 11 * time.Millisecond, Buffers: 6, OverPeriod: 2,
+		Longest: 2 * period, LateAtEntry: 1, LateDuringRender: 2,
+	}
+	if got := clock.cost.timing(); got != want {
+		t.Fatalf("got %+v, want %+v", got, want)
+	}
+	if n := testing.AllocsPerRun(1000, func() {
+		clock.recordRender(period+1, period, period)
+		clock.recordRender(period, period, -time.Millisecond)
+	}); n != 0 {
+		t.Fatal("allocations on delayed buffers", n)
+	}
+}
+
+func TestReadCallbackTimingDuringPlayback(t *testing.T) {
+	var meter callbackMeter
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		for n := time.Duration(1); n <= 5000; n++ {
+			meter.record(n, 100, 200)
+		}
+	}()
+	for i := 0; i < 5000; i++ {
+		got := meter.timing()
+		if got.Buffers > 5000 || got.Longest > 5000 || got.LateAtEntry != 0 {
+			t.Fatal(got)
+		}
+	}
+	<-done
+	if got := meter.timing(); got.Buffers != 5000 || got.OverPeriod != 4900 || got.LateDuringRender != 4800 || got.Longest != 5000 {
+		t.Fatal(got)
+	}
+}

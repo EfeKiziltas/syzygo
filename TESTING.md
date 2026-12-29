@@ -157,7 +157,10 @@ and Stop takes effect. It cannot establish audible quality or latency.
 On macOS `SYZYGO_TEST_SILENCE=1 go test -count=1 -v -run '^TestCoreAudioClock$' ./internal/device`
 opens the default Core Audio output twice with an empty pattern, then
 exercises the queue fallback. Inspect the reported backend, route, buffer
-and delay readings. A host without an output skips this
+and delay readings. For the direct unit the test checks that the startup
+measurement is separate and that the number of timed callbacks matches
+the number of playback buffers. Compare [late arrivals and late renders](docs/macos.md#check-playback-and-output-delay)
+before attributing an underrun to the mixer. A host without an output skips this
 check. Neither a skip nor the silent check counts as a listening test.
 The install jobs also run `--check-audio` on the GitHub-hosted Macs only.
 They report VM timing or underruns as warnings. A stalled transport,

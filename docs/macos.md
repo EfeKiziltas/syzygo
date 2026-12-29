@@ -116,9 +116,23 @@ When available, the separate device figure uses buffer size, latency
 and safety offset, as in
 the reference Mac backend. The two delays can overlap. Do not add them.
 
+For the direct unit, compare **First silent render** at startup with the
+longest render during playback. These measure time from the native call
+until the samples are ready, including time entering Go and any pauses
+by the operating system. **Over one buffer period** counts renders that
+took longer than the duration of their own buffer.
+
+The first sample has a separate presentation time. **Late at entry**
+means it was already due when Core Audio called Syzygo. This also counts
+as an unavailable delay. **Late during render** means it became due while
+Syzygo was filling the buffer. A missing timestamp alone counts towards
+neither late total. These measurements do not identify what caused a
+pause.
+
 The check exits with an error for a missing timestamp, a delay above
-20 ms, a stuck or implausibly fast clock, a lost signal, a failed Stop or
-an underrun. Bluetooth and AirPlay need a separate wired or built-in run.
+20 ms, a late first sample, a stuck or implausibly fast clock, a lost
+signal, a failed Stop or an underrun. Bluetooth and AirPlay need a
+separate wired or built-in run.
 This tests driver reports. Only a listener can confirm that the three
 parts sound right and stop cleanly.
 

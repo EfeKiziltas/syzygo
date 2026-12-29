@@ -52,11 +52,28 @@ func checkAudio(kit instrument.Kit) error {
 		time.Sleep(dur)
 		return time.Since(start), d.Err()
 	})
-	for _, jump := range d.Info().ClockJumps {
-		fmt.Printf("Sample clock moved by %+d frames after %d output frames, Play requested %t\n",
+	return errors.Join(err, callbackReport(os.Stdout, d.Info()))
+}
+
+func callbackReport(w io.Writer, info device.Info) error {
+	c := info.Callbacks
+	if c.FirstSilent > 0 {
+		fmt.Fprintf(w, "First silent render %s\n", c.FirstSilent)
+	}
+	if c.Buffers > 0 {
+		fmt.Fprintf(w, "Timed %d playing callbacks · longest render %s · over one buffer period %d\n",
+			c.Buffers, c.Longest, c.OverPeriod)
+		fmt.Fprintf(w, "First sample late at entry %d · late during render %d\n", c.LateAtEntry, c.LateDuringRender)
+	}
+	for _, jump := range info.ClockJumps {
+		fmt.Fprintf(w, "Sample clock moved by %+d frames after %d output frames, Play requested %t\n",
 			jump.Delta, jump.AfterFrames, jump.Requested)
 	}
-	return err
+	if c.LateDuringRender != 0 {
+		return fmt.Errorf("output missed the presentation time during %d renders", c.LateDuringRender)
+	}
+	// Late arrivals already count as unavailable delay in playCheck.
+	return nil
 }
 
 const outputLimit = 20 * time.Millisecond

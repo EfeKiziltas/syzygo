@@ -19,6 +19,52 @@ type renderClock struct {
 	primed    atomic.Bool
 	jumps     [4]ClockJump
 	published atomic.Uint32
+	cost      callbackMeter
+}
+
+// A negative lead means the first frame was already due when Core
+// Audio called us. INT64_MIN distinguishes an absent host timestamp.
+const noHostTime = time.Duration(math.MinInt64)
+
+type callbackMeter struct {
+	buffers, overPeriod, lateEntry, lateRender atomic.Uint64
+	firstSilent, longest                       atomic.Int64
+}
+
+// Time startup once. All subsequent measurements cover the same
+// playing buffers as the player's output delay check.
+func (c *renderClock) recordRender(elapsed, period, lead time.Duration) {
+	if c.frames == 0 {
+		c.cost.firstSilent.Store(int64(elapsed))
+		return
+	}
+	c.cost.record(elapsed, period, lead)
+}
+
+func (m *callbackMeter) record(elapsed, period, lead time.Duration) {
+	if int64(elapsed) > m.longest.Load() {
+		m.longest.Store(int64(elapsed))
+	}
+	if elapsed > period {
+		m.overPeriod.Add(1)
+	}
+	switch {
+	case lead == noHostTime:
+	case lead < 0:
+		m.lateEntry.Add(1)
+	case elapsed > lead:
+		m.lateRender.Add(1)
+	}
+	m.buffers.Add(1)
+}
+
+func (m *callbackMeter) timing() CallbackTiming {
+	return CallbackTiming{
+		FirstSilent: time.Duration(m.firstSilent.Load()),
+		Buffers:     m.buffers.Load(), OverPeriod: m.overPeriod.Load(),
+		Longest:     time.Duration(m.longest.Load()),
+		LateAtEntry: m.lateEntry.Load(), LateDuringRender: m.lateRender.Load(),
+	}
 }
 
 // Initialising the device can move its sample clock after the very
