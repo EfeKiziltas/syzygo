@@ -1880,6 +1880,19 @@ runs this separately from checking the downloaded modules.
 
 ### Installed editor
 
+The [installation check](../cmd/syzygo/check.go) reopens the JSON,
+parses the three-line SVG and checks both binary exports in full.
+To reproduce the reference, change only the starter tempo to 101 BPM.
+Open that file with Syzygy v2.1.0, save and reopen it, then export MIDI
+and WAV. Compare the files with Syzygo on the same input. On Linux,
+both x86-64 and emulated ARM64 matched the reference byte for byte,
+including the decay at the end of the WAV.
+
+| File | Bytes | SHA-256 |
+| --- | ---: | --- |
+| MIDI | 1,699 | `bd4dbc923e2e31ed2c5cf2fae4f8da01b673fe7bab9d185c87a9fb9067cb1f9e` |
+| WAV | 2,713,052 | `a620db5f46bc1bbe160e46ae6302abf11584500d0382db600b711111868f9b2e` |
+
 [Build 14](https://github.com/EfeKiziltas/syzygo/actions/runs/52415539742)
 at `86a86ce` added the [installed application check](macos.md#check-the-installed-editor).
 The [arm64](https://github.com/EfeKiziltas/syzygo/actions/runs/52415539742/job/162140906078)

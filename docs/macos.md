@@ -47,8 +47,10 @@ A window titled **Checking Syzygo** opens and closes by itself. Expect
 Intel. The check changes the starter tempo to 101 BPM, presses Play,
 checks for a signal and an advancing position, and reads **Beat 1**
 from the editor. It stops playback, saves the pattern and exports MIDI,
-WAV and SVG. It then resumes the saved file in a fresh
-session and compares it with the edited pattern. The check uses its own
+WAV and SVG. It checks all four tracks on each line of the overview and
+compares the complete MIDI and WAV files with Syzygy v2.1.0 at 101 BPM.
+It then resumes the saved file in a fresh session and compares it with
+the edited pattern. The check uses its own
 temporary folder and ignores outside input. It never uses your profile
 or speakers. Open the app normally to listen on your audio device.
 
@@ -91,7 +93,8 @@ save your work and use a separate folder and a copy of a pattern.
 3. Export WAV to that folder. In the first track’s settings choose
    **Load WAV**. Check that the sheet offers WAV files. Choose
    `Trial.wav` and check the track keeps its playing technique and
-   MIDI note.
+   MIDI note. As a track sound, this recording plays for up to ten
+   seconds. The exported WAV itself still contains the entire groove.
 4. Choose **Open…** and select `Trial.json`. Cancel Syzygo's question
    about unsaved changes. The recording should remain. Repeat and
    choose **Discard and open**. The first track should have its

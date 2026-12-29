@@ -230,9 +230,11 @@ For a [trial build](docs/macos.md#check-the-installed-editor), run
 download the same archive, verify it in a fresh folder and run this check
 there. The diagnostic uses the normal window renderer and file workers.
 It supplies temporary destinations to the file panels, and reads the
-mix in memory. [The portable test](cmd/syzygo/check_test.go) also removes
-the saved file to verify that falling back to an untitled session fails
-the installation check.
+mix in memory. Check the [101 BPM reference exports](docs/parity-checks.md#installed-editor)
+before changing the expected digests. [The portable test](cmd/syzygo/check_test.go)
+also cuts each file in half, changes the tempo or a final byte, and
+removes the saved file. Each damaged export and a fallback to an untitled
+session must fail the check.
 
 For an [interactive trial](docs/macos.md#try-the-editor-with-a-separate-profile)
 use `--trial` with a new folder. [The command tests](cmd/syzygo/trial_test.go)
