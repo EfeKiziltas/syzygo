@@ -1371,6 +1371,21 @@ The [selection check](../internal/ui/text_test.go)
 undoes a correction to a pasted draft, restores the selected characters
 and redoes the correction with the caret after the new rest.
 
+The [paste checks](../internal/ui/paste_test.go) cover a failed clipboard
+read, a signed gain, extra text between digits, a partial selection and
+Undo. Limit the recognised digits and signs in one pass. Gio handles
+ordinary text pastes in input order. When a draft fills the field,
+release the extra copy of the input held by Gio. Keep the 256 characters,
+the selection and the field's own Undo history.
+
+In a Linux window on a private X display, the clipboard round trip
+returned 142 BPM and all 256 characters of a long draft ending in 🥁.
+Undo restored the original seven steps. Redo restored the clipped draft.
+After replacing it with `X.g.x..` the saved JSON contained those steps
+and 142 BPM. The [AppKit test](../internal/native/check_darwin_test.go)
+also asks for the final character's selection and on-screen bounds
+after Redo. This still needs a listener to check the spoken selection.
+
 At `dd1f384` the [native run](https://github.com/EfeKiziltas/syzygo/actions/runs/52410748354)
 passed on both Apple silicon and Intel Macs, and on Linux. On the Macs
 the [AppKit test](../internal/native/check_darwin_test.go) opened a real
