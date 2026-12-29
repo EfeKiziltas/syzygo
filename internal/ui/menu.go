@@ -70,14 +70,22 @@ func (v *View) QueueMenu(action MenuAction) {
 		v.WindowClose()
 		return
 	}
-	if v.currentMenu(action) && !v.windowClose && !v.modalOpen() && !v.CloseApproved {
-		// Stop must remain immediate, even with buffered reader input.
-		if v.access.busy() && !(action.Name == "play" && v.session.WantPlay) {
-			v.access.pending = append(v.access.pending, accessEvent{menu: action})
-			return
-		}
+	if !v.currentMenu(action) || v.windowClose || v.modalOpen() || v.CloseApproved {
+		return
+	}
+	if !v.deferMenu(action) {
 		v.menuEvents = append(v.menuEvents, action)
 	}
+}
+
+// Keyboard shortcuts share the menu's position in the reader queue.
+// Stop must remain immediate, even with buffered reader input.
+func (v *View) deferMenu(action MenuAction) bool {
+	if !v.access.busy() || action.Name == "play" && v.session.WantPlay {
+		return false
+	}
+	v.access.pending = append(v.access.pending, accessEvent{menu: action})
+	return true
 }
 
 func (c canvas) menuInput() {

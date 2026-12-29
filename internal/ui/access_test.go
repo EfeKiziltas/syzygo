@@ -527,6 +527,116 @@ func TestAssistedActionsAcrossMenu(t *testing.T) {
 	}
 }
 
+func TestStopBeforeReaderEdit(t *testing.T) {
+	w := window(t, 1000, 736)
+	w.EnableAccess(true)
+	w.session.Attach(new(app.Library))
+	w.menu("play")
+	w.session.Player.Render(make([]float32, 256))
+	if !w.session.Player.Requested() {
+		t.Fatal("Play did not start")
+	}
+	mute := w.accessItem(t, "checkbox", "Track 1 mute")
+	w.QueueAccess(AccessAction{ID: mute.ID, Action: "press"})
+	w.router.Queue(key.Event{Name: key.NameSpace, State: key.Press})
+	w.frame()
+	if w.session.Player.Requested() || w.session.WantPlay {
+		t.Fatal("Space waited for the reader edit before stopping")
+	}
+	w.frame()
+	if !w.session.Editor.Pattern().Tracks[0].Muted || w.session.WantPlay {
+		t.Fatal("Stop lost the pending edit or restarted")
+	}
+}
+
+func TestReaderEditThenShortcut(t *testing.T) {
+	for _, action := range []struct {
+		name             string
+		save, undo, redo bool
+	}{
+		{name: "save", save: true},
+		{name: "undo", undo: true},
+		{name: "undo and redo", undo: true, redo: true},
+		{name: "save then undo", save: true, undo: true},
+	} {
+		t.Run(action.name, func(t *testing.T) {
+			w := window(t, 1000, 736)
+			w.session.Path = filepath.Join(t.TempDir(), "groove.json")
+			if _, err := app.WriteFile(w.session.Path, w.session.Editor.Pattern(), w.session.Kit); err != nil {
+				t.Fatal(err)
+			}
+			w.EnableAccess(true)
+			w.frame()
+			w.assisted(w.accessItem(t, "button", "Track 1 settings").ID, "press", "")
+			field := func() AccessItem { return w.accessItem(t, "editor", "Track 1 notation") }
+			w.assisted(field().ID, "focus", "")
+			original := field()
+			note := TextRange{2, 3}
+			for _, op := range []string{"select", "replace"} {
+				w.QueueAccess(AccessAction{ID: original.ID, Action: op, Before: original.Value, Selection: note, Value: "g"})
+			}
+			// A menu command and the keyboard can both arrive before
+			// Gio has consumed the replacement.
+			if action.save && action.undo {
+				w.QueueMenu(MenuAction{Version: w.Menu().Version, Name: "save"})
+			}
+			if !action.undo {
+				w.frame() // selection applied, replacement still pending
+				w.shortcut("S", key.ModShortcut)
+			} else {
+				w.router.Queue(key.Event{Name: "Z", Modifiers: key.ModShortcut, State: key.Press})
+				if action.redo {
+					w.router.Queue(key.Event{Name: "Z", Modifiers: key.ModShortcut | key.ModShift, State: key.Press})
+				}
+			}
+			for range 6 {
+				w.frame()
+			}
+			w.finishFile(t)
+			const edited = "X.g.x.."
+			if action.save {
+				saved, err := storage.Load(w.session.Path, w.session.Kit)
+				if err != nil || saved.Tracks[0].Cell != edited {
+					t.Fatal("Save missed the replacement", err)
+				}
+			}
+			if action.undo && !action.redo {
+				if f := field(); !f.Focused || f.Value != original.Value || f.Selection != note {
+					t.Fatal("Undo missed the replacement", f)
+				}
+				if w.session.Dirty() != action.save {
+					t.Fatal("wrong saved position")
+				}
+				w.shortcut("Z", key.ModShortcut|key.ModShift)
+			}
+			if f := field(); !f.Focused || f.Value != edited || w.session.Editor.Pattern().Tracks[0].Cell != edited {
+				t.Fatal("lost the edited steps", f)
+			}
+			if action.redo {
+				w.shortcut("Z", key.ModShortcut)
+				if f := field(); f.Value != original.Value || f.Selection != note {
+					t.Fatal("Redo lost the replacement history", f)
+				}
+			}
+		})
+	}
+}
+
+func TestDeferredTextUndoLosesFocus(t *testing.T) {
+	w := window(t, 1000, 736)
+	w.EnableAccess(true)
+	w.frame()
+	w.assisted(w.accessItem(t, "button", "Track 1 settings").ID, "press", "")
+	field := w.accessItem(t, "editor", "Track 1 notation")
+	w.assisted(field.ID, "set", "g.x.x..")
+	w.QueueAccess(AccessAction{ID: w.accessItem(t, "button", "Close track settings").ID, Action: "press"})
+	w.shortcut("Z", key.ModShortcut)
+	w.frame()
+	if w.inspector != 0 || w.session.Editor.Pattern().Tracks[0].Cell != "g.x.x.." {
+		t.Fatal("a delayed Undo escaped the closing editor")
+	}
+}
+
 func TestAccessRecheck(t *testing.T) {
 	w := window(t, 820, 480)
 	w.EnableAccess(true)

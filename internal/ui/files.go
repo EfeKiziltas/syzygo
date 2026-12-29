@@ -166,7 +166,7 @@ func (c canvas) fileDialog(height int) {
 		c.gtx.Execute(key.FocusCmd{Tag: &d.path})
 		d.focus = false
 	}
-	_, submitted := d.history.read(c.gtx, &d.path)
+	_, submitted := d.history.read(c.gtx, &d.path, c.access)
 	submit := submitted && !warn && d.replacePath == ""
 	// SetText also emits ChangeEvent when restoring a failed path. Preserve
 	// its explanation until the user actually changes that path.

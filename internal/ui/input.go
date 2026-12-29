@@ -69,7 +69,7 @@ func (v *View) readInputs(gtx layout.Context) {
 	}
 	if n := v.number; n != nil {
 		n.seen = false
-		_, done := n.history.read(gtx, &n.field)
+		_, done := n.history.read(gtx, &n.field, v.access)
 		if s := n.field.Text(); s != n.last {
 			n.last = s
 			i, err := strconv.Atoi(s)
@@ -94,7 +94,7 @@ func (v *View) readInputs(gtx layout.Context) {
 	if r == nil || !gtx.Focused(&r.notation) {
 		return
 	}
-	r.history.read(gtx, &r.notation)
+	r.history.read(gtx, &r.notation, v.access)
 	if value := r.notation.Text(); value != r.last {
 		v.beginEdit(&r.notation, gtx.Now)
 		r.last = value

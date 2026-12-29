@@ -37,11 +37,12 @@ type AccessAction struct {
 	Selection TextRange
 }
 
-// A native menu command can arrive between two reader actions. Preserve
-// that boundary when Gio needs a frame to consume the first action.
+// A menu command or shortcut can arrive between two reader actions.
+// Preserve that boundary when Gio needs a frame to consume the first.
 type accessEvent struct {
 	AccessAction
-	menu MenuAction
+	menu     MenuAction
+	moveText func() bool
 }
 
 type accessTarget struct {
@@ -235,7 +236,12 @@ func (a *accessState) dispatch(c canvas) {
 			if t.item.ID != cmd.ID || t.item.Role == "text" || cmd.Action == "press" && !t.item.CanPress {
 				continue
 			}
-			if cmd.Action == "select" || cmd.Action == "replace" {
+			if cmd.moveText != nil {
+				if !c.gtx.Focused(t.tag) || !cmd.moveText() {
+					break
+				}
+				c.gtx.Execute(op.InvalidateCmd{})
+			} else if cmd.Action == "select" || cmd.Action == "replace" {
 				if !t.editSelection(cmd.AccessAction) {
 					break
 				}

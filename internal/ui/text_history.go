@@ -30,7 +30,7 @@ func (h *textHistory) open(e *widget.Editor, value string) {
 
 // read consumes field shortcuts before Gio can undo the opening value.
 // Finish any typing in this frame first, as for Save or leaving a field.
-func (h *textHistory) read(gtx layout.Context, e *widget.Editor) (changed, submitted bool) {
+func (h *textHistory) read(gtx layout.Context, e *widget.Editor, access *accessState) (changed, submitted bool) {
 	var moves []int
 	for {
 		ev, ok := gtx.Event(key.Filter{Focus: e, Name: "Z", Required: key.ModShortcut, Optional: key.ModShift})
@@ -70,15 +70,32 @@ func (h *textHistory) read(gtx layout.Context, e *widget.Editor) (changed, submi
 		}
 	}
 	h.entries[h.at].caret, h.entries[h.at].anchor = e.Selection()
+	if len(moves) == 0 {
+		return changed, submitted
+	}
+	// A reader can send a selection and replacement before the next
+	// frame. Keep Undo behind those edits and tied to the same field.
+	if access != nil && len(access.pending) > 0 && access.ids[e] != 0 {
+		access.pending = append(access.pending, accessEvent{
+			AccessAction: AccessAction{ID: access.ids[e]},
+			moveText:     func() bool { return h.move(e, moves) },
+		})
+		return changed, submitted
+	}
+	moved := h.move(e, moves)
+	return moved || changed, submitted
+}
+
+func (h *textHistory) move(e *widget.Editor, moves []int) bool {
 	before := h.at
 	for _, move := range moves {
 		h.at = min(len(h.entries)-1, max(0, h.at+move))
 	}
-	if h.at != before {
-		value := h.entries[h.at]
-		e.SetText(value.text)
-		e.SetCaret(value.caret, value.anchor)
-		changed = true
+	if h.at == before {
+		return false
 	}
-	return changed, submitted
+	value := h.entries[h.at]
+	e.SetText(value.text)
+	e.SetCaret(value.caret, value.anchor)
+	return true
 }

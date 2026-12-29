@@ -1044,6 +1044,14 @@ AppKit selected the third character of `X.x.x..`, replaced it with `g`
 and confirmed the caret position. After closing settings the field
 refused another edit.
 
+When a reader selected the third step and replaced it with a ghost,
+a keyboard shortcut in the same frame could save the old part or miss
+the replacement on Undo. The [input tests](../internal/ui/access_test.go)
+now reopen the file to check for `X.g.x..` and check that Undo restores
+`X.x.x..` with just the third step selected. They also cover Save
+followed by Undo, Redo, closing the field before Undo and stopping
+immediately with a mute still pending.
+
 At `6c9e729` on [Apple silicon](https://github.com/EfeKiziltas/syzygo/actions/runs/52458732591/job/162283567419)
 and [Intel](https://github.com/EfeKiziltas/syzygo/actions/runs/52458732591/job/162283567255),
 the [window test](../internal/native/check_darwin_test.go) used the public

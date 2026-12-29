@@ -378,6 +378,7 @@ func (c canvas) shortcuts(gtx layout.Context) {
 		if !ok || k.State != key.Press {
 			continue
 		}
+		var action string
 		switch k.Name {
 		case key.NameEscape:
 			if v.order.from != 0 {
@@ -394,36 +395,39 @@ func (c canvas) shortcuts(gtx layout.Context) {
 			}
 		case key.NameSpace:
 			if !v.focused && !v.typing {
-				c.command(MenuAction{Name: "play"})
+				action = "play"
 			}
 		case "Z":
 			if !v.typing {
-				action := "undo"
+				action = "undo"
 				if k.Modifiers.Contain(key.ModShift) {
 					action = "redo"
 				}
-				c.command(MenuAction{Name: action})
 			}
 		case "O":
-			c.command(MenuAction{Name: "open"})
+			action = "open"
 		case "N":
 			if v.lab != nil {
-				c.command(MenuAction{Name: "new"})
+				action = "new"
 			}
 		case "S":
-			action := "save"
+			action = "save"
 			if k.Modifiers.Contain(key.ModShift) {
 				action = "saveAs"
 			}
-			c.command(MenuAction{Name: action})
 		case "E":
-			action := "midi"
+			action = "midi"
 			if k.Modifiers.Contain(key.ModAlt) {
 				action = "svg"
 			} else if k.Modifiers.Contain(key.ModShift) {
 				action = "wav"
 			}
-			c.command(MenuAction{Name: action})
+		}
+		if action != "" {
+			a := MenuAction{Name: action, Version: v.menuVersion}
+			if !v.deferMenu(a) {
+				c.command(a)
+			}
 		}
 		gtx.Execute(op.InvalidateCmd{})
 	}
