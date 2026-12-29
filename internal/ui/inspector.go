@@ -222,16 +222,23 @@ func (c canvas) endTyping(r *rowState) {
 	}
 }
 
+func (r *rowState) syncNotation(value string, keepLayout bool) {
+	if value == r.last && len(r.history.entries) > 0 {
+		return
+	}
+	// A document edit replaces this field's history. Release the Gio
+	// buffer too, unless the pending click needs its text layout.
+	if !keepLayout || len(r.history.entries) == 0 {
+		r.notation = widget.Editor{SingleLine: true, MaxLen: document.MaxDraftRunes}
+	}
+	r.last = value
+	r.history.open(&r.notation, value)
+}
+
 func (c canvas) notation(b box, r *rowState, t document.Track, name string) {
 	field := &r.notation
 	holdInput(c.gtx, field)
-	if t.Notation() != r.last || len(r.history.entries) == 0 {
-		// Editing the pads replaces the field's history. Release the
-		// old Gio buffer too, keeping the same input target.
-		r.notation = widget.Editor{SingleLine: true, MaxLen: document.MaxDraftRunes}
-		r.last = t.Notation()
-		r.history.open(field, r.last)
-	}
+	r.syncNotation(t.Notation(), false)
 	help := music.SpokenNotationKey
 	if t.Error != "" && c.access != nil {
 		help = t.Error + " " + help

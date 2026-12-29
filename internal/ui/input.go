@@ -84,6 +84,14 @@ func (v *View) readInputs(gtx layout.Context) {
 	if r == nil || !gtx.Focused(&r.notation) {
 		return
 	}
+	// The last pad press, Undo or length edit can still be waiting
+	// for a redraw. Type into the part as it stands now.
+	p := v.session.Editor.Pattern()
+	i := p.Index(v.inspector)
+	if i < 0 {
+		return
+	}
+	r.syncNotation(p.Tracks[i].Notation(), true)
 	v.readKeys(gtx, &r.notation, &r.history, notation)
 	if value := r.history.draft(&r.notation); value != r.last {
 		v.beginEdit(&r.notation, gtx.Now)

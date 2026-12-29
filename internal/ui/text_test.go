@@ -206,6 +206,53 @@ func TestClickBeforeTyping(t *testing.T) {
 	}
 }
 
+func TestClickAfterDocumentEdit(t *testing.T) {
+	for _, tc := range []struct{ edit, before string }{
+		{"pad", "g.x.x.."},
+		{"undo pad", "X.x.x.."},
+		{"length", "X.x."},
+	} {
+		t.Run(tc.edit, func(t *testing.T) {
+			w := window(t, 1000, 736)
+			w.EnableAccess(true)
+			w.activate(t, "1/sound")
+			field := func() AccessItem { return w.accessItem(t, "editor", "Track 1 notation") }
+			w.assisted(field().ID, "focus", "")
+			if tc.edit == "length" {
+				w.activate(t, "1/length/value")
+				w.router.Queue(key.EditEvent{Range: key.Range{End: 1}, Text: "4"}, key.SelectionEvent{Start: 1, End: 1})
+			} else {
+				pos := w.accessItem(t, "button", "Track 1 step 1:").Bounds
+				w.queueClick((pos.Min.X+pos.Max.X)/2, (pos.Min.Y+pos.Max.Y)/2, pointer.ButtonPrimary, 0)
+				w.frame()
+				if tc.edit == "undo pad" {
+					w.frame()
+					w.router.Queue(key.Event{Name: "Z", Modifiers: key.ModShortcut, State: key.Press},
+						key.Event{Name: "Z", Modifiers: key.ModShortcut, State: key.Release})
+					w.frame()
+				}
+			}
+			// Start editing before the line has caught up with the pattern.
+			b := field().Bounds
+			w.queueClick(b.Max.X-20, (b.Min.Y+b.Max.Y)/2, pointer.ButtonPrimary, 0)
+			w.router.Queue(key.EditEvent{Text: "g"}, key.SelectionEvent{Start: 1, End: 1})
+			w.frame()
+			w.frame()
+			check := func(want string) {
+				t.Helper()
+				f := field()
+				row := w.session.Editor.Pattern().Tracks[0]
+				if !f.Focused || f.Value != want || string(row.Cell) != want || row.Error != "" {
+					t.Fatal("wanted", want, "got", f.Value, row.Cell, row.Error)
+				}
+			}
+			check(tc.before + "g")
+			w.shortcut("Z", key.ModShortcut)
+			check(tc.before)
+		})
+	}
+}
+
 func TestIdleNotation(t *testing.T) {
 	w := window(t, 820, 480)
 	w.EnableAccess(true)
