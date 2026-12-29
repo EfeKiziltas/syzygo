@@ -101,6 +101,88 @@ func TestCloseDuringOpen(t *testing.T) {
 	}
 }
 
+type slowStream struct {
+	testStream
+	release chan struct{}
+}
+
+func (s *slowStream) Close() {
+	s.closes++
+	<-s.release
+}
+
+func TestLossBetweenWindowFrames(t *testing.T) {
+	for _, stage := range []string{"resume", "quit whilst hidden", "quit during release", "quit after reopening"} {
+		t.Run(stage, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				old := &slowStream{release: make(chan struct{})}
+				next := new(testStream)
+				opens, wakes := 0, 0
+				m := NewMonitor(func(*player.Player) (Stream, error) {
+					opens++
+					if opens == 1 {
+						return old, nil
+					}
+					return next, nil
+				}, func() { wakes++ })
+				m.Poll(time.Now(), false)
+				synctest.Wait()
+				first, _ := m.Poll(time.Now(), false)
+				synctest.Wait()
+				old.failed.Store(true)
+				// No more frames whilst minimised. Closing the old output
+				// must start even though the window cannot collect the error.
+				time.Sleep(2 * checkInterval)
+				synctest.Wait()
+				if wakes != 2 || old.closes != 1 {
+					t.Error("waiting for a window frame", wakes, old.closes)
+				}
+				if stage != "quit whilst hidden" {
+					if c, _ := m.Poll(time.Now(), false); c.Err == nil {
+						t.Error("no failure reported during release")
+					}
+				}
+				quit := stage == "quit whilst hidden" || stage == "quit during release"
+				done := make(chan struct{})
+				if quit {
+					go func() {
+						m.Close()
+						close(done)
+					}()
+				}
+				synctest.Wait()
+				select {
+				case <-done:
+					t.Error("Quit finished with an open device")
+				default:
+				}
+				if opens != 1 {
+					t.Error("overlapping streams")
+				}
+				close(old.release)
+				synctest.Wait()
+				if quit {
+					<-done
+					if opens != 1 || next.closes != 0 {
+						t.Error("opened a replacement after Quit")
+					}
+					return
+				}
+				if stage == "resume" {
+					c, _ := m.Poll(time.Now(), false)
+					if c.Player == nil || c.Player == first.Player || c.Player.Requested() {
+						t.Error("expected a fresh silent player")
+					}
+				}
+				m.Close()
+				if opens != 2 || next.closes != 1 || old.closes != 1 {
+					t.Error("wrong number of opens or closes", opens, old.closes, next.closes)
+				}
+			})
+		})
+	}
+}
+
 func TestFirstLatencyWakesIdleWindowOnce(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		var wakes atomic.Int32

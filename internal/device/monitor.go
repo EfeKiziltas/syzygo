@@ -2,6 +2,7 @@ package device
 
 import (
 	"errors"
+	"sync/atomic"
 	"time"
 
 	"github.com/EfeKiziltas/syzygo/internal/player"
@@ -28,10 +29,9 @@ type Monitor struct {
 	wake    func()
 	pending chan Connection
 	stop    chan struct{}
-	lost    chan error
-	active  Stream
+	lost    chan error // at most one failure, closed after the stream
 	next    time.Time
-	closed  bool
+	closed  atomic.Bool
 }
 
 func NewMonitor(open func(*player.Player) (Stream, error), wake func()) *Monitor {
@@ -43,7 +43,7 @@ const checkInterval = 125 * time.Millisecond
 // Poll returns a change once and the time of the next check. A zero time
 // means the worker will wake the window itself.
 func (m *Monitor) Poll(now time.Time, retry bool) (Connection, time.Time) {
-	if m.closed {
+	if m.closed.Load() {
 		return Connection{}, time.Time{}
 	}
 	if m.pending != nil {
@@ -54,7 +54,6 @@ func (m *Monitor) Poll(now time.Time, retry bool) (Connection, time.Time) {
 				m.next = now.Add(time.Second)
 				return result, m.next
 			}
-			m.active = result.stream
 			m.stop = make(chan struct{})
 			m.lost = make(chan error, 1)
 			waitForTiming := !result.Player.Timing().Measured
@@ -64,13 +63,11 @@ func (m *Monitor) Poll(now time.Time, retry bool) (Connection, time.Time) {
 			return Connection{}, time.Time{}
 		}
 	}
-	if m.active != nil {
+	if m.stop != nil {
 		select {
 		case err := <-m.lost:
-			previous := m.active
-			m.active = nil
+			m.start(m.lost)
 			m.stop, m.lost = nil, nil
-			m.start(previous)
 			return Connection{Err: err}, time.Time{}
 		default:
 			return Connection{}, time.Time{}
@@ -89,7 +86,10 @@ func (m *Monitor) Poll(now time.Time, retry bool) (Connection, time.Time) {
 func watch(c Connection, waitForTiming bool, stop <-chan struct{}, lost chan<- error, wake func()) {
 	ticker := time.NewTicker(checkInterval)
 	defer ticker.Stop()
+	// A minimised window might not draw another frame. Notify it of
+	// the loss promptly, then release the stream here regardless.
 	defer close(lost)
+	defer c.stream.Close()
 	var previous uint64
 	var waiting time.Duration
 	for {
@@ -124,12 +124,18 @@ func watch(c Connection, waitForTiming bool, stop <-chan struct{}, lost chan<- e
 	}
 }
 
-func (m *Monitor) start(previous Stream) {
+func (m *Monitor) start(previous <-chan error) {
 	done := make(chan Connection, 1)
 	m.pending = done
 	go func() {
 		if previous != nil {
-			previous.Close()
+			// Poll took the error. Wait for Close to finish before
+			// touching the device again.
+			<-previous
+			if m.closed.Load() {
+				close(done)
+				return
+			}
 		}
 		p := new(player.Player)
 		d, err := m.open(p)
@@ -142,21 +148,19 @@ func (m *Monitor) start(previous Stream) {
 }
 
 func (m *Monitor) Close() {
-	if m.closed {
+	if m.closed.Swap(true) {
 		return
 	}
-	m.closed = true
 	if m.stop != nil {
 		close(m.stop)
-		<-m.lost
-	}
-	if m.pending != nil {
-		result := <-m.pending
-		if result.Err == nil {
-			m.active = result.stream
+		// The worker may already have sent a failure. Wait for the
+		// channel to close even in that case.
+		for range m.lost {
 		}
 	}
-	if m.active != nil {
-		m.active.Close()
+	if m.pending != nil {
+		if result, opened := <-m.pending; opened && result.Err == nil {
+			result.stream.Close()
+		}
 	}
 }

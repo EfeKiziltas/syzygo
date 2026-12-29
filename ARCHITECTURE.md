@@ -15,7 +15,9 @@ The [parity checklist](docs/parity.md) links each verified result to its evidenc
   silent player for each connection. It checks the driver's status and
   the player's report counter away from the render thread. A stopped
   preview needs one delivery without moving the playhead. Idle silence
-  needs none. A [worker](internal/app/load.go)
+  needs none. On loss, the monitor releases the stream even if the
+  window is minimised. Reopening waits for the old stream to close.
+  A [worker](internal/app/load.go)
   prepares selected sounds on demand at that player's rate. The window
   remains usable without an output.
 - [The editor](internal/document/editor.go) copies at most 16 rows per
