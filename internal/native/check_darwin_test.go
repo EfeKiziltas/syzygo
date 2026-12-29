@@ -512,7 +512,10 @@ func TestAppKitWindow(t *testing.T) {
 		row := s.Editor.Pattern().Tracks[0]
 		return row.Cell == "g" && row.Error == ""
 	})
-	for _, trial := range []struct{ action, cell string }{
+	for _, trial := range []struct {
+		action string
+		cell   music.Cell
+	}{
 		{"undo and type accent", "X"},
 		{"left and type accent", "X.x.x.X."},
 		{"select rest and type accent", "X.x.x.X"},
