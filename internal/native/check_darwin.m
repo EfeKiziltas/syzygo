@@ -200,6 +200,30 @@ static const char *checkDraft(id item, NSString *value) {
     return NULL;
 }
 
+// The transport replaces Stop with Play in the same place on screen.
+// Keep the client's old reference for a second press after Play appears.
+static const char *checkTransport(id item, NSString *label, BOOL stop) {
+    static id previousStop;
+    NSString *name = attribute(item, kAXDescriptionAttribute) ?: attribute(item, kAXTitleAttribute);
+    if (![attribute(item, kAXRoleAttribute) isEqual:NSAccessibilityButtonRole] ||
+        ![name isEqual:label] || ![attribute(item, kAXEnabledAttribute) boolValue])
+        return "expected focus on the active transport button";
+    if (stop) {
+        previousStop = item;
+        if (AXUIElementPerformAction((__bridge AXUIElementRef)item, kAXPressAction) != kAXErrorSuccess)
+            return "accessibility press on Stop failed";
+        return NULL;
+    }
+    id stale = previousStop;
+    previousStop = nil;
+    if (!stale || [stale isEqual:item] || [attribute(stale, kAXEnabledAttribute) boolValue])
+        return "previous Stop is still active";
+    // macOS may discard the old element or forward the action. The
+    // window test checks that neither path actually restarts the player.
+    AXUIElementPerformAction((__bridge AXUIElementRef)stale, kAXPressAction);
+    return NULL;
+}
+
 const char *syzygoCheckClient(const char *action, const char *expected, int *unavailable, int *notice) {
     @autoreleasepool {
         AXUIElementRef app = AXUIElementCreateApplication(getpid());
@@ -221,6 +245,8 @@ const char *syzygoCheckClient(const char *action, const char *expected, int *una
         }
         id item = CFBridgingRelease(focus);
         NSString *value = [NSString stringWithUTF8String:expected];
+        if (strcmp(action, "press stop") == 0) return checkTransport(item, value, YES);
+        if (strcmp(action, "retired stop") == 0) return checkTransport(item, value, NO);
         if (strcmp(action, "replace stroke") == 0) {
             return checkChange(item, kAXValueChangedNotification, notice, ^const char *(void) {
                 return checkNotation(item, value, YES);

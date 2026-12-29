@@ -203,6 +203,10 @@ func (d *macWindow) checkClient(action, expected string) bool {
 		d.t.Logf("Accessibility observer unavailable for %s (AX error %d)", action, notice)
 	}
 	switch action {
+	case "press stop":
+		d.t.Log("Accessibility client found focus on Stop and pressed it")
+	case "retired stop":
+		d.t.Log("Accessibility client found focus on Play and tried the retired Stop")
 	case "increment":
 		d.t.Log("Accessibility client read", expected, "and increased the tempo")
 	case "undo":
@@ -231,6 +235,26 @@ func (d *macWindow) close() {
 			d.t.Fatalf("failed to close, state %+v", d.editor.Menu())
 		}
 	}
+}
+
+// Start with an AppKit press on Play. The replacement button must
+// already have focus when the accessibility client looks for Stop.
+func (d *macWindow) stopFromReader() {
+	d.t.Helper()
+	if !d.checkClient("press stop", "Stop") {
+		d.perform("stop")
+		return
+	}
+	d.wait("reader Stop", func() bool { return !d.editor.Menu().Playing })
+	if !d.checkClient("retired stop", "Play") {
+		d.t.Fatal("lost access to the replacement transport button")
+	}
+	d.wait("old Stop", func() bool {
+		if d.editor.Menu().Playing {
+			d.t.Fatal("a second press on the old Stop restarted playback")
+		}
+		return true
+	})
 }
 
 func (d *macWindow) file(s *app.Session, dir, command, ext string) string {
@@ -337,6 +361,10 @@ func TestAppKitWindow(t *testing.T) {
 	d.perform("restore click")
 	d.check("press", "Metronome")
 	d.wait("restore metronome", func() bool { return s.Practice == app.DefaultPractice() && clean() })
+	d.check("press", "Play")
+	d.wait("reader Play", func() bool { return v.Menu().Playing })
+	d.stopFromReader()
+	d.wait("stop before editing", func() bool { return !v.Menu().Playing && clean() })
 	d.perform("controls")
 	d.wait("tempo adjustment", func() bool { return s.Editor.Pattern().BPM == 101 })
 	d.perform("reset tempo")

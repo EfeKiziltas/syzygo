@@ -84,7 +84,7 @@ func TestAppKitCoreAudio(t *testing.T) {
 			return true
 		})
 	}
-	d.perform("stop")
+	d.stopFromReader()
 	d.wait("Core Audio stop", func() bool {
 		state := p.State()
 		return !v.Menu().Playing && !state.Requested && !state.Playing

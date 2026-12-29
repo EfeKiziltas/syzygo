@@ -88,8 +88,12 @@ AppKit, uses Command-Z and Up Arrow, checks that the track handle stays
 focused on a move, types unfinished notation and reads its warning.
 It selects one character, replaces the stroke with a ghost note and
 checks the insertion point. The hidden field must refuse further edits.
-After Command-Z the test also tries macOS's accessibility client API.
-It reads the focused slider at 100 BPM, adjusts it through the client
+The test also tries macOS's accessibility client API. After an AppKit
+press on **Play**, it looks for focus on **Stop** and presses it.
+Focus should return to **Play**. It presses the old **Stop** reference
+again to check that playback cannot restart.
+
+After Command-Z it reads the focused slider at 100 BPM, adjusts it
 and reads back 101 BPM. It finds the selected accent, presses **Undo**
 and checks for 100 BPM. It moves the first track down and back up,
 reading the focused track's name, position and range after each move.
