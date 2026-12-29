@@ -21,7 +21,7 @@ func (p *Player) Configure(rate int) error {
 	}
 	p.rate = rate
 	if p.meter != nil {
-		p.meter.mix = make([]float32, 2*rate)
+		p.meter.mix = make([]float32, MeasuredSeconds*rate)
 	}
 	return nil
 }
@@ -124,8 +124,11 @@ type outputMeter struct {
 	delivered        atomic.Uint32
 }
 
+// MeasuredSeconds bounds the mix kept for the optional output check.
+const MeasuredSeconds = 3
+
 // MeasuredMix returns the read-only start of a configured diagnostic
-// player's output, up to two seconds. Only the producer writes beyond
+// player's output, up to MeasuredSeconds. Only the producer writes beyond
 // this prefix. Ordinary playback keeps no samples here.
 func (p *Player) MeasuredMix() []float32 {
 	m := p.meter

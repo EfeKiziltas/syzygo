@@ -2,8 +2,6 @@ package main
 
 import (
 	"bytes"
-	"crypto/sha256"
-	"encoding/binary"
 	"errors"
 	"fmt"
 	"math"
@@ -50,16 +48,8 @@ func TestAudioCheckSamples(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, tc := range []struct {
-		rate, channels int
-		want           string
-	}{
-		{44100, 2, "9adf27ed9e0080fb4eb37f4e3ec1eaf7a1d4a0bd32c55af5c15d7c758591a287"},
-		{48000, 2, "296072e8c3150d3c511b03e3f3a72bfb2e1cb1b4ce571b2b727a3063b76ee5ed"},
-		{88200, 1, "747b1c7becbe90521cc5152171f29b6feb9f84bf34224a8514225fa73ec37a87"},
-		{96000, 6, "fada5726ed87b43408e6662eca6c3b2c44ed7dbdf4df55df2aeeffa7476e8eae"},
-		{176400, 1, "149fbdd5f2078ff7dc69adfcfdbdc482530ecfc36a61d63764f69a9303380bb0"},
-		{192000, 2, "ca9c834787d223a185fb703a94bbc5efb235b470eac3fc21017440a4f4416c90"},
+	for _, tc := range []struct{ rate, channels int }{
+		{44100, 2}, {48000, 2}, {88200, 1}, {96000, 6}, {176400, 1}, {192000, 2},
 	} {
 		t.Run(fmt.Sprint(tc.rate), func(t *testing.T) {
 			p := player.NewMeasured()
@@ -68,28 +58,25 @@ func TestAudioCheckSamples(t *testing.T) {
 			}
 			plan := app.NewLibrary(tc.rate).Prepare(document.ThreeLimbs(kit), app.DefaultPractice())
 			p.Play(plan)
-			hash := sha256.New()
 			sizes := [...]int{256, 1, 511, 127, 2049}
 			var out [2049 * 6]float32
-			var mono [2049 * 4]byte
 			for i, left := 0, 3*tc.rate; left > 0; i++ {
 				n := min(left, sizes[i%len(sizes)])
 				p.PrepareChannels(out[:n*tc.channels], tc.channels).Submit(n)
+				mix := p.MeasuredMix()
+				start := 3*tc.rate - left
+				if len(mix) != start+n {
+					t.Fatalf("received %d of %d frames", len(mix), start+n)
+				}
 				for frame := range n {
-					base := frame * tc.channels
-					bits := math.Float32bits(out[base])
-					for j := 1; j < tc.channels; j++ {
-						if math.Float32bits(out[base+j]) != bits {
-							t.Fatalf("channel %d differs at frame %d", j, 3*tc.rate-left+frame)
+					bits := math.Float32bits(mix[start+frame])
+					for j := range tc.channels {
+						if math.Float32bits(out[frame*tc.channels+j]) != bits {
+							t.Fatalf("channel %d differs at frame %d", j, start+frame)
 						}
 					}
-					binary.LittleEndian.PutUint32(mono[frame*4:], bits)
 				}
-				hash.Write(mono[:n*4])
 				left -= n
-			}
-			if got := fmt.Sprintf("%x", hash.Sum(nil)); got != tc.want {
-				t.Errorf("live output differs from reference, got %s", got)
 			}
 			if s := p.State(); !s.Playing || math.Abs(s.Position.Beat-5) > 1e-10 {
 				t.Fatal("expected five beats", s.Position)
@@ -108,7 +95,7 @@ func TestAudioCheckReferenceLimits(t *testing.T) {
 		t.Fatal(err)
 	}
 	p.Play(&audio.Plan{Rate: rate, BPM: 100})
-	p.PrepareChannels(make([]float32, 2*rate-1), 1).Submit(0)
+	p.PrepareChannels(make([]float32, 3*rate-1), 1).Submit(0)
 	if _, err := app.CheckThreeLimbs(p); err == nil || !strings.Contains(err.Error(), "incomplete") {
 		t.Fatal("expected an incomplete output", err)
 	}
@@ -239,9 +226,72 @@ func TestAudioCheck(t *testing.T) {
 			if err != nil || elapsed != 3300*time.Millisecond || reads != 7 || strings.Count(log.String(), " beats · ") != 6 ||
 				strings.Count(log.String(), " dBFS") != 6 ||
 				!strings.Contains(log.String(), "564 playback buffers") ||
-				!strings.Contains(log.String(), "Three-part mix matched Syzygy v2.1.0 for the first 96000 frames.") ||
+				!strings.Contains(log.String(), "Three-part mix matched Syzygy v2.1.0 for the first 144000 frames.") ||
 				!strings.Contains(log.String(), "5.000 beats") || !strings.Contains(log.String(), "Stopped") || p.State().Playing {
 				t.Fatalf("check failed: %v\n%s", err, &log)
+			}
+		})
+	}
+}
+
+// A 256-frame output at 48 kHz is half-way through its last buffer
+// at three seconds. The command should give it time to arrive once.
+func TestAudioCheckLastBuffer(t *testing.T) {
+	kit, err := instrument.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	plan := app.NewLibrary(audio.Rate).Prepare(document.ThreeLimbs(kit), app.DefaultPractice())
+	quiet := *plan
+	quiet.Strips[0] = quiet.Strips[0].WithGain(0)
+	for _, tc := range []struct{ name, want string }{
+		{"complete", ""}, {"stall", "incomplete three-part mix"},
+		{"lost", "device lost"}, {"late dropout", "three-part mix differs"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			p := player.NewMeasured()
+			if err := p.Configure(audio.Rate); err != nil {
+				t.Fatal(err)
+			}
+			var log bytes.Buffer
+			var clock time.Duration
+			var out [256]float32
+			var frames, waits int
+			err := playCheck(&log, p, plan, device.Info{}, func(d time.Duration) (time.Duration, error) {
+				clock += d
+				if clock > 3*time.Second && p.Requested() {
+					waits++
+					if waits > 1 || d > 10*time.Millisecond {
+						t.Fatal("unbounded final wait", waits, d)
+					}
+					switch tc.name {
+					case "stall":
+						return clock, nil
+					case "lost":
+						return clock, errors.New("device lost")
+					}
+				}
+				for frames+len(out) <= int(clock*audio.Rate/time.Second) {
+					// Briefly drop the kick in the last second. Restore
+					// it before the next level and position reading.
+					if tc.name == "late dropout" {
+						switch frames {
+						case 2 * audio.Rate:
+							p.Update(&quiet)
+						case 2*audio.Rate + 84*len(out): // just past the kick at 2.4 s
+							p.Update(plan)
+						}
+					}
+					p.PrepareChannels(out[:], 1).Submit(256)
+					frames += len(out)
+				}
+				return clock, nil
+			})
+			if waits != 1 || p.Requested() {
+				t.Fatal("expected one final wait followed by Stop", waits, p.Requested())
+			}
+			if tc.want == "" && err != nil || tc.want != "" && (err == nil || !strings.Contains(err.Error(), tc.want)) {
+				t.Fatalf("expected %q, got %v\n%s", tc.want, err, &log)
 			}
 		})
 	}

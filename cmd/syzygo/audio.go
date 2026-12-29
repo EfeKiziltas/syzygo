@@ -113,6 +113,16 @@ func playCheck(w io.Writer, p *player.Player, plan *audio.Plan, info device.Info
 			return errors.New("output clock differs from elapsed time by over half a beat")
 		}
 	}
+	// The last reading can fall part-way through a device period.
+	// Allow one more buffer beyond the missing frames, once. A stalled
+	// stream must still reach Stop and fail the comparison.
+	if got, want := len(p.MeasuredMix()), player.MeasuredSeconds*p.Rate(); got > 0 && got < want {
+		frames := want - got + p.Timing().Frames
+		grace := time.Duration(frames) * time.Second / time.Duration(p.Rate())
+		if _, err := wait(min(grace, 300*time.Millisecond)); err != nil {
+			return err
+		}
+	}
 	p.Stop()
 	if _, err := wait(300 * time.Millisecond); err != nil {
 		return err

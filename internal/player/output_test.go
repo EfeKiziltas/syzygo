@@ -394,8 +394,8 @@ func TestOutputMeasurements(t *testing.T) {
 	}); n != 0 {
 		t.Fatal("allocations during the output check", n)
 	}
-	if mix := p.MeasuredMix(); len(mix) != 88200 || !slices.Equal(mix[:len(first)], snapshot) {
-		t.Fatal("expected at most two seconds, with a stable first buffer")
+	if mix := p.MeasuredMix(); len(mix) != 132300 || !slices.Equal(mix[:len(first)], snapshot) {
+		t.Fatal("expected at most three seconds, with a stable first buffer")
 	}
 	// The editor uses a zero Player. It reports current latency only.
 	p = new(Player)

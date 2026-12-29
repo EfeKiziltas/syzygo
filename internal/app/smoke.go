@@ -9,22 +9,21 @@ import (
 	"github.com/EfeKiziltas/syzygo/internal/player"
 )
 
-// CheckThreeLimbs runs after Stop. The reference is the start of
-// Syzygy v2.1.0's three-second smoke mix, as little-endian mono floats.
-// The final clock reading can fall just before the three-second mark
-// in the audio stream. Compare the first two complete seconds.
+// CheckThreeLimbs runs after Stop. The reference is Syzygy v2.1.0's
+// complete three-second smoke mix, as little-endian mono floats.
 func CheckThreeLimbs(p *player.Player) (string, error) {
 	rate, samples := p.Rate(), p.MeasuredMix()
-	if len(samples) != 2*rate {
-		return "", fmt.Errorf("incomplete three-part mix: received %d of %d frames", len(samples), 2*rate)
+	frames := player.MeasuredSeconds * rate
+	if len(samples) != frames {
+		return "", fmt.Errorf("incomplete three-part mix: received %d of %d frames", len(samples), frames)
 	}
 	want := map[int]string{
-		44100:  "0e9b1ced34ed75bcd0d9f310660c42eb65bc6cbbb9ace62a8d9b177ca992f72e",
-		48000:  "8e0755a6dbb60b4464cb0bd8836b7381deabe4e68d5765fc8320f85165f6f740",
-		88200:  "14f402ee4cdd83fe62a8156dd0406a749030ca5330b6adfc5244c3d820ef8d7c",
-		96000:  "3826707f82cc4204220b0d99813d34297baa4a8a7d522ff6268b59255e2a1286",
-		176400: "6f592d5a42c4fef6c99a01dd225832924d0a4df5a214961acc5023a57fabb37e",
-		192000: "2915bfc69eb0c3e78e9fe5ff962b64188709871723b1de6a3db04afd1949bb5b",
+		44100:  "9adf27ed9e0080fb4eb37f4e3ec1eaf7a1d4a0bd32c55af5c15d7c758591a287",
+		48000:  "296072e8c3150d3c511b03e3f3a72bfb2e1cb1b4ce571b2b727a3063b76ee5ed",
+		88200:  "747b1c7becbe90521cc5152171f29b6feb9f84bf34224a8514225fa73ec37a87",
+		96000:  "fada5726ed87b43408e6662eca6c3b2c44ed7dbdf4df55df2aeeffa7476e8eae",
+		176400: "149fbdd5f2078ff7dc69adfcfdbdc482530ecfc36a61d63764f69a9303380bb0",
+		192000: "ca9c834787d223a185fb703a94bbc5efb235b470eac3fc21017440a4f4416c90",
 	}[rate]
 	if want == "" {
 		return fmt.Sprintf("No reference mix at %d Hz. Listen for all three parts.", rate), nil
@@ -42,5 +41,5 @@ func CheckThreeLimbs(p *player.Player) (string, error) {
 	if fmt.Sprintf("%x", hash.Sum(nil)) != want {
 		return "", fmt.Errorf("three-part mix differs from Syzygy v2.1.0 at %d Hz", rate)
 	}
-	return fmt.Sprintf("Three-part mix matched Syzygy v2.1.0 for the first %d frames.", 2*rate), nil
+	return fmt.Sprintf("Three-part mix matched Syzygy v2.1.0 for the first %d frames.", frames), nil
 }
