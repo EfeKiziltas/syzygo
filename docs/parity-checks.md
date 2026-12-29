@@ -833,6 +833,16 @@ Play in the first launch and four during Play in the second. Three of
 539 playing buffers in that second launch arrived late. None missed
 their first sample after arriving on time.
 
+The [next Intel run](https://github.com/EfeKiziltas/syzygo/actions/runs/52464129423/job/162301248405)
+at `34d2b26` timed the first buffer from entry into the native callback.
+On the first launch it took 107 ns to reach the call into Go, 38.17 ms
+to reach the mixer and 38.18 ms to finish. The clock skipped 1,828
+frames before Play. On the second launch the same readings were 68 ns,
+39.68 µs and 52.10 µs, with no jumps. Both launches completed every
+playing buffer on time. On [Apple silicon](https://github.com/EfeKiziltas/syzygo/actions/runs/52464129423/job/162301248468)
+the first renders took 162 and 110 µs. The clock still jumped once
+per launch, before Play in one run and during playback in the other.
+
 ## Menu actions and file sheets
 
 The [hosted Mac run](https://github.com/EfeKiziltas/syzygo/actions/runs/52405264193)
