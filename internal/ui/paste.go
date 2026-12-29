@@ -6,7 +6,6 @@ import (
 	"strings"
 
 	"gioui.org/io/transfer"
-	"gioui.org/layout"
 	"gioui.org/widget"
 )
 
@@ -40,23 +39,18 @@ func readerText(field *widget.Editor, value string) string {
 	return text
 }
 
-// Finish the previous frame's Paste request before new keystrokes.
-// Only numbers need this pass. Gio can paste ordinary text directly.
-func pasteNumber(gtx layout.Context, field *widget.Editor) {
-	for {
-		event, ok := gtx.Event(transfer.TargetFilter{Target: field, Type: "application/text"})
-		if !ok {
-			return
+// Insert at the selection in effect when the clipboard reply arrived.
+// As with a failed read, an incomplete result must leave the field alone.
+func pasteField(field *widget.Editor, data transfer.DataEvent) {
+	src := data.Open()
+	defer src.Close()
+	if field.MaxLen == 0 {
+		if text, err := io.ReadAll(src); err == nil {
+			field.Insert(string(text))
 		}
-		data, ok := event.(transfer.DataEvent)
-		if !ok {
-			continue
-		}
-		src := data.Open()
-		text, err := readFieldText(field, bufio.NewReader(src))
-		src.Close()
-		if err == nil {
-			field.Insert(text)
-		}
+		return
+	}
+	if text, err := readFieldText(field, bufio.NewReader(src)); err == nil {
+		field.Insert(text)
 	}
 }

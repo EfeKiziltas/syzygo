@@ -160,6 +160,8 @@ func TestUndoQuickReplacement(t *testing.T) {
 		selection           TextRange
 	}{
 		{"replace all", "X.x.x..", "g", 7, TextRange{0, 7}},
+		{"same opening", "X.x.x..", "X", 7, TextRange{0, 7}},
+		{"same rests", "....", ".", 2, TextRange{0, 4}},
 		{"delete all", "X.x.x..", "", 7, TextRange{0, 7}},
 		{"first step", "X.x.x..", ".x.x..", 0, TextRange{0, 1}},
 		{"first of two rests", "X.x.x..", "X.x.x.", 5, TextRange{5, 6}},
@@ -205,6 +207,44 @@ func TestUndoQuickReplacement(t *testing.T) {
 				t.Fatal("lost the caret on Redo", e.Text(), selection(e), next)
 			}
 		})
+	}
+}
+
+func TestTypeStraightAfterSelectAll(t *testing.T) {
+	w := window(t, 820, 480)
+	w.EnableAccess(true)
+	w.frame()
+	w.activate(t, "1/sound")
+	e := &w.rows[1].notation
+	w.router.Source().Execute(key.FocusCmd{Tag: e})
+	w.frame()
+	field := func() AccessItem { return w.accessItem(t, "editor", "Track 1 notation") }
+	for _, caret := range []int{7, 0, 2} {
+		e.SetCaret(caret, caret)
+		w.frame()
+		if pos := w.router.EditorState().Selection.Range; pos.Start != caret || pos.End != caret {
+			t.Fatal("wrong initial position", pos)
+		}
+		// The desktop still has the last published insertion point.
+		// Queue Select All and two typed steps before the next layout.
+		w.router.Queue(
+			key.Event{Name: "A", Modifiers: key.ModShortcut, State: key.Press},
+			key.Event{Name: "A", Modifiers: key.ModShortcut, State: key.Release},
+		)
+		for i, note := range []string{"X", "."} {
+			at := caret + i
+			w.router.Queue(key.EditEvent{Range: key.Range{Start: at, End: at}, Text: note},
+				key.SelectionEvent{Start: at + 1, End: at + 1})
+		}
+		w.frame()
+		w.frame()
+		if f := field(); f.Value != "X." || f.Selection != (TextRange{2, 2}) || !f.Focused {
+			t.Fatal("inserted at the old caret", caret, f)
+		}
+		w.shortcut("Z", key.ModShortcut)
+		if f := field(); f.Value != "X.x.x.." || f.Selection != (TextRange{0, 7}) || w.session.Dirty() {
+			t.Fatal("lost the original selection", caret, f)
+		}
 	}
 }
 

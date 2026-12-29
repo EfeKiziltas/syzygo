@@ -21,6 +21,39 @@ func (s *pasteSource) Close() error {
 	return nil
 }
 
+func TestPasteBeforeSelectAll(t *testing.T) {
+	w := window(t, 820, 480)
+	w.activate(t, "1/sound")
+	e := &w.rows[1].notation
+	w.router.Source().Execute(key.FocusCmd{Tag: e})
+	w.frame()
+	e.SetCaret(2, 2)
+	w.frame()
+	w.shortcut("V", key.ModShortcut)
+	if !w.router.ClipboardRequested() {
+		t.Fatal("Paste did not request text")
+	}
+	src := &pasteSource{Reader: strings.NewReader("g")}
+	w.router.Queue(
+		transfer.DataEvent{Type: "application/text", Open: func() io.ReadCloser { return src }},
+		key.Event{Name: "A", Modifiers: key.ModShortcut, State: key.Press},
+		key.Event{Name: "A", Modifiers: key.ModShortcut, State: key.Release},
+		key.SnippetEvent{Start: 0, End: 8},
+	)
+	w.frame()
+	if !src.closed || e.SelectedText() != "X.gx.x.." {
+		t.Fatal("Select All overtook Paste", e.Text(), selection(e))
+	}
+	if s := w.router.EditorState().Snippet; s.Text != e.Text() {
+		t.Fatal("incorrect input method text", s)
+	}
+	w.shortcut("X", key.ModShortcut)
+	_, data, copied := w.router.WriteClipboard()
+	if !copied || string(data) != "X.gx.x.." || e.Text() != "" || w.router.EditorState().Snippet.Text != "" {
+		t.Fatal("Cut left text in the field or input method", string(data), w.router.EditorState())
+	}
+}
+
 func TestPasteTempo(t *testing.T) {
 	w := window(t, 820, 480)
 	w.EnableAccess(true)

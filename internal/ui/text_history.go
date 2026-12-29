@@ -14,6 +14,7 @@ import (
 type textHistory struct {
 	entries []fieldValue
 	at      int
+	keys    *textKeys
 }
 
 type fieldValue struct {
@@ -78,18 +79,7 @@ func (h *textHistory) read(gtx layout.Context, e *widget.Editor, access *accessS
 			moves = append(moves, direction)
 		}
 	}
-	for {
-		ev, ok := e.Update(gtx)
-		if !ok {
-			break
-		}
-		switch ev.(type) {
-		case widget.SubmitEvent:
-			submitted = true
-		case widget.ChangeEvent:
-			changed = true
-		}
-	}
+	changed, submitted = h.readField(gtx, e)
 	caret, anchor := e.Selection()
 	if changed {
 		value := e.Text()
