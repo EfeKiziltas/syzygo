@@ -1277,6 +1277,25 @@ and track limit again at delivery. A new menu generation protects question
 boundaries. Held transport controls and an old menu command cannot act on
 a replacement output.
 
+A tap between frames could leave the old pattern on disk after Save,
+or let Quit close a clean document without asking about the new stroke.
+The [input tests](../internal/ui/input_test.go) tap the ride to turn its
+first accent into a ghost note and immediately save, undo or close.
+They check the file, the earlier Solo and the closing question.
+The [move test](../internal/ui/reorder_test.go) drops the ride below the
+second track as Save arrives, then moves it up by arrow key as the window
+closes. [Sound Lab](../internal/ui/lab_test.go) undoes the second of two
+duplications, cancels a stale Save on a change of comparison and saves
+the final knob value before closing.
+
+An [assisted increment](../internal/ui/access_test.go) immediately
+after Undo used the old slider value. The test raises the tempo from
+100 to 101 BPM, then queues Undo, an increment and Save. Both the
+editor and the saved file must end at 101 BPM. Changing Play to Stop
+keeps the following Mute and Undo in order. Stopping with a Mute pending
+keeps a later Save. Escape closes the current panel before a pending
+reader edit can reach a hidden field.
+
 Gio included the initial text in Undo. On opening the ride settings,
 focusing notation and pressing Command-Z cleared `X.x.x..` and marked
 the starter as edited. The [field history](../internal/ui/text_history.go)

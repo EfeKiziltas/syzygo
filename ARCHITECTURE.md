@@ -203,6 +203,13 @@ both light and dark colours where a drawing style is defined. The Linux
 adapter uses the same D-Bus library as Gio for the desktop settings portal.
 Without a session bus the editor remains usable offline.
 
+The [window](internal/ui/view.go) collects key presses alongside
+[menu actions](internal/ui/menu.go). Read Play and Stop in time to draw
+the new button. Finish local edits and track moves before taking a
+snapshot, undoing or deciding whether to close. When a command restores
+a different pattern, measure its controls again before processing the
+next reader adjustment.
+
 Reuse the instrument inspector in Sound Lab. Share semantic control labels,
 theme colours and focus rules across input methods. Keep an accessible
 representation of canvas-drawn steps. Derive the notation key, error messages,
