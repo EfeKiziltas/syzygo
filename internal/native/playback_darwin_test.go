@@ -54,6 +54,9 @@ func TestAppKitCoreAudio(t *testing.T) {
 	w.Option(gio.CustomRenderer(false), gio.Size(1000, 736))
 	d.liveClock = true
 	d.check("press", "Play")
+	// AppKit has queued the command. The first draw and device startup
+	// can already have cost several periods before the editor sees Play.
+	before := p.Timing().Underruns
 	var last float64
 	for _, beat := range []int{2, 3} {
 		label := fmt.Sprintf("Beat %d", beat)
@@ -92,6 +95,12 @@ func TestAppKitCoreAudio(t *testing.T) {
 	}
 	stats := p.Measurements()
 	t.Logf("Core Audio in the editor: %+v", stats)
+	info := output.Info()
+	t.Logf("%s in the editor: %d underruns at Play, %d after Stop", info.Backend, before, p.Timing().Underruns)
+	t.Logf("Editor callbacks %+v, clock changes %+v", info.Callbacks, info.ClockJumps)
+	if info.Callbacks.Buffers != 0 && info.Callbacks.Buffers != stats.Buffers {
+		t.Fatal("callback count differs from the number of playing buffers")
+	}
 	if stats.Buffers == 0 || stats.Signal || s.Dirty() {
 		t.Fatal("expected silent playback without edits")
 	}

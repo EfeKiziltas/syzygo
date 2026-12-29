@@ -132,6 +132,10 @@ starter at 100 BPM with each track muted and the master at zero.
 It presses Play, reads beats 2 and 3 from AppKit, compares them with
 the player’s delay-adjusted position and uses the Stop menu command.
 Look for `AppKit Beat` and a non-zero buffer count with `Signal:false`.
+Compare the underrun totals at Play and after Stop. With the direct
+output, `Editor callbacks` shows how many buffers were already late
+when the callback started and how many missed the first sample during
+rendering. The queue fallback has no direct callback measurements.
 A Mac without a default output skips this check.
 
 Test the final app separately with

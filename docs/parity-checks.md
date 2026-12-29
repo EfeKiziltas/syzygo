@@ -800,6 +800,13 @@ last sample was 11.50 ms. The same runner's second silent unit test
 saw five late arrivals and no late completions, with a longest render
 of 0.28 ms.
 
+The [Intel run at `36ad159`](https://github.com/EfeKiziltas/syzygo/actions/runs/52476482256/job/162341526889)
+read the device period again after opening each route. It compared
+the reported buffer with an independent read of the active device
+settings. The direct unit used 256 frames. The fallback queue received
+256 frames per render while the device used 512. The reported device
+buffer now describes the active setting even when those sizes differ.
+
 ### Starting the direct output
 
 On hosted Intel Macs the first render remained slow after a private
