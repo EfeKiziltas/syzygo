@@ -1316,6 +1316,20 @@ method turned three pages, resumed following, wrapped through two
 conflicts and resumed following again. All 1,008 actions kept the
 range visible and separate from the controls.
 
+At `8afb92c`, pressing **Next beats** and then **Follow** through
+accessibility could leave Space free to stop playback. Returning from
+another page could move focus to a conflict button. The
+[page controls](../internal/ui/overview.go) now return focus to an
+available arrow. Repeating the 1,008 actions also checked keyboard and
+reader focus after each turn. Clicking with the mouse left Space free
+for playback.
+
+At `5c8e455` the [Intel](https://github.com/EfeKiziltas/syzygo/actions/runs/52514343007/job/162468261844)
+and [Apple silicon](https://github.com/EfeKiziltas/syzygo/actions/runs/52514343007/job/162468261886)
+clients read the first two conflicts. After cancelling Open, focus
+returned to **Next conflict**. The previously held button could no
+longer act. The explanation stayed on beat 8.
+
 On [Intel at `488ed57`](https://github.com/EfeKiziltas/syzygo/actions/runs/52425020307/job/162170250523)
 AppKit found the selected accent by screen position, handled Command-Z
 through the menu and read two successive conflict descriptions. Its

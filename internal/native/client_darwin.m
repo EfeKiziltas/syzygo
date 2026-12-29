@@ -102,6 +102,23 @@ static id button(NSArray *children, NSString *prefix) {
     return nil;
 }
 
+static const char *turnPage(id item, NSString *label, NSString *beats, int *notice) {
+    NSArray *children = siblings(item);
+    id target = button(children, label);
+    if (!target || ![attribute(target, kAXEnabledAttribute) boolValue])
+        return "missing page control";
+    for (id part in children) {
+        if (![attribute(part, kAXRoleAttribute) isEqual:NSAccessibilityStaticTextRole] ||
+            ![attribute(part, kAXValueAttribute) isEqual:beats]) continue;
+        return checkChange(part, kAXValueChangedNotification, notice, ^const char *(void) {
+            if (AXUIElementPerformAction((__bridge AXUIElementRef)target, kAXPressAction) != kAXErrorSuccess)
+                return "could not change the page";
+            return NULL;
+        });
+    }
+    return "could not read the beat range before pressing the page control";
+}
+
 // Open and cancel a system sheet while reading the second conflict.
 // Focus should return to a new button for the same action.
 static const char *secondConflict(id item, NSString *value, BOOL restored) {
@@ -378,6 +395,8 @@ const char *syzygoCheckClient(const char *action, const char *expected, int *una
                 return NULL;
             });
         }
+        if (strcmp(action, "Next beats") == 0 || strcmp(action, "Follow playhead") == 0)
+            return turnPage(item, [NSString stringWithUTF8String:action], value, notice);
         if (strcmp(action, "next conflict") == 0)
             return checkExplanation(siblings(item), value, @"Conflict 1 of 9", notice);
         if (strcmp(action, "conflict") == 0) return secondConflict(item, value, NO);

@@ -451,13 +451,13 @@ const char *syzygoCheck(uintptr_t view, const char *step, const char *expected, 
             position = nil;
             return NULL;
         }
-        if ([action isEqualToString:@"conflict"]) {
+        if ([action isEqualToString:@"conflict"] || [action isEqualToString:@"beat range"]) {
             NSString *text = [NSString stringWithUTF8String:expected];
             id<NSAccessibility> note = control(content,text);
             if (![note.accessibilityRole isEqual:NSAccessibilityStaticTextRole] ||
                 ![note.accessibilityValue isEqual:text] || NSIsEmptyRect(note.accessibilityFrame))
-                return "missing conflict reason, steps or suggestion";
-            if ([note accessibilityPerformPress]) return "conflict text accepted a press";
+                return "missing or incomplete overview text";
+            if ([note accessibilityPerformPress]) return "overview text accepted a press";
             return NULL;
         }
         if ([action isEqualToString:@"overview link"] || [action isEqualToString:@"overview"]) {

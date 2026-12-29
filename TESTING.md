@@ -109,11 +109,13 @@ the caret and selects the ghost note.
 AppKit then requests a change immediately after closing the settings.
 On reopening, the field should still show `X.g.x..`, even after another
 edit through the old field.
-The client follows the overview link and checks the first page of
-beats and the first two conflict numbers alongside the full text of
-each conflict. It addresses only its own process and never prompts
-for permission. Look for `Accessibility client read` or `Accessibility
-client unavailable` in the log.
+The client follows the overview link. With the in-memory player on
+the first beat, it presses **Next beats** to read beats 15–28, then
+**Follow playhead** to read beats 1–14 again. Focus must return to
+**Next beats**. It checks the first two conflict numbers alongside the
+full text of each conflict. It addresses only its own process and never
+prompts for permission. Look for `Accessibility client read` or
+`Accessibility client unavailable` in the log.
 
 In the compact window the client checks the scrollbar's orientation,
 range and initial reading of 0%. It scrolls down and back up, trying
@@ -121,10 +123,11 @@ the original first pad both out of view and when the row returns.
 Both presses must leave the pattern unchanged.
 
 On Macs that allow observers the client listens for a value change
-after adjusting the tempo, replacing the stroke, pressing **Next
-conflict** and scrolling in each direction. It also checks for focus
-changes on entering the notation field and following the overview link,
-and a selection change after selecting the ghost. Expect eight
+after adjusting the tempo, replacing the stroke, turning the page,
+resuming playback tracking, pressing **Next conflict** and scrolling
+in each direction. It also checks for focus changes on entering the
+notation field and following the overview link,
+and a selection change after selecting the ghost. Expect ten
 `received change notification` messages. If the observer is unavailable,
 the test logs the error and still tries the actions.
 Check [VoiceOver](docs/macos.md#check-voiceover)

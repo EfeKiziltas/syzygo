@@ -245,6 +245,8 @@ func (d *macWindow) checkClient(action, expected string) bool {
 		d.t.Log("Accessibility client located both pasted characters in", expected, "and replaced them with a rest")
 	case "overview":
 		d.t.Log("Accessibility client followed the overview link")
+	case "Next beats", "Follow playhead":
+		d.t.Log("Accessibility client read", expected, "and pressed", action)
 	case "next conflict":
 		d.t.Log("Accessibility client read Beats 1–14 of 42 and Conflict 1 of 9", expected)
 	case "conflict":
@@ -534,6 +536,24 @@ func TestAppKitWindow(t *testing.T) {
 		d.perform("overview")
 	}
 	d.check("focus", "Cycle overview")
+	// Advance the in-memory player to its first beat. Press Follow
+	// directly from the second page, without first focusing it by Tab.
+	block := make([]float32, 256)
+	d.wait("first beat", func() bool {
+		s.Player.Render(block)
+		return s.Player.State().Playing
+	})
+	for _, step := range []struct{ button, before string }{
+		{"Next beats", "Beats 1–14 of 42"},
+		{"Follow playhead", "Beats 15–28 of 42"},
+	} {
+		d.check("beat range", step.before)
+		if !d.checkClient(step.button, step.before) {
+			d.check("press", step.button)
+		}
+		d.check("focus", "Next beats")
+	}
+	d.check("beat range", "Beats 1–14 of 42")
 	// Replace the pedal by a hand stroke and check the complete AX text.
 	s.Editor.EditTrack(2, func(row *document.Track) { row.Select(kit[instrument.HiHat][2]) })
 	for i, step := range []string{"conflict", "next conflict"} {
@@ -565,7 +585,10 @@ func TestAppKitWindow(t *testing.T) {
 	d.perform("undo")
 	d.wait("undo conflict", func() bool { return v.Menu().Playing && clean() })
 	d.perform("stop")
-	d.wait("stop playback", func() bool { return !v.Menu().Playing })
+	d.wait("stop playback", func() bool {
+		s.Player.Render(block)
+		return !v.Menu().Playing && !s.Player.State().Playing
+	})
 	d.perform("new")
 	d.wait("new instrument", added)
 	d.perform("undo")
