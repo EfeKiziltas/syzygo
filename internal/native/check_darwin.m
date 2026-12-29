@@ -8,7 +8,47 @@
 
 // Read the public accessibility attributes as a client. Only address
 // this test process and never ask to change its accessibility privileges.
-const char *syzygoReadTempo(int *unavailable) {
+static id attribute(id item, CFStringRef key) {
+    CFTypeRef value = NULL;
+    if (AXUIElementCopyAttributeValue((__bridge AXUIElementRef)item, key, &value) != kAXErrorSuccess) return nil;
+    return CFBridgingRelease(value);
+}
+
+static const char *checkSiblings(id focus, NSString *conflict) {
+    id parent = attribute(focus, kAXParentAttribute);
+    if (!parent || CFGetTypeID((__bridge CFTypeRef)parent) != AXUIElementGetTypeID())
+        return "missing accessibility parent";
+    if (![attribute(parent, kAXRoleAttribute) isEqual:NSAccessibilityGroupRole])
+        return "expected the editor group";
+    NSArray *children = attribute(parent, kAXChildrenAttribute);
+    if (![children isKindOfClass:NSArray.class]) return "missing published controls";
+    BOOL accent = NO;
+    id undo = nil;
+    for (id item in children) {
+        id role = attribute(item, kAXRoleAttribute);
+        if (conflict.length) {
+            if ([role isEqual:NSAccessibilityStaticTextRole] && [attribute(item, kAXValueAttribute) isEqual:conflict])
+                return NULL;
+            continue;
+        }
+        if (![role isEqual:NSAccessibilityButtonRole]) continue;
+        NSString *label = attribute(item, kAXDescriptionAttribute) ?: attribute(item, kAXTitleAttribute);
+        if ([label hasPrefix:@"Track 1 step 1: accent"]) {
+            accent = [attribute(item, kAXSelectedAttribute) boolValue];
+            if (!accent) return "accent did not expose its selection";
+        }
+        if ([label isEqual:@"Undo"]) undo = item;
+        if (accent && undo) break;
+    }
+    if (conflict.length) return "could not read the full conflict text";
+    if (!accent) return "could not find the first accent";
+    if (!undo) return "could not find Undo";
+    if (AXUIElementPerformAction((__bridge AXUIElementRef)undo, kAXPressAction) != kAXErrorSuccess)
+        return "accessibility press on Undo failed";
+    return NULL;
+}
+
+const char *syzygoCheckClient(const char *expected, int *unavailable) {
     @autoreleasepool {
         AXUIElementRef app = AXUIElementCreateApplication(getpid());
         if (!app) return "could not address test application";
@@ -27,17 +67,15 @@ const char *syzygoReadTempo(int *unavailable) {
             if (focus) CFRelease(focus);
             return "invalid accessibility focus";
         }
-        CFTypeRef role = NULL, value = NULL;
-        AXUIElementRef item = (AXUIElementRef)focus;
-        AXUIElementCopyAttributeValue(item, kAXRoleAttribute, &role);
-        AXUIElementCopyAttributeValue(item, kAXValueAttribute, &value);
-        CFRelease(focus);
-        id kind = CFBridgingRelease(role), reading = CFBridgingRelease(value);
-        if (![kind isEqual:NSAccessibilitySliderRole] || ![reading isEqual:@101]) {
-            NSLog(@"Expected tempo slider at 101, received %@ with value %@", kind, reading);
-            return "unexpected public accessibility role or value";
+        id item = CFBridgingRelease(focus);
+        NSString *conflict = [NSString stringWithUTF8String:expected];
+        if (!conflict.length &&
+            (![attribute(item, kAXRoleAttribute) isEqual:NSAccessibilitySliderRole] ||
+             ![attribute(item, kAXValueAttribute) isEqual:@101] ||
+             ![attribute(item, kAXValueDescriptionAttribute) isEqual:@"101 BPM"])) {
+            return "expected a focused tempo slider at 101 BPM";
         }
-        return NULL;
+        return checkSiblings(item, conflict);
     }
 }
 

@@ -7,7 +7,7 @@ package native
 #include <stdlib.h>
 #include <stdint.h>
 const char *syzygoCheck(uintptr_t view, const char *step, const char *expected, const char *version, char **suggested);
-const char *syzygoReadTempo(int *unavailable);
+const char *syzygoCheckClient(const char *expected, int *unavailable);
 */
 import "C"
 
@@ -32,8 +32,10 @@ func checkWindow(view uintptr, step, expected string) (result, proposed string) 
 
 // Query only the test process. A host that disallows client access
 // still runs the AppKit checks without a privacy prompt.
-func readTempo() (string, int) {
+func checkClient(conflict string) (string, int) {
+	expected := C.CString(conflict)
+	defer C.free(unsafe.Pointer(expected))
 	var unavailable C.int
-	msg := C.syzygoReadTempo(&unavailable)
+	msg := C.syzygoCheckClient(expected, &unavailable)
 	return C.GoString(msg), int(unavailable)
 }

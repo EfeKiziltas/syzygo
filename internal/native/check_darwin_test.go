@@ -169,14 +169,14 @@ func (d *macWindow) perform(action string) {
 }
 
 // The accessibility client can wait for AppKit to answer. Keep taking
-// events whilst it reads the focused control, without sending any input.
-func (d *macWindow) checkAccessibleTempo() {
+// events whilst it reads the conflict or checks the tempo and presses Undo.
+func (d *macWindow) checkClient(conflict string) bool {
 	d.t.Helper()
 	done := make(chan struct{})
 	var problem string
 	var unavailable int
 	go func() {
-		problem, unavailable = readTempo()
+		problem, unavailable = checkClient(conflict)
 		close(done)
 	}()
 	d.wait("accessibility client", func() bool {
@@ -189,12 +189,17 @@ func (d *macWindow) checkAccessibleTempo() {
 	})
 	if unavailable != 0 {
 		d.t.Logf("Accessibility client unavailable (AX error %d)", unavailable)
-		return
+		return false
 	}
 	if problem != "" {
 		d.t.Fatal(problem)
 	}
-	d.t.Log("Accessibility client read the focused tempo slider at 101")
+	if conflict == "" {
+		d.t.Log("Accessibility client read 101 BPM, found the selected accent and pressed Undo")
+	} else {
+		d.t.Log("Accessibility client read", conflict)
+	}
+	return true
 }
 
 func (d *macWindow) close() {
@@ -313,9 +318,15 @@ func TestAppKitWindow(t *testing.T) {
 	d.perform("restore click")
 	d.check("press", "Metronome")
 	d.wait("restore metronome", func() bool { return s.Practice == app.DefaultPractice() && clean() })
-	d.perform("controls")
-	d.wait("tempo adjustment", func() bool { return s.Editor.Pattern().BPM == 101 })
-	d.checkAccessibleTempo()
+	increment := func() {
+		d.perform("controls")
+		d.wait("tempo adjustment", func() bool { return s.Editor.Pattern().BPM == 101 })
+	}
+	increment()
+	if d.checkClient("") {
+		d.wait("accessibility Undo", func() bool { return clean() && s.Editor.Pattern().BPM == 100 })
+		increment()
+	}
 	d.perform("reset tempo")
 	d.wait("undo tempo", clean)
 	d.perform("move track")
@@ -365,7 +376,9 @@ func TestAppKitWindow(t *testing.T) {
 		d.wait(step, func() bool {
 			return s.Conflict == i && s.Advice.Reason != "" && s.Advice.Steps != "" && s.Advice.Suggestion != ""
 		})
-		d.check(step, s.Advice.Reason+" "+s.Advice.Steps+" "+s.Advice.Suggestion)
+		text := s.Advice.Reason + " " + s.Advice.Steps + " " + s.Advice.Suggestion
+		d.checkClient(text)
+		d.check(step, text)
 	}
 	d.wait("undo conflict", func() bool { return v.Menu().Playing && clean() })
 	d.perform("stop")
