@@ -297,6 +297,37 @@ func TestRejoinMasterAndKeepOtherClocks(t *testing.T) {
 	}
 }
 
+func TestOwnTempoAtRoundedBoundary(t *testing.T) {
+	// At 139 BPM the second sixteenth falls at frame 5179.856. By
+	// frame 5180 the master is just past it, even though a continuing
+	// track will play the stroke on this frame.
+	for _, tc := range []struct {
+		before, after int
+		want          float32
+	}{
+		{139, 0, .125},   // Rejoin the master and leave the old hit behind.
+		{0, 139, .375},   // Keep the hit when taking a copy of the master.
+		{139, 173, .375}, // Keep the hit through a change in own tempo.
+	} {
+		a, b := testPart(1, []float32{.25}), testPart(2, []float32{.125})
+		a.OwnBPM = tc.before
+		p := testPlan(a, b)
+		p.BPM = 139
+		var m Mixer
+		m.Start(&p)
+		buf := make([]float32, 5180)
+		m.Render(buf)
+		a.OwnBPM = tc.after
+		q := testPlan(a, b)
+		q.BPM = 139
+		m.Update(&q)
+		m.Render(buf[:1])
+		if buf[0] != tc.want {
+			t.Errorf("own tempo %d to %d: got %g, want %g", tc.before, tc.after, buf[0], tc.want)
+		}
+	}
+}
+
 func TestFarIntoFastTuplet(t *testing.T) {
 	row := testPart(1, []float32{.5})
 	row.Grid = music.Grid{Steps: 32, Beats: 1, Tuplet: true}

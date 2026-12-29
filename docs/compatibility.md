@@ -62,6 +62,12 @@ the overview is unavailable. A live tempo change can invalidate the original
 alignment of independent clocks until the next Play. Muting does not shorten
 the cycle or erase written strokes.
 
+Turning on Own BPM copies the master position, including a stroke due
+on the current frame. When you [rejoin the master](https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/audio/src/sequencer.rs),
+start with the first stroke at or after its exact position. Even at equal
+BPM, a stroke on the old clock can fall just before this point and round
+onto the same frame. Leave that stroke behind.
+
 During a [count-in](https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/audio/src/sequencer.rs),
 count backwards from the first beat of the groove. Changing the bar length
 can move the accents. Keep the original number of beats until the next

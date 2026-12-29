@@ -462,6 +462,13 @@ and overflowing spans and invalid rates before the first byte.
 
 ## Count-in and playheads
 
+At 139 BPM and 48 kHz, step two falls at frame 5,179.856 and rounds to
+5,180. [Switch Own BPM off](../internal/audio/mixer_test.go) at that frame
+and only the track already on the master clock sounds. Switching it on
+or changing the independent tempo keeps both hits. A snare comparison
+with Syzygy v2.1.0 at 13 tempos and six rates matched all 3,527,992 frames
+after correcting the equal-tempo case.
+
 At 100 BPM with 256 queued frames at 48 kHz, subtracting two rounded
 beat positions put the start of bar two at 3.9999999999999996 beats.
 The [player](../internal/player/player.go) now publishes whole ticks.

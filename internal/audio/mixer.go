@@ -137,7 +137,10 @@ func (m *Mixer) Update(p *Plan) {
 			start = l.ticks
 		}
 		if part.Grid != previous.Grid || part.OwnBPM != previous.OwnBPM || part.bpm(p.BPM) != l.tempo {
-			l.align(part, p, start, start == l.ticks)
+			// A rejoining track takes only strokes at or after the
+			// master position, even when both clocks showed the same BPM.
+			rejoining := previous.OwnBPM != 0 && part.OwnBPM == 0
+			l.align(part, p, start, !rejoining)
 		}
 	}
 	m.remap(old, dest, &oldLanes)
