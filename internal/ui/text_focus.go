@@ -111,21 +111,20 @@ func (v *View) fileShortcut(gtx layout.Context) key.Event {
 	if v.session.Path != "" {
 		save.Required, save.Optional = key.ModShortcut|key.ModShift, 0
 	}
-	// AppKit replays Export Overview without Option to avoid starting
-	// an accent. Only listen for that handoff inside a native text edit.
-	var overviewMenu event.Filter
-	if v.nativePanels && v.textFocused(gtx) {
-		overviewMenu = key.Filter{Name: "E", Required: key.ModCommand | key.ModCtrl}
-	}
 	for {
-		ev, ok := gtx.Event(save, openKey, exportKey, overviewKey, overviewMenu)
+		ev, ok := gtx.Event(save, openKey, exportKey, overviewKey)
 		if !ok {
 			return key.Event{}
 		}
-		if k := ev.(key.Event); k.State == key.Press {
-			if k.Name == "E" && k.Modifiers == key.ModCommand|key.ModCtrl {
-				k.Modifiers = overviewKey.Required
-			}
+		k := ev.(key.Event)
+		if k.State == key.Press {
+			return k
+		}
+		// AppKit sends both halves together. Its text interpreter can
+		// consume the Command-Option-E press before it reaches Gio.
+		// The matching release still marks the end of the notation.
+		if v.nativePanels && k.Name == overviewKey.Name && k.Modifiers == overviewKey.Required && v.textFocused(gtx) {
+			k.State = key.Press
 			return k
 		}
 	}

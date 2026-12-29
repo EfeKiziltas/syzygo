@@ -19,8 +19,9 @@ func TestOverviewDuringNativeEdit(t *testing.T) {
 	w := window(t, 1000, 736)
 	w.NativePanels(true)
 	w.EnableAccess(true)
-	const handoff = key.ModCommand | key.ModCtrl
-	w.shortcut("E", handoff)
+	release := key.Event{Name: "E", Modifiers: key.ModShortcut | key.ModAlt, State: key.Release}
+	w.router.Queue(release)
+	w.frame()
 	if w.dialog != nil {
 		t.Fatal("received a text command without a field")
 	}
@@ -29,7 +30,7 @@ func TestOverviewDuringNativeEdit(t *testing.T) {
 	w.shortcut("A", key.ModShortcut)
 	w.router.Queue(key.EditEvent{Range: w.router.EditorState().Selection.Range, Text: "g"},
 		key.SelectionEvent{Start: 1, End: 1})
-	w.queueShortcut("E", handoff)
+	w.router.Queue(release)
 	w.router.Queue(key.EditEvent{Range: key.Range{Start: 1, End: 1}, Text: "x"},
 		key.SelectionEvent{Start: 2, End: 2})
 	w.frame()

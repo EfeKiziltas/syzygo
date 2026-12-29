@@ -260,9 +260,9 @@ answers for the window goroutine. When a text field is active,
 keystrokes. The pattern editor also uses this route for its File commands.
 This keeps the command between the last stroke and the typing that follows
 it. The menu definition supplies the binding even if macOS displays a
-different shortcut. For Export Overview the menu keeps Command–Option–E.
-Only the handoff to a [focused text field](internal/ui/text_focus.go)
-uses Control in place of Option, as AppKit can treat Option–E as an accent.
+different shortcut. AppKit sends the press and release together. If text
+input consumes the Command–Option–E press, the [focused text field](internal/ui/text_focus.go)
+can still recognise Export Overview from its release.
 
 Each view holds its own theme. Choose
 both light and dark colours where a drawing style is defined. The Linux
