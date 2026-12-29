@@ -221,6 +221,7 @@ func (c canvas) amount(b box, id, name string, style numberStyle, n integer) {
 		edit.history.open(e, value)
 		e.SetCaret(0, len(value))
 		c.number = edit
+		c.nav.restore = focusSite{tag: e}
 		c.gtx.Execute(key.FocusCmd{Tag: e})
 		c.numberField(b, name, edit)
 		return

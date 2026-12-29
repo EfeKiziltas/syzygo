@@ -171,13 +171,19 @@ func (c canvas) track(g geometry, p document.Pattern, i int) int {
 	}})
 	rateBox := box{g.rate, mid - 15, g.mix - g.rate - 14, 30}
 	grid := t.Grid.String()
-	rate, _ := c.hit(rateBox, id+"rate", name+"step duration "+grid, true)
+	duration := name + "step duration " + grid
+	own := ""
+	if t.OwnBPM != 0 {
+		own = fmt.Sprintf("%d BPM", t.OwnBPM)
+		duration += " · Own tempo " + own
+	}
+	rate, _ := c.hit(rateBox, id+"rate", duration, true)
 	c.fill(rateBox, 5, buttonBase)
 	c.stroke(rateBox, 5, edge)
 	c.centreLabel(box{rateBox.x + 1, rateBox.y, rateBox.w - 14, 30}, grid, 13, foreground)
 	c.icon(box{rateBox.x + rateBox.w - 17, rateBox.y, 16, 30}, downIcon, 15, grey)
-	if t.OwnBPM != 0 {
-		c.centreLabel(box{rateBox.x, mid + 15, rateBox.w, 18}, fmt.Sprintf("%d BPM", t.OwnBPM), 11, tint)
+	if own != "" {
+		c.centreLabel(box{rateBox.x, mid + 15, rateBox.w, 18}, own, 11, tint)
 	}
 
 	bw := min(30, max(25, c.width/39))
@@ -198,10 +204,12 @@ func (c canvas) track(g geometry, p document.Pattern, i int) int {
 	volume := integer{t.Volume, 0, 100, func(n int) { change(func(t *document.Track) { t.Volume = n }) }}
 	c.fader(box{x, mid - 15, volumeEnd - x, 30}, box{volumeEnd + 1, mid - 16, c.width - volumeEnd - 40, 32},
 		id+"volume", name+"volume", volume, tint, percent)
-	more := c.iconButton(box{c.width - 36, mid - 16, 28, 32}, id+"edit", name+"settings", moreIcon, true)
+	settings := name + "settings"
 	if t.EQ != [3]int{} {
+		settings += " · EQ active"
 		c.centreLabel(box{c.width - 39, mid + 11, 34, 19}, "EQ", 11, tint)
 	}
+	more := c.iconButton(box{c.width - 36, mid - 16, 28, 32}, id+"edit", settings, moreIcon, true)
 	if more || selectSound || rate {
 		if c.inspector == t.ID {
 			c.inspector = 0

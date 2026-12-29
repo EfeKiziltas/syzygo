@@ -224,6 +224,11 @@ func (n *navigation) neighbour(src focusSite, dir key.Name) int {
 func (n *navigation) nearby(last focusSite) int {
 	best, score := -1, 1<<30
 	for i, s := range n.sites {
+		// Losing a control must not start typing in a nearby field or
+		// divert Undo to its private text history.
+		if _, field := s.tag.(*widget.Editor); field {
+			continue
+		}
 		x, y, d := s.b.centre()-last.b.centre(), s.b.mid()-last.b.mid(), s.row-last.row
 		value := max(d, -d)*1000000 + max(x, -x) + 3*max(y, -y)
 		if last.group != "" && s.group != last.group {

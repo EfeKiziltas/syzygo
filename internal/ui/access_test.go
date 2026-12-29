@@ -13,6 +13,7 @@ import (
 	"github.com/EfeKiziltas/syzygo/internal/app"
 	"github.com/EfeKiziltas/syzygo/internal/document"
 	"github.com/EfeKiziltas/syzygo/internal/instrument"
+	"github.com/EfeKiziltas/syzygo/internal/music"
 	"github.com/EfeKiziltas/syzygo/internal/storage"
 )
 
@@ -889,6 +890,47 @@ func TestClosedPanelsRejectLateAdjustments(t *testing.T) {
 	}
 }
 
+func TestRetireRateFields(t *testing.T) {
+	for _, field := range []string{"bpm", "tsteps", "tbeats"} {
+		t.Run(field, func(t *testing.T) {
+			w := window(t, 1200, 1000)
+			e := w.session.Editor
+			w.EnableAccess(true)
+			w.activate(t, "1/sound")
+			w.activate(t, "1/own")
+			w.activate(t, "1/Tuplet")
+			original := e.Pattern()
+			want := original.Tracks[0]
+			button := "1/" + music.Eighth.String()
+			if field == "bpm" {
+				button = "1/own"
+				want.OwnBPM = 0
+			} else {
+				want.Grid = music.Eighth
+			}
+			amount := "1/" + field + "/value"
+			w.focusButton(t, amount)
+			old := w.access.ids[&w.controls[amount].Clickable]
+			if old == 0 {
+				t.Fatal("missing number")
+			}
+			// A pending increment must not turn Own tempo back on or
+			// change the spacing of an ordinary eighth note.
+			w.controls[button].Click()
+			w.QueueAccess(AccessAction{ID: old, Action: "increment"})
+			w.frame()
+			if e.Pattern().Tracks[0] != want || w.controls[amount] != nil {
+				t.Fatal("adjustment reached the previous rhythm")
+			}
+			w.frame()
+			w.shortcut("Z", key.ModShortcut)
+			if !e.Pattern().Equal(original) {
+				t.Fatal("Undo did not restore the rhythm")
+			}
+		})
+	}
+}
+
 func TestAccessRecheck(t *testing.T) {
 	w := window(t, 820, 480)
 	w.EnableAccess(true)
@@ -1166,6 +1208,12 @@ func TestReaderAdjustsMovedTrack(t *testing.T) {
 		if after.ID != control.ID || after.Number != control.Number+1 || e.Pattern().Tracks[0] != start.Tracks[1] {
 			t.Fatal("lost the original track", control, after)
 		}
+		if field == "tempo" {
+			rate := w.accessItem(t, "button", "Track 2 step duration")
+			if !strings.HasSuffix(rate.Label, "Own tempo 101 BPM") {
+				t.Fatal("missing tempo on the moved track", rate)
+			}
+		}
 		w.shortcut("Z", key.ModShortcut)
 		if p := e.Pattern(); p.Tracks[1] != start.Tracks[0] {
 			t.Fatal("Undo did not restore the value on the moved track", field)
@@ -1174,6 +1222,21 @@ func TestReaderAdjustsMovedTrack(t *testing.T) {
 		if !e.Pattern().Equal(start) {
 			t.Fatal("Undo did not restore the order", field)
 		}
+	}
+}
+
+func TestAccessibleEQIndicator(t *testing.T) {
+	w := window(t, 1000, 736)
+	w.EnableAccess(true)
+	w.activate(t, "1/edit")
+	w.assisted(w.accessItem(t, "slider", "Track 1 High").ID, "increment", "")
+	w.activate(t, "1/close")
+	if got := w.accessItem(t, "button", "Track 1 settings").Label; !strings.HasSuffix(got, "EQ active") {
+		t.Fatal("missing EQ indicator", got)
+	}
+	w.shortcut("Z", key.ModShortcut)
+	if got := w.accessItem(t, "button", "Track 1 settings").Label; got != "Track 1 settings" {
+		t.Fatal("stale EQ indicator", got)
 	}
 }
 

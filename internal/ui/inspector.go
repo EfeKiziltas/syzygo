@@ -33,6 +33,48 @@ func (c canvas) inspectorGrid(t document.Track, n int) (per int, hats bool, line
 	return
 }
 
+var rateChoices = [...]struct {
+	label string
+	grid  music.Grid
+}{
+	{music.Quarter.String(), music.Quarter},
+	{music.Eighth.String(), music.Eighth},
+	{music.Triplet.String(), music.Triplet},
+	{music.Sixteenth.String(), music.Sixteenth},
+	{"Tuplet", music.DefaultTuplet},
+}
+
+// Changing the grid affects both the pads and the height of the inspector.
+// Retire the old tempo or tuplet fields before a queued adjustment can
+// write into the new rhythm.
+func (c canvas) readRate() {
+	track := c.inspector
+	row := c.rows[track]
+	if row == nil {
+		return
+	}
+	id, e := row.labels.id, c.session.Editor
+	for _, choice := range rateChoices {
+		if c.takeClick(c.controls[id+choice.label]) {
+			e.EditTrack(track, func(t *document.Track) {
+				if !t.Grid.Tuplet || !choice.grid.Tuplet {
+					t.Grid = choice.grid
+				}
+			})
+		}
+	}
+	if c.takeClick(c.controls[id+"own"]) {
+		master := e.Pattern().BPM
+		e.EditTrack(track, func(t *document.Track) {
+			if t.OwnBPM == 0 {
+				t.OwnBPM = master
+			} else {
+				t.OwnBPM = 0
+			}
+		})
+	}
+}
+
 func (c canvas) inspect(y int, t document.Track, w *rowState, id, name string) int {
 	c.panel.settings = t.ID
 	editor, trackID := c.session.Editor, t.ID
@@ -109,32 +151,14 @@ func (c canvas) inspect(y int, t document.Track, w *rowState, id, name string) i
 
 	yy += lines*35 + 4
 	c.label(box{31, yy, 75, 29}, "Rate", 13, grey)
-	for i, g := range []music.Grid{music.Quarter, music.Eighth, music.Triplet, music.Sixteenth, music.DefaultTuplet} {
-		label := g.String()
-		if g.Tuplet {
-			label = "Tuplet"
-		}
+	for i, choice := range rateChoices {
+		label, g := choice.label, choice.grid
 		b := box{116 + i*68, yy, 61, 28}
-		if c.choices(id+"grid").chip(b, id+label, label, name+label, t.Grid == g || t.Grid.Tuplet && g.Tuplet, tint) {
-			change(func(t *document.Track) {
-				if !t.Grid.Tuplet || !g.Tuplet {
-					t.Grid = g
-				}
-			})
-		}
+		c.choices(id+"grid").chip(b, id+label, label, name+label, t.Grid == g || t.Grid.Tuplet && g.Tuplet, tint)
 	}
-	if c.selectable(box{476, yy, 105, 28}, id+"own", "Own tempo", name+"own tempo", t.OwnBPM != 0, tint, semantic.CheckBox) {
-		bpm := editor.Pattern().BPM
-		change(func(t *document.Track) {
-			if t.OwnBPM == 0 {
-				t.OwnBPM = bpm
-			} else {
-				t.OwnBPM = 0
-			}
-		})
-	}
+	c.selectable(box{476, yy, 105, 28}, id+"own", "Own tempo", name+"own tempo", t.OwnBPM != 0, tint, semantic.CheckBox)
 	if t.OwnBPM != 0 {
-		c.stepper(box{590, yy, 110, 28}, id+"bpm", name+"tempo", plain, integer{t.OwnBPM, music.MinBPM, music.MaxBPM, func(n int) {
+		c.stepper(box{590, yy, 110, 28}, id+"bpm", name+"tempo in BPM", plain, integer{t.OwnBPM, music.MinBPM, music.MaxBPM, func(n int) {
 			change(func(t *document.Track) { t.OwnBPM = n })
 		}})
 		c.label(box{711, yy, 45, 28}, "BPM", 13, grey)
