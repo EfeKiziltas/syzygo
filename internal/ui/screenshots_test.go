@@ -26,6 +26,7 @@ func TestScreenshots(t *testing.T) {
 	if err := os.MkdirAll(dir, 0755); err != nil {
 		t.Fatal(err)
 	}
+	t.Run("Pad changes", checkPadChanges)
 	snap := func(name string, w *testWindow) {
 		t.Helper()
 		w.frame()

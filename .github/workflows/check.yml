@@ -32,7 +32,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y pkg-config libasound2-dev libwayland-dev \
             libxkbcommon-x11-dev libx11-xcb-dev libxcursor-dev libxfixes-dev \
-            libvulkan-dev libegl-dev libgles-dev libffi-dev
+            libvulkan-dev libegl-dev libgles-dev libffi-dev libegl-mesa0 libgl1-mesa-dri
       - &validate
         name: Check formatting and dependencies
         run: |
@@ -52,6 +52,12 @@ jobs:
           go build -mod=readonly ./cmd/...
           go test -mod=readonly -count=1 ./...
           go test -mod=readonly -race -short -count=1 ./...
+      - name: Render both Gio windows and compare pad changes
+        env:
+          EGL_PLATFORM: surfaceless
+          LIBGL_ALWAYS_SOFTWARE: '1'
+        run: |
+          SYZYGO_SCREENSHOTS="$RUNNER_TEMP/screenshots" go test -mod=readonly -count=1 -v -run '^TestScreenshots$' ./internal/ui
       - &timing
         name: Measure 16 tracks in memory and against a simulated device clock
         if: github.event_name != 'pull_request'
