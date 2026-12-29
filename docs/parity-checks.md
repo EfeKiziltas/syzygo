@@ -1411,6 +1411,16 @@ at key delays from 1 to 80 ms left just `X`. Undo selected all seven steps,
 including the identical first accent. The field checks also start at the
 beginning and middle of the line and type two steps before the next frame.
 
+The [field history tests](../internal/ui/text_history_test.go) also cover
+typing straight after Undo, Left Arrow, Shift-Left and Backspace. Before
+this change, Undo followed by Select All and `X` could bring back the
+ghost note just removed. That happened in five of ten Linux window
+trials at `e9d0674`. Repeating the test with commands in order left `X`
+in all ten. A second run from the end of the line gave `X.x.x.X.` after
+Left Arrow and `X.x.x.X` after Shift-Left, six times each. Undo restored
+`X.x.x..` every time. In 120 comparisons with the same keys sent in
+separate frames, text, selection, Undo and Redo agreed.
+
 The [paste checks](../internal/ui/paste_test.go) cover a failed clipboard
 read, a signed gain, extra text between digits, a partial selection and
 Undo. Limit the recognised digits and signs in one pass. A clipboard

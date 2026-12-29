@@ -89,9 +89,10 @@ in a logged-in desktop session. Each window runs in its own process,
 as it does when you start the two commands. The first test opens a Gio window, checks focus from
 AppKit, uses Command-Z and Up Arrow, checks that the track handle stays
 focused on a move, types unfinished notation and reads its warning.
-It also clicks past the last note, sends Command-A and `X` in the same
-turn and checks that only the accent remains. Undo should restore and
-select all seven steps.
+It also clicks past the last note and types `X` in the same turn as a
+cursor move. Left Arrow inserts an accent before the last rest. Shift-Left
+replaces that rest. Command-A replaces all seven steps, even immediately
+after Command-Z. Undo should restore the original part and its selection.
 It selects one character, replaces the stroke with a ghost note and
 checks the insertion point. The hidden field must refuse further edits.
 The test also tries macOS's accessibility client API. After an AppKit

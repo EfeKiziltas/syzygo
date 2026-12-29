@@ -140,11 +140,16 @@ widget has no reason to write files or notify every consumer of a mute.
 
 For the focused text field, [textKeys](internal/ui/text_keys.go) passes
 keystrokes and clipboard replies to the same Gio editor in order. A letter
-typed immediately after Select All can still carry the old insertion point.
-Apply earlier edits first, then replace the selection. A reusable Gio input
-router lets the editor handle its ordinary commands and report the resulting
-selection, surrounding text and clipboard writes to the window. Pointer
-input stays with the window and Undo stays with the field history.
+typed immediately after Select All, a cursor move or Undo can still carry
+the old insertion point. Apply the command first. If the letter uses the
+previous insertion point, move it and the following caret to match the
+new selection. Honour an explicit replacement elsewhere in the text.
+Keep each command separate from adjacent typing in the field history.
+
+A reusable Gio input router lets the editor handle its ordinary commands
+and report the resulting selection, surrounding text and clipboard writes
+to the window. Pointer input stays with the window and Undo stays with
+the field history.
 Use a distinct clipboard target for as long as that field keeps focus
 and its history is current. Changing a pad, closing the settings or
 entering another field retires the target. When upgrading Gio, check
