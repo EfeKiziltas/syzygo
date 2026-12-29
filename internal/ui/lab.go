@@ -49,7 +49,7 @@ func (v *View) bindDraft() {
 	v.session.Kit, v.session.Editor = s.Kit, s.Current.Editor
 	v.list.Position = layout.Position{}
 	v.scroll = nil
-	v.menuVersion++
+	v.retireMenu()
 }
 
 func (v *View) hearLabChange(before document.Track) {
@@ -159,7 +159,7 @@ func (v *View) layoutLab(gtx layout.Context) layout.Dimensions {
 	}
 	if target := s.Target(); target != v.lab.last {
 		v.lab.last = target
-		v.menuVersion++
+		v.retireMenu()
 		gtx.Execute(op.InvalidateCmd{})
 	}
 	v.changedOutput = false

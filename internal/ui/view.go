@@ -27,7 +27,7 @@ type View struct {
 	nativePanels                      bool
 	panelSerial                       uint64
 	menuEvents                        []MenuAction
-	menuVersion                       uint64
+	menuVersion, actionsSince         uint64
 	menuBlocked, menuPlaying          bool
 	playPressed                       bool
 	session                           *app.Session
@@ -151,7 +151,7 @@ func (v *View) Output(err error) {
 			}
 		}
 		v.changedOutput = true
-		v.menuVersion++
+		v.retireMenu()
 	}
 	v.ready = err == nil
 	v.outputError = err

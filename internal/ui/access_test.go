@@ -684,6 +684,33 @@ func TestAssistedEditBeforeMenu(t *testing.T) {
 	}
 }
 
+func TestAssistedCommandsAcrossPlayback(t *testing.T) {
+	w := window(t, 820, 480)
+	w.EnableAccess(true)
+	w.frame()
+	press := func(role, label string) {
+		t.Helper()
+		w.QueueAccess(AccessAction{ID: w.accessItem(t, role, label).ID, Action: "press"})
+	}
+	press("button", "Play")
+	press("checkbox", "Track 1 mute")
+	w.menu("undo")
+	for range 3 {
+		w.frame()
+	}
+	s := w.session
+	if !s.WantPlay || s.Dirty() || !s.Editor.CanRedo() {
+		t.Fatal("starting playback lost Mute or Undo")
+	}
+	press("checkbox", "Track 1 mute")
+	press("button", "Stop")
+	w.menu("save")
+	w.frame()
+	if s.WantPlay || !s.Editor.Pattern().Tracks[0].Muted || w.dialog == nil || w.dialog.action != saveFile {
+		t.Fatal("stopping playback lost Mute or Save")
+	}
+}
+
 func TestAssistedIncrementAfterUndo(t *testing.T) {
 	w := window(t, 1000, 736)
 	w.EnableAccess(true)

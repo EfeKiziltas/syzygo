@@ -58,7 +58,7 @@ func (v *View) AnswerPanel(id uint64, path string, replace *storage.Target) {
 	if d == nil || !d.native || id == 0 || d.panelID != id || v.CloseApproved {
 		return
 	}
-	v.menuVersion++
+	v.retireMenu()
 	if path == "" {
 		v.cancelDialog()
 		return

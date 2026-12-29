@@ -41,28 +41,41 @@ func (v *View) Menu() MenuState {
 	}
 }
 
+// A sheet, a new target or a replacement output retires the menu.
+// Changing just the Play title must not cancel a queued Save or Undo.
+func (v *View) retireMenu() {
+	v.menuVersion++
+	v.actionsSince = v.menuVersion
+}
+
 func (v *View) syncMenu() {
-	// A delayed command still belongs to the displayed Play or Stop.
-	// Changing that title retires events from the previous menu.
-	if blocked := v.modalOpen(); blocked != v.menuBlocked || v.session.WantPlay != v.menuPlaying {
-		v.menuBlocked = blocked
-		v.menuPlaying = v.session.WantPlay
+	blocked := v.modalOpen()
+	switch {
+	case blocked != v.menuBlocked:
+		v.retireMenu()
+	case v.session.WantPlay != v.menuPlaying:
 		v.menuVersion++
-		if v.lab != nil {
-			v.lab.stopSince = v.menuVersion
-		}
+	default:
+		return
+	}
+	v.menuBlocked = blocked
+	v.menuPlaying = v.session.WantPlay
+	if v.lab != nil {
+		v.lab.stopSince = v.menuVersion
 	}
 }
 
 func (v *View) currentMenu(action MenuAction) bool {
-	if action.Version == v.menuVersion {
-		return true
+	if action.Version >= v.menuVersion {
+		return action.Version == v.menuVersion
+	}
+	if action.Name != "play" {
+		return action.Version >= v.actionsSince
 	}
 	// A Sound Lab save replaces the draft and retires its commands.
 	// Stop still belongs to the same uninterrupted playback. Opening a
 	// question, stopping or starting again ends that interval.
-	return v.lab != nil && action.Name == "play" && v.menuPlaying && v.session.WantPlay &&
-		action.Version >= v.lab.stopSince && action.Version < v.menuVersion
+	return v.lab != nil && v.menuPlaying && v.session.WantPlay && action.Version >= v.lab.stopSince
 }
 
 // QueueMenu runs on the window goroutine. Recheck the version again
