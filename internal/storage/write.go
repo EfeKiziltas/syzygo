@@ -81,6 +81,23 @@ func Destination(path string, replace bool) (Target, error) {
 func (t Target) Path() string { return t.real }
 func (t Target) Exists() bool { return t.before != nil }
 
+// Replacement captures the existing file when a name is confirmed or
+// offered for replacement. No file means no permission to overwrite.
+func Replacement(path string) (*Target, error) {
+	t, err := Destination(path, true)
+	if err != nil || !t.Exists() {
+		return nil, err
+	}
+	return &t, nil
+}
+
+// SameVersion requires both the selected name and the resolved file.
+// Choosing another link to the same file needs a fresh confirmation.
+func (t Target) SameVersion(approved Target) bool {
+	return t.Exists() && t.path == approved.path && t.real == approved.real &&
+		SameFileVersion(t.before, approved.before)
+}
+
 // WriteNew never replaces an existing name, including a dangling link.
 func WriteNew(path string, encode func(io.Writer) error) error {
 	t, err := Destination(path, false)
@@ -166,7 +183,7 @@ func (t Target) write(encode func(io.Writer) error, sync func(*os.File) error, r
 		return err
 	}
 	info, err := os.Lstat(t.real)
-	if err != nil || !os.SameFile(info, t.before) || info.Size() != t.before.Size() || info.Mode() != t.before.Mode() || !info.ModTime().Equal(t.before.ModTime()) {
+	if err != nil || !SameFileVersion(info, t.before) {
 		return ErrChanged
 	}
 	return rename(f.Name(), t.real)

@@ -1,4 +1,4 @@
-package app
+package storage
 
 import (
 	"os"
@@ -6,5 +6,5 @@ import (
 )
 
 func changeTime(info os.FileInfo) syscall.Timespec {
-	return info.Sys().(*syscall.Stat_t).Ctimespec
+	return info.Sys().(*syscall.Stat_t).Ctim
 }

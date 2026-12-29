@@ -11,6 +11,7 @@ import (
 	"sync"
 	"syscall"
 	"testing"
+	"time"
 
 	"github.com/EfeKiziltas/syzygo/internal/document"
 	"github.com/EfeKiziltas/syzygo/internal/instrument"
@@ -127,6 +128,82 @@ func TestReplacementAndLinks(t *testing.T) {
 	}
 	if err := target.Write(payload("stale")); !errors.Is(err, ErrChanged) || string(read(t, real)) != "B" {
 		t.Fatal("stale writer", err)
+	}
+}
+
+func TestReplacementFileIdentity(t *testing.T) {
+	dir := t.TempDir()
+	path, next := filepath.Join(dir, "first"), filepath.Join(dir, "second")
+	link, other := filepath.Join(dir, "link"), filepath.Join(dir, "other")
+	if missing, err := Replacement(path); err != nil || missing != nil {
+		t.Fatal("cannot approve an absent file", err)
+	}
+	put(t, path, []byte("first"))
+	put(t, next, []byte("second"))
+	for _, alias := range []string{link, other} {
+		if err := os.Symlink(path, alias); err != nil {
+			t.Fatal(err)
+		}
+	}
+	version := func(name string) Target {
+		t.Helper()
+		file, err := Replacement(name)
+		if err != nil || file == nil {
+			t.Fatal(name, err)
+		}
+		return *file
+	}
+	original := version(link)
+	if !original.SameVersion(version(link)) || original.SameVersion(version(other)) {
+		t.Fatal("a replacement decision belongs to one name")
+	}
+	redirect := filepath.Join(dir, "redirect")
+	if err := os.Symlink(next, redirect); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(redirect, link); err != nil {
+		t.Fatal(err)
+	}
+	if original.SameVersion(version(link)) || !errors.Is(original.Write(payload("stale")), ErrChanged) {
+		t.Fatal("accepted a redirected link")
+	}
+	if string(read(t, path)) != "first" || string(read(t, next)) != "second" {
+		t.Fatal("changed the old or the new file")
+	}
+}
+
+func TestPreservedModificationDate(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "take.wav")
+	stamp := time.Unix(1_730_000_000, 0)
+	write := func(content string) *Target {
+		t.Helper()
+		put(t, path, []byte(content))
+		if err := os.Chtimes(path, stamp, stamp); err != nil {
+			t.Fatal(err)
+		}
+		target, err := Replacement(path)
+		if err != nil || target == nil {
+			t.Fatal(err)
+		}
+		return target
+	}
+	original := write("original")
+	err := original.Write(func(w io.Writer) error {
+		for range 32 {
+			next := write("modified")
+			if changeTime(original.before) == changeTime(next.before) {
+				continue
+			}
+			if original.SameVersion(*next) {
+				t.Fatal("preserving the date and length hid a change")
+			}
+			return payload("stale")(w)
+		}
+		t.Skip("the filesystem did not distinguish the status change times")
+		return nil
+	})
+	if !errors.Is(err, ErrChanged) || string(read(t, path)) != "modified" {
+		t.Fatal("missed an in-place change during export", err)
 	}
 }
 

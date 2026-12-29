@@ -8,6 +8,18 @@ import (
 	"syscall"
 )
 
+// SameFileVersion compares snapshots from os.Stat or os.Lstat. The
+// status change time can reveal an in-place edit even when a copy
+// preserves the old modification date. Two missing files compare equal
+// so the recording cache can also remember a failed lookup.
+func SameFileVersion(a, b os.FileInfo) bool {
+	if a == nil || b == nil {
+		return a == nil && b == nil
+	}
+	return os.SameFile(a, b) && a.Size() == b.Size() && a.Mode() == b.Mode() &&
+		a.ModTime().Equal(b.ModTime()) && changeTime(a) == changeTime(b)
+}
+
 // ReadRegular checks the path and the opened file, then bounds the actual
 // read. A pipe or directory cannot hold up an import or a file comparison.
 func ReadRegular(path string, limit int64) ([]byte, error) {

@@ -47,13 +47,6 @@ func settled(info os.FileInfo, at time.Time) bool {
 	return info == nil || !at.Before(info.ModTime().Add(3*time.Second))
 }
 
-func unchanged(a, b os.FileInfo) bool {
-	if a == nil || b == nil {
-		return a == nil && b == nil
-	}
-	return os.SameFile(a, b) && a.Size() == b.Size() && a.ModTime().Equal(b.ModTime()) && changeTime(a) == changeTime(b)
-}
-
 func (c *sampleCache) get(key sampleKey, why refresh) recording {
 	if c.entries == nil {
 		c.entries = make(map[sampleKey]recording)
@@ -67,7 +60,7 @@ func (c *sampleCache) get(key sampleKey, why refresh) recording {
 	now := c.now()
 	info, _ := os.Stat(key.path)
 	old, known := c.entries[key]
-	if known && why != reselect && unchanged(old.info, info) {
+	if known && why != reselect && storage.SameFileVersion(old.info, info) {
 		stable := settled(info, old.readAt)
 		switch {
 		case old.err == nil && (why == checkChanges || stable):
