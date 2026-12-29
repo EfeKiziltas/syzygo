@@ -152,8 +152,19 @@ Keep each command separate from adjacent typing in the field history.
 
 A reusable Gio input router lets the editor handle its ordinary commands
 and report the resulting selection, surrounding text and clipboard writes
-to the window. Pointer input stays with the window and Undo stays with
-the field history.
+to the window. The window handles selection and dragging. The
+[press target](internal/ui/text.go) over each field marks when the
+click came in. Apply earlier keystrokes, let Gio move the caret, then
+process later keystrokes. On moving from tempo to notation, finish the
+number and use the latest pattern, including a pad change or new length.
+The first letter belongs at the click even if the desktop still reports
+the selection in the number.
+
+Gio drops text that arrives without a focus target. While notation is
+visible and no control has focus, its press target keeps events available
+until the window can resolve the click. It is outside the Tab order,
+accepts no edits and leaves Space available for playback.
+
 Use a distinct clipboard target for as long as that field keeps focus
 and its history is current. Changing a pad, closing the settings or
 entering another field retires the target. When upgrading Gio, check

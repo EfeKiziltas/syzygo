@@ -1438,6 +1438,23 @@ Left Arrow and `X.x.x.X` after Shift-Left, six times each. Undo restored
 `X.x.x..` every time. In 120 comparisons with the same keys sent in
 separate frames, text, selection, Undo and Redo agreed.
 
+In a private Linux window at `5380be5`, clicking past the last rest
+and typing `g` within 1 to 8 ms left `gX.x.x..` in nine of twelve trials
+from the start of the line. With input in order, all twelve returned
+`X.x.x..g`. Another twelve after Escape and twelve from the tempo field
+gave the same result. Undo restored `X.x.x..` every time.
+The [click tests](../internal/ui/text_test.go)
+also leave tempo with a final digit pending, put a letter before the
+click, Shift-click and click on the frame immediately after Escape.
+Space must still play and stop when the open field has no focus.
+
+In 40 comparisons with separate redraws, the letter also had to
+preserve the latest part. For example, changing the first pad and
+immediately adding a ghost note must leave `g.x.x..g`. Undo removes
+only the eighth step. Reading the current pattern before the edit
+corrected 24 mismatches, including a change from seven to four steps,
+Undo and Redo. All 40 then agreed on text, selection and Undo.
+
 The [paste checks](../internal/ui/paste_test.go) cover a failed clipboard
 read, a signed gain, extra text between digits, a partial selection and
 Undo. Limit the recognised digits and signs in one pass. A clipboard

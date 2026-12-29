@@ -89,8 +89,11 @@ in a logged-in desktop session. Each window runs in its own process,
 as it does when you start the two commands. The first test opens a Gio window, checks focus from
 AppKit, uses Command-Z and Up Arrow, checks that the track handle stays
 focused on a move, types unfinished notation and reads its warning.
-It also clicks past the last note and types `X` in the same turn as a
-cursor move. Left Arrow inserts an accent before the last rest. Shift-Left
+It clicks at the right edge of the notation and types `g` immediately,
+both on entering the field and with seven steps selected. The ghost
+note should follow the last rest. Undo should restore the seven steps
+and put the caret at the end. The test also types `X` in the same turn
+as a cursor move. Left Arrow inserts an accent before the last rest. Shift-Left
 replaces that rest. Command-A replaces all seven steps, even immediately
 after Command-Z. Undo should restore the original part and its selection.
 It selects one character, replaces the stroke with a ghost note and
