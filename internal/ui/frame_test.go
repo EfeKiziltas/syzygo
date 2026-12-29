@@ -2,6 +2,7 @@ package ui
 
 import (
 	"image"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -11,6 +12,73 @@ import (
 	"github.com/EfeKiziltas/syzygo/internal/instrument"
 	"github.com/EfeKiziltas/syzygo/internal/music"
 )
+
+func TestAccessUpdatesDuringPlayback(t *testing.T) {
+	w := window(t, 1200, 820)
+	w.EnableAccess(true)
+	s := w.session
+	s.Attach(new(app.Library))
+	t.Cleanup(w.Stop)
+	full := func() {
+		t.Helper()
+		items := w.AccessItems()
+		update, changed := w.TakeAccess()
+		if !changed || update.Partial || !slices.Equal(update.Items, items) {
+			t.Fatalf("want full layer of %d items, got %d, partial %v", len(items), len(update.Items), update.Partial)
+		}
+	}
+	only := func(item AccessItem) {
+		t.Helper()
+		update, changed := w.TakeAccess()
+		if !changed || !update.Partial || len(update.Items) != 1 || update.Items[0] != item {
+			t.Fatalf("want only %q, got %d items, partial %v", item.Label, len(update.Items), update.Partial)
+		}
+	}
+	w.frame()
+	full()
+	s.WantPlay = true
+	s.Flush()
+	render := func(n int) {
+		s.Player.Render(make([]float32, n))
+		s.Player.ReportOutput(256, 604)
+		w.frame()
+	}
+	render(256)
+	full() // Stop replaces Play.
+	render(30000)
+	w.frame() // Skip a publication. The last delivered beat is still 1.
+	only(w.accessItem(t, "text", "Beat 2"))
+	render(30000)
+	only(w.accessItem(t, "text", "Beat 3"))
+	w.frame()
+	if _, changed := w.TakeAccess(); changed {
+		t.Fatal("sent the same beat twice")
+	}
+	w.assisted(w.accessItem(t, "button", "Open pattern").ID, "focus", "")
+	full()
+	mute := w.accessItem(t, "checkbox", "Track 1 mute")
+	w.assisted(mute.ID, "press", "")
+	full() // Focus moved and Undo became available.
+	w.assisted(mute.ID, "press", "")
+	only(w.accessItem(t, "checkbox", "Track 1 mute"))
+
+	w.NativePanels(true)
+	w.menu("open")
+	if len(w.AccessItems()) != 0 {
+		t.Fatal("controls under the sheet")
+	}
+	full()
+	panel, ok := w.TakePanel()
+	if !ok {
+		t.Fatal("missing Open sheet")
+	}
+	w.AnswerPanel(panel.ID, "", nil)
+	w.frame()
+	full()
+	if w.accessItem(t, "checkbox", "Track 1 mute").ID == mute.ID {
+		t.Fatal("reused a retired control")
+	}
+}
 
 // Measure layout, input routing and preparation of the accessibility
 // tree. Reuse a single playback report from the in-memory mixer.

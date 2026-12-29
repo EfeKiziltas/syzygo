@@ -112,8 +112,7 @@ func (c *installation) advance(s *app.Session, v *ui.View) error {
 	command := func(name string) { v.QueueMenu(ui.MenuAction{Name: name, Version: menu.Version}) }
 	switch c.step {
 	case "edit":
-		items, _ := v.TakeAccess()
-		for _, item := range items {
+		for _, item := range v.AccessItems() {
 			if item.Role == "slider" && strings.HasPrefix(item.Label, "Master tempo") {
 				v.QueueAccess(ui.AccessAction{ID: item.ID, Action: "increment"})
 				c.step = "tempo"

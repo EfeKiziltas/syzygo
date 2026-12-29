@@ -111,8 +111,7 @@ func TestCloseWithPendingPress(t *testing.T) {
 	}
 	frame()
 	frame()
-	items, _ := v.TakeAccess()
-	for _, item := range items {
+	for _, item := range v.AccessItems() {
 		if strings.HasPrefix(item.Label, "Track 1 mute") {
 			w.pending = append(w.pending, message{access: ui.AccessAction{ID: item.ID, Action: "press"}})
 		}

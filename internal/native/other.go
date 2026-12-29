@@ -24,6 +24,6 @@ func (w *Window) handle(ev event.Event) {
 }
 func update(ui.MenuState)           {}
 func showPanel(ui.PanelRequest)     {}
-func publishAccess([]ui.AccessItem) {}
+func publishAccess(ui.AccessUpdate) {}
 
 func (w *Window) closeApproved() { w.window.Perform(system.ActionClose) }

@@ -43,7 +43,7 @@ func TestAccessibleControls(t *testing.T) {
 	w := window(t, 820, 480)
 	w.EnableAccess(true)
 	w.frame()
-	if items, ok := w.TakeAccess(); !ok || len(items) == 0 {
+	if update, ok := w.TakeAccess(); !ok || update.Partial || len(update.Items) == 0 {
 		t.Fatal("empty tree")
 	}
 	w.frame()

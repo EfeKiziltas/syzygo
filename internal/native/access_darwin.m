@@ -189,15 +189,15 @@ void syzygoAccessHost(uintptr_t view) {
 }
 
 void syzygoAccessItems(const SyzygoAccessItem *items, size_t count, const char *text,
-                       const SyzygoTextPosition *positions) {
+                       const SyzygoTextPosition *positions, int partial) {
     @autoreleasepool {
         if (!host) return;
         NSDictionary *roles = @{@"checkbox":NSAccessibilityCheckBoxRole,
             @"radio":NSAccessibilityRadioButtonRole, @"link":@"AXLink",
             @"text":NSAccessibilityStaticTextRole, @"slider":NSAccessibilitySliderRole,
             @"scrollbar":NSAccessibilityScrollBarRole, @"editor":NSAccessibilityTextFieldRole};
-        NSMutableDictionary *next = [NSMutableDictionary dictionaryWithCapacity:count];
-        NSMutableArray *children = [NSMutableArray arrayWithCapacity:count];
+        NSMutableDictionary *next = partial ? nil : [NSMutableDictionary dictionaryWithCapacity:count];
+        NSMutableArray *children = partial ? nil : [NSMutableArray arrayWithCapacity:count];
         SyzygoControl *newFocus = nil;
         for (size_t i = 0; i < count; ++i) {
             const SyzygoAccessItem *item = items + i;
@@ -208,6 +208,7 @@ void syzygoAccessItems(const SyzygoAccessItem *items, size_t count, const char *
             NSString *hint = [NSString stringWithUTF8String:text+item->hint];
             SyzygoControl *node = active[key];
             if (!node) {
+                if (partial) continue;
                 node = [kind isEqualToString:@"editor"] ? [SyzygoField new] : [SyzygoControl new];
                 node.host = host;
                 node.serial = item->serial;
@@ -263,9 +264,13 @@ void syzygoAccessItems(const SyzygoAccessItem *items, size_t count, const char *
                 NSAccessibilityPostNotification(node, NSAccessibilityValueChangedNotification);
             else if (active[key] && renamed)
                 NSAccessibilityPostNotification(node, NSAccessibilityTitleChangedNotification);
-            next[key] = node;
-            [children addObject:node];
+            if (!partial) {
+                next[key] = node;
+                [children addObject:node];
+            }
         }
+        // The same children retain their places and keyboard focus.
+        if (partial) return;
         for (NSNumber *key in active) {
             if (!next[key]) [active[key] retire];
         }

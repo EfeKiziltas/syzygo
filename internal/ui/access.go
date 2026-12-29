@@ -27,6 +27,13 @@ type AccessItem struct {
 	Text                        *TextLayout
 }
 
+// AccessUpdate replaces the visible layer, including when it becomes empty.
+// A partial update changes existing items in place, keeping order and focus.
+type AccessUpdate struct {
+	Items   []AccessItem
+	Partial bool
+}
+
 // TextRange uses rune offsets, in reading order, with an exclusive end.
 // The native adapter translates between Gio and the system's text indices.
 type TextRange struct{ Start, End int }
@@ -67,13 +74,13 @@ type accessTarget struct {
 }
 
 type accessState struct {
-	serial              uint64
-	ids, next           map[event.Tag]uint64
-	targets             []accessTarget
-	items, previous     []AccessItem
-	pending             []accessEvent
-	changed, committing bool
-	quiet               bool
+	serial            uint64
+	ids, next         map[event.Tag]uint64
+	targets           []accessTarget
+	items, previous   []AccessItem
+	pending           []accessEvent
+	ready, committing bool
+	quiet             bool
 }
 
 func (a *accessState) busy() bool {
@@ -92,15 +99,39 @@ func (v *View) EnableAccess(enabled bool) {
 	}
 }
 
-// TakeAccess returns the visible layer until the next layout. Republish
-// only after a real change, even while the playhead is moving.
-func (v *View) TakeAccess() ([]AccessItem, bool) {
-	a := v.access
-	if a == nil || !a.changed {
-		return nil, false
+// AccessItems lets the installation check find controls without consuming
+// the native window's next update. Read only until the next layout.
+func (v *View) AccessItems() []AccessItem {
+	if v.access == nil {
+		return nil
 	}
-	a.changed = false
-	return a.items, true
+	return v.access.items
+}
+
+// TakeAccess supplies the native window with changes since its last call.
+// Both the full layer and partial updates are valid until the next layout.
+func (v *View) TakeAccess() (AccessUpdate, bool) {
+	a := v.access
+	if a == nil || !a.ready {
+		return AccessUpdate{}, false
+	}
+	a.ready = false
+	if len(a.items) != len(a.previous) {
+		return AccessUpdate{Items: a.items}, true
+	}
+	// Reuse the old buffer. We only overwrite entries already compared.
+	changes := a.previous[:0]
+	for i := range a.items {
+		old, item := &a.previous[i], &a.items[i]
+		if *old == *item {
+			continue
+		}
+		if old.ID != item.ID || old.Role != item.Role || old.Focused != item.Focused {
+			return AccessUpdate{Items: a.items}, true
+		}
+		changes = append(changes, *item)
+	}
+	return AccessUpdate{Items: changes, Partial: true}, len(changes) > 0
 }
 
 // QueueAccess is called on the window goroutine. Recheck the target after
@@ -215,7 +246,13 @@ func (c canvas) finishAccess(top int, heights []int) {
 		return
 	}
 	defer a.reset()
-	a.items, a.previous = a.previous[:0], a.items
+	// Keep the last published layer for comparison even if the native
+	// window skips a frame.
+	if !a.ready {
+		a.items, a.previous = a.previous, a.items
+	}
+	a.items = a.items[:0]
+	a.ready = true
 	clear(a.next)
 	win := image.Rectangle{Max: c.gtx.Constraints.Max}
 	if c.CloseApproved || c.modalOpen() != c.nav.modal {
@@ -254,7 +291,6 @@ func (c canvas) finishAccess(top int, heights []int) {
 		a.items = append(a.items, item)
 	}
 	a.ids, a.next = a.next, a.ids
-	a.changed = a.changed || !slices.Equal(a.items, a.previous)
 	a.dispatch(c)
 }
 

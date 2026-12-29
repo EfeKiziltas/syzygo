@@ -17,7 +17,8 @@ import (
 
 // Pass only numeric fields and string offsets across the boundary. AppKit
 // takes copies during the call. A frame with no changes makes no call.
-func publishAccess(tree []ui.AccessItem) {
+func publishAccess(update ui.AccessUpdate) {
+	tree := update.Items
 	nodes := make([]C.SyzygoAccessItem, len(tree))
 	var positions []C.SyzygoTextPosition
 	text := make([]byte, 0, len(tree)*48)
@@ -48,7 +49,8 @@ func publishAccess(tree []ui.AccessItem) {
 			}
 		}
 	}
-	C.syzygoAccessItems(unsafe.SliceData(nodes), C.size_t(len(nodes)), (*C.char)(unsafe.Pointer(unsafe.SliceData(text))), unsafe.SliceData(positions))
+	C.syzygoAccessItems(unsafe.SliceData(nodes), C.size_t(len(nodes)),
+		(*C.char)(unsafe.Pointer(unsafe.SliceData(text))), unsafe.SliceData(positions), flag(update.Partial))
 }
 
 // Both halves of a UTF-16 surrogate pair point to the same glyph. The

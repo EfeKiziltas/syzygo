@@ -163,7 +163,7 @@ func (w *Window) AfterFrame() {
 	}
 	state := w.editor.Menu()
 	panel, pick := w.editor.TakePanel()
-	tree, refresh := w.editor.TakeAccess()
+	access, refresh := w.editor.TakeAccess()
 	if state == w.menu && !pick && !refresh {
 		return
 	}
@@ -174,7 +174,7 @@ func (w *Window) AfterFrame() {
 			update(state)
 		}
 		if refresh {
-			publishAccess(tree)
+			publishAccess(access)
 		}
 		if pick {
 			showPanel(panel)

@@ -208,6 +208,12 @@ step names for screen readers and parser choices from the same step definitions
 in `music`. A new display density may affect hit areas and drawing, never the
 number or timing of strokes.
 
+The [view](internal/ui/access.go) keeps the last layer delivered to
+AppKit. Send changed values or bounds by control ID while the order,
+roles and focus stay the same. Otherwise send the whole layer, including
+an empty one when a sheet covers the window. [AppKit](internal/native/access_darwin.m)
+owns native elements and retires them when their controls disappear.
+
 ## How to change the design
 
 Test ownership by tracing the [next likely change](CONTRIBUTING.md#where-a-change-belongs).
