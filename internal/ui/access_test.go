@@ -129,6 +129,41 @@ func TestVoiceOverExample(t *testing.T) {
 	}
 }
 
+func TestAssistedEditOrder(t *testing.T) {
+	w := window(t, 1000, 736)
+	w.EnableAccess(true)
+	w.frame()
+	length := w.accessItem(t, "slider", "Track 1 length")
+	tempo := w.accessItem(t, "slider", "Master tempo")
+	// Deliver both changes in one frame in reverse layout order.
+	w.QueueAccess(AccessAction{ID: length.ID, Action: "increment"})
+	w.assisted(tempo.ID, "increment", "")
+	e := w.session.Editor
+	if p := e.Pattern(); p.BPM != 101 || len(p.Tracks[0].Cell) != 8 {
+		t.Fatal("missed an action")
+	}
+	if !w.accessItem(t, "slider", "Master tempo").Focused {
+		t.Error("focus did not follow the last action")
+	}
+	w.shortcut("Z", key.ModShortcut)
+	if p := e.Pattern(); p.BPM != 100 || len(p.Tracks[0].Cell) != 8 {
+		t.Error("Undo changed the wrong control")
+	}
+}
+
+func TestAssistedTextThenPress(t *testing.T) {
+	w := window(t, 1200, 880)
+	w.EnableAccess(true)
+	w.activate(t, "1/sound")
+	field := w.accessItem(t, "editor", "Track 1 notation")
+	mute := w.accessItem(t, "checkbox", "Track 2 mute")
+	w.QueueAccess(AccessAction{ID: field.ID, Action: "set", Value: "xx.g"})
+	w.assisted(mute.ID, "press", "")
+	if rows := w.session.Editor.Pattern().Tracks; rows[0].Cell != "xx.g" || !rows[1].Muted {
+		t.Fatal("lost input", rows[0].Cell, rows[1].Muted)
+	}
+}
+
 func TestAccessRecheck(t *testing.T) {
 	w := window(t, 820, 480)
 	w.EnableAccess(true)

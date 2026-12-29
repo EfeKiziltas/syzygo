@@ -72,7 +72,7 @@ func (v *View) TakeAccess() ([]AccessItem, bool) {
 // QueueAccess is called on the window goroutine. Recheck the target after
 // input, clipping, scrolling and modal changes before delivering the action.
 func (v *View) QueueAccess(action AccessAction) {
-	if a := v.access; a != nil && !v.CloseApproved {
+	if a := v.access; a != nil && !v.CloseApproved && action.ID != 0 {
 		a.pending = append(a.pending, action)
 	}
 }
@@ -165,23 +165,37 @@ func (c canvas) finishAccess(top int, heights []int) {
 			item.ID = a.serial
 		}
 		a.next[target.tag] = item.ID
-		for _, cmd := range a.pending {
-			if cmd.ID == item.ID {
-				target.act(c, cmd)
-			}
-		}
+		target.item.ID = item.ID
 		a.items = append(a.items, item)
+	}
+	a.ids, a.next = a.next, a.ids
+	a.changed = a.changed || !slices.Equal(a.items, a.previous)
+	a.dispatch(c)
+}
+
+// Follow the reader's action order, even when it moves up the screen.
+// Gio consumes clicks and field edits during the next layout. Keep focus
+// on that edit until then and recheck any remaining targets afterwards.
+func (a *accessState) dispatch(c canvas) {
+	for i, cmd := range a.pending {
+		for j := range a.targets {
+			t := &a.targets[j]
+			if t.item.ID != cmd.ID || t.item.Role == "text" {
+				continue
+			}
+			t.act(c, cmd)
+			if cmd.Action == "press" || (cmd.Action == "set" && t.item.Role == "editor") {
+				a.pending = slices.Delete(a.pending, 0, i+1)
+				return
+			}
+			break
+		}
 	}
 	clear(a.pending)
 	a.pending = a.pending[:0]
-	a.ids, a.next = a.next, a.ids
-	a.changed = a.changed || !slices.Equal(a.items, a.previous)
 }
 
 func (a *accessTarget) act(c canvas, action AccessAction) {
-	if a.item.Role == "text" {
-		return
-	}
 	focus := func() {
 		c.gtx.Execute(key.FocusCmd{Tag: a.tag})
 		c.gtx.Execute(op.InvalidateCmd{})
@@ -190,11 +204,9 @@ func (a *accessTarget) act(c canvas, action AccessAction) {
 	case "focus":
 		focus()
 	case "press":
+		focus()
 		if b, ok := a.tag.(*widget.Clickable); ok {
-			focus()
 			b.Click()
-		} else if _, ok := a.tag.(*widget.Editor); ok {
-			focus()
 		}
 	case "set", "increment", "decrement":
 		if field, ok := a.tag.(*widget.Editor); ok && action.Action == "set" {
