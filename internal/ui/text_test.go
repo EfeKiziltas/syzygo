@@ -5,7 +5,6 @@ import (
 	"strings"
 	"testing"
 
-	"gioui.org/f32"
 	"gioui.org/io/key"
 	"gioui.org/io/pointer"
 )
@@ -111,12 +110,7 @@ func TestFieldMargins(t *testing.T) {
 	}
 	// Start in the text, then Shift-click the right padding.
 	w.click(x, mid, pointer.ButtonPrimary)
-	pos := f32.Pt(float32(b.Max.X-3), float32(mid))
-	w.router.Queue(
-		pointer.Event{Source: pointer.Mouse, Kind: pointer.Move, Position: pos},
-		pointer.Event{Source: pointer.Mouse, Kind: pointer.Press, Position: pos, Buttons: pointer.ButtonPrimary, Modifiers: key.ModShift},
-		pointer.Event{Source: pointer.Mouse, Kind: pointer.Release, Position: pos, Modifiers: key.ModShift},
-	)
+	w.queueClick(b.Max.X-3, mid, pointer.ButtonPrimary, key.ModShift)
 	w.frame()
 	w.frame()
 	if f := field(); !f.Focused || f.Selection != (TextRange{2, 7}) {
@@ -125,6 +119,110 @@ func TestFieldMargins(t *testing.T) {
 	if w.session.Dirty() {
 		t.Fatal("placing the caret changed the score")
 	}
+}
+
+// Queue the press and edit without letting the desktop see the new
+// selection until both events have reached the same frame.
+func TestClickBeforeTyping(t *testing.T) {
+	end := TextRange{7, 7}
+	for _, tc := range []struct {
+		name  string
+		want  string
+		caret int
+		undo  TextRange
+	}{
+		{"first click", "X.x.x..g", 8, end},
+		{"inside line", "X.xg.x..", 4, TextRange{3, 3}},
+		{"right margin", "X.x.x..g", 8, end},
+		{"shift click", "g", 1, TextRange{0, 7}},
+		{"type first", "gX.x.x..", 8, TextRange{}},
+		{"after Escape", "X.x.x..g", 8, end},
+		{"from tempo", "X.xg.x..", 4, TextRange{3, 3}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			w := window(t, 1000, 736)
+			w.EnableAccess(true)
+			w.activate(t, "1/sound")
+			field := func() AccessItem { return w.accessItem(t, "editor", "Track 1 notation") }
+			tempo, at := 100, 0
+			typeAt := func(s string) {
+				w.router.Queue(key.EditEvent{Range: key.Range{Start: at, End: at}, Text: s})
+				at += len(s)
+				w.router.Queue(key.SelectionEvent{Start: at, End: at})
+			}
+			f := field()
+			x := f.Bounds.Max.X - 20
+			var mods key.Modifiers
+			switch tc.name {
+			case "first click":
+				typeAt("x") // This letter belongs to no field.
+			case "from tempo":
+				w.activate(t, "tempo")
+				w.shortcut(key.NameEnd, 0)
+				w.router.Queue(key.Event{Name: "A", Modifiers: key.ModShortcut, State: key.Press},
+					key.Event{Name: "A", Modifiers: key.ModShortcut, State: key.Release})
+				at = 3
+				typeAt("1-27") // Select All belongs to tempo, which rejects the minus sign.
+				tempo = 127
+				x = f.Bounds.Min.X + f.Text.Positions[3].Caret.Min.X
+			default:
+				w.assisted(f.ID, "focus", "")
+				w.shortcut(key.NameHome, 0)
+				switch tc.name {
+				case "inside line":
+					x = f.Bounds.Min.X + f.Text.Positions[3].Caret.Min.X
+				case "right margin":
+					x = f.Bounds.Max.X - 3
+				case "shift click":
+					mods = key.ModShift
+				case "type first":
+					typeAt("g")
+				case "after Escape":
+					w.router.Queue(key.Event{Name: key.NameEscape, State: key.Press},
+						key.Event{Name: key.NameEscape, State: key.Release})
+					w.frame() // Click on the very next frame.
+				}
+			}
+			w.queueClick(x, (f.Bounds.Min.Y+f.Bounds.Max.Y)/2, pointer.ButtonPrimary, mods)
+			if tc.name != "type first" {
+				typeAt("g")
+			}
+			w.frame()
+			w.frame()
+			check := func(value string, want TextRange) {
+				t.Helper()
+				f := field()
+				if !f.Focused || f.Value != value || f.Selection != want {
+					t.Fatal("wanted", value, want, "got", f.Value, f.Selection, f.Focused)
+				}
+				if got := int(w.session.Editor.Pattern().BPM); got != tempo || w.number != nil {
+					t.Fatal("expected tempo", tempo, "got", got)
+				}
+			}
+			check(tc.want, TextRange{tc.caret, tc.caret})
+			w.shortcut("Z", key.ModShortcut)
+			check("X.x.x..", tc.undo)
+		})
+	}
+}
+
+func TestIdleNotation(t *testing.T) {
+	w := window(t, 820, 480)
+	w.EnableAccess(true)
+	w.activate(t, "1/sound")
+	w.router.Queue(key.Event{Name: key.NameSpace, State: key.Press}, key.EditEvent{Text: " "},
+		key.SelectionEvent{Start: 1, End: 1}, key.Event{Name: key.NameSpace, State: key.Release})
+	w.frame()
+	if w.Menu().Text || w.session.Dirty() || !w.session.WantPlay {
+		t.Fatal("unfocused notation took Space")
+	}
+	w.accessItem(t, "button", "Stop")
+	w.shortcut(key.NameSpace, 0)
+	w.shortcut(key.NameTab, 0)
+	if w.session.WantPlay || w.session.Dirty() {
+		t.Fatal("Space failed to stop or changed the score")
+	}
+	w.wantFocus(t, "open")
 }
 
 func TestScrolledCharacterLocations(t *testing.T) {

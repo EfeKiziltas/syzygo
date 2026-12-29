@@ -64,13 +64,17 @@ func (w *testWindow) frameAtScale(scale float32) {
 }
 
 func (w *testWindow) click(x, y int, buttons pointer.Buttons) {
+	w.queueClick(x, y, buttons, 0)
+	w.frame()
+	w.frame()
+}
+
+func (w *testWindow) queueClick(x, y int, buttons pointer.Buttons, mods key.Modifiers) {
 	pos := f32.Pt(float32(x), float32(y))
 	w.router.Queue(
 		pointer.Event{Source: pointer.Mouse, Kind: pointer.Move, Position: pos},
-		pointer.Event{Source: pointer.Mouse, Kind: pointer.Press, Position: pos, Buttons: buttons},
-		pointer.Event{Source: pointer.Mouse, Kind: pointer.Release, Position: pos})
-	w.frame()
-	w.frame()
+		pointer.Event{Source: pointer.Mouse, Kind: pointer.Press, Position: pos, Buttons: buttons, Modifiers: mods},
+		pointer.Event{Source: pointer.Mouse, Kind: pointer.Release, Position: pos, Modifiers: mods})
 }
 
 func (w *testWindow) shortcut(k key.Name, mods key.Modifiers) {

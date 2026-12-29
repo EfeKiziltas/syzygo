@@ -3,11 +3,13 @@ package ui
 import (
 	"bytes"
 	"io"
+	"slices"
 
 	"gioui.org/io/clipboard"
 	"gioui.org/io/event"
 	"gioui.org/io/input"
 	"gioui.org/io/key"
+	"gioui.org/io/pointer"
 	"gioui.org/io/transfer"
 	"gioui.org/layout"
 	"gioui.org/op"
@@ -16,8 +18,8 @@ import (
 
 // The desktop can send a command and the next letter in one frame.
 // The letter can still carry the insertion point from the previous frame.
-// Keep keys and clipboard replies in arrival order so Gio can apply the
-// preceding commands before we correct that replacement range.
+// Keep presses, keys and clipboard replies in arrival order so Gio can
+// apply preceding commands before we correct that replacement range.
 type textKeys struct {
 	field     *widget.Editor
 	clipboard *byte
@@ -36,6 +38,7 @@ func newTextKeys(e *widget.Editor) *textKeys {
 	k := &textKeys{field: e, clipboard: new(byte)}
 	k.filters = []event.Filter{
 		key.FocusFilter{Target: e},
+		presses(e),
 		transfer.TargetFilter{Target: k.clipboard, Type: "application/text"},
 	}
 	add := func(required, optional key.Modifiers, names ...key.Name) {
@@ -60,30 +63,53 @@ func newTextKeys(e *widget.Editor) *textKeys {
 	return k
 }
 
-func (v *View) readField(gtx layout.Context, e *widget.Editor, h *textHistory) (changed, submitted bool) {
-	var edited bool
-	read := func(ctx layout.Context, record bool) {
-		for {
-			ev, ok := e.Update(ctx)
-			if !ok {
-				break
-			}
-			switch ev.(type) {
-			case widget.SubmitEvent:
-				submitted = true
-			case widget.ChangeEvent:
-				changed = true
-				edited = true
-			}
+type fieldFocus int
+
+const (
+	sameField fieldFocus = iota
+	enteringField
+	leavingField
+)
+
+// One field can receive several groups of edits between two redraws.
+// Keep track of which changes still need to go into its history.
+type fieldUpdate struct {
+	field                      *widget.Editor
+	history                    *textHistory
+	access                     *accessState
+	desktop                    TextRange
+	entering                   bool
+	changed, submitted, edited bool
+}
+
+func (u *fieldUpdate) read(ctx layout.Context, record bool) {
+	for {
+		ev, ok := u.field.Update(ctx)
+		if !ok {
+			break
 		}
-		if record {
-			h.record(e, edited)
-			edited = false
+		switch ev.(type) {
+		case widget.SubmitEvent:
+			u.submitted = true
+		case widget.ChangeEvent:
+			u.changed, u.edited = true, true
 		}
 	}
-	if !gtx.Focused(e) {
-		read(gtx, true)
-		return
+	if record {
+		u.history.record(u.field, u.edited)
+		u.edited = false
+	}
+}
+
+func (v *View) readField(gtx layout.Context, e *widget.Editor, h *textHistory) (bool, bool) {
+	return v.readKeys(gtx, e, h, sameField)
+}
+
+func (v *View) readKeys(gtx layout.Context, e *widget.Editor, h *textHistory, focus fieldFocus) (bool, bool) {
+	u := fieldUpdate{field: e, history: h, access: v.access, desktop: selection(e), entering: focus == enteringField}
+	if !gtx.Focused(e) && focus != leavingField {
+		u.read(gtx, true)
+		return u.changed, u.submitted
 	}
 	// A pad edit can replace the field's history without replacing
 	// the widget. Either that change or a new focus needs a fresh tag.
@@ -93,24 +119,63 @@ func (v *View) readField(gtx layout.Context, e *widget.Editor, h *textHistory) (
 	}
 	k := v.textInput
 	k.seen = true
-	// The clipboard needs a filter only. Registering a hit area here
-	// would cover the window and interfere with dragging a track.
-	for {
-		ev, ok := gtx.Event(k.filters...)
-		if !ok {
-			break
-		}
-		k.batch = append(k.batch, ev)
+	click := k.collect(gtx, focus)
+	batch := k.batch
+	if click > 0 {
+		u.apply(gtx, k, batch[:click])
+		batch = batch[click:]
 	}
-	read(gtx, len(k.batch) == 0)
-	if len(k.batch) > 0 {
-		k.apply(gtx, h, v.access, read)
+	if click >= 0 || u.entering {
+		readMargin(gtx, e)
 	}
-	return
+	// The real window handles the pointer gestures before the keys
+	// that depend on the new selection.
+	u.read(gtx, len(batch) == 0)
+	if len(batch) > 0 {
+		u.apply(gtx, k, batch)
+	}
+	clear(k.batch)
+	k.batch = k.batch[:0]
+	return u.changed, u.submitted
 }
 
-func (k *textKeys) apply(gtx layout.Context, h *textHistory, access *accessState, read func(layout.Context, bool)) {
-	e := k.field
+func (k *textKeys) collect(gtx layout.Context, focus fieldFocus) int {
+	// Key commands have no fixed target in Gio. A click changes
+	// the focus used to match even the keys before it. Collect
+	// those for the previous field up to its loss of focus.
+	filters := k.filters
+	if focus == leavingField {
+		filters = slices.Clone(filters)
+		for i, filter := range filters {
+			if f, ok := filter.(key.Filter); ok {
+				f.Focus = nil
+				filters[i] = f
+			}
+		}
+	}
+	// The clipboard needs a filter only. Registering a hit area here
+	// would cover the window and interfere with dragging a track.
+	click := -1
+	for {
+		ev, ok := gtx.Event(filters...)
+		if !ok {
+			return click
+		}
+		if p, ok := ev.(pointer.Event); ok {
+			if p.Kind == pointer.Press && p.Buttons.Contain(pointer.ButtonPrimary) {
+				click = len(k.batch)
+			}
+			continue
+		}
+		k.batch = append(k.batch, ev)
+		if f, ok := ev.(key.FocusEvent); ok && !f.Focus && focus == leavingField {
+			return click
+		}
+	}
+}
+
+func (u *fieldUpdate) apply(gtx layout.Context, k *textKeys, batch []event.Event) {
+	e := u.field
 	in := gtx
 	in.Source = k.router.Source()
 	// A negative range cannot describe a field. This distinguishes no
@@ -118,10 +183,9 @@ func (k *textKeys) apply(gtx layout.Context, h *textHistory, access *accessState
 	none := key.Range{Start: -1, End: -1}
 	in.Execute(key.SelectionCmd{Tag: e, Range: none})
 	in.Execute(key.SnippetCmd{Tag: e, Snippet: key.Snippet{Range: none}})
-	desktop := selection(e)
-	command, shifted := false, false
+	command, shifted := u.entering || u.desktop != selection(e), false
 	adjust := 0
-	for _, ev := range k.batch {
+	for _, ev := range batch {
 		switch msg := ev.(type) {
 		case key.Event:
 			if msg.State != key.Press {
@@ -129,7 +193,7 @@ func (k *textKeys) apply(gtx layout.Context, h *textHistory, access *accessState
 			}
 			// A cut, deletion or Undo must stay separate from the
 			// typing before and after it, even in a single frame.
-			read(in, true)
+			u.read(in, true)
 			command = true
 			switch msg.Name {
 			case "Z":
@@ -137,7 +201,7 @@ func (k *textKeys) apply(gtx layout.Context, h *textHistory, access *accessState
 				if msg.Modifiers.Contain(key.ModShift) {
 					delta = 1
 				}
-				h.step(e, access, delta)
+				u.history.step(e, u.access, delta)
 				continue
 			case "V":
 				gtx.Execute(clipboard.ReadCmd{Tag: k.clipboard})
@@ -145,16 +209,17 @@ func (k *textKeys) apply(gtx layout.Context, h *textHistory, access *accessState
 			}
 		case key.EditEvent:
 			if command || shifted {
-				read(in, command)
-				// An explicit edit elsewhere (such as a spelling
-				// correction) still addresses its own text.
-				if span(msg.Range) == desktop {
+				u.read(in, command)
+				// On entry the desktop range belongs to another
+				// field. Within a field, honour explicit edits at
+				// other positions such as spelling corrections.
+				if r := span(msg.Range); u.entering || r == u.desktop {
 					current := selection(e)
-					adjust += desktop.Start - current.Start
+					adjust += r.Start - current.Start
 					msg.Range = key.Range{Start: current.Start, End: current.End}
 					ev = msg
 				}
-				command = false
+				u.entering, command = false, false
 				shifted = adjust != 0
 			}
 			if e.MaxLen > 0 && len(msg.Text) > e.MaxLen {
@@ -164,7 +229,8 @@ func (k *textKeys) apply(gtx layout.Context, h *textHistory, access *accessState
 				ev = msg
 			}
 		case key.SelectionEvent:
-			desktop = span(key.Range(msg))
+			u.entering = false
+			u.desktop = span(key.Range(msg))
 			if adjust != 0 {
 				msg.Start -= adjust
 				msg.End -= adjust
@@ -174,16 +240,14 @@ func (k *textKeys) apply(gtx layout.Context, h *textHistory, access *accessState
 				command, shifted = false, false
 			}
 		case transfer.DataEvent:
-			read(in, true)
+			u.read(in, true)
 			pasteField(e, msg)
 			command = true
 			continue
 		}
 		k.router.Queue(ev)
 	}
-	clear(k.batch)
-	k.batch = k.batch[:0]
-	read(in, true)
+	u.read(in, true)
 	k.finish(gtx)
 }
 

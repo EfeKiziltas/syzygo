@@ -204,7 +204,7 @@ func (c canvas) reorderTracks(p document.Pattern, g geometry, heights []int, top
 					r.from, r.to = p.Tracks[row.i].ID, row.i
 					r.start, r.y, r.pointer = y, y, e.PointerID
 					c.gtx.Execute(pointer.GrabCmd{Tag: &r.tag, ID: e.PointerID})
-					c.gtx.Execute(key.FocusCmd{})
+					c.releaseFocus(c.gtx)
 					c.endEdit()
 					break
 				}

@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"gioui.org/font"
+	"gioui.org/io/event"
 	"gioui.org/io/key"
 	"gioui.org/io/semantic"
 	"gioui.org/layout"
@@ -223,6 +224,7 @@ func (c canvas) endTyping(r *rowState) {
 
 func (c canvas) notation(b box, r *rowState, t document.Track, name string) {
 	field := &r.notation
+	holdInput(c.gtx, field)
 	if t.Notation() != r.last || len(r.history.entries) == 0 {
 		// Editing the pads replaces the field's history. Release the
 		// old Gio buffer too, keeping the same input target.
@@ -267,6 +269,12 @@ func (c canvas) editBox(b box, field *widget.Editor, name, help string, invalid 
 	c.stroke(b, 5, col)
 	padding := min(8, max(2, (b.w-28)/2))
 	inner := box{b.x + padding, b.y, b.w - 2*padding, b.h}
+	if c.gtx.Enabled() {
+		// Observe the order of presses on the line and in its padding.
+		// Gio still owns selection, multiple clicks and dragging.
+		defer clip.Rect(c.rect(b)).Push(c.gtx.Ops).Pop()
+		event.Op(c.gtx.Ops, fieldPress{field})
+	}
 	c.fieldMargins(b, inner, field)
 	c.at(inner, func(gtx layout.Context) {
 		defer clip.Rect(image.Rectangle{Max: gtx.Constraints.Min}).Push(gtx.Ops).Pop()

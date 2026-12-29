@@ -153,7 +153,7 @@ func (c canvas) drawScrollbar(s *scrollState, b box, name string, offset, height
 	if delta := s.ScrollDistance(); delta != 0 && c.order.from == 0 {
 		s.seek(max(0, min(travel, offset+int(math.Round(float64(delta)/scale)))))
 		c.nav.pointer = true
-		gtx.Execute(key.FocusCmd{})
+		c.releaseFocus(gtx)
 		gtx.Execute(op.InvalidateCmd{})
 	}
 }

@@ -7,10 +7,59 @@ import (
 	"gioui.org/io/event"
 	"gioui.org/io/key"
 	"gioui.org/io/pointer"
+	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/op/clip"
 	"gioui.org/widget"
 )
+
+type fieldMargin struct{ editor *widget.Editor }
+type fieldPress struct{ editor *widget.Editor }
+
+// Gio drops text sent with no focus. While notation is visible,
+// let its press target keep input until a click moves focus. It
+// accepts no edits and leaves Space and Tab free.
+func holdInput(gtx layout.Context, field *widget.Editor) {
+	if gtx.Enabled() {
+		tag := fieldPress{field}
+		if gtx.Focused(nil) {
+			gtx.Execute(key.FocusCmd{Tag: tag})
+		}
+		gtx.Event(key.FocusFilter{Target: tag})
+	}
+}
+
+// A deferred focus change can take effect just before the next
+// pointer press. Avoid a frame without an input target on Escape,
+// Return or a mouse click outside an open notation field.
+func (v *View) releaseFocus(gtx layout.Context) {
+	var target event.Tag
+	if row := v.rows[v.inspector]; row != nil && !v.modalOpen() {
+		target = fieldPress{&row.notation}
+	}
+	gtx.Execute(key.FocusCmd{Tag: target})
+}
+
+func (v *View) keysFree(gtx layout.Context) bool {
+	row := v.rows[v.inspector]
+	return gtx.Focused(nil) || row != nil && gtx.Focused(fieldPress{&row.notation})
+}
+
+func presses(field *widget.Editor) pointer.Filter {
+	return pointer.Filter{Target: fieldPress{field}, Kinds: pointer.Press}
+}
+
+func firstPress(gtx layout.Context, field *widget.Editor) bool {
+	for {
+		ev, ok := gtx.Event(presses(field))
+		if !ok {
+			return false
+		}
+		if p := ev.(pointer.Event); p.Kind == pointer.Press && p.Buttons.Contain(pointer.ButtonPrimary) {
+			return true
+		}
+	}
+}
 
 // Put a pointer target behind the single line. Gio handles clicks and
 // drags on the line itself. The padding also belongs to this field.
@@ -19,10 +68,17 @@ func (c canvas) fieldMargins(b, line box, field *widget.Editor) {
 	if !gtx.Enabled() {
 		return
 	}
-	type margin struct{ editor *widget.Editor }
-	tag := margin{field}
+	readMargin(gtx, field)
+	origin := image.Pt(c.px(line.x), 0)
+	defer op.Offset(origin).Push(gtx.Ops).Pop()
+	defer clip.Rect(c.rect(b).Sub(origin)).Push(gtx.Ops).Pop()
+	pointer.CursorText.Add(gtx.Ops)
+	event.Op(gtx.Ops, fieldMargin{field})
+}
+
+func readMargin(gtx layout.Context, field *widget.Editor) {
 	for {
-		e, ok := gtx.Event(pointer.Filter{Target: tag, Kinds: pointer.Press})
+		e, ok := gtx.Event(pointer.Filter{Target: fieldMargin{field}, Kinds: pointer.Press})
 		if !ok {
 			break
 		}
@@ -30,7 +86,7 @@ func (c canvas) fieldMargins(b, line box, field *widget.Editor) {
 		if p.Kind != pointer.Press || !p.Buttons.Contain(pointer.ButtonPrimary) {
 			continue
 		}
-		caret := nearestCaret(field, p.Position.Round().X-c.px(line.x))
+		caret := nearestCaret(field, p.Position.Round().X)
 		anchor := caret
 		if p.Modifiers.Contain(key.ModShift) && gtx.Focused(field) {
 			_, anchor = field.Selection()
@@ -39,9 +95,6 @@ func (c canvas) fieldMargins(b, line box, field *widget.Editor) {
 		gtx.Execute(key.FocusCmd{Tag: field})
 		gtx.Execute(op.InvalidateCmd{})
 	}
-	defer clip.Rect(c.rect(b)).Push(gtx.Ops).Pop()
-	pointer.CursorText.Add(gtx.Ops)
-	event.Op(gtx.Ops, tag)
 }
 
 // Use the last displayed caret positions, including any horizontal scroll.

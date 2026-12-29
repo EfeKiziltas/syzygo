@@ -67,38 +67,53 @@ func (v *View) readInputs(gtx layout.Context) {
 	if d := v.drag; d != nil {
 		v.trackDrag(gtx, d.tag, d.integer, d.span)
 	}
-	if n := v.number; n != nil {
-		n.seen = false
-		_, done := v.readField(gtx, &n.field, &n.history)
-		if s := n.field.Text(); s != n.last {
-			n.last = s
-			i, err := strconv.Atoi(s)
-			n.valid = err == nil && i >= n.low && i <= n.high
-			if n.valid && i != n.value {
-				v.beginEdit(&n.field, gtx.Now)
-				n.set(i)
-				n.value = i
-			}
-			gtx.Execute(op.InvalidateCmd{})
-		}
-		if done || !gtx.Focused(&n.field) {
-			if gtx.Focused(&n.field) {
-				gtx.Execute(key.FocusCmd{})
-			}
-			v.number = nil
-			v.endEdit()
-			gtx.Execute(op.InvalidateCmd{})
-		}
-	}
+	// Change focus at the press so digits before it go to the
+	// number and notes after it go to the new insertion point.
 	r := v.rows[v.inspector]
+	number, notation := sameField, sameField
+	if r != nil && !gtx.Focused(&r.notation) && firstPress(gtx, &r.notation) {
+		if n := v.number; n != nil && gtx.Focused(&n.field) {
+			number = leavingField
+		}
+		gtx.Execute(key.FocusCmd{Tag: &r.notation})
+		notation = enteringField
+	}
+	if v.number != nil {
+		v.readNumber(gtx, number)
+	}
 	if r == nil || !gtx.Focused(&r.notation) {
 		return
 	}
-	v.readField(gtx, &r.notation, &r.history)
+	v.readKeys(gtx, &r.notation, &r.history, notation)
 	if value := r.history.draft(&r.notation); value != r.last {
 		v.beginEdit(&r.notation, gtx.Now)
 		r.last = value
 		v.session.Editor.EditTrack(v.inspector, func(row *document.Track) { row.Type(value) })
+		gtx.Execute(op.InvalidateCmd{})
+	}
+}
+
+func (v *View) readNumber(gtx layout.Context, focus fieldFocus) {
+	n := v.number
+	n.seen = false
+	_, done := v.readKeys(gtx, &n.field, &n.history, focus)
+	if s := n.field.Text(); s != n.last {
+		n.last = s
+		i, err := strconv.Atoi(s)
+		n.valid = err == nil && i >= n.low && i <= n.high
+		if n.valid && i != n.value {
+			v.beginEdit(&n.field, gtx.Now)
+			n.set(i)
+			n.value = i
+		}
+		gtx.Execute(op.InvalidateCmd{})
+	}
+	if done || !gtx.Focused(&n.field) {
+		if gtx.Focused(&n.field) {
+			v.releaseFocus(gtx)
+		}
+		v.number = nil
+		v.endEdit()
 		gtx.Execute(op.InvalidateCmd{})
 	}
 }
@@ -320,7 +335,7 @@ func (v *View) trackDrag(gtx layout.Context, tag *gesture.Drag, n integer, span 
 			return n.value
 		}
 		if e.Kind == pointer.Press {
-			gtx.Execute(key.FocusCmd{})
+			v.releaseFocus(gtx)
 			v.beginEdit(tag, time.Time{})
 			v.drag = &dragEdit{integer: n, tag: tag, span: span, initial: n.value, start: e.Position.X}
 		}

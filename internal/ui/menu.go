@@ -110,7 +110,7 @@ func (c canvas) playInput() {
 	}
 	// With no keyboard focus we can read free Space now. Keep the
 	// shortcuts in order and give focused controls first refusal.
-	if !c.modalOpen() && c.gtx.Focused(nil) {
+	if !c.modalOpen() && c.keysFree(c.gtx) {
 		c.shortcuts(c.gtx)
 	}
 	// Never move Play ahead of an earlier command such as Open.
@@ -144,7 +144,7 @@ func (c canvas) command(a MenuAction) {
 	case "escape":
 		c.order.held = ""
 		if c.focused || c.typing {
-			c.gtx.Execute(key.FocusCmd{})
+			c.releaseFocus(c.gtx)
 		} else {
 			c.inspector = 0
 			c.masterEQ = false
