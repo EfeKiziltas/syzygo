@@ -323,11 +323,11 @@ static const char *undoByKey(NSWindow *window, NSMenu *bar) {
     return [bar performKeyEquivalent:event] ? NULL : "Command-Z did not reach the menu";
 }
 
-static void pressKey(NSView *content, NSString *key, unsigned short code) {
+static void pressKey(NSView *content, NSString *key, unsigned short code, NSEventModifierFlags mods) {
     dispatch_async(dispatch_get_main_queue(), ^{
         for (int down = 1; down >= 0; --down) {
             NSEvent *event = [NSEvent keyEventWithType:down ? NSEventTypeKeyDown : NSEventTypeKeyUp
-                location:NSZeroPoint modifierFlags:0 timestamp:NSProcessInfo.processInfo.systemUptime
+                location:NSZeroPoint modifierFlags:mods timestamp:NSProcessInfo.processInfo.systemUptime
                 windowNumber:content.window.windowNumber context:nil characters:key
                 charactersIgnoringModifiers:key isARepeat:NO keyCode:code];
             if (down) [content keyDown:event];
@@ -429,6 +429,41 @@ const char *syzygoCheck(uintptr_t view, const char *step, const char *expected, 
             if (NSApp.accessibilityApplicationFocusedUIElement != oldTempo)
                 return "application focus did not follow slider";
             return undoByKey(window,bar);
+        }
+        if ([action isEqualToString:@"click notation margin"]) {
+            notation = control(content,@"Track 1 notation");
+            NSRect frame = notation.accessibilityFrame;
+            if (NSIsEmptyRect(frame)) return "missing notation bounds";
+            NSPoint point = [window convertPointFromScreen:NSMakePoint(NSMaxX(frame)-3,NSMidY(frame))];
+            // Use this view's own events, without moving the system pointer.
+            dispatch_async(dispatch_get_main_queue(), ^{
+                for (int down = 1; down >= 0; --down) {
+                    NSEvent *event = [NSEvent mouseEventWithType:down ? NSEventTypeLeftMouseDown : NSEventTypeLeftMouseUp
+                        location:point modifierFlags:0 timestamp:NSProcessInfo.processInfo.systemUptime
+                        windowNumber:window.windowNumber context:nil eventNumber:0 clickCount:1 pressure:down];
+                    if (down) [content mouseDown:event];
+                    else [content mouseUp:event];
+                }
+            });
+            return NULL;
+        }
+        if ([action isEqualToString:@"select all by key"]) {
+            if (!notation.isAccessibilityFocused ||
+                !NSEqualRanges(notation.accessibilitySelectedTextRange,NSMakeRange(7,0)))
+                return "margin click missed the end of the notation";
+            pressKey(content,@"a",0,NSEventModifierFlagCommand);
+            return NULL;
+        }
+        if ([action isEqualToString:@"all steps selected"]) {
+            if (!notation.isAccessibilityFocused ||
+                !NSEqualRanges(notation.accessibilitySelectedTextRange,NSMakeRange(0,7)) ||
+                ![notation.accessibilitySelectedText isEqual:@"X.x.x.."])
+                return "expected all seven steps to be selected";
+            return NULL;
+        }
+        if ([action isEqualToString:@"type ghost"]) {
+            pressKey(content,@"g",5,0);
+            return NULL;
         }
         if ([action isEqualToString:@"type notation"]) {
             id<NSAccessibility> field = control(content,@"Track 1 notation");
@@ -554,7 +589,7 @@ const char *syzygoCheck(uintptr_t view, const char *step, const char *expected, 
             if (position != control(content,@"Track 2 position") || !position.isAccessibilityFocused ||
                 NSApp.accessibilityApplicationFocusedUIElement != position ||
                 ![position.accessibilityValue isEqual:@2]) return "lost the moved track";
-            pressKey(content,@"\uF700",126); // Up Arrow
+            pressKey(content,@"\uF700",126,0); // Up Arrow
             return NULL;
         }
         if ([action isEqualToString:@"check position"]) {
@@ -659,7 +694,7 @@ const char *syzygoCheck(uintptr_t view, const char *step, const char *expected, 
             return invoke(choices.itemArray.firstObject.submenu.itemArray.firstObject);
         }
         if ([action isEqualToString:@"escape"]) {
-            pressKey(content,@"\033",53);
+            pressKey(content,@"\033",53,0);
             return NULL;
         }
         if ([action isEqualToString:@"close"]) {

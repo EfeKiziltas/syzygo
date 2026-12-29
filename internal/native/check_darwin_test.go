@@ -358,6 +358,19 @@ func TestAppKitWindow(t *testing.T) {
 		}
 	}
 	d.check("press", "Track 1 settings")
+	d.perform("click notation margin")
+	d.perform("select all by key")
+	d.perform("all steps selected")
+	d.check("field history", "Undo")
+	d.perform("all steps selected")
+	d.perform("type ghost")
+	d.wait("replace by key", func() bool {
+		row := s.Editor.Pattern().Tracks[0]
+		return row.Cell == "g" && row.Error == ""
+	})
+	d.check("field history", "Undo")
+	d.wait("restore seven steps", clean)
+	d.perform("all steps selected")
 	d.perform("type notation")
 	d.wait("notation error", func() bool {
 		row := s.Editor.Pattern().Tracks[0]
