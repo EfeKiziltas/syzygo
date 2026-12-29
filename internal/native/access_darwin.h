@@ -14,6 +14,7 @@ typedef struct {
 } SyzygoAccessItem;
 
 void syzygoAccessHost(uintptr_t view);
+void syzygoAccessFocus(void);
 void syzygoAccessItems(const SyzygoAccessItem *items, size_t count, const char *text);
 
 #endif

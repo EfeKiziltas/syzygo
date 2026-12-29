@@ -45,6 +45,10 @@ static NSMenuItem *item(NSMenu *menu, NSString *title, SEL action, NSString *key
 
 @implementation SyzygoMenuController
 
+- (void)keyWindowChanged:(NSNotification *)note {
+    syzygoAccessFocus();
+}
+
 - (void)observeValueForKeyPath:(NSString *)path ofObject:(id)object
                         change:(NSDictionary *)change context:(void *)context {
     if (context == &appearanceKey) {
@@ -216,6 +220,10 @@ static NSMenuItem *item(NSMenu *menu, NSString *title, SEL action, NSString *key
     [NSApp addObserver:self forKeyPath:@"effectiveAppearance"
                options:NSKeyValueObservingOptionInitial | NSKeyValueObservingOptionNew context:&appearanceKey];
     NSNotificationCenter *centre = NSNotificationCenter.defaultCenter;
+    [centre addObserver:self selector:@selector(keyWindowChanged:)
+                   name:NSWindowDidBecomeKeyNotification object:self.view.window];
+    [centre addObserver:self selector:@selector(keyWindowChanged:)
+                   name:NSWindowDidResignKeyNotification object:self.view.window];
     [centre addObserver:self selector:@selector(screenChanged:)
                    name:NSWindowDidChangeScreenNotification object:self.view.window];
     [centre addObserver:self selector:@selector(screenChanged:)

@@ -127,9 +127,8 @@ const char *syzygoCheck(uintptr_t view, const char *step, const char *expected, 
                 return "missing step parent or strength";
             NSRect frame = hit.accessibilityFrame;
             NSPoint point = NSMakePoint(NSMidX(frame), NSMidY(frame));
-            id target = [window accessibilityHitTest:point];
-            NSLog(@"Step hit test %@, matches step %d, window %d", [target class], target == hit,
-                hit.accessibilityWindow == window);
+            if ([window accessibilityHitTest:point] != hit || hit.accessibilityWindow != window)
+                return "screen position did not identify selected step";
             id<NSAccessibility> tempo = control(content,@"Master tempo");
             if (![tempo.accessibilityRole isEqual:NSAccessibilitySliderRole] ||
                 ![tempo.accessibilityValue isEqual:@100] ||
@@ -143,8 +142,8 @@ const char *syzygoCheck(uintptr_t view, const char *step, const char *expected, 
                 return "accessible value not refreshed";
             oldTempo = control(content,@"Master tempo");
             if (!oldTempo.isAccessibilityFocused) return "tempo did not get focus";
-            id focus = NSApp.accessibilityApplicationFocusedUIElement;
-            NSLog(@"Application focus %@, matches slider %d", [focus class], focus == oldTempo);
+            if (NSApp.accessibilityApplicationFocusedUIElement != oldTempo)
+                return "application focus did not follow slider";
             return undoByKey(window,bar);
         }
         if ([action isEqualToString:@"conflict"] || [action isEqualToString:@"next conflict"]) {
@@ -169,7 +168,8 @@ const char *syzygoCheck(uintptr_t view, const char *step, const char *expected, 
             return NULL;
         }
         if ([action isEqualToString:@"focus"]) {
-            if (!control(content,@"Cycle overview").isAccessibilityFocused)
+            id<NSAccessibility> overview = control(content,@"Cycle overview");
+            if (!overview.isAccessibilityFocused || NSApp.accessibilityApplicationFocusedUIElement != overview)
                 return "overview did not receive focus";
             return NULL;
         }
@@ -180,6 +180,8 @@ const char *syzygoCheck(uintptr_t view, const char *step, const char *expected, 
         }
         if ([action hasPrefix:@"sheet "]) {
             if (window.attachedSheet && oldTempo && (oldTempo.isAccessibilityEnabled ||
+                oldTempo.isAccessibilityFocused || NSApp.accessibilityApplicationFocusedUIElement == oldTempo ||
+                [oldTempo isAccessibilitySelectorAllowed:@selector(accessibilityPerformIncrement)] ||
                 [oldTempo accessibilityPerformIncrement])) return "covered control still active";
             return checkSheet(window,[action substringFromIndex:6],[NSString stringWithUTF8String:expected]);
         }
@@ -218,7 +220,7 @@ const char *syzygoCheck(uintptr_t view, const char *step, const char *expected, 
                 __block id observer;
                 observer = [centre addObserverForName:NSWindowDidMiniaturizeNotification
                     object:window queue:nil usingBlock:^(NSNotification *note) {
-                        [centre removeObserver:observer];
+                        [NSNotificationCenter.defaultCenter removeObserver:observer];
                         observer = nil;
                         dispatch_async(dispatch_get_main_queue(), ^{
                             if (window.miniaturized) invoke(find(bar,@"Quit Syzygo"));

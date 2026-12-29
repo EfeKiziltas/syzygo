@@ -18,8 +18,16 @@
 - (BOOL)isAccessibilityElement { return self.host != nil; }
 - (BOOL)isAccessibilityEnabled { return self.host && !self.host.window.attachedSheet; }
 - (BOOL)isAccessibilitySelected { return self.chosen; }
-- (BOOL)isAccessibilityFocused { return self.focused; }
+- (BOOL)isAccessibilityFocused {
+    return self.focused && self.host.window.keyWindow && self.isAccessibilityEnabled;
+}
 - (id)accessibilityValue { return self.reading; }
+
+- (void)retire {
+    self.focused = NO;
+    self.host = nil;
+    self.accessibilityParent = nil;
+}
 
 // Backing scale and screen origin may change without a new layout.
 - (NSRect)accessibilityFrame {
@@ -48,19 +56,36 @@
 
 - (BOOL)isAccessibilitySelectorAllowed:(SEL)action {
     if (action == @selector(accessibilityPerformIncrement) || action == @selector(accessibilityPerformDecrement))
-        return self.adjustable;
-    if (action == @selector(setAccessibilityValue:)) return self.adjustable || self.editable;
+        return self.isAccessibilityEnabled && self.adjustable;
+    if (action == @selector(setAccessibilityValue:))
+        return self.isAccessibilityEnabled && (self.adjustable || self.editable);
     if (action == @selector(accessibilityPerformPress) || action == @selector(setAccessibilityFocused:))
-        return !self.readOnly;
+        return self.isAccessibilityEnabled && !self.readOnly;
     return [super isAccessibilitySelectorAllowed:action];
 }
 @end
 
 static __weak NSView *host;
+static __weak SyzygoControl *focused;
 static NSDictionary<NSNumber *, SyzygoControl *> *active;
 
+// Gio keeps its view as the first responder. Report the specific keyboard
+// target to accessibility clients while this window is in front. Hand
+// focus back to AppKit for a sheet or another key window.
+void syzygoAccessFocus(void) {
+    SyzygoControl *node = focused;
+    if (node.isAccessibilityFocused) {
+        NSApp.accessibilityApplicationFocusedUIElement = node;
+        NSAccessibilityPostNotification(node, NSAccessibilityFocusedUIElementChangedNotification);
+    } else if ([NSApp.accessibilityApplicationFocusedUIElement isKindOfClass:SyzygoControl.class]) {
+        NSApp.accessibilityApplicationFocusedUIElement = nil;
+    }
+}
+
 void syzygoAccessHost(uintptr_t view) {
-    for (SyzygoControl *node in active.allValues) node.host = nil;
+    focused = nil;
+    syzygoAccessFocus();
+    for (SyzygoControl *node in active.allValues) [node retire];
     host.accessibilityChildren = nil;
     active = nil;
     host = (__bridge NSView *)(void *)view;
@@ -99,7 +124,7 @@ void syzygoAccessItems(const SyzygoAccessItem *items, size_t count, const char *
                 node.editable = [kind isEqualToString:@"editor"];
                 node.readOnly = [kind isEqualToString:@"text"];
             }
-            if (item->focused && !node.focused) newFocus = node;
+            if (item->focused) newFocus = node;
             id prior = node.reading;
             BOOL selected = node.chosen;
             node.pixels = NSMakeRect(item->x, item->y, item->width, item->height);
@@ -125,13 +150,16 @@ void syzygoAccessItems(const SyzygoAccessItem *items, size_t count, const char *
             [children addObject:node];
         }
         for (NSNumber *key in active) {
-            if (!next[key]) active[key].host = nil;
+            if (!next[key]) [active[key] retire];
         }
         active = next;
         if (![host.accessibilityChildren isEqualToArray:children]) {
             host.accessibilityChildren = children;
             NSAccessibilityPostNotification(host, NSAccessibilityLayoutChangedNotification);
         }
-        if (newFocus) NSAccessibilityPostNotification(newFocus, NSAccessibilityFocusedUIElementChangedNotification);
+        if (focused != newFocus) {
+            focused = newFocus;
+            syzygoAccessFocus();
+        }
     }
 }
