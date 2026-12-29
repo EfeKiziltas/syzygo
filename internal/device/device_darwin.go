@@ -3,7 +3,7 @@
 package device
 
 /*
-#cgo LDFLAGS: -framework AudioToolbox -framework CoreFoundation -framework CoreAudio
+#cgo LDFLAGS: -framework AudioToolbox -framework AudioUnit -framework CoreFoundation -framework CoreAudio
 #include "queue_darwin.h"
 */
 import "C"
@@ -14,14 +14,18 @@ import (
 	"math"
 	"runtime/cgo"
 	"sync/atomic"
+	"time"
 	"unsafe"
 
 	"github.com/EfeKiziltas/syzygo/internal/player"
 )
 
-// Device owns one Core Audio queue. Only the integer token crosses into C.
+// Device owns one output unit or its queue fallback. Only an integer
+// token is retained by Core Audio.
 type Device struct {
+	unit   C.AudioUnit
 	queue  C.AudioQueueRef
+	clock  renderClock
 	format C.SyzygoFormat
 	token  cgo.Handle
 	player *player.Player
@@ -31,6 +35,10 @@ type Device struct {
 var errNoDevice = errors.New("no default Core Audio output")
 
 func Open(p *player.Player) (*Device, error) {
+	return openCoreAudio(p, true)
+}
+
+func openCoreAudio(p *player.Player, direct bool) (*Device, error) {
 	d := &Device{player: p}
 	if status := C.syzygoDefault(&d.format); status != 0 {
 		if status == C.kAudioHardwareBadDeviceError && d.format.device == C.kAudioObjectUnknown {
@@ -44,31 +52,61 @@ func Open(p *player.Player) (*Device, error) {
 	}
 	d.token = cgo.NewHandle(d)
 	preferred := requestFrames(int(d.format.limits.mMinimum), int(d.format.limits.mMaximum))
-	err := tryBuffer(preferred, int(d.format.period), func(size int) error {
-		if err := validateFormat(rate, int(d.format.channels), size); err != nil {
-			return err
+	period := int(d.format.period)
+	var unitErr error
+	if direct {
+		unitErr = tryBuffer(preferred, period, d.startUnit)
+		if unitErr == nil {
+			return d, nil
 		}
-		d.status.Store(0)
-		var queue C.AudioQueueRef
-		if n := C.syzygoOpen(C.uintptr_t(d.token), C.int(size), C.int(rate), C.int(d.format.channels), &queue); n != 0 {
-			return fmt.Errorf("open %d-channel floating-point Core Audio output at %d Hz (status %d)", d.format.channels, rate, n)
-		}
-		d.queue = queue
-		return nil
-	})
-	if err != nil {
+	}
+	if err := tryBuffer(preferred, period, d.startQueue); err != nil {
 		d.token.Delete()
-		return nil, err
+		return nil, errors.Join(unitErr, err)
 	}
 	return d, nil
+}
+
+func (d *Device) startUnit(size int) error {
+	if err := validateFormat(d.player.Rate(), int(d.format.channels), size); err != nil {
+		return err
+	}
+	d.status.Store(0)
+	d.clock = renderClock{}
+	var unit C.AudioUnit
+	if n := C.syzygoOpenUnit(C.uintptr_t(d.token), &d.format, C.UInt32(size), &unit); n != 0 {
+		return fmt.Errorf("start Core Audio output unit (status %d)", n)
+	}
+	d.unit = unit
+	return nil
+}
+
+func (d *Device) startQueue(size int) error {
+	rate := d.player.Rate()
+	if err := validateFormat(rate, int(d.format.channels), size); err != nil {
+		return err
+	}
+	d.status.Store(0)
+	var queue C.AudioQueueRef
+	if n := C.syzygoOpen(C.uintptr_t(d.token), C.int(size), C.int(rate), C.int(d.format.channels), &queue); n != 0 {
+		return fmt.Errorf("open %d-channel floating-point Core Audio queue at %d Hz (status %d)", d.format.channels, rate, n)
+	}
+	d.queue = queue
+	return nil
 }
 
 func (d *Device) Info() Info {
 	f := d.format
 	info := Info{
-		Route: "Core Audio default", Channels: int(f.channels),
+		Backend: "Core Audio queue", Route: "Default", Channels: int(f.channels),
 		HasHardwareTiming: f.hardwareTiming != 0, BufferFrames: int(f.period),
 		LatencyFrames: int(f.latency), SafetyFrames: int(f.safety),
+	}
+	if d.unit != nil {
+		info.Backend = "Core Audio unit"
+		if n := d.player.Timing().Frames; n > 0 {
+			info.BufferFrames = n
+		}
 	}
 	switch f.transport {
 	case C.kAudioDeviceTransportTypeBuiltIn:
@@ -89,6 +127,17 @@ func (d *Device) Info() Info {
 		info.Route = "Aggregate"
 	}
 	return info
+}
+
+//export syzygoUnitRender
+func syzygoUnitRender(token C.uintptr_t, data unsafe.Pointer, frames, channels C.UInt32, position C.double, ahead C.int64_t) C.int {
+	d := cgo.Handle(token).Value().(*Device)
+	if channels != d.format.channels {
+		return 0
+	}
+	d.player.RenderChannels(unsafe.Slice((*float32)(data), int(frames)*int(channels)), int(channels))
+	d.clock.report(d.player, int(frames), float64(position), time.Duration(ahead))
+	return 1
 }
 
 //export syzygoRender
@@ -124,11 +173,20 @@ func (d *Device) Err() error {
 	if current.device != d.format.device || current.rate != d.format.rate {
 		return errors.New("default audio device or sample rate changed")
 	}
+	if d.unit != nil {
+		if status := C.syzygoUnitStatus(d.unit); status != 0 {
+			return fmt.Errorf("Core Audio unit stopped (status %d)", status)
+		}
+	}
 	return nil
 }
 
 func (d *Device) Close() {
 	// Synchronous disposal finishes callbacks before their token goes away.
-	C.AudioQueueDispose(d.queue, 1)
+	if d.unit != nil {
+		C.syzygoCloseUnit(d.unit)
+	} else {
+		C.AudioQueueDispose(d.queue, 1)
+	}
 	d.token.Delete()
 }

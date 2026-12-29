@@ -13,9 +13,10 @@ const frames = 256
 // Info describes the selected output without exposing a device name or ID.
 // The hardware buffer and delays are separate from the live queue timing.
 type Info struct {
-	Route                                     string
-	Channels                                  int
-	Wireless                                  bool
+	Backend, Route string
+	Channels       int
+	Wireless       bool
+
 	HasHardwareTiming                         bool
 	BufferFrames, LatencyFrames, SafetyFrames int
 }

@@ -18,10 +18,10 @@ func TestCoreAudioClock(t *testing.T) {
 	if os.Getenv("SYZYGO_TEST_SILENCE") != "1" {
 		t.Skip("set SYZYGO_TEST_SILENCE=1 to open the default output with silence")
 	}
-	for _, name := range []string{"open", "reopen"} {
+	for _, name := range []string{"open", "reopen", "queue fallback"} {
 		t.Run(name, func(t *testing.T) {
 			p := new(player.Player)
-			d, err := Open(p)
+			d, err := openCoreAudio(p, name != "queue fallback")
 			if errors.Is(err, errNoDevice) {
 				t.Skip(err)
 			}
@@ -29,7 +29,6 @@ func TestCoreAudioClock(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer d.Close()
-			t.Logf("%+v", d.Info())
 			deadline := time.Now().Add(5 * time.Second)
 			wait := func(stage string, done func(player.State) bool) player.State {
 				t.Helper()
@@ -51,12 +50,13 @@ func TestCoreAudioClock(t *testing.T) {
 				}
 			}
 			initial := wait("priming", func(s player.State) bool { return s.Timing.Frames > 0 })
+			t.Logf("%+v", d.Info())
 			if initial.Requested || initial.Playing {
 				t.Fatal("output started playing")
 			}
 			p.Play(&audio.Plan{Rate: p.Rate(), BPM: 100, Master: audio.NewStripAt(1, [3]int{}, p.Rate())})
 			s := wait("play", func(s player.State) bool { return s.Playing && s.Position.Beat > .8 })
-			t.Logf("clock %.3f beats, timing %+v", s.Position.Beat, s.Timing)
+			t.Logf("clock %.3f beats, timing %+v, delay %s", s.Position.Beat, s.Timing, s.Timing.Latency())
 			p.Stop()
 			wait("stop", func(s player.State) bool { return !s.Requested && !s.Playing })
 		})

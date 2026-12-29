@@ -1,0 +1,47 @@
+package device
+
+import (
+	"math"
+	"testing"
+	"time"
+
+	"github.com/EfeKiziltas/syzygo/internal/player"
+)
+
+func TestRenderClock(t *testing.T) {
+	var p player.Player
+	if err := p.Configure(44100); err != nil {
+		t.Fatal(err)
+	}
+	var c renderClock
+	for i, tc := range []struct {
+		position   float64
+		frames     int
+		untilFirst time.Duration
+		delay      int
+		jumps      uint64
+	}{
+		{0, 256, 5 * time.Millisecond, 477, 0},
+		{256, 128, 10 * time.Millisecond, 569, 0},
+		{384, 512, 0, 512, 0},
+		{1408, 128, 1, 129, 1},     // one buffer skipped
+		{1536, 64, -1, -1, 1},      // missing host time
+		{math.NaN(), 64, 1, 65, 1}, // missing sample time
+		{2000, 64, time.Minute, -1, 1},
+		{2064, 64, 2 * time.Millisecond, 153, 1},
+		{0, 256, 0, 256, 2}, // reset
+	} {
+		c.report(&p, tc.frames, tc.position, tc.untilFirst)
+		s := p.Timing()
+		if s.Frames != tc.frames || s.Measured != (tc.delay >= 0) || s.LatencyFrames != max(0, tc.delay) || s.Underruns != tc.jumps {
+			t.Fatal("buffer", i, s)
+		}
+	}
+	var next float64 = 256
+	if n := testing.AllocsPerRun(1000, func() {
+		c.report(&p, 256, next, 5*time.Millisecond)
+		next += 256
+	}); n != 0 || p.Timing().Underruns != 2 {
+		t.Fatal(n, p.Timing())
+	}
+}

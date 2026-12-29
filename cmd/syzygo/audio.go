@@ -42,7 +42,7 @@ func checkAudio(kit instrument.Kit) error {
 	defer d.Close()
 	plan := app.NewLibrary(p.Rate()).Prepare(audioPattern(kit), app.DefaultPractice())
 	info := d.Info()
-	fmt.Printf("%s · channel count %d · %d Hz\n", info.Route, info.Channels, p.Rate())
+	fmt.Printf("%s · %s · channel count %d · %d Hz\n", info.Backend, info.Route, info.Channels, p.Rate())
 	fmt.Println("Playing kick, pedal hi-hat and ride bell at 100 BPM for three seconds")
 	start := time.Now()
 	return playCheck(os.Stdout, p, plan, info, func(dur time.Duration) (time.Duration, error) {

@@ -4,6 +4,7 @@
 #define SYZYGO_AUDIO_QUEUE_H
 
 #include <AudioToolbox/AudioToolbox.h>
+#include <AudioUnit/AudioUnit.h>
 #include <CoreAudio/CoreAudio.h>
 #include <stdint.h>
 
@@ -20,5 +21,8 @@ typedef struct {
 OSStatus syzygoRoute(SyzygoFormat *format);
 OSStatus syzygoDefault(SyzygoFormat *format);
 OSStatus syzygoOpen(uintptr_t token, int frames, int rate, int channels, AudioQueueRef *queue);
+OSStatus syzygoOpenUnit(uintptr_t token, const SyzygoFormat *format, UInt32 period, AudioUnit *unit);
+OSStatus syzygoUnitStatus(AudioUnit unit);
+void syzygoCloseUnit(AudioUnit unit);
 
 #endif

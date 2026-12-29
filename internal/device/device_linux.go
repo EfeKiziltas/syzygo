@@ -99,7 +99,7 @@ func alsaError(code C.int) error {
 }
 
 func (d *Device) Info() Info {
-	return Info{Route: "ALSA default", Channels: d.channels}
+	return Info{Backend: "ALSA", Route: "Default", Channels: d.channels}
 }
 
 func (d *Device) run(p *player.Player) {

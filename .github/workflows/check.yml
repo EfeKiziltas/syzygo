@@ -96,3 +96,24 @@ jobs:
         run: |
           cd "$RUNNER_TEMP/Applications"
           ./Syzygo.app/Contents/MacOS/Syzygo --check
+      - name: Measure three-limb playback on the hosted Mac
+        if: runner.environment == 'github-hosted'
+        timeout-minutes: 1
+        run: |
+          cd "$RUNNER_TEMP/Applications"
+          report="$RUNNER_TEMP/audio-report.txt"
+          result=0
+          ./Syzygo.app/Contents/MacOS/Syzygo --check-audio >"$report" 2>&1 || result=$?
+          cat "$report"
+          if [ "$result" -ne 0 ]; then
+            # Timing on shared VMs is diagnostic. A crash, failed launch,
+            # silent mix, stalled clock or failed Stop is still an error.
+            if [ "$result" -eq 1 ] && grep -qx 'Stopped' "$report" &&
+               ! grep -q 'no signal' "$report"; then
+              echo '::warning::Review the hosted output timing or underruns above'
+            elif grep -q '^open output: no default Core Audio output' "$report"; then
+              echo '::warning::No output available on this hosted Mac'
+            else
+              exit "$result"
+            fi
+          fi

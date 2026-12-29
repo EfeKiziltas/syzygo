@@ -333,13 +333,28 @@ also exercise mono, six channels, a 512-frame lower bound, a 64-frame
 upper bound, rejected formats and fallback to a default period.
 
 The Core Audio adapter asks macOS for its default device, transport, rate,
-output channels, buffer range and current period. The three queue buffers
+output channels, buffer range and current period. The direct output
+unit asks for 256 frames within the advertised limits, then tries the
+default period on refusal. Its [render clock](../internal/device/clock_test.go)
+marks discontinuities in the sample positions and uses the host timestamp
+of the first frame to report the delay to the end of each buffer. If the
+unit cannot start, the three buffers of the fallback queue
 share a [timeline](https://developer.apple.com/documentation/audiotoolbox/audioqueuetimelineref).
 Without that object Core Audio cannot report discontinuities. A jump
 invalidates the delay reading for that buffer and increments the counter.
 The above results are from Linux and simulations. Mac route changes,
 audible output, underruns and end-to-end latency still require a physical
 device.
+
+At `1ee1a8b` the [Intel Mac](https://github.com/EfeKiziltas/syzygo/actions/runs/52420729686/job/162155716400)
+exercised a 44.1 kHz virtual device with the queue and reported 1,766
+and 1,768 frames of output delay (about 40 ms) on opening and reopening.
+The [Apple silicon runner](https://github.com/EfeKiziltas/syzygo/actions/runs/52420729686/job/162155716296)
+reported a 48 kHz built-in route with 1,831 frames (38.15 ms) and one
+unavailable timestamp. Both advanced and stopped. The high queue delays
+prompted the direct unit comparison. The same run failed a separate
+knob preview test. Its test clock now advances automatically for a pending
+Play retry only, preserving the independent knob timer.
 
 The [audible check](macos.md#check-playback-and-output-delay) was exercised
 on the [same isolated ALSA output](#underruns-at-a-virtual-output) with
