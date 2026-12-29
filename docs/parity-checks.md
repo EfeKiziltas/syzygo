@@ -695,6 +695,14 @@ mix matched at every rate through both the command and the editor on a
 virtual Linux output. The virtual clock also reported underruns. The
 comparison cannot tell whether the device played every sample on time.
 
+An offscreen Gio check at `83dfd0a` followed all three rows for 60
+sixteenths. It rendered the start, then each boundary and the sample
+immediately before it with 13 ms of simulated output delay. At each
+rate it compared the pixels above all 12 pads with the stopped window.
+All 726 frames highlighted exactly the expected three pads, including
+the return to three accents at nine seconds. The six cases covered
+both themes, 820 × 480 to 1200 × 820 points and 1× to 2× scaling.
+
 ## Streaming WAV
 
 At `b57909e` on Linux amd64, `SYZYGO_LONG_WAV=1 go test -count=1 -v -run
@@ -1310,6 +1318,14 @@ keeps the following Mute and Undo in order. Stopping with a Mute pending
 keeps a later Save. Escape closes the current panel before a pending
 reader edit can reach a hidden field.
 
+On [Intel at `09c5145`](https://github.com/EfeKiziltas/syzygo/actions/runs/52546015589/job/162576376792)
+the [AppKit test](../internal/native/check_darwin_test.go) pressed
+**Play**, increased the tempo, chose **Save** and requested a close
+together. It loaded the temporary file after the window closed and
+found 101 BPM. In a separate Linux simulation with six closing times
+at two window sizes, all 24 cases at `5710bbc` saved 100 BPM. All 24
+saved 101 BPM after the change, including the Quit cases.
+
 Gio included the initial text in Undo. On opening the ride settings,
 focusing notation and pressing Command-Z cleared `X.x.x..` and marked
 the starter as edited. The [field history](../internal/ui/text_history.go)
@@ -1417,6 +1433,14 @@ to the effective appearance and fits the window to the visible screen.
 Check actual menu bar, Dock, display and theme changes on a Mac.
 
 ## Assistive input
+
+The [Intel client at `83dfd0a`](https://github.com/EfeKiziltas/syzygo/actions/runs/52548433782/job/162584772999)
+pressed **Track 1 step 1** four times. It checked the current stroke,
+selection and next action and received four title changes as it went
+from accent to ghost, rest, stroke and back to accent. Previously a
+change to or from a rest only sent the selection change. The client
+received all 14 expected notifications. Check the
+[spoken result](macos.md#check-voiceover) separately.
 
 At `556caa0` the [input tests](../internal/ui/access_test.go) drive the
 same requests that the [AppKit elements](../internal/native/access_darwin.m)
