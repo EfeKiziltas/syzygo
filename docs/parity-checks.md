@@ -991,6 +991,43 @@ pairs. Both allocated 15,136 bytes per frame. With the compact settings
 panel open the ratio was 1.00. These timings exclude the GPU and
 physical audio device.
 
+### Drawing a complete frame
+
+During playback, Gio used to turn the same rounded borders and cymbal
+rings into vertices on every frame. At `b2fae90` the [window](../internal/ui/paths.go)
+keeps the paths it used in the current and previous layouts. A border
+can change colour or line width without changing its path. Instrument
+drawings include the sound family, pixel bounds and colour. The
+[drawing checks](../internal/ui/paths_test.go) compare each with fresh
+paths after changes to size, position, family, appearance and display
+scale. All 27 standard captures matched `0b09cdb` byte for byte. The
+same 66 dense views also matched in pixels, scroll position and
+accessibility data.
+
+The [drawing benchmark](../internal/ui/frame_test.go) at `ec9de86`
+includes layout, input, accessibility, Gio drawing and reading the
+picture back into memory. Each test uses one fixed playback report.
+Six pairs of runs alternated which build went first. Each used four
+warm-up frames and nine timed frames per window. Both ran the same
+benchmark on Debian 13, AMD EPYC 9V74, CPUs 0–2, Go 1.27.5, `GOMAXPROCS=2`,
+Mesa 25.0.7 with two llvmpipe threads and offscreen EGL.
+
+| Window | Bytes per frame before → after | Allocations before → after | Time before → after |
+| --- | ---: | ---: | ---: |
+| Starter, 1200 × 820 | 4,959,653 → 57,608 | 16,762 → 644 | 277 → 282 ms |
+| Starter, 820 × 480 | 2,919,888 → 27,120 | 9,971 → 330 | 150 → 115 ms |
+| 16 tracks, settings open, 820 × 480 | 3,093,831 → 28,729 | 10,638 → 390 | 127 → 93 ms |
+| All 512 pads, 2100 × 1700 | 8,897,059 → 77,624 | 29,559 → 1,101 | 505 → 515 ms |
+
+The table shows medians. Go allocated at least 98% fewer bytes in each
+layout. Time varied widely on this shared machine. For instance, the
+512-pad view took 417–772 ms before and 359–879 ms after the change.
+Both large layouts were faster in three of the six pairs. The two
+compact layouts were faster in five and four pairs respectively.
+Median process CPU time for all four windows, including setup, was
+30.9 seconds before and 31.6 seconds afterwards. These software
+rendering times leave the Mac display rate unmeasured.
+
 ### Accessibility updates during playback
 
 At `cf5cfd2` moving from beat 1 to beat 2 sent all 692 elements of the
