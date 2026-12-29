@@ -44,6 +44,14 @@ invalid:
 
 OSStatus syzygoOpenUnit(uintptr_t token, const SyzygoFormat *fmt, UInt32 period,
                         AudioUnit *unit) {
+    // Warm the C-to-Go bridge and the stopped mixer on the opening
+    // worker. The queue's render-only entry point fills one private
+    // frame without publishing a device timestamp or advancing priming.
+    float scratch[256];
+    if (!fmt->channels || fmt->channels > 256 ||
+        syzygoRender(token, scratch, (int)fmt->channels) != 1)
+        return kAudioUnitErr_FormatNotSupported;
+
     // Bind this unit to the observed device. If the default changes, the
     // monitor opens a fresh, stopped player on the new route.
     AudioComponentDescription desc = {

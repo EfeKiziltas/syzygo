@@ -544,6 +544,22 @@ missing timestamp, late arrival, late completion and a render that ran
 longer than one period but still finished on time. The editor takes no
 extra clock reading.
 
+On [Intel at `3abcc03`](https://github.com/EfeKiziltas/syzygo/actions/runs/52435954314/job/162208325934)
+the first silent render took 40.05 ms and the clock skipped 1,896
+frames before Play. The longest of 523 playing renders took 0.93 ms.
+None arrived late or missed the first sample. The longest delay to the
+last sample was 11.50 ms. The same runner's second silent unit test
+saw five late arrivals and no late completions, with a longest render
+of 0.28 ms.
+
+The [opening worker](../internal/device/unit_darwin.c) now renders
+one private frame through the C-to-Go bridge before opening the unit.
+It sends nothing to the device and reports no time. A [comparison with
+a cold player](../internal/player/output_test.go) checks the first
+audible buffer at one, two, six and 256 output channels. The check of
+the first real callback and the count of all discontinuities remain
+in place.
+
 ## Menu actions and file sheets
 
 The [hosted Mac run](https://github.com/EfeKiziltas/syzygo/actions/runs/52405264193)

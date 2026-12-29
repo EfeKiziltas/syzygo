@@ -45,6 +45,39 @@ func TestIrregularOutput(t *testing.T) {
 	}
 }
 
+// The Core Audio opener renders one private frame on its own thread
+// before the device starts. Playback and device timing must start fresh.
+func TestStoppedRenderBeforeOpening(t *testing.T) {
+	for _, channels := range []int{1, 2, 6, 256} {
+		p := NewMeasured()
+		if err := p.Configure(audio.Rate); err != nil {
+			t.Fatal(err)
+		}
+		scratch := make([]float32, channels)
+		for i := range scratch {
+			scratch[i] = 1
+		}
+		before := p.State()
+		p.RenderChannels(scratch, channels)
+		if slices.Min(scratch) != 0 || slices.Max(scratch) != 0 || p.State() != before || p.Measurements() != (OutputStats{}) {
+			t.Fatal("warm-up affected playback or timing", channels, p.State())
+		}
+		if reports, due := p.TransportReports(); reports != 0 || due {
+			t.Fatal("reported a private frame")
+		}
+		var cold Player
+		a := plan()
+		p.Play(a)
+		cold.Play(a)
+		got, want := make([]float32, 256*channels), make([]float32, 256*channels)
+		p.RenderChannels(got, channels)
+		cold.RenderChannels(want, channels)
+		if !slices.Equal(got, want) || p.State().Position != cold.State().Position || p.State().Peak == 0 {
+			t.Fatal("first hit changed after a stopped render", channels)
+		}
+	}
+}
+
 func TestLatencyAndReorder(t *testing.T) {
 	a := plan()
 	row := a.Parts[0]
