@@ -91,9 +91,7 @@ func (v *View) deferMenu(action MenuAction) bool {
 func (c canvas) menuInput() {
 	// Read the button from the previous frame before opening a file
 	// sheet. This also paints a fresh Stop target on the Play frame.
-	if b := c.controls["play"]; b != nil && b.enabled && c.gtx.Enabled() && b.binding == c.session.WantPlay && b.Clicked(c.gtx) {
-		c.nav.pointer = b.pointerClick(c.gtx.Now)
-		c.endEdit()
+	if c.bound(c.session.WantPlay).takeClick(c.controls["play"]) {
 		c.command(MenuAction{Name: "play"})
 	}
 	for _, a := range c.menuEvents {

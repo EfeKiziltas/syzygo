@@ -465,14 +465,34 @@ func TestVoiceOverExample(t *testing.T) {
 			if !w.accessItem(t, "button", "Cycle overview").Focused || len(w.session.Score.Conflicts) != 9 {
 				t.Fatal("overview")
 			}
+			page := w.accessItem(t, "text", "Beats 1–14 of 42")
+			index := w.accessItem(t, "text", "Conflict 1 of 9")
+			if page.CanPress || index.CanPress {
+				t.Fatal("position labels cannot take input")
+			}
 			note := w.accessItem(t, "text", "Beat 2 · Tracks 1, 2, 3 need more than two hands")
 			for _, detail := range []string{"Track 1 step 5", "Track 2 step 1", "Track 3 step 5", "Choose the sound Pedal · Chick on track 2."} {
 				if !strings.Contains(note.Label, detail) {
 					t.Errorf("missing %q in %q", detail, note.Label)
 				}
 			}
-			w.assisted(w.accessItem(t, "button", "Next conflict").ID, "press", "")
-			w.accessItem(t, "text", "Beat 8 · Tracks 1, 2, 3")
+			// Include a wrap in each direction. Check the first layout
+			// that consumes the click, before a redraw can hide old text.
+			for _, step := range []struct{ button, index, beats, beat string }{
+				{"Previous conflict", "9", "29–42", "40"},
+				{"Next conflict", "1", "1–14", "2"},
+				{"Next conflict", "2", "1–14", "8"},
+			} {
+				id := w.accessItem(t, "button", step.button).ID
+				w.QueueAccess(AccessAction{ID: id, Action: "press"})
+				w.frame() // Deliver the reader action to Gio.
+				w.frame() // Apply the click.
+				w.accessItem(t, "text", "Beat "+step.beat+" · Tracks 1, 2, 3")
+				if w.accessItem(t, "text", "Conflict "+step.index+" of 9").ID != index.ID ||
+					w.accessItem(t, "text", "Beats "+step.beats+" of 42").ID != page.ID {
+					t.Fatal("lost the position labels", step)
+				}
+			}
 			bar := w.accessItem(t, "scrollbar", "Tracks and overview")
 			if bar.Number <= 0 {
 				t.Fatal("expected to have scrolled to the conflict", bar)

@@ -151,9 +151,13 @@ func (c canvas) overview(rows int, plot *cyclePlot) int {
 				c.follow = true
 			}
 		} else {
-			first := c.page*per + 1
-			label := fmt.Sprintf("%d–%d of %d", first, min(total, first+per-1), total)
-			c.centreLabel(box{c.width - 158, 8, 112, 37}, label, 13, foreground)
+			line := sheet.Line(c.page)
+			label := fmt.Sprintf("%d–%d of %d", line.First+1, line.Last, total)
+			area := box{c.width - 158, 8, 112, 37}
+			c.centreLabel(area, label, 13, foreground)
+			if c.access != nil {
+				c.expose("cyclePage", area, AccessItem{Role: "text", Label: "Beats " + label})
+			}
 		}
 	}
 	if c.folded {
@@ -161,7 +165,7 @@ func (c canvas) overview(rows int, plot *cyclePlot) int {
 	}
 	y := h
 	if len(score.Conflicts) > 0 {
-		y += c.conflict(y, per)
+		y += c.conflict(y)
 	}
 	*plot = cyclePlot{sheet: sheet, y: y, position: position, playing: playing}
 	top := y + beatRuler
@@ -279,6 +283,16 @@ func (c canvas) stepConflict(delta, per int) {
 }
 
 func (c canvas) navigateConflicts(per int) {
+	// Choose the conflict before laying out its page, explanation and
+	// controls. All three must describe the same beat on a page turn.
+	if !c.folded && len(c.session.Score.Conflicts) > 1 {
+		if c.takeClick(c.controls["prevConflict"]) {
+			c.stepConflict(-1, per)
+		}
+		if c.takeClick(c.controls["nextConflict"]) {
+			c.stepConflict(1, per)
+		}
+	}
 	for _, id := range []string{"conflicts", "prevConflict", "nextConflict"} {
 		btn := c.controls[id]
 		if btn == nil || !c.gtx.Focused(&btn.Clickable) {
@@ -312,7 +326,7 @@ func (c canvas) conflictText(y int) op.CallOp {
 	return macro.Stop()
 }
 
-func (c canvas) conflict(y, per int) int {
+func (c canvas) conflict(y int) int {
 	s := c.session
 	n := len(s.Score.Conflicts)
 	text := c.conflictText(y)
@@ -323,13 +337,14 @@ func (c canvas) conflict(y, per int) int {
 	}
 	text.Add(c.gtx.Ops)
 	if n > 1 {
-		if c.iconButton(box{c.width - 184, y + 5, 28, 26}, "prevConflict", "Previous conflict", leftIcon, true) {
-			c.stepConflict(-1, per)
+		label := fmt.Sprintf("%d of %d", s.Conflict+1, n)
+		c.iconButton(box{c.width - 184, y + 5, 28, 26}, "prevConflict", "Previous conflict", leftIcon, true)
+		area := box{c.width - 150, y + 5, 84, 26}
+		c.centreLabel(area, label, 13, foreground)
+		if c.access != nil {
+			c.expose("conflictIndex", area, AccessItem{Role: "text", Label: "Conflict " + label})
 		}
-		c.centreLabel(box{c.width - 150, y + 5, 84, 26}, fmt.Sprintf("%d of %d", s.Conflict+1, n), 13, foreground)
-		if c.iconButton(box{c.width - 60, y + 5, 28, 26}, "nextConflict", "Next conflict", rightIcon, true) {
-			c.stepConflict(1, per)
-		}
+		c.iconButton(box{c.width - 60, y + 5, 28, 26}, "nextConflict", "Next conflict", rightIcon, true)
 	}
 	return height + conflictGap
 }

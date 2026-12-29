@@ -52,6 +52,17 @@ func (c canvas) hit(b box, id, name string, enabled bool) (pressed, secondary bo
 	return c.target(b, id, name, enabled, semantic.Button, false)
 }
 
+// Some buttons change content drawn earlier in the same frame. Consume
+// their click before layout only if the previous target still applies.
+func (c canvas) takeClick(w *control) bool {
+	if w == nil || !w.enabled || !c.gtx.Enabled() || w.binding != c.binding || !w.Clicked(c.gtx) {
+		return false
+	}
+	c.nav.pointer = w.pointerClick(c.gtx.Now)
+	c.endEdit()
+	return true
+}
+
 func (c canvas) target(b box, id, name string, enabled bool, role semantic.ClassOp, selected bool) (pressed, secondary bool) {
 	w := c.controls[id]
 	enabled = enabled && c.gtx.Enabled()
@@ -72,10 +83,8 @@ func (c canvas) target(b box, id, name string, enabled bool, role semantic.Class
 	}
 	c.register(&w.Clickable, id, b, selected)
 	c.exposeButton(w, id, name, b, role, selected)
-	pressed = w.Clicked(gtx)
+	pressed = c.takeClick(w)
 	if pressed {
-		c.nav.pointer = w.pointerClick(gtx.Now)
-		c.endEdit()
 		gtx.Execute(op.InvalidateCmd{})
 	}
 	for {
