@@ -19,19 +19,25 @@ import (
 // Keep the field's keys and clipboard replies in arrival order so Gio can
 // apply the preceding edits before we correct that one replacement range.
 type textKeys struct {
-	filters []event.Filter
-	batch   []event.Event
-	router  input.Router
-	ops     op.Ops
+	field     *widget.Editor
+	clipboard *byte
+	seen      bool
+	filters   []event.Filter
+	batch     []event.Event
+	router    input.Router
+	ops       op.Ops
 }
 
 // Match Gio's single-line editor commands. Undo and Redo belong to
 // textHistory. Leave pointer input and window shortcuts with the window.
 func newTextKeys(e *widget.Editor) *textKeys {
-	k := &textKeys{filters: []event.Filter{
+	// Clipboard replies go to this edit alone. Gio can retain the tag
+	// until the reply arrives, so keep it independent of the editor.
+	k := &textKeys{field: e, clipboard: new(byte)}
+	k.filters = []event.Filter{
 		key.FocusFilter{Target: e},
-		transfer.TargetFilter{Target: e, Type: "application/text"},
-	}}
+		transfer.TargetFilter{Target: k.clipboard, Type: "application/text"},
+	}
 	add := func(required, optional key.Modifiers, names ...key.Name) {
 		for _, name := range names {
 			k.filters = append(k.filters, key.Filter{Focus: e, Name: name, Required: required, Optional: optional})
@@ -53,7 +59,7 @@ func newTextKeys(e *widget.Editor) *textKeys {
 	return k
 }
 
-func (h *textHistory) readField(gtx layout.Context, e *widget.Editor) (changed, submitted bool) {
+func (v *View) updateEditor(gtx layout.Context, e *widget.Editor, h *textHistory) (changed, submitted bool) {
 	read := func(ctx layout.Context) {
 		for {
 			ev, ok := e.Update(ctx)
@@ -72,10 +78,16 @@ func (h *textHistory) readField(gtx layout.Context, e *widget.Editor) (changed, 
 		read(gtx)
 		return
 	}
-	if h.keys == nil {
-		h.keys = newTextKeys(e)
+	// A pad edit can replace the field's history without replacing
+	// the widget. Either that change or a new focus needs a fresh tag.
+	if v.textInput == nil || h.clipboard != v.textInput.clipboard {
+		v.textInput = newTextKeys(e)
+		h.clipboard = v.textInput.clipboard
 	}
-	k := h.keys
+	k := v.textInput
+	k.seen = true
+	// The clipboard needs a filter only. Registering a hit area here
+	// would cover the window and interfere with dragging a track.
 	for {
 		ev, ok := gtx.Event(k.filters...)
 		if !ok {
@@ -87,7 +99,12 @@ func (h *textHistory) readField(gtx layout.Context, e *widget.Editor) (changed, 
 	if len(k.batch) == 0 {
 		return
 	}
+	k.apply(gtx, h, read)
+	return
+}
 
+func (k *textKeys) apply(gtx layout.Context, h *textHistory, read func(layout.Context)) {
+	e := k.field
 	in := gtx
 	in.Source = k.router.Source()
 	// A negative range cannot describe a field. This distinguishes no
@@ -98,15 +115,15 @@ func (h *textHistory) readField(gtx layout.Context, e *widget.Editor) (changed, 
 	selecting := false
 	dropped := 0
 	for _, ev := range k.batch {
-		switch v := ev.(type) {
+		switch msg := ev.(type) {
 		case key.Event:
-			if v.State != key.Press {
+			if msg.State != key.Press {
 				continue
 			}
-			selecting = v.Name == "A"
-			switch v.Name {
+			selecting = msg.Name == "A"
+			switch msg.Name {
 			case "V":
-				gtx.Execute(clipboard.ReadCmd{Tag: e})
+				gtx.Execute(clipboard.ReadCmd{Tag: k.clipboard})
 				continue
 			case "A":
 				read(in)
@@ -117,28 +134,28 @@ func (h *textHistory) readField(gtx layout.Context, e *widget.Editor) (changed, 
 				continue
 			}
 		case key.EditEvent:
-			if e.MaxLen > 0 && len(v.Text) > e.MaxLen {
-				text, n := inputText(e, v.Text)
-				v.Text = text
+			if e.MaxLen > 0 && len(msg.Text) > e.MaxLen {
+				text, n := inputText(e, msg.Text)
+				msg.Text = text
 				dropped += n
-				ev = v
+				ev = msg
 			}
 			if selecting {
-				v.Range = key.Range{End: e.Len()}
-				ev = v
+				msg.Range = key.Range{End: e.Len()}
+				ev = msg
 				selecting = false
 			}
 		case key.SelectionEvent:
 			selecting = false
 			if dropped != 0 {
-				v.Start -= dropped
-				v.End -= dropped
-				ev = v
+				msg.Start -= dropped
+				msg.End -= dropped
+				ev = msg
 				dropped = 0
 			}
 		case transfer.DataEvent:
 			read(in)
-			pasteField(e, v)
+			pasteField(e, msg)
 			selecting = false
 			continue
 		}
@@ -147,12 +164,12 @@ func (h *textHistory) readField(gtx layout.Context, e *widget.Editor) (changed, 
 	clear(k.batch)
 	k.batch = k.batch[:0]
 	read(in)
-	k.finish(gtx, e)
-	return
+	k.finish(gtx)
 }
 
 // Send Gio's copy, cut and input method updates to the real window.
-func (k *textKeys) finish(gtx layout.Context, e *widget.Editor) {
+func (k *textKeys) finish(gtx layout.Context) {
+	e := k.field
 	r := &k.router
 	if mime, b, ok := r.WriteClipboard(); ok {
 		gtx.Execute(clipboard.WriteCmd{Type: mime, Data: io.NopCloser(bytes.NewReader(b))})

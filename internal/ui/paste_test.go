@@ -22,6 +22,69 @@ func (s *pasteSource) Close() error {
 	return nil
 }
 
+func TestPasteAfterLeavingField(t *testing.T) {
+	for _, action := range []string{"pad", "tempo", "reopen settings"} {
+		t.Run(action, func(t *testing.T) {
+			w := window(t, 1200, 820)
+			w.EnableAccess(true)
+			w.activate(t, "1/sound")
+			e := &w.rows[1].notation
+			focus := func() {
+				t.Helper()
+				w.assisted(w.accessItem(t, "editor", "Track 1 notation").ID, "focus", "")
+			}
+			request := func() {
+				t.Helper()
+				w.shortcut("V", key.ModShortcut)
+				if !w.router.ClipboardRequested() {
+					t.Fatal("Paste did not request text")
+				}
+			}
+			reply := func() {
+				t.Helper()
+				var sources []*pasteSource
+				w.router.Queue(transfer.DataEvent{Type: "application/text", Open: func() io.ReadCloser {
+					src := &pasteSource{Reader: strings.NewReader("gX")}
+					sources = append(sources, src)
+					return src
+				}})
+				w.frame()
+				w.frame()
+				for _, src := range sources {
+					if !src.closed {
+						t.Fatal("left clipboard open")
+					}
+				}
+			}
+			focus()
+			request()
+			want := "X.x.x.."
+			switch action {
+			case "pad":
+				w.assisted(w.accessItem(t, "button", "Track 1 step 1:").ID, "press", "")
+				want = "g.x.x.."
+			case "tempo":
+				w.activate(t, "tempo")
+			case "reopen settings":
+				w.assisted(w.accessItem(t, "button", "Close track settings").ID, "press", "")
+				w.activate(t, "1/sound")
+				focus()
+			}
+			reply()
+			focus()
+			if e.Text() != want || w.session.Editor.Pattern().Tracks[0].Notation() != want {
+				t.Fatal("late Paste changed the notes", e.Text())
+			}
+			w.shortcut("A", key.ModShortcut)
+			request()
+			reply()
+			if w.session.Editor.Pattern().Tracks[0].Notation() != "gX" {
+				t.Fatal("lost fresh Paste", e.Text())
+			}
+		})
+	}
+}
+
 func TestPasteBeforeSelectAll(t *testing.T) {
 	w := window(t, 820, 480)
 	w.activate(t, "1/sound")

@@ -69,7 +69,7 @@ func (v *View) readInputs(gtx layout.Context) {
 	}
 	if n := v.number; n != nil {
 		n.seen = false
-		_, done := n.history.read(gtx, &n.field, v.access)
+		_, done := v.readField(gtx, &n.field, &n.history)
 		if s := n.field.Text(); s != n.last {
 			n.last = s
 			i, err := strconv.Atoi(s)
@@ -94,7 +94,7 @@ func (v *View) readInputs(gtx layout.Context) {
 	if r == nil || !gtx.Focused(&r.notation) {
 		return
 	}
-	r.history.read(gtx, &r.notation, v.access)
+	v.readField(gtx, &r.notation, &r.history)
 	if value := r.history.draft(&r.notation); value != r.last {
 		v.beginEdit(&r.notation, gtx.Now)
 		r.last = value
@@ -104,6 +104,14 @@ func (v *View) readInputs(gtx layout.Context) {
 }
 
 func (v *View) finishInputs(gtx layout.Context) {
+	// Never deliver an outstanding Paste after leaving a field, even
+	// when the same editor regains focus before the clipboard replies.
+	if k := v.textInput; k != nil {
+		if !k.seen || !gtx.Focused(k.field) {
+			v.textInput = nil
+		}
+		k.seen = false
+	}
 	// Gio can defer focus until the next frame when the button was
 	// already focused. Let the field consume that event in readInputs.
 	if n := v.number; n != nil && (!n.seen || v.modalOpen()) {

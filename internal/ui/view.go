@@ -57,6 +57,7 @@ type View struct {
 	order                             reorder
 	nav                               navigation
 	number                            *numberEdit
+	textInput                         *textKeys
 	edit                              editGesture
 	drag                              *dragEdit
 	released                          *gesture.Drag

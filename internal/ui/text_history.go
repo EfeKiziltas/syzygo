@@ -12,9 +12,9 @@ import (
 // field is shown. Keep the starting value and user edits separate from
 // assignments by the document. Position zero is always a real value.
 type textHistory struct {
-	entries []fieldValue
-	at      int
-	keys    *textKeys
+	entries   []fieldValue
+	at        int
+	clipboard *byte
 }
 
 type fieldValue struct {
@@ -61,9 +61,9 @@ func (h *textHistory) draft(e *widget.Editor) string {
 	return text
 }
 
-// read consumes field shortcuts before Gio can undo the opening value.
+// readField consumes field shortcuts before Gio can undo the opening value.
 // Finish any typing in this frame first, as for Save or leaving a field.
-func (h *textHistory) read(gtx layout.Context, e *widget.Editor, access *accessState) (changed, submitted bool) {
+func (v *View) readField(gtx layout.Context, e *widget.Editor, h *textHistory) (changed, submitted bool) {
 	var moves []int
 	for {
 		ev, ok := gtx.Event(key.Filter{Focus: e, Name: "Z", Required: key.ModShortcut, Optional: key.ModShift})
@@ -79,7 +79,7 @@ func (h *textHistory) read(gtx layout.Context, e *widget.Editor, access *accessS
 			moves = append(moves, direction)
 		}
 	}
-	changed, submitted = h.readField(gtx, e)
+	changed, submitted = v.updateEditor(gtx, e, h)
 	caret, anchor := e.Selection()
 	if changed {
 		value := e.Text()
@@ -106,7 +106,7 @@ func (h *textHistory) read(gtx layout.Context, e *widget.Editor, access *accessS
 	}
 	// A reader can send a selection and replacement before the next
 	// frame. Keep Undo behind those edits and tied to the same field.
-	if access != nil && len(access.pending) > 0 && access.ids[e] != 0 {
+	if access := v.access; access != nil && len(access.pending) > 0 && access.ids[e] != 0 {
 		access.pending = append(access.pending, accessEvent{
 			AccessAction: AccessAction{ID: access.ids[e]},
 			moveText:     func() bool { return h.move(e, moves) },

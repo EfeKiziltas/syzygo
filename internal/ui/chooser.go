@@ -289,7 +289,7 @@ func (c canvas) choiceField(b box, d *chooser) {
 			c.gtx.Execute(key.FocusCmd{Tag: &d.field})
 			d.focus = false
 		}
-		changed, submitted := d.history.read(c.gtx, &d.field, c.access)
+		changed, submitted := c.readField(c.gtx, &d.field, &d.history)
 		if changed {
 			d.message = ""
 		}
