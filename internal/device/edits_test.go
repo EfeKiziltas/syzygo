@@ -56,6 +56,44 @@ func playSilentEdits(t *testing.T, p *player.Player, wait func(string, func(play
 	return s
 }
 
+// Use a steady track to tell which tempo should be reaching the output.
+// While the change is queued both clocks agree. From the first new frame
+// onwards the master advances half as fast as the track.
+func playSilentTempo(t *testing.T, p *player.Player, wait func(string, func(player.State) bool) player.State) (player.State, int) {
+	t.Helper()
+	start := &audio.Plan{
+		Rate: p.Rate(), BPM: 300, Master: audio.NewStripAt(1, [3]int{}, p.Rate()),
+		Parts: []audio.Part{{ID: 1, Cell: ".", Grid: music.Sixteenth, OwnBPM: 300}},
+	}
+	p.Play(start)
+	wait("steady clock", func(s player.State) bool { return s.Plan == start && s.Position.Beat >= 1 })
+	slow := *start
+	slow.BPM = 150
+	p.Update(&slow)
+	var queued, readings int
+	s := wait("slower clock", func(s player.State) bool {
+		if s.Plan != &slow {
+			return false
+		}
+		// If L is the elapsed track time and B the master time,
+		// B = switch + (L-switch)/2 after the change.
+		change := 2*s.Position.Beat - s.Position.Lanes[0]
+		heard := p.AudibleState().Position
+		track := heard.Lanes[0]
+		want := min(track, (track+change)/2)
+		if math.Abs(heard.Beat-want) > 1e-9 {
+			t.Fatalf("master %.9f, want %.9f at track beat %.9f, tempo changed at %.9f", heard.Beat, want, track, change)
+		}
+		readings++
+		if track < change-1e-9 {
+			queued++
+		}
+		return s.Position.Lanes[0] >= change+.5
+	})
+	t.Logf("300 to 150 BPM, %d of %d readings before the new tempo reached the output", queued, readings)
+	return s, queued
+}
+
 func TestSilentEdits(t *testing.T) {
 	for _, rate := range []int{44100, 48000, 192000} {
 		p := player.NewMeasured()
@@ -79,6 +117,9 @@ func TestSilentEdits(t *testing.T) {
 			return player.State{}
 		}
 		playSilentEdits(t, p, wait)
+		if _, queued := playSilentTempo(t, p, wait); queued == 0 {
+			t.Fatal("missed the buffer at the old tempo")
+		}
 		p.Stop()
 		wait("stop", func(s player.State) bool { return !s.Playing && !s.Requested })
 		if stats := p.Measurements(); stats.Buffers < 4*music.MaxTracks || stats.Signal {

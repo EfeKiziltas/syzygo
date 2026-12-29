@@ -259,8 +259,11 @@ opens the default Core Audio output twice with an empty pattern. On a
 third opening [16 tracks](internal/device/edits_test.go) play overlapping
 one-second samples of silence at 290 and 300 BPM. Check all 64 fader
 edits reach the renderer in order and each track keeps its own time.
-The last opening exercises the queue fallback. Inspect the reported
-backend, route, buffer and delay readings on each opening.
+The last opening exercises the queue fallback. Both the third and last
+opening also halve the master tempo whilst a silent track stays at
+300 BPM. Check how many readings covered samples already queued at the
+old tempo. A short queue can empty between readings. Inspect the
+reported backend, route, buffer and delay on each opening.
 Compare the device buffer before opening, during playback and after
 closing with the frames delivered to each callback. The hardware
 figure should use the device period while the stream is open.

@@ -105,7 +105,10 @@ func TestCoreAudioClock(t *testing.T) {
 			}
 			var s player.State
 			if name == "16 tracks" {
-				s = playSilentEdits(t, p, wait)
+				playSilentEdits(t, p, wait)
+			}
+			if name == "16 tracks" || name == "queue fallback" {
+				s, _ = playSilentTempo(t, p, wait)
 			} else {
 				p.Play(&audio.Plan{Rate: p.Rate(), BPM: 100, Master: audio.NewStripAt(1, [3]int{}, p.Rate())})
 				s = wait("play", func(s player.State) bool { return s.Playing && s.Position.Beat > .8 })
