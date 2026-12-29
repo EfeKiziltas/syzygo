@@ -512,18 +512,26 @@ func TestAppKitWindow(t *testing.T) {
 		row := s.Editor.Pattern().Tracks[0]
 		return row.Cell == "g" && row.Error == ""
 	})
-	d.check("field history", "Undo")
-	d.wait("restore seven steps", clean)
-	d.perform("all steps selected")
-	d.perform("click notation margin")
-	d.perform("select all and type accent")
-	d.wait("replace seven steps with one accent", func() bool {
-		row := s.Editor.Pattern().Tracks[0]
-		return row.Cell == "X" && row.Error == ""
-	})
-	d.check("field history", "Undo")
-	d.wait("undo quick replacement", clean)
-	d.perform("all steps selected")
+	for _, trial := range []struct{ action, cell string }{
+		{"undo and type accent", "X"},
+		{"left and type accent", "X.x.x.X."},
+		{"select rest and type accent", "X.x.x.X"},
+		{"select all and type accent", "X"},
+	} {
+		if trial.action != "undo and type accent" {
+			d.perform("click notation margin")
+		}
+		d.perform(trial.action)
+		d.wait(trial.action, func() bool {
+			row := s.Editor.Pattern().Tracks[0]
+			return row.Cell == trial.cell && row.Error == ""
+		})
+		d.check("field history", "Undo")
+		d.wait("restore seven steps", clean)
+		if trial.cell == "X" {
+			d.perform("all steps selected")
+		}
+	}
 	d.perform("type notation")
 	d.wait("notation error", func() bool {
 		row := s.Editor.Pattern().Tracks[0]

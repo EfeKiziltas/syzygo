@@ -155,11 +155,13 @@ static void sendKey(NSView *content, NSString *key, unsigned short code, NSEvent
     else [content keyUp:event];
 }
 
+static void sendPress(NSView *content, NSString *key, unsigned short code, NSEventModifierFlags mods) {
+    sendKey(content,key,code,mods,YES,NO);
+    sendKey(content,key,code,mods,NO,NO);
+}
+
 static void pressKey(NSView *content, NSString *key, unsigned short code, NSEventModifierFlags mods) {
-    dispatch_async(dispatch_get_main_queue(), ^{
-        sendKey(content,key,code,mods,YES,NO);
-        sendKey(content,key,code,mods,NO,NO);
-    });
+    dispatch_async(dispatch_get_main_queue(), ^{ sendPress(content,key,code,mods); });
 }
 
 const char *syzygoCheck(uintptr_t view, const char *step, const char *expected, const char *version, char **suggested) {
@@ -314,20 +316,35 @@ const char *syzygoCheck(uintptr_t view, const char *step, const char *expected, 
             });
             return NULL;
         }
+        if ([action isEqualToString:@"undo and type accent"]) {
+            if (!notation.isAccessibilityFocused || ![notation.accessibilityValue isEqual:@"g"])
+                return "missing ghost note before Undo";
+            dispatch_async(dispatch_get_main_queue(), ^{
+                sendPress(content,@"z",6,NSEventModifierFlagCommand);
+                sendPress(content,@"a",0,NSEventModifierFlagCommand);
+                sendPress(content,@"X",7,NSEventModifierFlagShift);
+            });
+            return NULL;
+        }
         if ([action isEqualToString:@"select all by key"] ||
-            [action isEqualToString:@"select all and type accent"]) {
+            [action isEqualToString:@"select all and type accent"] ||
+            [action isEqualToString:@"left and type accent"] ||
+            [action isEqualToString:@"select rest and type accent"]) {
             if (!notation.isAccessibilityFocused ||
                 !NSEqualRanges(notation.accessibilitySelectedTextRange,NSMakeRange(7,0)))
                 return "margin click missed the end of the notation";
             // Deliver both keys in one turn, while AppKit can still
             // have the old insertion point at the end of the field.
             dispatch_async(dispatch_get_main_queue(), ^{
-                sendKey(content,@"a",0,NSEventModifierFlagCommand,YES,NO);
-                sendKey(content,@"a",0,NSEventModifierFlagCommand,NO,NO);
-                if ([action isEqualToString:@"select all and type accent"]) {
-                    sendKey(content,@"X",7,NSEventModifierFlagShift,YES,NO);
-                    sendKey(content,@"X",7,NSEventModifierFlagShift,NO,NO);
+                if ([action isEqualToString:@"left and type accent"]) {
+                    sendPress(content,@"\uF702",123,0);
+                } else if ([action isEqualToString:@"select rest and type accent"]) {
+                    sendPress(content,@"\uF702",123,NSEventModifierFlagShift);
+                } else {
+                    sendPress(content,@"a",0,NSEventModifierFlagCommand);
                 }
+                if (![action isEqualToString:@"select all by key"])
+                    sendPress(content,@"X",7,NSEventModifierFlagShift);
             });
             return NULL;
         }
