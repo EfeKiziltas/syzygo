@@ -349,6 +349,10 @@ func TestEditInExportCompletionFrame(t *testing.T) {
 func TestExportRefreshesWorkingSample(t *testing.T) {
 	w := window(t, 1000, 736)
 	w.session.Attach(new(app.Library))
+	// Open the starter before choosing the recording. Keep synthesis of
+	// the four factory sounds out of the wait for the missing-file reply,
+	// especially on a race-instrumented Mac.
+	w.frame()
 	dir := t.TempDir()
 	file := filepath.Join(dir, "own.wav")
 	w.session.Editor.EditTrack(1, func(t *document.Track) { t.File = file; t.Solo = true })
@@ -357,6 +361,17 @@ func TestExportRefreshesWorkingSample(t *testing.T) {
 	if w.alerts.text("Samples") == "" {
 		t.Fatal("expected missing WAV warning")
 	}
+	row := w.session.Editor.Pattern().Tracks[0]
+	w.session.Listen(row)
+	w.frame()
+	var fallback [256]float32
+	w.session.Player.Render(fallback[:])
+	if fallback == [256]float32{} {
+		t.Fatal("missing WAV did not fall back to the kit sound")
+	}
+	// Stop the ride's tail before comparing the first two recovered frames.
+	w.session.Stop()
+	w.session.Player.Render(fallback[:])
 	w.alerts.post("Recovery", failure, "independent")
 	src := []byte("RIFF\x28\x00\x00\x00WAVEfmt \x10\x00\x00\x00\x01\x00\x01\x00\x80\xbb\x00\x00\x80\xbb\x00\x00\x01\x00\x08\x00data\x04\x00\x00\x00\xC0\x80\x80\x80")
 	if err := os.WriteFile(file, src, 0600); err != nil {
@@ -372,7 +387,7 @@ func TestExportRefreshesWorkingSample(t *testing.T) {
 		t.Fatal("stale notice or progress", w.alerts, w.percent.Load())
 	}
 	var buf [32]float32
-	row := w.session.Editor.Pattern().Tracks[0]
+	row = w.session.Editor.Pattern().Tracks[0]
 	w.session.Listen(row)
 	w.frame()
 	for _, action := range []string{"Listen", "Play"} {
