@@ -231,6 +231,8 @@ func (d *macWindow) checkClient(action, expected string) bool {
 		d.t.Log("Accessibility client read", expected, "and increased the tempo")
 	case "undo":
 		d.t.Log("Accessibility client read", expected, "found the selected accent and pressed Undo")
+	case "press step":
+		d.t.Log("Accessibility client read and pressed Track 1 step 1", expected)
 	case "open volume":
 		d.t.Log("Accessibility client read the volume fader and pressed its editable number at", expected)
 	case "type volume":
@@ -441,6 +443,19 @@ func TestAppKitWindow(t *testing.T) {
 			t.Fatal("lost access to the tempo after the first client action")
 		}
 		d.wait("accessibility Undo", func() bool { return clean() && s.Editor.Pattern().BPM == 100 })
+		d.check("set focus", "Track 1 step 1:")
+		for _, step := range []music.Step{music.Accent, music.Ghost, music.Rest, music.Stroke} {
+			next := step.Next()
+			d.check("focus", "Track 1 step 1: "+step.Name())
+			if !d.checkClient("press step", step.Name()+" · Change to "+next.Name()) {
+				t.Fatal("lost access to the first step")
+			}
+			d.wait("cycle first step", func() bool { return s.Editor.Pattern().Tracks[0].Cell.At(0) == next })
+		}
+		d.check("focus", "Track 1 step 1: accent")
+		if !clean() {
+			t.Fatal("four pad presses did not restore the starter")
+		}
 	}
 	d.perform("move track")
 	d.wait("move down", func() bool { return s.Editor.Pattern().Index(1) == 1 })

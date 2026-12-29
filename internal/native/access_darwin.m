@@ -262,7 +262,9 @@ void syzygoAccessItems(const SyzygoAccessItem *items, size_t count, const char *
             }
             if (active[key] && (selected != node.chosen || (prior && ![prior isEqual:node.reading])))
                 NSAccessibilityPostNotification(node, NSAccessibilityValueChangedNotification);
-            else if (active[key] && renamed)
+            // Crossing a rest changes both the pad's selection and its
+            // title. Static text already reports its label as the value.
+            if (active[key] && renamed && !node.readOnly)
                 NSAccessibilityPostNotification(node, NSAccessibilityTitleChangedNotification);
             if (!partial) {
                 next[key] = node;

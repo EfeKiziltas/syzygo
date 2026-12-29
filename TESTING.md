@@ -104,7 +104,10 @@ to the overview.
 
 After Command-Z it reads the focused slider at 100 BPM, adjusts it
 and reads back 101 BPM. It finds the selected accent, presses **Undo**
-and checks for 100 BPM. It moves the first track down and back up,
+and checks for 100 BPM. It presses the first pad four times to cycle
+from accent through ghost, rest and stroke and back to accent. Each
+press checks the focused button's label, next action and selection.
+Only the rest should be unselected. It moves the first track down and back up,
 reading the focused track's name, position and range after each move.
 After closing settings it checks for focus on the same button and
 reads the warning below the track. After Undo and reopening settings,
@@ -134,7 +137,9 @@ after adjusting the tempo, replacing the stroke, turning the page,
 resuming playback tracking, pressing **Next conflict** and scrolling
 in each direction. It also checks for focus changes on entering the
 notation field and following the overview link,
-and a selection change after selecting the ghost. Expect ten
+and a selection change after selecting the ghost. All four pad presses
+must report a title change, including the two that also change whether
+the pad is selected. Expect fourteen
 `received change notification` messages. If the observer is unavailable,
 the test logs the error and still tries the actions.
 Check [VoiceOver](docs/macos.md#check-voiceover)

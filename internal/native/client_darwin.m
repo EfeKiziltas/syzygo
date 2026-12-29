@@ -376,6 +376,19 @@ const char *syzygoCheckClient(const char *action, const char *expected, int *una
         }
         id item = CFBridgingRelease(focus);
         NSString *value = [NSString stringWithUTF8String:expected];
+        if (strcmp(action, "press step") == 0) {
+            NSString *label = attribute(item, kAXDescriptionAttribute) ?: attribute(item, kAXTitleAttribute);
+            NSString *step = [@"Track 1 step 1: " stringByAppendingString:value];
+            BOOL selected = ![value hasPrefix:@"rest "];
+            if (![attribute(item, kAXRoleAttribute) isEqual:NSAccessibilityButtonRole] ||
+                ![label isEqual:step] || ![attribute(item, kAXSelectedAttribute) isEqual:@(selected)])
+                return "missing the focused step's current stroke, selection or next action";
+            return checkChange(item, kAXTitleChangedNotification, notice, ^const char *(void) {
+                if (AXUIElementPerformAction((__bridge AXUIElementRef)item, kAXPressAction) != kAXErrorSuccess)
+                    return "could not change the first step";
+                return NULL;
+            });
+        }
         if (strcmp(action, "open volume") == 0) return openVolume(item, value);
         if (strcmp(action, "type volume") == 0 || strcmp(action, "undo volume") == 0) {
             NSString *label = attribute(item, kAXDescriptionAttribute) ?: attribute(item, kAXTitleAttribute);
