@@ -119,25 +119,33 @@ func (v *View) finishFieldClick(gtx layout.Context, e *widget.Editor) {
 // Save As can start a filename, all before the next redraw. Stop at
 // each change so the previous control only sees its own keystrokes.
 func (v *View) nextField(gtx layout.Context, previous focusSite) bool {
-	filters := make([]event.Filter, 0, 6)
-	if v.lab == nil && !v.busy && v.nav.file.Name == "" {
-		save := saveKey
-		if v.session.Path != "" {
-			// Save on a named pattern has no text field.
-			save.Required, save.Optional = key.ModShortcut|key.ModShift, 0
-		}
-		filters = append(filters, save, openKey, exportKey, overviewKey)
-	}
+	files := v.lab == nil && !v.busy && v.nav.file.Name == ""
 	button, _ := previous.tag.(*widget.Clickable)
-	if previous.opensField && button != nil {
+	activate := previous.opensField && button != nil
+	if activate {
 		if button == v.nav.readerPress {
 			return false
 		}
 		v.nav.keepPress(button)
-		filters = append(filters, withRelease(button, key.NameReturn), withRelease(button, key.NameSpace))
-	}
-	if len(filters) == 0 {
+	} else if !files {
 		return false
+	}
+	save := saveKey
+	if v.session.Path != "" {
+		// Save on a named pattern has no text field.
+		save.Required, save.Optional = key.ModShortcut|key.ModShift, 0
+	}
+	// A single literal keeps these interface values on the stack.
+	// The first four filters open files or exports, the last two a field.
+	const fileKeys = 4
+	filters := []event.Filter{
+		save, openKey, exportKey, overviewKey,
+		withRelease(button, key.NameReturn), withRelease(button, key.NameSpace),
+	}
+	if !files {
+		filters = filters[fileKeys:]
+	} else if !activate {
+		filters = filters[:fileKeys]
 	}
 	for {
 		ev, ok := gtx.Event(filters...)
