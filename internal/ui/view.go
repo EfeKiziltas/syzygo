@@ -47,7 +47,7 @@ type View struct {
 	sliders                           map[string]*slider
 	rows                              map[document.ID]*rowState
 	list                              layout.List
-	scroll                            *bodyScroll
+	scroll                            *scrollState
 	explanation                       conflictSize
 	state                             player.State
 	awaitingUntil                     time.Time

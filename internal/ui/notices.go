@@ -202,8 +202,9 @@ func (c canvas) status(y int) int {
 
 type noticeDetails struct {
 	notice
-	topic string
-	list  layout.List
+	topic  string
+	list   layout.List
+	scroll scrollState
 }
 
 // The one-line summary always opens the full original explanation. The
@@ -218,14 +219,24 @@ func (c canvas) readNotice(height int) {
 	x, y := b.x+24, b.y+12
 	c.text(box{x, y, b.w - 92, 40}, d.topic+" · "+d.level.String(), 18, font.Bold, d.level.tint(), layout.W)
 	c.expose("notice", box{x, y, b.w - 92, 40}, AccessItem{Role: "text", Label: d.topic + " " + d.text})
-	c.at(box{x, y + 55, b.w - 48, h - 95}, func(gtx layout.Context) {
+	text := box{x, y + 55, b.w - 48, h - 95}
+	if d.scroll.pending {
+		d.list.ScrollTo(0)
+		d.list.Position.Offset = d.scroll.next
+		d.scroll.pending = false
+	}
+	c.at(text, func(gtx layout.Context) {
 		d.list.Layout(gtx, 1, func(ctx layout.Context, _ int) layout.Dimensions {
 			inner := c
 			inner.gtx = ctx
-			dy := inner.paragraph(0, 0, b.w-48, d.text, 15, font.Normal, foreground)
+			dy := inner.paragraph(0, 0, text.w, d.text, 15, font.Normal, foreground)
 			return layout.Dimensions{Size: image.Pt(gtx.Constraints.Max.X, c.px(dy))}
 		})
 	})
+	if height, pos := c.rect(text).Dy(), d.list.Position; pos.Length > height {
+		bar := box{x + text.w + 6, text.y + 1, 8, text.h - 2}
+		c.drawScrollbar(&d.scroll, bar, "Notice text", pos.Offset, height, pos.Length)
+	}
 	done := c.iconButton(box{b.x + b.w - 54, y + 4, 32, 32}, "alerts.close", "Close notice", closeIcon, true)
 	for {
 		ev, ok := c.gtx.Event(key.Filter{Name: key.NameEscape})

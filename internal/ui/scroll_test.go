@@ -209,3 +209,55 @@ func TestSoundLabScroll(t *testing.T) {
 		t.Fatal("scroll changed draft")
 	}
 }
+
+func TestReadLongNotice(t *testing.T) {
+	for _, name := range []string{"Editor", "Sound Lab"} {
+		t.Run(name, func(t *testing.T) {
+			var w *testWindow
+			if name == "Editor" {
+				w = window(t, 820, 480)
+			} else {
+				w = labWindow(t)
+				w.size = image.Pt(820, 480)
+			}
+			w.EnableAccess(true)
+			message := "Cannot write to " + strings.Repeat("Long folder name/", 140) + "Beat.wav"
+			w.alerts.post("Export", failure, message)
+			w.frame()
+			w.frame()
+			w.focusButton(t, "details.Export")
+			before := w.list.Position
+			w.shortcut(key.NameReturn, 0)
+			w.frame()
+			if got := w.accessItem(t, "text", "Export "); got.Label != "Export "+message {
+				t.Fatal("reader lost part of the message", got)
+			}
+			bar := func() AccessItem { return w.accessItem(t, "scrollbar", "Notice text") }
+			id := bar().ID
+			w.shortcut(key.NamePageDown, 0)
+			next := bar()
+			if !next.Focused || next.Number <= 0 || next.Number >= 1 {
+				t.Fatal("Page Down missed notice", next)
+			}
+			w.shortcut(key.NameEnd, 0)
+			if bar().Number != 1 || w.details.list.Position.BeforeEnd {
+				t.Fatal("missing end of notice")
+			}
+			w.assisted(id, "decrement", "")
+			if b := bar(); !b.Focused || b.Number >= 1 || b.Number <= 0 {
+				t.Fatal("could not scroll back", b)
+			}
+			w.assisted(id, "set", "0")
+			if bar().Number != 0 || w.details.list.Position.Offset != 0 {
+				t.Fatal("could not return to first line")
+			}
+			w.shortcut(key.NameEscape, 0)
+			w.frame()
+			w.wantFocus(t, "details.Export")
+			w.assisted(id, "increment", "")
+			if w.details != nil || w.list.Position.First != before.First || w.list.Position.Offset != before.Offset {
+				t.Fatal("scrolled behind notice", before, w.list.Position)
+			}
+		})
+	}
+}

@@ -15,15 +15,14 @@ import (
 	"gioui.org/widget/material"
 )
 
-// The editor and Sound Lab both keep the transport above a list of
-// uneven rows. Use the same pixel offset for the thumb, keys and reader.
-type bodyScroll struct {
+// Use the same pixel offset for the thumb, keys and reader.
+type scrollState struct {
 	widget.Scrollbar
 	next    int
 	pending bool
 }
 
-func (s *bodyScroll) seek(px int) {
+func (s *scrollState) seek(px int) {
 	s.next, s.pending = px, true
 }
 
@@ -98,19 +97,23 @@ func (c canvas) scrollbar(y int, heights []int, name string) {
 	for _, h := range heights {
 		total += h
 	}
-	travel := total - height
-	if travel <= 0 || height <= 0 || !gtx.Enabled() || c.modalOpen() || c.lab != nil && c.busy {
+	if total <= height || height <= 0 || !gtx.Enabled() || c.modalOpen() || c.lab != nil && c.busy {
 		c.scroll = nil
 		return
 	}
 	if c.scroll == nil {
-		c.scroll = new(bodyScroll)
+		c.scroll = new(scrollState)
 	}
-	s := c.scroll
-	offset := min(travel, max(0, -rowTop(c.list.Position, heights, 0)))
+	b := box{c.width - 8, y + 1, 8, c.dp(gtx.Constraints.Max.Y) - y - 2}
+	c.drawScrollbar(c.scroll, b, name, -rowTop(c.list.Position, heights, 0), height, total)
+}
+
+func (c canvas) drawScrollbar(s *scrollState, b box, name string, offset, height, total int) {
+	gtx := c.gtx
+	travel := total - height
+	offset = min(travel, max(0, offset))
 	// Leave an overlap so a control cut by one page fits on the next.
 	page := max(1, height-max(c.px(64), height/5))
-	b := box{c.width - 8, y + 1, 8, c.dp(gtx.Constraints.Max.Y) - y - 2}
 	c.register(s, "scroll", b, false)
 	for {
 		if _, ok := gtx.Event(key.FocusFilter{Target: s}); !ok {
@@ -155,7 +158,7 @@ func (c canvas) scrollbar(y int, heights []int, name string) {
 	}
 }
 
-func (c canvas) scrollKeys(s *bodyScroll, offset, travel, page int) {
+func (c canvas) scrollKeys(s *scrollState, offset, travel, page int) {
 	if c.typing {
 		return
 	}
