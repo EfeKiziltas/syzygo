@@ -12,9 +12,9 @@ uint64_t syzygoRenderElapsed(uint64_t started) {
 // The HAL output unit supplies the hardware buffer. There is no queue
 // to refill. Ask for interleaved floats and check the returned shape
 // before exposing the buffer to Go.
-static OSStatus render(void *context, AudioUnitRenderActionFlags *flags,
-                       const AudioTimeStamp *time, UInt32 bus, UInt32 frames,
-                       AudioBufferList *buffers) {
+static OSStatus renderFrames(void *context, AudioUnitRenderActionFlags *flags,
+                             const AudioTimeStamp *time, UInt32 frames,
+                             AudioBufferList *buffers, bool measure) {
     if (frames == 0) return noErr;
     if (!buffers || buffers->mNumberBuffers != 1) goto invalid;
     AudioBuffer *b = &buffers->mBuffers[0];
@@ -34,7 +34,8 @@ static OSStatus render(void *context, AudioUnitRenderActionFlags *flags,
         else
             ahead = -(int64_t)AudioConvertHostTimeToNanos(started - time->mHostTime);
     }
-    if (syzygoUnitRender((uintptr_t)context, b->mData, frames, channels, sample, ahead, started))
+    uint64_t native = measure ? syzygoRenderElapsed(started) : 0;
+    if (syzygoUnitRender((uintptr_t)context, b->mData, frames, channels, sample, ahead, started, native))
         return noErr;
 invalid:
     if (flags) *flags |= kAudioUnitRenderAction_OutputIsSilence;
@@ -42,8 +43,21 @@ invalid:
     return kAudioUnitErr_FormatNotSupported;
 }
 
+// Choose once at startup so the editor never reads the diagnostic clock.
+static OSStatus render(void *context, AudioUnitRenderActionFlags *flags,
+                       const AudioTimeStamp *time, UInt32 bus, UInt32 frames,
+                       AudioBufferList *buffers) {
+    return renderFrames(context, flags, time, frames, buffers, false);
+}
+
+static OSStatus measureRender(void *context, AudioUnitRenderActionFlags *flags,
+                              const AudioTimeStamp *time, UInt32 bus, UInt32 frames,
+                              AudioBufferList *buffers) {
+    return renderFrames(context, flags, time, frames, buffers, true);
+}
+
 OSStatus syzygoOpenUnit(uintptr_t token, const SyzygoFormat *fmt, UInt32 period,
-                        AudioUnit *unit) {
+                        bool measure, AudioUnit *unit) {
     if (!fmt->channels || fmt->channels > 256)
         return kAudioUnitErr_FormatNotSupported;
 
@@ -70,7 +84,7 @@ OSStatus syzygoOpenUnit(uintptr_t token, const SyzygoFormat *fmt, UInt32 period,
         .mChannelsPerFrame = fmt->channels,
         .mBitsPerChannel = 32,
     };
-    AURenderCallbackStruct callback = {render, (void *)token};
+    AURenderCallbackStruct callback = {measure ? measureRender : render, (void *)token};
     status = AudioUnitSetProperty(*unit, kAudioOutputUnitProperty_CurrentDevice,
                                   kAudioUnitScope_Global, 0, &fmt->device, sizeof(fmt->device));
     if (status == noErr)

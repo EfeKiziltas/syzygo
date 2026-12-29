@@ -81,7 +81,8 @@ func TestCoreAudioClock(t *testing.T) {
 				if info.Callbacks.Buffers != stats.Buffers || info.Callbacks.Longest <= 0 || info.Callbacks.FirstSilent <= 0 {
 					t.Fatal("missing direct callback timing")
 				}
-				if info.Callbacks.FirstEntry <= 0 || info.Callbacks.FirstEntry > info.Callbacks.FirstSilent {
+				if info.Callbacks.FirstNative < 0 || info.Callbacks.FirstNative > info.Callbacks.FirstEntry ||
+					info.Callbacks.FirstEntry <= 0 || info.Callbacks.FirstEntry > info.Callbacks.FirstSilent {
 					t.Fatal("first callback entry outside its measured duration")
 				}
 			} else if info.Callbacks != (CallbackTiming{}) {

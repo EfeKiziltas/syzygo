@@ -28,6 +28,7 @@ type Info struct {
 // output check. Compare elapsed wall time with the period and with the
 // time left until the first sample is due. These limits can differ.
 type CallbackTiming struct {
+	FirstNative         time.Duration // portion of FirstEntry before calling Go
 	FirstEntry          time.Duration // portion of FirstSilent before mixing
 	FirstSilent         time.Duration
 	Buffers, OverPeriod uint64

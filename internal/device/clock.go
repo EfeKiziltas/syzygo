@@ -27,8 +27,8 @@ type renderClock struct {
 const noHostTime = time.Duration(math.MinInt64)
 
 type callbackMeter struct {
-	buffers, overPeriod, lateEntry, lateRender atomic.Uint64
-	firstEntry, firstSilent, longest           atomic.Int64
+	buffers, overPeriod, lateEntry, lateRender    atomic.Uint64
+	firstNative, firstEntry, firstSilent, longest atomic.Int64
 }
 
 // Time startup once. All subsequent measurements cover the same
@@ -60,6 +60,7 @@ func (m *callbackMeter) record(elapsed, period, lead time.Duration) {
 
 func (m *callbackMeter) timing() CallbackTiming {
 	return CallbackTiming{
+		FirstNative: time.Duration(m.firstNative.Load()),
 		FirstEntry:  time.Duration(m.firstEntry.Load()),
 		FirstSilent: time.Duration(m.firstSilent.Load()),
 		Buffers:     m.buffers.Load(), OverPeriod: m.overPeriod.Load(),

@@ -177,9 +177,10 @@ overlap. Do not add them.
 For the direct unit, compare **First silent render** on the device
 with the longest render during playback. These measure time from the
 native call until the samples are ready, including any pauses by the
-operating system. The first reading shows how much of that time elapsed
-before mixing, including entry into Go and reading the clock. **Over one
-buffer period** counts renders that took longer than their own buffer.
+operating system. The first reading shows how much time elapsed before
+mixing and, within that, how much elapsed before calling Go. All three
+times start when the native callback reads the clock. **Over one buffer
+period** counts renders that took longer than their own buffer.
 
 The first sample has a separate presentation time. **Late at entry**
 means it was already due when Core Audio called Syzygo. This also counts

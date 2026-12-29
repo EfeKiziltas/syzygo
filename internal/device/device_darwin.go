@@ -84,7 +84,8 @@ func (d *Device) startUnit(size int) error {
 	d.status.Store(0)
 	d.clock = renderClock{}
 	var unit C.AudioUnit
-	if n := C.syzygoOpenUnit(C.uintptr_t(d.token), &d.format, C.UInt32(size), &unit); n != 0 {
+	measure := C.bool(d.player.Measuring())
+	if n := C.syzygoOpenUnit(C.uintptr_t(d.token), &d.format, C.UInt32(size), measure, &unit); n != 0 {
 		return fmt.Errorf("start Core Audio output unit (status %d)", n)
 	}
 	// Keep the window disconnected while the opening worker waits for
@@ -158,14 +159,15 @@ func (d *Device) Info() Info {
 }
 
 //export syzygoUnitRender
-func syzygoUnitRender(token C.uintptr_t, data unsafe.Pointer, frames, channels C.UInt32, position C.double, ahead C.int64_t, started C.uint64_t) C.int {
+func syzygoUnitRender(token C.uintptr_t, data unsafe.Pointer, frames, channels C.UInt32, position C.double, ahead C.int64_t, started, native C.uint64_t) C.int {
 	d := cgo.Handle(token).Value().(*Device)
 	if channels != d.format.channels {
 		return 0
 	}
 	if d.player.Measuring() && d.clock.frames == 0 {
-		// Split the first native call at the mixer boundary. This includes
-		// thread entry, the handle lookup and the timing call itself.
+		// Both readings start at the same native timestamp. The second
+		// also includes the call into Go and the handle lookup.
+		d.clock.cost.firstNative.Store(int64(native))
 		d.clock.cost.firstEntry.Store(int64(C.syzygoRenderElapsed(started)))
 	}
 	d.player.RenderChannels(unsafe.Slice((*float32)(data), int(frames)*int(channels)), int(channels))

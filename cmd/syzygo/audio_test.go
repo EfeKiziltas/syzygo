@@ -214,7 +214,7 @@ func TestCallbackReport(t *testing.T) {
 	}
 	info := device.Info{
 		Callbacks: device.CallbackTiming{
-			FirstEntry: 2 * time.Millisecond, FirstSilent: 3 * time.Millisecond, Buffers: 513,
+			FirstNative: time.Millisecond, FirstEntry: 2 * time.Millisecond, FirstSilent: 3 * time.Millisecond, Buffers: 513,
 			OverPeriod: 1, Longest: 6 * time.Millisecond, LateAtEntry: 2,
 		},
 		ClockJumps: []device.ClockJump{{AfterFrames: 256, Delta: 1868}},
@@ -222,7 +222,7 @@ func TestCallbackReport(t *testing.T) {
 	if err := callbackReport(&buf, info); err != nil {
 		t.Fatal("a long render can still finish on time", err)
 	}
-	for _, s := range []string{"First silent render 3ms · including 2ms before mixing",
+	for _, s := range []string{"First silent render 3ms · including 2ms before mixing (1ms before calling Go)",
 		"Timed 513 playing callbacks", "longest render 6ms", "over one buffer period 1",
 		"late at entry 2 · late during render 0", "moved by +1868 frames after 256", "Play requested false"} {
 		if !strings.Contains(buf.String(), s) {

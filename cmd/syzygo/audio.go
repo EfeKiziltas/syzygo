@@ -58,7 +58,8 @@ func checkAudio(kit instrument.Kit) error {
 func callbackReport(w io.Writer, info device.Info) error {
 	c := info.Callbacks
 	if c.FirstSilent > 0 {
-		fmt.Fprintf(w, "First silent render %s · including %s before mixing\n", c.FirstSilent, c.FirstEntry)
+		fmt.Fprintf(w, "First silent render %s · including %s before mixing (%s before calling Go)\n",
+			c.FirstSilent, c.FirstEntry, c.FirstNative)
 	}
 	if c.Buffers > 0 {
 		fmt.Fprintf(w, "Timed %d playing callbacks · longest render %s · over one buffer period %d\n",
