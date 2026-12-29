@@ -181,6 +181,13 @@ Keep the button identity across that boundary so an immediate Return
 can apply the text. A second press behind the new dialog must leave
 its text and target alone.
 
+For a [file shortcut](internal/ui/text_focus.go), use the same change
+of focus to separate a final stroke from the first filename character.
+Finish earlier edits and commands before opening the dialog. Let the
+portable path field handle the following typing, Escape and Undo. A
+native sheet owns its input once macOS displays it. Ordinary Save on
+a named pattern leaves keyboard input with the editor.
+
 Use a distinct clipboard target for as long as that field keeps focus
 and its history is current. Changing a pad, closing the settings or
 entering another field retires the target. When upgrading Gio, check

@@ -451,6 +451,25 @@ each export shortcut and the first Save button press. Escape cancels
 each action. The [Sound Lab checks](../internal/ui/lab_test.go) look
 for the new dialog and its Cancel button in that same frame.
 
+At `acefd3e`, typing `g` in the selected ride part, pressing Open and
+typing `Drum` before the next redraw put `gDrum` in the music. The
+[file input tests](../internal/ui/files_test.go) now check for `g`
+in the part and `Drum` after the folder name. Undo restores the
+folder. Cancel leaves the ghost in place. The tests cover the Open
+button, reader press and keyboard shortcut. They also check that the
+request for a native sheet keeps the original folder, Save still
+reaches disk before a second file command and Escape can cancel
+Save As immediately.
+
+On Linux under Xvfb, typing within 1 to 8 ms of a click on Open at
+`acefd3e` put the letter before the folder in five of six trials.
+With the ride notation selected the letter could replace the part
+instead. After the change, six clicks from the main window, six from
+the selected part and six Control-O shortcuts all put `g` after the
+folder. Cancelling preserved the seven steps. These checks use the
+portable dialog. The [Mac file checks](#menu-actions-and-file-sheets)
+exercise AppKit separately.
+
 In the [instrument editor](../internal/ui/maker_test.go) at `b987635`,
 clicking **Length** with the tempo selected and typing `1.25` before
 the next redraw could change tempo to 125 BPM. The first edit now
