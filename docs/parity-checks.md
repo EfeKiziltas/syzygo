@@ -287,3 +287,26 @@ exits without replying. [Gio tests](../internal/ui/lab_test.go) include
 the clipboard, a held pointer, final digits, Stop during checks and
 close after a failed save. See the [manual steps](../TESTING.md#check-sound-lab)
 for an isolated trial.
+
+## Universal Mac trial
+
+[Build 13](https://github.com/EfeKiziltas/syzygo/actions/runs/52413775653)
+produced the first trial from `91b37fe`. The
+[builder](../scripts/package-macos.sh) verified the modules, built for
+macOS 13, included the icon, licences and build record, and ad hoc signed
+both slices. The [archive checks](../scripts/verify-macos.sh) verified
+the signature, contents, source revision, version, library dependencies,
+load paths and icon. A mismatched tag failed the
+[version check](../scripts/check-version.sh) as expected. No tag or
+release was published.
+
+Fresh Apple silicon and Intel runners downloaded the same artifact.
+Both checked the inner ZIP's SHA-256, installed it in an empty folder
+and ran `Syzygo --version` natively. The [Apple silicon log](https://github.com/EfeKiziltas/syzygo/actions/runs/52413775653/job/162137182927)
+and [Intel log](https://github.com/EfeKiziltas/syzygo/actions/runs/52413775653/job/162137182909)
+both report 0.1.0. An independent download matched GitHub's outer digest,
+the inner checksum and the revision embedded in each Mach-O slice.
+
+This is a development build. See [installation and verification](macos.md)
+for getting a current trial. Each run has its own checksum. An ad hoc
+signature has no verified publisher identity.

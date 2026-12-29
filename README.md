@@ -40,9 +40,21 @@ sudo apt install build-essential pkg-config libasound2-dev libwayland-dev \
   libvulkan-dev libegl-dev libgles-dev libffi-dev
 ```
 
+To build and test in a fresh directory, run
+
+```sh
+git clone https://github.com/EfeKiziltas/syzygo.git
+cd syzygo
+go mod download
+go mod verify
+go test -mod=readonly ./...
+go build -mod=readonly ./cmd/syzygo
+./syzygo
+```
+
 From the repository root, run `go run ./cmd/syzygo` to resume the last session or
 `go run ./cmd/syzygo /path/to/groove.json` to open a specific pattern. Add `--autoplay` to request playback at launch.
-Use `go build ./cmd/syzygo` to make a local executable. If the output device
+If the output device
 is unavailable, you can still edit, save and export. Retry the output when
 it is ready, then press Play. Run `go run ./cmd/syzygo --version` to identify the build.
 

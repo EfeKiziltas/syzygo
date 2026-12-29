@@ -445,10 +445,10 @@ Identify physical devices and simulators separately.
 Match the release outcome with suitable Go tooling. The original Rust commands
 are reference material only.
 
-- [ ] **DIST-01** Document a clean source build, local launch, tests and a versioned downloadable macOS installation with clear troubleshooting for launch warnings and unavailable audio.
-- [ ] **DIST-02** Package a universal macOS app with icon, distinct identity, correct version, Apple silicon and Intel slices, required resources and a verified signature. Check for build-machine paths and unintended libraries.
+- [x] **DIST-01** Document a clean source build, local launch, tests and a versioned downloadable macOS installation with clear troubleshooting for launch warnings and unavailable audio. [Clean build](../README.md#run-from-source) · [Download and troubleshooting](macos.md)
+- [x] **DIST-02** Package a universal macOS app with icon, distinct identity, correct version, Apple silicon and Intel slices, required resources and a verified signature. Check for build-machine paths and unintended libraries. [Build and archive checks](parity-checks.md#universal-mac-trial) · [Reproduce locally](macos.md#make-a-trial-from-source)
 - [ ] **DIST-03** Exercise portable checks in CI. Verify native menus, work area, file dialogs, keyboard, VoiceOver and sound on a Mac. Label untested hardware explicitly.
-- [ ] **DIST-04** Provide a non-publishing trial build. Check version against tag and verify bundled dependencies and the final ZIP. Keep release publication separate from routine testing.
+- [x] **DIST-04** Provide a non-publishing trial build. Check version against tag and verify bundled dependencies and the final ZIP. Keep release publication separate from routine testing. [Build and archive checks](parity-checks.md#universal-mac-trial) · [Reproduce locally](macos.md#make-a-trial-from-source)
 - [ ] **DIST-05** Install the actual archive in a clean environment. Check provenance, checksum, version, launch, editing, export, resume and playback. Report which architectures were run.
 
 ## Scope of the redesign
