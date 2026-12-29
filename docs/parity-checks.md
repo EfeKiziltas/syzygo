@@ -384,6 +384,20 @@ the original steps.
 
 ## Keyboard, notices and native title
 
+A file shortcut could open a dialog one frame before its path field
+accepted input. In the [Gio checks](../internal/ui/files_test.go)
+the first letter now reaches the field after Open, Save, Save As,
+each export shortcut and the first Save button press. Escape cancels
+each action. The [Sound Lab checks](../internal/ui/lab_test.go) look
+for the new dialog and its Cancel button in that same frame.
+
+On Linux, opening `ThreeLimbs.json` in a new trial had failed with
+`hreeLimbs.json`. The same typing sequence now opened the pattern.
+The test played through a simulated output, switched each track's
+Solo on and back off, stopped and exported all three formats.
+MIDI and WAV matched Syzygy byte for byte. The score matched the
+standalone Go renderer. Quit only updated the trial profile.
+
 [Router tests](../internal/ui/navigation_test.go) traverse an eight-track
 window in both directions at 820 × 480 and 1000 × 736. They select each
 of the eleven hi-hat techniques, change MIDI notes and verify focus after
@@ -1037,6 +1051,20 @@ readings stayed under 11.5 ms. Both launches failed the audio check
 with clock jumps and missing readings for 8 of 505 buffers on the
 first launch and 6 of 510 on the second.
 
+At [`8d89622` on Intel](https://github.com/EfeKiziltas/syzygo/actions/runs/52495674946/job/162406310247),
+the 1200 × 820 editor played the same three parts as
+[the trial](macos.md#check-playback-and-output-delay). AppKit reported
+beats 2, 3, 4, 1 and 2 at 1.142, 2.119, 3.165, 4.122 and 5.070 elapsed
+beats. The accessibility client pressed Stop. All 527 playing buffers
+at 44.1 kHz had timestamps. The mix had signal, the longest reported
+delay was 11.47 ms and there were no late samples or clock jumps.
+
+Both command-line runs on that host failed the stricter timing check.
+The first reported three clock jumps and one first sample late during
+rendering. The second had one late arrival with no delay reading in
+519 playing buffers. This is a hosted result. Repeat the check on a
+physical Mac and listen for all three parts.
+
 ### Changing 16 faders on the Mac
 
 The [Core Audio check](../internal/device/clock_darwin_test.go) at
@@ -1329,6 +1357,12 @@ They also check dragging, keyboard paging, the separate Sound Lab
 scrollbar and stale actions on a pad that left the window. Rendering
 at 820 × 480 showed the thumb clear of the track settings buttons
 in the dark editor and of the light Sound Lab's knobs.
+
+On [Intel at `8d89622`](https://github.com/EfeKiziltas/syzygo/actions/runs/52495674946/job/162406310247)
+the [accessibility client](../internal/native/client_darwin.m) also
+paged down and back at the compact size. It received both value change
+notifications. Pressing the original step reference whilst the step
+was hidden and after it returned left the accent in place.
 
 At 820 × 480 with the ride set to 103 BPM, the
 [rendered frames](../internal/ui/screenshots_test.go) `cycle-wrap` and
