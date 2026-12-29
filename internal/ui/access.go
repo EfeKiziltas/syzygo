@@ -247,7 +247,9 @@ func (a *accessState) dispatch(c canvas) {
 			// Moves and scrolling take effect after layout. Recheck the
 			// next action against the resulting visible controls.
 			scrolling := c.scroll != nil && c.scroll.pending
-			typing := t.item.Role == "editor" && (cmd.Action == "set" || cmd.Action == "replace")
+			// Give Undo the exact selection before consuming a replacement
+			// that the reader sent in the same frame.
+			typing := t.item.Role == "editor" && cmd.Action != "focus"
 			if c.order.keyMove != 0 || scrolling || cmd.Action == "press" || typing {
 				a.committing = true
 				a.pending = slices.Delete(a.pending, 0, i+1)

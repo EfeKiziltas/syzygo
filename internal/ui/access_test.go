@@ -328,6 +328,19 @@ func TestReaderInsertAndDelete(t *testing.T) {
 	if tempo().Value != "200" || w.session.Editor.Pattern().BPM != 200 {
 		t.Fatal("accepted a replacement based on old text", tempo())
 	}
+	w.shortcut("Z", key.ModShortcut)
+	if f := tempo(); f.Value != "00" || f.Selection != (TextRange{0, 0}) {
+		t.Fatal("Undo lost the insertion point before 2", f)
+	}
+	w.shortcut("Z", key.ModShortcut)
+	if f := tempo(); f.Value != "100" || f.Selection != (TextRange{0, 1}) || !f.Focused {
+		t.Fatal("Undo lost the removed digit", f)
+	}
+	w.shortcut("Z", key.ModShortcut|key.ModShift)
+	w.shortcut("Z", key.ModShortcut|key.ModShift)
+	if f := tempo(); f.Value != "200" || f.Selection != (TextRange{1, 1}) {
+		t.Fatal("Redo lost the caret", f)
+	}
 }
 
 func TestReaderFileQuestionAndError(t *testing.T) {
