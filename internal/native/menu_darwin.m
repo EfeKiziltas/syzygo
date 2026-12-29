@@ -155,10 +155,16 @@ static NSMenuItem *item(NSMenu *menu, NSString *title, SEL action, NSString *key
     else if ([key isEqual:@"s"]) code = 1;
     else if ([key isEqual:@"e"]) code = 14;
     else return NO;
+    // AppKit can consume Option-E as an accent when interpreting the
+    // replayed event. The menu still owns Command-Option-E. Use Control
+    // for the handoff to the focused Gio field only.
+    NSEventModifierFlags mods = command.modifiers;
+    if ([command.name isEqual:@"svg"])
+        mods = NSEventModifierFlagCommand | NSEventModifierFlagControl;
     NSWindow *window = self.view.window;
     for (int down = 1; down >= 0; --down) {
         NSEvent *event = [NSEvent keyEventWithType:down ? NSEventTypeKeyDown : NSEventTypeKeyUp
-            location:NSZeroPoint modifierFlags:command.modifiers timestamp:NSProcessInfo.processInfo.systemUptime
+            location:NSZeroPoint modifierFlags:mods timestamp:NSProcessInfo.processInfo.systemUptime
             windowNumber:window.windowNumber context:nil characters:key
             charactersIgnoringModifiers:key isARepeat:NO keyCode:code];
         if (down) [self.view keyDown:event];

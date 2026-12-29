@@ -15,6 +15,38 @@ import (
 	"github.com/EfeKiziltas/syzygo/internal/instrument"
 )
 
+func TestOverviewDuringNativeEdit(t *testing.T) {
+	w := window(t, 1000, 736)
+	w.NativePanels(true)
+	w.EnableAccess(true)
+	const handoff = key.ModCommand | key.ModCtrl
+	w.shortcut("E", handoff)
+	if w.dialog != nil {
+		t.Fatal("received a text command without a field")
+	}
+	w.activate(t, "1/sound")
+	w.assisted(w.accessItem(t, "editor", "Track 1 notation").ID, "focus", "")
+	w.shortcut("A", key.ModShortcut)
+	w.router.Queue(key.EditEvent{Range: w.router.EditorState().Selection.Range, Text: "g"},
+		key.SelectionEvent{Start: 1, End: 1})
+	w.queueShortcut("E", handoff)
+	w.router.Queue(key.EditEvent{Range: key.Range{Start: 1, End: 1}, Text: "x"},
+		key.SelectionEvent{Start: 2, End: 2})
+	w.frame()
+	p, ok := w.TakePanel()
+	if !ok || p.Extension != "svg" {
+		t.Fatal("missing overview sheet", p)
+	}
+	w.AnswerPanel(p.ID, "", nil)
+	for range 3 {
+		w.frame()
+	}
+	field := w.accessItem(t, "editor", "Track 1 notation")
+	if !field.Focused || field.Value != "g" || field.Selection != (TextRange{1, 1}) {
+		t.Fatal("lost the note or caret after Cancel", field.Focused, field.Value, field.Selection)
+	}
+}
+
 func TestExportOverview(t *testing.T) {
 	w := window(t, 820, 480)
 	w.folded = true
