@@ -86,7 +86,7 @@ version, fonts and graphics driver.
 
 Run `go test -tags appkitcheck -count=1 -timeout=3m -v ./internal/native`
 in a logged-in desktop session. Each window runs in its own process,
-as it does when you start the two commands. The first test opens a Gio window, checks focus from
+as it does when you start the two commands. `TestAppKitWindow` opens a Gio window, checks focus from
 AppKit, uses Command-Z and Up Arrow, checks that the track handle stays
 focused on a move, types unfinished notation and reads its warning.
 It clicks at the right edge of the notation and types `g` immediately,
@@ -180,6 +180,14 @@ Syzygo. It also checks a theme change and a dirty quit. At the end,
 the test presses Play, increments the tempo, chooses Save and requests
 a window close together. It reads the temporary pattern back after the
 window has closed and checks for 101 BPM.
+
+`TestAppKitFileInput` uses a fresh temporary pattern. With all seven
+steps selected, it types `g`, invokes a File menu item and types `x`
+before the next redraw. It cancels Open, Save As and each of the three
+export sheets. Only the ghost note should remain, with the caret after
+it. Undo should restore the selected seven steps. The test then saves
+a ghost and immediately after Undo saves the original part. It reopens
+both versions from disk and checks the selection.
 
 The [portable sheet tests](internal/native/window_test.go) simulate
 edits while the system question is open and after the answer is queued.

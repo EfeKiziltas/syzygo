@@ -255,7 +255,14 @@ Use temporary files for real encoding, replacement and locking behaviour.
 Keep platform code small enough to test the rest without a Mac.
 
 The native adapter queues appearance changes, menu actions and file sheet
-answers for the window goroutine. Each view holds its own theme. Choose
+answers for the window goroutine. When a text field is active,
+[AppKit](internal/native/menu_darwin.m) sends Undo and Redo to Gio as
+keystrokes. The pattern editor also uses this route for its File commands.
+This keeps the command between the last stroke and the typing that follows
+it. The menu definition supplies the original key and modifiers even if
+macOS displays a different shortcut.
+
+Each view holds its own theme. Choose
 both light and dark colours where a drawing style is defined. The Linux
 adapter uses the same D-Bus library as Gio for the desktop settings portal.
 Without a session bus the editor remains usable offline.

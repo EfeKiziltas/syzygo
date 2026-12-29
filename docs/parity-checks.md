@@ -1419,6 +1419,15 @@ and track limit again at delivery. A new menu generation protects question
 boundaries. Held transport controls and an old menu command cannot act on
 a replacement output.
 
+While a text field was active, a File menu command could reach the
+window in a different queue from the keystrokes either side of it.
+At `4c89c5f`, 24 of 54 Gio comparisons with a simulated menu changed
+the notation or tempo when text arrived just after the command. The
+same 54 comparisons agreed with the slower sequence when the command
+went through the keyboard queue. They covered Open, first Save, Save As
+and all three exports. The [AppKit file test](../internal/native/check_darwin_test.go)
+also checks the selected part, caret and saved file through the Mac menu.
+
 A tap between frames could leave the old pattern on disk after Save,
 or let Quit close a clean document without asking about the new stroke.
 The [input tests](../internal/ui/input_test.go) tap the ride to turn its
