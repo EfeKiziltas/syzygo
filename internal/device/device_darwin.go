@@ -173,10 +173,15 @@ func syzygoUnitRender(token C.uintptr_t, data unsafe.Pointer, frames, channels C
 	if channels != d.format.channels {
 		return 0
 	}
+	if d.player.Measuring() && d.clock.frames == 0 {
+		// Split the first native call at the mixer boundary. This includes
+		// thread entry, the handle lookup and the timing call itself.
+		d.clock.cost.firstEntry.Store(int64(C.syzygoRenderElapsed(started)))
+	}
 	d.player.RenderChannels(unsafe.Slice((*float32)(data), int(frames)*int(channels)), int(channels))
 	if d.player.Measuring() && (d.clock.frames == 0 || d.player.MeasuringPlayback()) {
-		// Include entry into Go and time descheduled. Take this second
-		// reading only for the diagnostic, never in the editor.
+		// Include entry into Go and time descheduled. Read the clock
+		// only for the diagnostic, never in the editor.
 		elapsed := time.Duration(C.syzygoRenderElapsed(started))
 		period := time.Second * time.Duration(frames) / time.Duration(d.player.Rate())
 		d.clock.recordRender(elapsed, period, time.Duration(ahead))

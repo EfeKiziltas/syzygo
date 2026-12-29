@@ -110,6 +110,7 @@ func TestCallbackTiming(t *testing.T) {
 	const period = 5 * time.Millisecond
 	var clock renderClock
 	var p player.Player
+	clock.cost.firstEntry.Store(int64(10 * time.Millisecond))
 	clock.recordRender(11*time.Millisecond, period, -time.Nanosecond)
 	clock.report(&p, 240, 0, -time.Nanosecond)
 	// The driver may provide more or less than a full period's notice.
@@ -120,7 +121,7 @@ func TestCallbackTiming(t *testing.T) {
 	clock.recordRender(time.Millisecond, period, time.Millisecond-1)
 	clock.recordRender(2*period, period, period)
 	want := CallbackTiming{
-		FirstSilent: 11 * time.Millisecond, Buffers: 6, OverPeriod: 2,
+		FirstEntry: 10 * time.Millisecond, FirstSilent: 11 * time.Millisecond, Buffers: 6, OverPeriod: 2,
 		Longest: 2 * period, LateAtEntry: 1, LateDuringRender: 2,
 	}
 	if got := clock.cost.timing(); got != want {

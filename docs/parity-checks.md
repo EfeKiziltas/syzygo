@@ -621,6 +621,15 @@ starting the hardware clock. This is measured separately. The
 that neither the player's position nor the device clock advances.
 Playback can still start if the system declines the temporary thread.
 
+On [Intel at `48d2bfe`](https://github.com/EfeKiziltas/syzygo/actions/runs/52443145123/job/162231923168)
+the preparation took 1.04 ms. The first device render still took 19.14 ms
+and the clock skipped 1,068 frames before Play. The 518 playing renders
+all arrived and finished on time, with a longest render of 0.24 ms and
+a maximum delay of 11.50 ms. The separate device test opened the same
+virtual output twice with first renders of 0.14 and 0.18 ms. The
+[diagnostic](macos.md#check-playback-and-output-delay) now measures
+how much of the first render elapses before mixing.
+
 ## Menu actions and file sheets
 
 The [hosted Mac run](https://github.com/EfeKiziltas/syzygo/actions/runs/52405264193)

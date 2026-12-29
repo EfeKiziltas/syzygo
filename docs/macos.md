@@ -170,10 +170,11 @@ the reference Mac backend. The two delays can overlap. Do not add them.
 For the direct unit, **Thread preparation before opening** measures a
 private silent render and the lifetime of its thread. This happens
 before the device starts. Compare **First silent render** on the device
-with the longest render during playback. These measure time from the native call
-until the samples are ready, including time entering Go and any pauses
-by the operating system. **Over one buffer period** counts renders that
-took longer than the duration of their own buffer.
+with the longest render during playback. These measure time from the
+native call until the samples are ready, including any pauses by the
+operating system. The first reading shows how much of that time elapsed
+before mixing, including entry into Go and reading the clock. **Over one
+buffer period** counts renders that took longer than their own buffer.
 
 The first sample has a separate presentation time. **Late at entry**
 means it was already due when Core Audio called Syzygo. This also counts

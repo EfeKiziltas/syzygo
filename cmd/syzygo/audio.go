@@ -61,7 +61,7 @@ func callbackReport(w io.Writer, info device.Info) error {
 		fmt.Fprintf(w, "Thread preparation before opening %s\n", c.Preparation)
 	}
 	if c.FirstSilent > 0 {
-		fmt.Fprintf(w, "First silent render %s\n", c.FirstSilent)
+		fmt.Fprintf(w, "First silent render %s · including %s before mixing\n", c.FirstSilent, c.FirstEntry)
 	}
 	if c.Buffers > 0 {
 		fmt.Fprintf(w, "Timed %d playing callbacks · longest render %s · over one buffer period %d\n",

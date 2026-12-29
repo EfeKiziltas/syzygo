@@ -29,6 +29,7 @@ type Info struct {
 // time left until the first sample is due. These limits can differ.
 type CallbackTiming struct {
 	Preparation         time.Duration // before the hardware clock starts
+	FirstEntry          time.Duration // portion of FirstSilent before mixing
 	FirstSilent         time.Duration
 	Buffers, OverPeriod uint64
 	Longest             time.Duration
