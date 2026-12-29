@@ -125,6 +125,57 @@ func TestReaderNotationHelpAndDraft(t *testing.T) {
 	}
 }
 
+func TestReaderLongConflict(t *testing.T) {
+	w := window(t, 820, 480)
+	w.EnableAccess(true)
+	s := w.session
+	// With the practice and EQ panels expanded only the first few
+	// lines of a sixteen-track explanation fit under the heading.
+	w.masterEQ = true
+	s.Practice.Enabled = true
+	for _, topic := range []string{"Session", "Recovery", "Settings", "Export"} {
+		w.alerts.post(topic, failure, topic+" message")
+	}
+	for len(s.Editor.Pattern().Tracks) < document.MaxTracks {
+		if !s.Editor.Add(s.Kit) {
+			t.Fatal("cannot add track")
+		}
+	}
+	s.Editor.Change(func(p *document.Pattern) {
+		for i := range p.Tracks {
+			p.Tracks[i].Switch(s.Kit[instrument.HiHat][2])
+			p.Tracks[i].SetCell("XX")
+		}
+	})
+	w.frame()
+	w.frame()
+	w.assisted(w.accessItem(t, "link", "Show the overview").ID, "press", "")
+	if !strings.Contains(s.Advice.Steps, "Track 16 step 1") || s.Advice.Suggestion == "" {
+		t.Fatal("expected a full explanation", s.Advice)
+	}
+	first := w.accessItem(t, "text", s.Advice.Reason)
+	if !strings.Contains(first.Label, s.Advice.Steps+" "+s.Advice.Suggestion) ||
+		first.Bounds.Max.Y != w.size.Y || first.CanPress {
+		t.Fatal("missing or out-of-bounds description", first)
+	}
+	w.assisted(first.ID, "press", "")
+	if s.Conflict != 0 || !w.accessItem(t, "button", "Cycle overview").Focused {
+		t.Fatal("a paragraph took input")
+	}
+	w.assisted(w.accessItem(t, "button", "Next conflict").ID, "press", "")
+	next := w.accessItem(t, "text", s.Advice.Reason)
+	if next.ID != first.ID || !strings.Contains(next.Label, "Track 16 step 2") {
+		t.Fatal("old conflict", next)
+	}
+	w.list.ScrollTo(0)
+	w.frame()
+	for _, item := range w.access.items {
+		if item.ID == first.ID || strings.Contains(item.Label, s.Advice.Steps) {
+			t.Fatal("explanation exposed outside the viewport")
+		}
+	}
+}
+
 func TestReaderCountInAndBeat(t *testing.T) {
 	w := window(t, 820, 480)
 	w.EnableAccess(true)

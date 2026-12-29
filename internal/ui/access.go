@@ -115,12 +115,16 @@ func (c canvas) exposeButton(w *control, id, name string, b box, role semantic.C
 	case semantic.RadioButton:
 		item.Role = "radio"
 	}
-	if id == "cycle" {
+	switch id {
+	case "cycle":
 		item.Role = "link"
 		item.Hint = "Show the overview"
-	}
-	if id == "play" {
+	case "play":
 		item.Hint = c.output.detail
+	case "metro":
+		item.Hint = practiceTip
+	case "click.play":
+		item.Hint = countOnlyTip
 	}
 	c.expose(&w.Clickable, b, item)
 }
@@ -176,6 +180,12 @@ func (c canvas) finishAccess(top int, heights []int) {
 		if target.row > 0 {
 			r = r.Add(image.Pt(0, top+rowTop(c.list.Position, heights, target.row)))
 			clip.Min.Y = top
+		}
+		// A conflict explanation can be taller than the viewport.
+		// Expose its full text at the visible portion. Interactive
+		// controls still require the whole target to be on screen.
+		if item.Role == "text" {
+			r = r.Intersect(clip)
 		}
 		if r.Empty() || !r.In(clip) {
 			continue

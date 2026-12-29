@@ -120,7 +120,7 @@ func TestUnselectedPedalAdvice(t *testing.T) {
 	expect := func(text string) {
 		t.Helper()
 		s.Flush()
-		if len(s.Score.Conflicts) != 9 || s.Advice.Suggestion != text {
+		if len(s.Score.Conflicts) != 9 || s.Advice.Suggestion != text || s.Advice.Text != s.Advice.Reason+" "+s.Advice.Steps+" "+text {
 			t.Fatal(s.Advice)
 		}
 	}
@@ -141,10 +141,12 @@ func TestUnselectedPedalAdvice(t *testing.T) {
 		t.Fatal(err)
 	}
 	expect("Choose the sound Foot on track 2.")
+	reading := s.Advice.Text
 	if n := testing.AllocsPerRun(200, func() {
 		s.RefreshScore()
 		s.SelectConflict(s.Conflict)
-		if s.Advice.Steps == "" || s.Advice.Suggestion == "" || s.Score.MeetingLabel != "52 limb meetings" || s.Score.ConflictLabel != "9 conflicts" {
+		if s.Advice.Steps == "" || s.Advice.Suggestion == "" || s.Advice.Text != reading ||
+			s.Score.MeetingLabel != "52 limb meetings" || s.Score.ConflictLabel != "9 conflicts" {
 			panic("missing cached wording")
 		}
 	}); n != 0 {

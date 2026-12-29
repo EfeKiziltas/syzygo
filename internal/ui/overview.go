@@ -240,7 +240,7 @@ func (c canvas) conflict(y, per int) int {
 	text := macro.Stop()
 	c.fill(box{16, y, c.width - 32, height}, 6, conflictSurface)
 	if c.access != nil {
-		c.expose("conflict", box{24, y, c.width - 220, height}, AccessItem{Role: "text", Label: s.Advice.Reason + " " + s.Advice.Steps + " " + s.Advice.Suggestion})
+		c.expose("conflict", box{24, y, c.width - 220, height}, AccessItem{Role: "text", Label: s.Advice.Text})
 	}
 	text.Add(c.gtx.Ops)
 	if n > 1 {

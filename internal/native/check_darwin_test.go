@@ -221,6 +221,17 @@ func TestAppKitWindow(t *testing.T) {
 	d.perform("delay known")
 	s.Player.ReportOutput(256, -1)
 	d.perform("delay unknown")
+	d.check("press", "Metronome")
+	d.perform("count only")
+	for _, length := range []string{"1 bar", "2 bars", "Off"} {
+		if length == "Off" {
+			d.perform("always click")
+		}
+		d.check("press", "Count-in length · "+length)
+	}
+	d.perform("restore click")
+	d.check("press", "Metronome")
+	d.wait("restore metronome", func() bool { return s.Practice == app.DefaultPractice() && clean() })
 	d.perform("controls")
 	d.wait("tempo adjustment", func() bool { return s.Editor.Pattern().BPM == 101 })
 	d.perform("reset tempo")

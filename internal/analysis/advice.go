@@ -81,6 +81,7 @@ func (s *Score) resolves(before limbs, c Conflict, i int, choice instrument.Limb
 
 type Advice struct {
 	Reason, Steps, Suggestion string
+	Text                      string // The same explanation as one continuous reading.
 }
 
 // Advice is computed on selection, outside the per-frame draw path.
@@ -101,11 +102,13 @@ func (s *Score) Advice(p document.Pattern, kit instrument.Kit, index int) Advice
 		reason = "need the same " + strings.ToLower(instrument.Limb(c.Kind+1).String())
 	}
 	beat := music.Beats(c.At.Num+c.At.Den, c.At.Den)
-	return Advice{
+	a := Advice{
 		Reason:     fmt.Sprintf("Beat %s · Tracks %s %s", beat, strings.Join(tracks, ", "), reason),
 		Steps:      strings.Join(steps, "   /   "),
 		Suggestion: s.suggest(p, kit, c),
 	}
+	a.Text = a.Reason + " " + a.Steps + " " + a.Suggestion
+	return a
 }
 
 func (s *Score) suggest(p document.Pattern, kit instrument.Kit, c Conflict) string {

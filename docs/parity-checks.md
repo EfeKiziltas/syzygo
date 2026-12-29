@@ -635,6 +635,18 @@ Pressing an already focused number used to close its field immediately.
 Both the reader press and [Return](../internal/ui/input_test.go) now
 leave the typed value editable while Gio hands over focus.
 
+At 820 × 480 with the metronome, master EQ and four notices visible,
+a [sixteen-track conflict](../internal/ui/access_test.go) was too tall
+to fit. The reader now gets the full explanation while any line is
+visible. Scrolling past the paragraph removes it. Buttons still need
+to fit completely before they can act. [Steady reads](../internal/app/session_test.go)
+of the combined text reuse the selected explanation.
+
+The [metronome test](../internal/ui/practice_test.go) cycles all three
+sounds and count-in lengths. Without a count-in the click is fixed on.
+The inactive checkbox gives way to an explanation, and the previous
+choice returns with a fresh control when the count-in comes back.
+
 At 820 × 480 with the ride set to 103 BPM, the
 [rendered frames](../internal/ui/screenshots_test.go) `cycle-wrap` and
 `light-cycle-wrap` showed both “1050 beats” and “262½ bars” underlined

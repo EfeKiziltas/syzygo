@@ -211,7 +211,7 @@ func (c canvas) transport(y int) int {
 	}
 	c.fill(box{x + mw - 33, mid - 8, 31, 16}, 8, sw)
 	c.dot(sx, mid, 7, thumb)
-	c.hint(b, "metro", "Set a count-in, a click while playing, or both")
+	c.hint(b, "metro", practiceTip)
 	x += mw + gap
 	divider(x)
 	x += gap
@@ -308,13 +308,19 @@ func (c canvas) beats(b box) {
 	c.hint(link, "cycle", "Show the overview · "+detail)
 }
 
+const (
+	practiceTip  = "Set a count-in, a click while playing, or both"
+	countOnlyTip = "Turn off to hear just the count-in"
+)
+
 func (c canvas) practice(y int) int {
 	p := &c.session.Practice
 	c.fill(box{0, y, c.width, 48}, 0, panel)
 	c.label(box{18, y, 52, 48}, "Sound", 13, grey)
 	sounds := [...]string{"Click", "Wood block", "Beep"}
-	if c.chip(box{70, y + 10, 100, 28}, "click.tone", sounds[p.Sound], "Change click sound", false, mint) {
-		p.Sound = (p.Sound + 1) % 3
+	sound := sounds[p.Sound]
+	if c.chip(box{70, y + 10, 100, 28}, "click.tone", sound, "Change click sound · "+sound, false, mint) {
+		p.Sound = (p.Sound + 1) % len(sounds)
 		if c.ready {
 			c.session.TestClick()
 		}
@@ -322,12 +328,21 @@ func (c canvas) practice(y int) int {
 	c.label(box{188, y, 60, 48}, "Beats/bar", 12, grey)
 	c.stepper(box{250, y + 10, 82, 28}, "click.bar", "beats per bar", plain, integer{p.BeatsPerBar, 1, 16, func(n int) { p.BeatsPerBar = n }})
 	c.label(box{350, y, 62, 48}, "Count-in", 13, grey)
-	if c.chip(box{415, y + 10, 65, 28}, "click.count", [3]string{"Off", "1 bar", "2 bars"}[p.CountBars], "Count-in length", false, mint) {
-		p.CountBars = (p.CountBars + 1) % 3
+	counts := [...]string{"Off", "1 bar", "2 bars"}
+	length := counts[p.CountBars]
+	if c.chip(box{415, y + 10, 65, 28}, "click.count", length, "Count-in length · "+length, false, mint) {
+		p.CountBars = (p.CountBars + 1) % len(counts)
 	}
-	if c.chip(box{496, y + 10, 125, 28}, "click.play", "While playing", "Click while playing", p.WhilePlaying || p.CountBars == 0, mint) && p.CountBars != 0 {
+	play := box{496, y + 10, 125, 28}
+	if p.CountBars == 0 {
+		const fixed = "Without a count-in the click is always on while playing."
+		c.target(play, "click.play", fixed, false, semantic.CheckBox, true)
+		c.centreLabel(play, "Click always on", 13, grey)
+		c.expose("click.fixed", play, AccessItem{Role: "text", Label: fixed})
+	} else if c.selectable(play, "click.play", "While playing", "Click while playing", p.WhilePlaying, mint, semantic.CheckBox) {
 		p.WhilePlaying = !p.WhilePlaying
 	}
+	c.hint(play, "click.play", countOnlyTip)
 	c.slider(box{645, y + 9, c.width - 730, 30}, "click.vol", "Click volume", integer{p.Volume, 0, 100, func(n int) { p.Volume = n }}, mint, "%")
 	c.amount(box{c.width - 80, y + 9, 50, 30}, "click.vol/value", "Click volume", percent, integer{p.Volume, 0, 100, func(n int) { p.Volume = n }})
 	c.line(0, y+47, c.width, y+47, border)

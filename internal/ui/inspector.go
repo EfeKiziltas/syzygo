@@ -117,7 +117,7 @@ func (c canvas) inspect(y int, t document.Track, w *rowState, id, name string) i
 			})
 		}
 	}
-	if c.chip(box{476, yy, 105, 28}, id+"own", "Own tempo", name+"own tempo", t.OwnBPM != 0, tint) {
+	if c.selectable(box{476, yy, 105, 28}, id+"own", "Own tempo", name+"own tempo", t.OwnBPM != 0, tint, semantic.CheckBox) {
 		bpm := editor.Pattern().BPM
 		change(func(t *document.Track) {
 			if t.OwnBPM == 0 {

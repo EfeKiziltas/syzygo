@@ -139,6 +139,7 @@ static void pressKey(NSView *content, NSString *key, unsigned short code) {
 
 const char *syzygoCheck(uintptr_t view, const char *step, const char *expected, const char *version, char **suggested) {
     static id<NSAccessibility> oldTempo;
+    static id<NSAccessibility> oldClick;
     static id<NSAccessibility> position;
     @autoreleasepool {
         if (!NSThread.isMainThread) return "not on the AppKit thread";
@@ -181,6 +182,22 @@ const char *syzygoCheck(uintptr_t view, const char *step, const char *expected, 
                 ![timing.accessibilityValue isEqual:@"Output latency 5.3 ms"] ||
                 ![control(content,@"Play").accessibilityHelp containsString:@"5.3 ms per buffer"])
                 return "missing latency or buffer duration";
+            return NULL;
+        }
+        if ([action isEqualToString:@"count only"] || [action isEqualToString:@"restore click"]) {
+            BOOL starting = [action isEqualToString:@"count only"];
+            id<NSAccessibility> toggle = control(content,@"Click while playing");
+            if (![toggle.accessibilityRole isEqual:NSAccessibilityCheckBoxRole] ||
+                ![toggle.accessibilityValue isEqual:@(starting)] ||
+                ![toggle accessibilityPerformPress]) return "wrong click choice";
+            oldClick = starting ? toggle : nil;
+            return NULL;
+        }
+        if ([action isEqualToString:@"always click"]) {
+            id<NSAccessibility> note = control(content,@"Without a count-in");
+            if (oldClick.isAccessibilityEnabled || [oldClick accessibilityPerformPress] ||
+                ![note.accessibilityRole isEqual:NSAccessibilityStaticTextRole] ||
+                [note accessibilityPerformPress]) return "fixed click is still interactive";
             return NULL;
         }
         if ([action isEqualToString:@"controls"]) {
