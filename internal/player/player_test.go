@@ -19,6 +19,44 @@ func plan() *audio.Plan {
 	}
 }
 
+func TestAwaitingBuffer(t *testing.T) {
+	var p Player
+	s := p.AudibleState()
+	if p.Awaiting(s) {
+		t.Fatal("idle")
+	}
+	a, b := plan(), plan()
+	b.BPM = 200
+	buf := make([]float32, 256)
+	check := func(action string) {
+		t.Helper()
+		if !p.Awaiting(s) {
+			t.Fatal("missed", action)
+		}
+		p.Render(buf)
+		if !p.Awaiting(s) {
+			t.Fatal("old frame appeared current", action)
+		}
+		s = p.AudibleState()
+		if p.Awaiting(s) {
+			t.Fatal("still waiting", action)
+		}
+	}
+	p.Play(a)
+	check("Play")
+	p.Update(b)
+	check("edit")
+	p.Stop()
+	p.Play(b)
+	check("restart with the same plan")
+	p.Stop()
+	check("Stop")
+	p.Preview(a, 1, false)
+	if p.Awaiting(s) {
+		t.Fatal("a stopped preview does not publish playback positions")
+	}
+}
+
 func TestTransportReports(t *testing.T) {
 	var p Player
 	var buf [256]float32

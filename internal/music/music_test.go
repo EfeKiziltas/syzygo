@@ -37,6 +37,9 @@ func TestPlayheadBoundaries(t *testing.T) {
 				if got := g.StepAt(at); got != i {
 					t.Fatalf("%s at %v beats showed step %d, want %d", g, at, got, i)
 				}
+				if g.NextStep(math.Nextafter(at, 0)) != at || g.NextStep(at) != g.Time(i+1, 100, 0).Float64() {
+					t.Fatalf("%s did not advance its next boundary at %v", g, at)
+				}
 				if g.StepAt(math.Nextafter(at, 0)) != i-1 || g.StepAt(math.Nextafter(at, math.Inf(1))) != i {
 					t.Fatalf("%s stepped early or late at %v", g, at)
 				}

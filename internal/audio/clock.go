@@ -1,6 +1,11 @@
 package audio
 
-import "github.com/EfeKiziltas/syzygo/internal/music"
+import (
+	"math"
+	"time"
+
+	"github.com/EfeKiziltas/syzygo/internal/music"
+)
 
 // Clock is the renderer's last complete position in integer ticks. The
 // start of the groove is tick zero. Counting has its own clock up to that
@@ -28,6 +33,27 @@ type Position struct {
 	Beat      float64
 	CountLeft int
 	Lanes     [music.MaxTracks]float64
+}
+
+// UntilChange predicts the next beat or track step from this report.
+// The display can wait for that boundary and one more buffer to see it.
+func (pos Position) UntilChange(p *Plan) time.Duration {
+	beat := math.Floor(pos.Beat)
+	left := (beat + 1 - pos.Beat) / float64(p.BPM)
+	if pos.CountLeft > 0 {
+		// At an exact boundary the final click can still be displayed
+		// while the first hit is due on the next frame.
+		if pos.CountLeft == 1 && pos.Beat == beat {
+			return 0
+		}
+	} else {
+		for i, part := range p.Parts {
+			here := pos.Lanes[i]
+			next := part.Grid.NextStep(here)
+			left = min(left, (next-here)/float64(part.bpm(p.BPM)))
+		}
+	}
+	return time.Duration(math.Round(left * float64(time.Minute)))
 }
 
 func (m *Mixer) Position() Position {

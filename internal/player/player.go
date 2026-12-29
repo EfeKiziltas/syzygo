@@ -111,6 +111,17 @@ type State struct {
 	Plan               *audio.Plan
 	Position           audio.Position
 	Peak               float32
+	rendered           *request
+}
+
+// Awaiting reports whether the window still needs a fresh playback
+// report. An edit or a restart can arrive while a frame is being drawn.
+func (p *Player) Awaiting(s State) bool {
+	r := p.desired.Load()
+	if r == nil || !r.playing {
+		return s.Playing
+	}
+	return r != s.rendered
 }
 
 // An odd sequence means a report is in progress. Readers can retry, the
@@ -154,7 +165,7 @@ func (p *Player) state(audible bool) State {
 			continue
 		}
 		r := s.active.Load()
-		out := State{Requested: p.Requested(), Playing: r != nil, Timing: p.Timing()}
+		out := State{Requested: p.Requested(), Playing: r != nil, Timing: p.Timing(), rendered: r}
 		var clock audio.Clock
 		if r != nil {
 			out.Plan = r.plan

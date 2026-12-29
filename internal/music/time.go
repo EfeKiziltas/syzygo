@@ -82,10 +82,19 @@ func (g Grid) StepAt(beat float64) int {
 	if near >= math.MaxInt {
 		return 0
 	}
-	if beat < near*float64(g.Beats)/float64(g.Steps) {
+	if beat < g.boundary(near) {
 		near--
 	}
 	return int(near)
+}
+
+// NextStep is the end of the displayed step, in the track's own beats.
+func (g Grid) NextStep(beat float64) float64 {
+	return g.boundary(float64(g.StepAt(beat)) + 1)
+}
+
+func (g Grid) boundary(step float64) float64 {
+	return step * float64(g.Beats) / float64(g.Steps)
 }
 
 // CommonCycle returns the earliest common repeat of positive loop lengths.
