@@ -956,3 +956,13 @@ Syzygy byte for byte. The example matched [VoiceOver.json](examples/VoiceOver.js
 Only the trial profile received a session. The marker was unchanged.
 The [command tests](../cmd/syzygo/trial_test.go) also cover a draft and
 refusal of an existing directory or link.
+
+At `d7def26` the [Intel race test](https://github.com/EfeKiziltas/syzygo/actions/runs/52447005715/job/162244777259)
+exhausted its 30-second limit during a write, after the installed
+editor had passed. Running four race tests on one Linux CPU reproduced
+it four times during the WAV export. The test now waits for worker
+notifications and Gio timers, with a separate guard for each stage.
+In a second batch, preparing playback took 17.27–17.78 seconds and
+writing the WAV took 21.27–21.47 seconds. All four completed. The
+[existing file test](../cmd/syzygo/check_test.go) checks that the
+diagnostic stops on a replacement question and leaves the file alone.

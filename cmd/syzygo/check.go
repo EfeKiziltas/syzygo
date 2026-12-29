@@ -62,7 +62,7 @@ func (c *installation) run(s *app.Session, v *ui.View, platform *native.Window) 
 				return e.Err
 			}
 			if !v.CloseApproved || c.step != "close" {
-				return fmt.Errorf("installation check interrupted during %s", c.step)
+				return fmt.Errorf("installation check interrupted during %s", c.stage())
 			}
 			return nil
 		case gio.FrameEvent:
@@ -74,10 +74,10 @@ func (c *installation) run(s *app.Session, v *ui.View, platform *native.Window) 
 			v.Layout(gtx)
 			e.Frame(&ops)
 			if time.Now().After(deadline) {
-				return fmt.Errorf("installation check stalled during %s", c.step)
+				return fmt.Errorf("installation check stalled during %s", c.stage())
 			}
 			if err := c.advance(s, v); err != nil {
-				return fmt.Errorf("installation check failed during %s: %w", c.step, err)
+				return fmt.Errorf("installation check failed during %s: %w", c.stage(), err)
 			}
 			platform.AfterFrame()
 		}
@@ -89,11 +89,21 @@ type installation struct {
 	file      int
 }
 
+var errCheckDialog = errors.New("unexpected dialog after choosing the destination")
+
 var trialFiles = [...]struct{ command, ext, signature string }{
 	{"saveAs", "json", `"bpm"`},
 	{"midi", "mid", "MThd"},
 	{"wav", "wav", "WAVEfmt "},
 	{"svg", "svg", "101 bpm, realigns every "},
+}
+
+func (c *installation) stage() string {
+	switch c.step {
+	case "save", "destination", "write":
+		return c.step + " " + trialFiles[c.file].ext
+	}
+	return c.step
 }
 
 // advance runs on the window goroutine, after submitting each frame.
@@ -148,6 +158,9 @@ func (c *installation) advance(s *app.Session, v *ui.View) error {
 		v.AnswerPanel(p.ID, filepath.Join(c.dir, "Trial."+p.Extension), false)
 		c.step = "write"
 	case "write":
+		if menu.Locked {
+			return errCheckDialog
+		}
 		if !menu.Files {
 			return nil
 		}
