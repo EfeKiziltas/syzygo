@@ -595,6 +595,17 @@ audible buffer at one, two, six and 256 output channels. The check of
 the first real callback and the count of all discontinuities remain
 in place.
 
+The [next Intel run](https://github.com/EfeKiziltas/syzygo/actions/runs/52438380385/job/162215976375)
+still took 38.39 ms on the first silent buffer. At
+[`a1f9618`](https://github.com/EfeKiziltas/syzygo/actions/runs/52439039535/job/162218137799)
+it took 25.81 ms. The latter clock skipped 1,268 frames before Play and
+320 while playing. One callback arrived late, none finished late after
+arriving on time, and the longest playing render took 0.74 ms. That
+host's separate silent device test took 77 µs on its first buffer.
+The [audio command](../cmd/syzygo/main.go) now starts without launching
+AppKit alongside Core Audio. The desktop continues to open audio from
+the first window frame.
+
 ## Menu actions and file sheets
 
 The [hosted Mac run](https://github.com/EfeKiziltas/syzygo/actions/runs/52405264193)

@@ -19,18 +19,38 @@ import (
 )
 
 func main() {
-	if len(os.Args) == 2 && os.Args[1] == "--version" {
+	options, err := parseArgs(os.Args[1:])
+	if err != nil {
+		fatal(err)
+	}
+	if options.version {
 		fmt.Println("Syzygo", buildinfo.Version())
 		return
 	}
+	kit, err := instrument.Load()
+	if err != nil {
+		fatal(err)
+	}
+	// Opening the desktop starts AppKit on the main thread. The sound
+	// check has no window and should not start it alongside Core Audio.
+	if options.audioCheck {
+		if err := checkAudio(kit); err != nil {
+			fatal(err)
+		}
+		return
+	}
 	go func() {
-		if err := run(os.Args[1:]); err != nil {
-			fmt.Fprintln(os.Stderr, err)
-			os.Exit(1)
+		if err := run(options, kit); err != nil {
+			fatal(err)
 		}
 		os.Exit(0)
 	}()
 	gio.Main()
+}
+
+func fatal(err error) {
+	fmt.Fprintln(os.Stderr, err)
+	os.Exit(1)
 }
 
 type launch struct {
@@ -38,11 +58,14 @@ type launch struct {
 	autoplay   bool
 	check      bool
 	audioCheck bool
+	version    bool
 }
 
 func parseArgs(args []string) (launch, error) {
 	if len(args) == 1 {
 		switch args[0] {
+		case "--version":
+			return launch{version: true}, nil
 		case "--check":
 			return launch{check: true}, nil
 		case "--check-audio":
@@ -64,18 +87,7 @@ func parseArgs(args []string) (launch, error) {
 	return options, nil
 }
 
-func run(args []string) error {
-	options, err := parseArgs(args)
-	if err != nil {
-		return err
-	}
-	kit, err := instrument.Load()
-	if err != nil {
-		return err
-	}
-	if options.audioCheck {
-		return checkAudio(kit)
-	}
+func run(options launch, kit instrument.Kit) error {
 	s := app.New(kit)
 	if options.check {
 		return checkInstall(s)

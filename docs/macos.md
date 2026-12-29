@@ -127,7 +127,8 @@ Quit any other copy of Syzygo. Run the following in Terminal.
 From a source checkout use `go run ./cmd/syzygo --check-audio`. Both
 commands play the [same three parts as Syzygy](https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/app/examples/smoke.rs)
 at 100 BPM. Listen for kick, pedal hi-hat and ride bell at different
-intervals. There should be no count-in. The check reads no saved work.
+intervals. There should be no count-in. The check runs without a window
+and reads no saved work.
 
 Expect six increasing beat readings about half a second apart, reaching
 about five beats, then **Stopped**. The check measures every playback
