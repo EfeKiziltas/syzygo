@@ -92,6 +92,7 @@ func playCheck(w io.Writer, p *player.Player, plan *audio.Plan, info device.Info
 		fmt.Fprintf(w, "Device buffer %d + latency %d + safety %d frames = %s\n", info.BufferFrames, info.LatencyFrames, info.SafetyFrames, hardware)
 	}
 	var beat float64
+	var firstSilent int
 	before := p.Timing().Underruns
 	p.Play(plan)
 	defer p.Stop()
@@ -109,8 +110,16 @@ func playCheck(w io.Writer, p *player.Player, plan *audio.Plan, info device.Info
 		if s.Timing.Measured {
 			delay = s.Timing.Latency().String()
 		}
-		fmt.Fprintf(w, "%.2f s · %.3f beats · %d frames · output delay %s · underruns %d\n",
-			elapsed.Seconds(), beat, s.Timing.Frames, delay, s.Timing.Underruns)
+		// In this pattern the pedal alone sounds every 450 ms. A peak
+		// from the first hit cannot account for a later half-second.
+		level := "silent"
+		if peak := p.TakePeak(); peak > 0 {
+			level = fmt.Sprintf("%.1f dBFS", 20*math.Log10(float64(peak)))
+		} else if firstSilent == 0 {
+			firstSilent = i + 1
+		}
+		fmt.Fprintf(w, "%.2f s · %.3f beats · %d frames · peak %s · output delay %s · underruns %d\n",
+			elapsed.Seconds(), beat, s.Timing.Frames, level, delay, s.Timing.Underruns)
 		if math.Abs(beat-elapsed.Seconds()*float64(plan.BPM)/60) > .5 {
 			return errors.New("output clock differs from elapsed time by over half a beat")
 		}
@@ -136,6 +145,8 @@ func playCheck(w io.Writer, p *player.Player, plan *audio.Plan, info device.Info
 	var problems []error
 	if !stats.Signal {
 		problems = append(problems, errors.New("no signal seen at the output"))
+	} else if firstSilent != 0 {
+		problems = append(problems, fmt.Errorf("no signal at reading %d (silent throughout the interval)", firstSilent))
 	}
 	if end.Timing.Underruns != 0 {
 		problems = append(problems, fmt.Errorf("output underrun count %d (%d before Play)", end.Timing.Underruns, before))

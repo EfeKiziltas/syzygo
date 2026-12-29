@@ -157,16 +157,22 @@ intervals. There should be no count-in. The check runs without a window
 and reads no saved work.
 
 Expect six increasing beat readings about half a second apart, reaching
-about five beats, then **Stopped**. The check measures every playback
-buffer, including those between readings. Look below **Stopped** for the
+about five beats, then **Stopped**. Each reading includes the highest
+level since the previous reading in dBFS, where 0 is full scale. Negative
+values are normal. The pedal sounds every 450 ms, so **peak silent** in
+any interval fails the check. These levels describe the samples Syzygo
+sends to the output. You still need to listen for all three parts.
+
+The check measures every playback buffer, including those between
+readings. Look below **Stopped** for the
 buffer count and the longest measured delay. The report includes the
 backend, output type, channel count, sample rate, actual buffer size and
 any underruns. The delay uses the last frame sent to Core Audio.
-The direct audio unit uses
-the presentation timestamp and the queue fallback uses its sample clock.
+The direct audio unit uses the presentation timestamp and the queue
+fallback uses its sample clock.
 When available, the separate device figure uses buffer size, latency
-and safety offset, as in
-the reference Mac backend. The two delays can overlap. Do not add them.
+and safety offset, as in the reference Mac backend. The two delays can
+overlap. Do not add them.
 
 For the direct unit, compare **First silent render** on the device
 with the longest render during playback. These measure time from the
