@@ -67,6 +67,11 @@ func (c canvas) inspect(y int, t document.Track, w *rowState, id, name string) i
 	if c.iconButton(box{c.width - 57, y + 8, 32, 32}, id+"close", "Close track settings", closeIcon, true) {
 		c.endTyping(w)
 		c.inspector = 0
+		// The nearest control can be a volume field at narrow widths.
+		// Return to the opener by track identity, even after a move.
+		if opener := c.controls[w.openedBy]; opener != nil && !c.nav.pointer {
+			c.nav.restore = focusSite{tag: &opener.Clickable, id: w.openedBy}
+		}
 	}
 
 	yy := y + 46

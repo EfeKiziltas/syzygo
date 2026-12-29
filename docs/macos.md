@@ -133,8 +133,9 @@ follow a link.
 6. Open **Track 1 settings** and find **Track 1 notation**. The field’s
    help distinguishes capital X from lower-case x. Replace the text with
    `x?x`. Check for an explanation of the question mark. The pads should
-   still show the original steps. Close track settings and find the
-   warning again. Press **Undo** to clear the warning.
+   still show the original steps. Press **Close track settings**. Check
+   that focus returns to **Track 1 settings** and find the warning
+   again. Press **Undo** to clear the warning.
 7. Reopen **Track 1 settings**. In the notation field, select just the
    third character, a lower-case x. Check that you can hear the selection.
    Type `g`. Expect `X.g.x..` and a ghost note on step 3. Check that the

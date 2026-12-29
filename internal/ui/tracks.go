@@ -49,6 +49,7 @@ type rowState struct {
 	history  textHistory
 	keyHover hoverArea
 	last     string
+	openedBy string
 	making   bool
 	labels   rowLabels
 }
@@ -208,6 +209,14 @@ func (c canvas) track(g geometry, p document.Pattern, i int) int {
 		} else {
 			c.inspector = t.ID
 			c.reveal = t.ID
+			switch {
+			case more:
+				w.openedBy = id + "edit"
+			case selectSound:
+				w.openedBy = id + "sound"
+			case rate:
+				w.openedBy = id + "rate"
+			}
 		}
 		c.gtx.Execute(op.InvalidateCmd{})
 	}

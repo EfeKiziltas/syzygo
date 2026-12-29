@@ -136,6 +136,9 @@ func TestReaderNotationHelpAndDraft(t *testing.T) {
 			}
 			w.assisted(w.accessItem(t, "button", "Close track settings").ID, "press", "")
 			w.accessItem(t, "text", "Track 1 notation")
+			if !w.accessItem(t, "button", "Track 1 settings").Focused {
+				t.Fatal("lost the settings button on closing notation")
+			}
 			w.assisted(field.ID, "set", "xxx")
 			if w.session.Editor.Pattern().Tracks[0].Notation() != "x?x" {
 				t.Fatal("old field changed the draft")
@@ -145,6 +148,17 @@ func TestReaderNotationHelpAndDraft(t *testing.T) {
 				if strings.Contains(item.Label, row.Error) || strings.Contains(item.Hint, row.Error) {
 					t.Fatal("obsolete warning after Undo", item)
 				}
+			}
+			settings := w.accessItem(t, "button", "Track 1 settings")
+			w.assisted(settings.ID, "press", "")
+			reopened := w.accessItem(t, "editor", "Track 1 notation")
+			if reopened.ID == field.ID || !w.accessItem(t, "button", "Track 1 settings").Focused {
+				t.Fatal("expected keyboard focus on settings and a fresh field")
+			}
+			w.assisted(reopened.ID, "focus", "")
+			active := w.accessItem(t, "editor", "Track 1 notation")
+			if !active.Focused || !w.Menu().Text || active.Value != "X.x.x.." || active.Hint != field.Hint || w.session.Dirty() {
+				t.Fatal("focus must leave the field ready to type without changing it", active)
 			}
 		})
 	}

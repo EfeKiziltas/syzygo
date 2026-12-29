@@ -393,3 +393,37 @@ func TestKeyboardSurvivesEdits(t *testing.T) {
 		t.Fatal("no nearby focus after Remove disappeared", w.nav.last.id)
 	}
 }
+
+func TestTrackSettingsReturn(t *testing.T) {
+	for _, size := range []image.Point{image.Pt(820, 480), image.Pt(1200, 820)} {
+		for _, opener := range []string{"1/edit", "1/sound", "1/rate"} {
+			t.Run(size.String()+"/"+opener, func(t *testing.T) {
+				w := window(t, size.X, size.Y)
+				w.focusButton(t, opener)
+				w.shortcut(key.NameReturn, 0)
+				w.focusButton(t, "1/close")
+				w.shortcut(key.NameReturn, 0)
+				w.frame()
+				if w.inspector != 0 {
+					t.Fatal("panel stayed open")
+				}
+				w.wantFocus(t, opener)
+			})
+		}
+	}
+}
+
+func TestPointerClosesTrackSettings(t *testing.T) {
+	w := window(t, 820, 480)
+	w.EnableAccess(true)
+	w.frame()
+	for _, button := range []string{"Track 1 settings", "Close track settings"} {
+		p := w.accessItem(t, "button", button).Bounds
+		w.click((p.Min.X+p.Max.X)/2, (p.Min.Y+p.Max.Y)/2, pointer.ButtonPrimary)
+		w.frame()
+	}
+	w.shortcut(key.NameSpace, 0)
+	if w.inspector != 0 || !w.session.WantPlay {
+		t.Fatal("Space should play after closing by mouse", w.inspector, w.nav.last.id)
+	}
+}
