@@ -87,9 +87,10 @@ AppKit, uses Command-Z and Up Arrow, checks that the track handle stays
 focused on a move, types unfinished notation and reads its warning.
 It selects one character, replaces the stroke with a ghost note and
 checks the insertion point. The hidden field must refuse further edits.
-After a tempo adjustment the test also tries macOS's accessibility
-client API. It reads the focused slider at 101 BPM, finds the selected
-accent, presses **Undo** and checks for 100 BPM. It later looks up the
+After Command-Z the test also tries macOS's accessibility client API.
+It reads the focused slider at 100 BPM, adjusts it through the client
+and reads back 101 BPM. It finds the selected accent, presses **Undo**
+and checks for 100 BPM. It later looks up the
 complete text of each conflict through the same group of controls.
 It addresses only its own process. Look for `Accessibility client read` or
 `Accessibility client unavailable` in the log. It never prompts for

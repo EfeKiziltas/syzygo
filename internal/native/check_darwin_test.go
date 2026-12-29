@@ -169,17 +169,17 @@ func (d *macWindow) perform(action string) {
 }
 
 // The accessibility client can wait for AppKit to answer. Keep taking
-// events whilst it reads the conflict or checks the tempo and presses Undo.
-func (d *macWindow) checkClient(conflict string) bool {
+// events whilst it reads a conflict, adjusts the tempo or presses Undo.
+func (d *macWindow) checkClient(action, expected string) bool {
 	d.t.Helper()
 	done := make(chan struct{})
 	var problem string
 	var unavailable int
 	go func() {
-		problem, unavailable = checkClient(conflict)
+		problem, unavailable = checkClient(action, expected)
 		close(done)
 	}()
-	d.wait("accessibility client", func() bool {
+	d.wait("accessibility client "+action, func() bool {
 		select {
 		case <-done:
 			return true
@@ -192,12 +192,15 @@ func (d *macWindow) checkClient(conflict string) bool {
 		return false
 	}
 	if problem != "" {
-		d.t.Fatal(problem)
+		d.t.Fatalf("accessibility %s at %q: %s", action, expected, problem)
 	}
-	if conflict == "" {
-		d.t.Log("Accessibility client read 101 BPM, found the selected accent and pressed Undo")
-	} else {
-		d.t.Log("Accessibility client read", conflict)
+	switch action {
+	case "increment":
+		d.t.Log("Accessibility client read", expected, "and increased the tempo")
+	case "undo":
+		d.t.Log("Accessibility client read", expected, "found the selected accent and pressed Undo")
+	case "conflict":
+		d.t.Log("Accessibility client read", expected)
 	}
 	return true
 }
@@ -318,17 +321,19 @@ func TestAppKitWindow(t *testing.T) {
 	d.perform("restore click")
 	d.check("press", "Metronome")
 	d.wait("restore metronome", func() bool { return s.Practice == app.DefaultPractice() && clean() })
-	increment := func() {
-		d.perform("controls")
-		d.wait("tempo adjustment", func() bool { return s.Editor.Pattern().BPM == 101 })
-	}
-	increment()
-	if d.checkClient("") {
-		d.wait("accessibility Undo", func() bool { return clean() && s.Editor.Pattern().BPM == 100 })
-		increment()
-	}
+	d.perform("controls")
+	d.wait("tempo adjustment", func() bool { return s.Editor.Pattern().BPM == 101 })
 	d.perform("reset tempo")
 	d.wait("undo tempo", clean)
+	// Command-Z leaves the slider focused. Repeat the change and Undo
+	// entirely through the public accessibility client.
+	if d.checkClient("increment", "100 BPM") {
+		d.wait("accessibility increment", func() bool { return s.Editor.Pattern().BPM == 101 })
+		if !d.checkClient("undo", "101 BPM") {
+			t.Fatal("lost access to the tempo after the first client action")
+		}
+		d.wait("accessibility Undo", func() bool { return clean() && s.Editor.Pattern().BPM == 100 })
+	}
 	d.perform("move track")
 	d.wait("move down", func() bool { return s.Editor.Pattern().Index(1) == 1 })
 	d.perform("move back")
@@ -377,7 +382,7 @@ func TestAppKitWindow(t *testing.T) {
 			return s.Conflict == i && s.Advice.Reason != "" && s.Advice.Steps != "" && s.Advice.Suggestion != ""
 		})
 		text := s.Advice.Reason + " " + s.Advice.Steps + " " + s.Advice.Suggestion
-		d.checkClient(text)
+		d.checkClient("conflict", text)
 		d.check(step, text)
 	}
 	d.wait("undo conflict", func() bool { return v.Menu().Playing && clean() })

@@ -86,6 +86,30 @@ func TestAccessibleControls(t *testing.T) {
 	}
 }
 
+func TestReaderCanAdjustAfterUndo(t *testing.T) {
+	w := window(t, 1000, 736)
+	w.EnableAccess(true)
+	w.frame()
+	tempo := w.accessItem(t, "slider", "Master tempo")
+	check := func(want string) {
+		t.Helper()
+		got := w.accessItem(t, "slider", "Master tempo")
+		if got.ID != tempo.ID || got.Value != want || !got.Focused {
+			t.Fatalf("want the focused slider at %s, got %+v", want, got)
+		}
+	}
+	w.assisted(tempo.ID, "increment", "")
+	check("101 BPM")
+	w.shortcut("Z", key.ModShortcut)
+	check("100 BPM")
+	w.assisted(tempo.ID, "increment", "")
+	check("101 BPM")
+	w.assisted(w.accessItem(t, "button", "Undo").ID, "press", "")
+	if w.session.Dirty() || w.accessItem(t, "slider", "Master tempo").Value != "100 BPM" {
+		t.Fatal("reader could not reverse the second adjustment")
+	}
+}
+
 func TestReaderNotationHelpAndDraft(t *testing.T) {
 	for _, size := range []image.Point{image.Pt(1000, 736), image.Pt(820, 480)} {
 		t.Run(size.String(), func(t *testing.T) {

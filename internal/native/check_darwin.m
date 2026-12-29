@@ -48,7 +48,7 @@ static const char *checkSiblings(id focus, NSString *conflict) {
     return NULL;
 }
 
-const char *syzygoCheckClient(const char *expected, int *unavailable) {
+const char *syzygoCheckClient(const char *action, const char *expected, int *unavailable) {
     @autoreleasepool {
         AXUIElementRef app = AXUIElementCreateApplication(getpid());
         if (!app) return "could not address test application";
@@ -68,14 +68,22 @@ const char *syzygoCheckClient(const char *expected, int *unavailable) {
             return "invalid accessibility focus";
         }
         id item = CFBridgingRelease(focus);
-        NSString *conflict = [NSString stringWithUTF8String:expected];
-        if (!conflict.length &&
-            (![attribute(item, kAXRoleAttribute) isEqual:NSAccessibilitySliderRole] ||
-             ![attribute(item, kAXValueAttribute) isEqual:@101] ||
-             ![attribute(item, kAXValueDescriptionAttribute) isEqual:@"101 BPM"])) {
-            return "expected a focused tempo slider at 101 BPM";
+        NSString *value = [NSString stringWithUTF8String:expected];
+        if (strcmp(action, "conflict") == 0) {
+            if (!value.length) return "missing conflict to check";
+            return checkSiblings(item, value);
         }
-        return checkSiblings(item, conflict);
+        if (![attribute(item, kAXRoleAttribute) isEqual:NSAccessibilitySliderRole] ||
+            ![attribute(item, kAXValueAttribute) isEqual:@(value.integerValue)] ||
+            ![attribute(item, kAXValueDescriptionAttribute) isEqual:value])
+            return "expected the focused tempo slider and its updated value";
+        if (strcmp(action, "increment") == 0) {
+            if (AXUIElementPerformAction((__bridge AXUIElementRef)item, kAXIncrementAction) != kAXErrorSuccess)
+                return "could not increment the tempo through accessibility";
+            return NULL;
+        }
+        if (strcmp(action, "undo") == 0) return checkSiblings(item, nil);
+        return "unknown accessibility check";
     }
 }
 
