@@ -158,7 +158,7 @@ func (c canvas) labPart(y int) {
 	if c.state.Playing && c.state.Plan != nil {
 		for i, part := range c.state.Plan.Parts {
 			if part.ID == id {
-				step := int(c.state.Position.Lanes[i] * 4)
+				step := part.Grid.StepAt(c.state.Position.Lanes[i])
 				now, first = step%16, step/16*16
 			}
 		}

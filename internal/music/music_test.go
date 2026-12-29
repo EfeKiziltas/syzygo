@@ -27,6 +27,29 @@ func TestGridAndRepeat(t *testing.T) {
 		}
 	}
 }
+
+func TestPlayheadBoundaries(t *testing.T) {
+	for steps := 1; steps <= 32; steps++ {
+		for beats := 1; beats <= 32; beats++ {
+			g := Grid{steps, beats, true}
+			for i := 1; i <= 128; i++ {
+				at := g.Time(i, 100, 0).Float64()
+				if got := g.StepAt(at); got != i {
+					t.Fatalf("%s at %v beats showed step %d, want %d", g, at, got, i)
+				}
+				if g.StepAt(math.Nextafter(at, 0)) != i-1 || g.StepAt(math.Nextafter(at, math.Inf(1))) != i {
+					t.Fatalf("%s stepped early or late at %v", g, at)
+				}
+			}
+		}
+	}
+	for _, at := range []float64{-1, 0, math.NaN(), math.Inf(1)} {
+		if Sixteenth.StepAt(at) != 0 {
+			t.Fatal("invalid position", at)
+		}
+	}
+}
+
 func TestBarLabels(t *testing.T) {
 	for _, tc := range []struct {
 		b           Beat

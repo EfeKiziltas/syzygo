@@ -148,7 +148,7 @@ func (c canvas) track(g geometry, p document.Pattern, i int) int {
 		for j, part := range c.state.Plan.Parts {
 			if part.ID == uint64(t.ID) {
 				pos := c.state.Position.Lanes[j]
-				step = int(math.Floor(pos*float64(part.Grid.Steps)/float64(part.Grid.Beats))) % len(part.Cell)
+				step = part.Grid.StepAt(pos) % len(part.Cell)
 				break
 			}
 		}

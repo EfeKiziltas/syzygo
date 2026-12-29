@@ -2,6 +2,7 @@ package music
 
 import (
 	"fmt"
+	"math"
 	"math/bits"
 )
 
@@ -68,6 +69,23 @@ func (g Grid) Time(index, master, own int) Beat {
 		own = master
 	}
 	return Beats(uint64(index)*uint64(g.Beats)*uint64(master), uint64(g.Steps)*uint64(own))
+}
+
+// StepAt gives the playhead's zero-based step on the track's own clock.
+func (g Grid) StepAt(beat float64) int {
+	if !(beat > 0) || !g.Valid() {
+		return 0
+	}
+	// Multiplying a rounded position by the tuplet divisor can cross
+	// a boundary. Compare with the boundary itself, rounded just once.
+	near := math.Round(beat * float64(g.Steps) / float64(g.Beats))
+	if near >= math.MaxInt {
+		return 0
+	}
+	if beat < near*float64(g.Beats)/float64(g.Steps) {
+		near--
+	}
+	return int(near)
 }
 
 // CommonCycle returns the earliest common repeat of positive loop lengths.
