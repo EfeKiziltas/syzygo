@@ -46,7 +46,7 @@ func rowTop(pos layout.Position, heights []int, row int) int {
 }
 
 func (c canvas) trackHeight(g geometry, t document.Track, bpm int) int {
-	_, _, _, _, height := g.pads(t, bpm)
+	_, height := g.pads(t, bpm)
 	if t.ID == c.inspector {
 		_, _, _, h := c.inspectorGrid(t, len(t.Sounds(c.session.Kit)))
 		height += h

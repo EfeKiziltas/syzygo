@@ -2,7 +2,6 @@ package ui
 
 import (
 	"fmt"
-	"math"
 
 	"gioui.org/font"
 	"gioui.org/io/semantic"
@@ -45,6 +44,7 @@ func (c canvas) columns(g geometry) int {
 }
 
 type rowState struct {
+	art      padArt
 	notation widget.Editor
 	history  textHistory
 	keyHover hoverArea
@@ -95,30 +95,12 @@ func (l *rowLabels) update(position int, cell music.Cell) {
 	}
 }
 
-// A pad is a square at the default sixteenth. Spacing follows the effective
-// duration, bounded to keep the shortest strokes clickable and the longest
-// ones within the row. This is purely a display calculation.
-func (g geometry) spacing(t document.Track, master int) (advance, pitch, gap int) {
-	duration := t.Grid.Time(1, master, t.OwnBPM).Float64()
-	advance = min(2*g.advance, max(26, int(math.Round(float64(g.advance)*4*duration))))
-	pitch = min(advance, g.advance)
-	gap = max(4, pitch/9)
-	return
-}
-
-func (g geometry) pads(t document.Track, bpm int) (advance, pitch, gap, perLine, height int) {
-	advance, pitch, gap = g.spacing(t, bpm)
-	perLine = max(1, (g.length-g.pattern-7)/advance)
-	lines := (len(t.Cell) + perLine - 1) / perLine
-	return advance, pitch, gap, perLine, g.row + (lines-1)*pitch
-}
-
 func (c canvas) track(g geometry, p document.Pattern, i int) int {
 	t := p.Tracks[i]
 	w := c.row(t.ID)
 	w.labels.update(i+1, t.Cell)
 	id, name := w.labels.id, w.labels.name
-	advance, pitch, gap, perLine, h := g.pads(t, p.BPM)
+	pads, h := g.pads(t, p.BPM)
 	mid := g.row / 2
 	tint := trackTint(t)
 	if !p.Audible(i) {
@@ -158,9 +140,9 @@ func (c canvas) track(g geometry, p document.Pattern, i int) int {
 			}
 		}
 	}
+	w.art.prepare(c, pads, t.Cell, tint)
 	for j := range len(t.Cell) {
-		b := box{g.pattern + j%perLine*advance, mid - (pitch-gap)/2 + j/perLine*pitch, advance - gap, pitch - gap}
-		c.pad(b, t.ID, j, w.labels.pads[j], tint, j == step)
+		c.pad(pads.at(j), t.ID, j, w.labels.pads[j], w.art.faces[j], j == step)
 	}
 
 	editor, trackID := c.session.Editor, t.ID
@@ -242,52 +224,6 @@ func (c canvas) track(g geometry, p document.Pattern, i int) int {
 	}
 	c.line(g.left, h-1, c.width-g.left, h, border)
 	return h
-}
-
-func (c canvas) pad(b box, id document.ID, i int, label padLabel, col ink, current bool) {
-	s, target := label.step, label.target
-	click, clear := c.target(b, target, label.action, true, semantic.Button, s != music.Rest)
-	if click || clear {
-		c.session.Editor.EditTrack(id, func(row *document.Track) {
-			if i >= len(row.Cell) {
-				return
-			}
-			next := row.Cell.At(i).Next()
-			if clear {
-				next = music.Rest
-			}
-			row.SetCell(row.Cell.Set(i, next))
-		})
-	}
-	r := min(7, b.h/6)
-	if current {
-		c.stroke(b.inset(-2), r+1, foreground)
-		c.stroke(b.inset(-1), r+1, foreground)
-	}
-	switch s {
-	case music.Rest:
-		c.gradient(b, r, padTop, raised)
-		c.stroke(b, r, padEdge)
-		c.dot(b.centre(), b.mid(), max(3, b.h/13), subdued)
-	case music.Ghost:
-		c.fill(b, r, alpha(col, 45))
-		c.stroke(b, r, col)
-		c.cross(b, max(3, b.h/12), 2, col)
-	case music.Stroke:
-		c.fill(b, r, col)
-		c.cross(b, max(3, b.h/10), max(2, b.h/17), onAccent)
-	case music.Accent:
-		c.fill(b, r, col)
-		c.cross(b, max(5, b.h/6), max(3, b.h/10), onAccent)
-	}
-	if c.controls[target].Hovered() {
-		c.stroke(b, r, foreground)
-	}
-	if c.gtx.Focused(&c.controls[target].Clickable) {
-		c.stroke(b.inset(2), max(2, r-2), onAccent)
-		c.stroke(b.inset(3), max(2, r-3), mint)
-	}
-	c.hint(b, target, label.title)
 }
 
 func (c canvas) addTrack() int {
