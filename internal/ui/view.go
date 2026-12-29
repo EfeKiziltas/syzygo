@@ -242,7 +242,7 @@ func (v *View) Layout(gtx layout.Context) layout.Dimensions {
 	g := c.geometry()
 	h := max(1, size.Y-c.px(y))
 	var heights [document.MaxTracks + 3]int
-	c.fitFocusedRow(p, g, h, heights[:])
+	c.fitFocusedRow(h, heights[:len(p.Tracks)+3])
 	if v.reveal != 0 {
 		c.showRow(p, g, h)
 		v.reveal = 0

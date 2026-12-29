@@ -2,6 +2,7 @@ package ui
 
 import (
 	"errors"
+	"image"
 	"os"
 	"path/filepath"
 	"strings"
@@ -103,6 +104,48 @@ func (w *testWindow) manyNotices() {
 	w.alerts.post("Export", failure, "Writing failed in "+strings.Repeat("a long folder name/", 25)+"groove.wav")
 	w.frame()
 	w.frame()
+}
+
+func TestNoticeKeepsFocus(t *testing.T) {
+	for _, tc := range []struct{ role, label string }{
+		{"button", "Add track"},
+		{"slider", "Sound Lab Bright Stick"},
+	} {
+		t.Run(tc.label, func(t *testing.T) {
+			var w *testWindow
+			if tc.role == "slider" {
+				w = labWindow(t)
+				w.size = image.Pt(820, 480)
+			} else {
+				w = window(t, 820, 480)
+			}
+			w.EnableAccess(true)
+			w.frame()
+			w.frame()
+			item := func() AccessItem { return w.accessItem(t, tc.role, tc.label) }
+			id := item().ID
+			w.assisted(id, "focus", "")
+			before := item()
+			w.alerts.post("Action", information, "Saved")
+			for i := range 4 {
+				if i == 1 {
+					w.alerts.post("Recovery", caution, "Recovery unavailable")
+					w.alerts.post("Samples", caution, "Using the kit")
+				}
+				if i == 2 {
+					w.now = w.now.Add(31 * time.Second)
+				}
+				w.frame()
+				f := item()
+				if !f.Focused || f.ID != id || !f.Bounds.In(image.Rectangle{Max: w.size}) {
+					t.Fatal("focused control lost during notice", i, before, f)
+				}
+				if i < 2 && f.Bounds.Min.Y < before.Bounds.Min.Y-4 {
+					t.Fatal("scrolled past the focused control", before.Bounds, f.Bounds)
+				}
+			}
+		})
+	}
 }
 
 func TestCrowdedNotices(t *testing.T) {

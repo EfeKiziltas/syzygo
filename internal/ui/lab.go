@@ -127,6 +127,7 @@ func (v *View) layoutLab(gtx layout.Context) layout.Dimensions {
 	body.Constraints = layout.Exact(image.Pt(size.X, max(1, size.Y-c.px(y))))
 	pos := op.Offset(image.Pt(0, c.px(y))).Push(gtx.Ops)
 	var heights [2]int
+	c.fitFocusedRow(body.Constraints.Max.Y, heights[:])
 	beforeScroll := v.list.Position
 	v.list.Layout(body, 1, func(ctx layout.Context, _ int) layout.Dimensions {
 		row := canvas{View: v, gtx: ctx, width: c.width, slot: 1}

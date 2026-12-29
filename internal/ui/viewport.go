@@ -78,10 +78,11 @@ func (c canvas) completeHeights(p document.Pattern, g geometry, heights []int) {
 // When the window shrinks or moves between screens, make sure Gio
 // still lays out the focused row. Otherwise it can retire a field or
 // button before revealFocus gets the chance to scroll it into view.
-func (c canvas) fitFocusedRow(p document.Pattern, g geometry, space int, heights []int) {
+func (c canvas) fitFocusedRow(space int, heights []int) {
 	n := &c.nav
 	size, scale := image.Pt(c.width, space), c.gtx.Metric.PxPerDp
 	resized := size != n.viewport || scale != n.scale
+	shorter := space < n.viewport.Y && c.width == n.viewport.X && scale == n.scale
 	n.viewport, n.scale = size, scale
 	// A sheet may have had focus throughout the resize. Its opener
 	// still needs to be in the list when the sheet closes.
@@ -89,12 +90,24 @@ func (c canvas) fitFocusedRow(p document.Pattern, g geometry, space int, heights
 	if row == 0 && resized && c.gtx.Focused(n.last.tag) {
 		row = n.last.row
 	}
-	if row == 0 || row > len(p.Tracks)+2 || c.reveal != 0 {
+	if row == 0 || row >= len(heights) || c.reveal != 0 {
 		return
 	}
-	c.completeHeights(p, g, heights)
-	pos := c.list.Position
-	if pos.First > row || rowTop(pos, heights, row) >= space {
+	// Sound Lab has just one row, with no column headings above it.
+	if c.lab == nil {
+		c.completeHeights(c.session.Editor.Pattern(), c.geometry(), heights)
+	}
+	pos := &c.list.Position
+	// A notice can take space above the list without reflowing a row.
+	// Scroll before drawing so the focused control never drops out of
+	// the reader's view, even for the first frame of the notice.
+	if shorter && n.restore.row == 0 && pos.First <= row {
+		bottom := rowTop(*pos, heights, row) + c.rect(n.last.b).Max.Y
+		if bottom > space {
+			pos.Offset += bottom - space + c.px(4)
+			pos.BeforeEnd = true
+		}
+	} else if pos.First > row || rowTop(*pos, heights, row) >= space {
 		c.list.ScrollTo(row)
 	}
 }
