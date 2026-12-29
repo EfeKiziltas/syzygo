@@ -109,6 +109,10 @@ follow a link.
    `x?x`. Check for an explanation of the question mark. The pads should
    still show the original steps. Close track settings and find the
    warning again. Press **Undo** to clear the warning.
+7. Reopen **Track 1 settings**. In the notation field, select just the
+   third character, a lower-case x. Check that you can hear the selection.
+   Type `g`. Expect `X.g.x..` and a ghost note on step 3. Check that the
+   insertion point is after the g. Close track settings and press **Undo**.
 
 Record which controls you could find, what VoiceOver said and where
 focus went after each action. Include any skipped or repeated information

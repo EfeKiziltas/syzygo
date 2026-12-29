@@ -222,9 +222,6 @@ func (c canvas) notationInfo(b box, id, name, issue string) {
 
 func (c canvas) editBox(b box, field *widget.Editor, name, help string, invalid bool) {
 	c.register(field, "", b, false)
-	if c.access != nil {
-		c.expose(field, b, AccessItem{Role: "editor", Label: name, Value: field.Text(), Hint: help, CanPress: true})
-	}
 	col := edge
 	if c.gtx.Focused(field) {
 		col = mint
@@ -250,6 +247,9 @@ func (c canvas) editBox(b box, field *widget.Editor, name, help string, invalid 
 			return style.Layout(ctx)
 		})
 	})
+	if c.access != nil {
+		c.expose(field, b, AccessItem{Role: "editor", Label: name, Value: field.Text(), Hint: help, CanPress: true, Selection: selection(field)})
+	}
 }
 
 func (c canvas) equalizer(y int, id document.ID) int {

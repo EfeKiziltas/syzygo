@@ -21,11 +21,19 @@ type AccessItem struct {
 	Role, Label, Hint, Value    string
 	Selected, Focused, CanPress bool
 	Min, Max, Number            float64
+	Selection                   TextRange
 }
+
+// TextRange uses rune offsets, in reading order, with an exclusive end.
+// The native adapter translates between Gio and the system's text indices.
+type TextRange struct{ Start, End int }
 
 type AccessAction struct {
 	ID            uint64
 	Action, Value string
+	// A selection or replacement applies only to the text the reader saw.
+	Before    string
+	Selection TextRange
 }
 
 // A native menu command can arrive between two reader actions. Preserve
@@ -226,11 +234,20 @@ func (a *accessState) dispatch(c canvas) {
 			if t.item.ID != cmd.ID || t.item.Role == "text" || cmd.Action == "press" && !t.item.CanPress {
 				continue
 			}
-			t.act(c, cmd.AccessAction)
+			if cmd.Action == "select" || cmd.Action == "replace" {
+				if !t.editSelection(cmd.AccessAction) {
+					break
+				}
+				c.gtx.Execute(key.FocusCmd{Tag: t.tag})
+				c.gtx.Execute(op.InvalidateCmd{})
+			} else {
+				t.act(c, cmd.AccessAction)
+			}
 			// Moves and scrolling take effect after layout. Recheck the
 			// next action against the resulting visible controls.
 			scrolling := c.scroll != nil && c.scroll.pending
-			if c.order.keyMove != 0 || scrolling || cmd.Action == "press" || (cmd.Action == "set" && t.item.Role == "editor") {
+			typing := t.item.Role == "editor" && (cmd.Action == "set" || cmd.Action == "replace")
+			if c.order.keyMove != 0 || scrolling || cmd.Action == "press" || typing {
 				a.committing = true
 				a.pending = slices.Delete(a.pending, 0, i+1)
 				return
@@ -240,6 +257,33 @@ func (a *accessState) dispatch(c canvas) {
 	}
 	clear(a.pending)
 	a.pending = a.pending[:0]
+}
+
+func selection(field *widget.Editor) TextRange {
+	caret, anchor := field.Selection()
+	return TextRange{min(caret, anchor), max(caret, anchor)}
+}
+
+func (a *accessTarget) editSelection(action AccessAction) bool {
+	field, ok := a.tag.(*widget.Editor)
+	if !ok || field.Text() != action.Before {
+		return false
+	}
+	r := action.Selection
+	if r.Start < 0 || r.End < r.Start || r.End > field.Len() {
+		return false
+	}
+	if action.Action == "select" {
+		field.SetCaret(r.End, r.Start)
+		return true
+	}
+	// A keystroke or click may have moved the insertion point. Also
+	// reject ranges that Gio adjusted to fit a whole grapheme.
+	if selection(field) != r {
+		return false
+	}
+	field.Insert(action.Value)
+	return true
 }
 
 func (a *accessTarget) act(c canvas, action AccessAction) {

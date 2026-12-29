@@ -747,6 +747,14 @@ Pressing an already focused number used to close its field immediately.
 Both the reader press and [Return](../internal/ui/input_test.go) now
 leave the typed value editable while Gio hands over focus.
 
+The [selection tests](../internal/ui/access_test.go) repair part of an
+invalid draft before a queued close, delete and insert digits in a tempo
+and reject replacements after the text or caret moves. The [native
+adapter](../internal/native/text_test.go) translates between rune and
+UTF-16 offsets, including supplementary characters. AppKit gets the
+selected text, range, character count and insertion point of each visible
+field. Text changes and selection movements have separate notifications.
+
 At 820 × 480 with the metronome, master EQ and four notices visible,
 a [sixteen-track conflict](../internal/ui/access_test.go) was too tall
 to fit. The reader now gets the full explanation while any line is

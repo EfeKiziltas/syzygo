@@ -150,6 +150,7 @@ const char *syzygoCheck(uintptr_t view, const char *step, const char *expected, 
     static id<NSAccessibility> oldClick;
     static id<NSAccessibility> oldStep;
     static id<NSAccessibility> position;
+    static id<NSAccessibility> notation;
     @autoreleasepool {
         if (!NSThread.isMainThread) return "not on the AppKit thread";
         NSView *content = (__bridge NSView *)(void *)view;
@@ -259,6 +260,45 @@ const char *syzygoCheck(uintptr_t view, const char *step, const char *expected, 
                 ![warning.accessibilityRole isEqual:NSAccessibilityStaticTextRole] ||
                 ![warning.accessibilityValue containsString:issue] || [warning accessibilityPerformPress])
                 return "draft focus or error missing";
+            return NULL;
+        }
+        if ([action isEqualToString:@"select notation"]) {
+            notation = control(content,@"Track 1 notation");
+            if (![notation.accessibilityValue isEqual:@"X.x.x.."] ||
+                notation.accessibilityNumberOfCharacters != 7 ||
+                ![notation isAccessibilitySelectorAllowed:@selector(setAccessibilitySelectedTextRange:)] ||
+                ![notation isAccessibilitySelectorAllowed:@selector(setAccessibilitySelectedText:)] ||
+                ![[notation accessibilityStringForRange:NSMakeRange(1,3)] isEqual:@".x."] ||
+                [notation accessibilityStringForRange:NSMakeRange(NSNotFound,1)] != nil)
+                return "missing notation range access";
+            [notation setAccessibilitySelectedTextRange:NSMakeRange(1,NSUIntegerMax)];
+            [notation setAccessibilitySelectedText:@"."];
+            [notation setAccessibilitySelectedTextRange:[notation accessibilityRangeForIndex:2]];
+            return NULL;
+        }
+        if ([action isEqualToString:@"replace notation"]) {
+            if (!notation.isAccessibilityFocused ||
+                !NSEqualRanges(notation.accessibilitySelectedTextRange,NSMakeRange(2,1)) ||
+                ![notation.accessibilitySelectedText isEqual:@"x"])
+                return "selected stroke missing";
+            [notation setAccessibilitySelectedText:@"g"];
+            return NULL;
+        }
+        if ([action isEqualToString:@"notation caret"]) {
+            if (![notation.accessibilityValue isEqual:@"X.g.x.."] ||
+                !NSEqualRanges(notation.accessibilitySelectedTextRange,NSMakeRange(3,0)) ||
+                ![notation.accessibilitySelectedText isEqual:@""])
+                return "insertion point missing after replacement";
+            return NULL;
+        }
+        if ([action isEqualToString:@"retired notation"]) {
+            if (notation.isAccessibilityEnabled ||
+                [notation isAccessibilitySelectorAllowed:@selector(setAccessibilitySelectedTextRange:)] ||
+                [notation isAccessibilitySelectorAllowed:@selector(setAccessibilitySelectedText:)])
+                return "hidden notation still editable";
+            [notation setAccessibilitySelectedTextRange:NSMakeRange(0,1)];
+            [notation setAccessibilitySelectedText:@"."];
+            notation = nil;
             return NULL;
         }
         if ([action isEqualToString:@"move track"]) {

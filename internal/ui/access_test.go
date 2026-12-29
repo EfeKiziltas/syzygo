@@ -219,6 +219,89 @@ func TestReaderNumberLimits(t *testing.T) {
 	}
 }
 
+func TestReaderSelection(t *testing.T) {
+	w := window(t, 820, 480)
+	w.EnableAccess(true)
+	w.frame()
+	w.assisted(w.accessItem(t, "button", "Track 1 settings").ID, "press", "")
+	field := func() AccessItem { return w.accessItem(t, "editor", "Track 1 notation") }
+	id := field().ID
+	w.assisted(id, "set", "x🥁X")
+	draft := w.session.Editor.Pattern().Tracks[0]
+	if draft.Error == "" || draft.Cell != "X.x.x.." {
+		t.Fatal("invalid draft reached the player", draft)
+	}
+	selectDrum := AccessAction{ID: id, Action: "select", Before: "x🥁X", Selection: TextRange{1, 2}}
+	replace := AccessAction{ID: id, Action: "replace", Before: "x🥁X", Selection: TextRange{1, 2}, Value: "."}
+	w.TakeAccess()
+	w.QueueAccess(selectDrum)
+	w.frame()
+	w.frame()
+	if _, changed := w.TakeAccess(); !changed || field().Selection != selectDrum.Selection || !field().Focused {
+		t.Fatal("selection not published", field())
+	}
+	for _, invalid := range []TextRange{{-1, 0}, {2, 1}, {0, 4}} {
+		w.QueueAccess(AccessAction{ID: id, Action: "select", Before: "x🥁X", Selection: invalid})
+	}
+	w.frame()
+	w.frame()
+	if field().Selection != selectDrum.Selection {
+		t.Fatal("invalid selection", field())
+	}
+	// Keyboard movement invalidates a delayed replacement.
+	w.shortcut(key.NameLeftArrow, 0)
+	w.QueueAccess(replace)
+	w.frame()
+	w.frame()
+	if field().Value != "x🥁X" || field().Selection.Start != field().Selection.End {
+		t.Fatal("changed the wrong selection", field())
+	}
+	// All three commands arrive between frames. The press must wait
+	// for the repaired notation to reach the document.
+	w.QueueAccess(selectDrum)
+	w.QueueAccess(replace)
+	w.assisted(w.accessItem(t, "button", "Close track settings").ID, "press", "")
+	if row := w.session.Editor.Pattern().Tracks[0]; row.Cell != "x.X" || row.Error != "" {
+		t.Fatal("lost the selection edit", row)
+	}
+	w.QueueAccess(replace)
+	w.assisted(w.accessItem(t, "button", "Undo").ID, "press", "")
+	if w.session.Dirty() {
+		t.Fatal("undo did not restore the starter")
+	}
+}
+
+func TestReaderInsertAndDelete(t *testing.T) {
+	w := window(t, 1000, 736)
+	w.EnableAccess(true)
+	w.frame()
+	w.assisted(w.accessItem(t, "slider", "Master tempo").ID, "press", "")
+	tempo := func() AccessItem { return w.accessItem(t, "editor", "Master tempo") }
+	f := tempo()
+	if f.Selection != (TextRange{0, 3}) {
+		t.Fatal("initial selection", f)
+	}
+	edit := func(before string, r TextRange, replacement string) {
+		w.QueueAccess(AccessAction{ID: f.ID, Action: "select", Before: before, Selection: r})
+		w.QueueAccess(AccessAction{ID: f.ID, Action: "replace", Before: before, Selection: r, Value: replacement})
+		for range 3 {
+			w.frame()
+		}
+	}
+	edit("100", TextRange{0, 1}, "")
+	if tempo().Value != "00" || w.session.Editor.Pattern().BPM != 100 {
+		t.Fatal("invalid incomplete tempo", tempo())
+	}
+	edit("00", TextRange{0, 0}, "2")
+	if tempo().Selection != (TextRange{1, 1}) || w.session.Editor.Pattern().BPM != 200 {
+		t.Fatal("replacement caret", tempo())
+	}
+	edit("100", TextRange{1, 1}, "3")
+	if tempo().Value != "200" || w.session.Editor.Pattern().BPM != 200 {
+		t.Fatal("accepted a replacement based on old text", tempo())
+	}
+}
+
 func TestReaderFileQuestionAndError(t *testing.T) {
 	w := window(t, 820, 480)
 	w.EnableAccess(true)

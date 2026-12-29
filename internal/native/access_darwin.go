@@ -34,6 +34,10 @@ func publishAccess(tree []ui.AccessItem) {
 			number: C.double(item.Number), low: C.double(item.Min), high: C.double(item.Max),
 			role: put(item.Role), label: put(item.Label), value: put(item.Value), hint: put(item.Hint),
 		}
+		if item.Role == "editor" {
+			nodes[i].start = C.size_t(utf16Offset(item.Value, item.Selection.Start))
+			nodes[i].end = C.size_t(utf16Offset(item.Value, item.Selection.End))
+		}
 	}
 	C.syzygoAccessItems(unsafe.SliceData(nodes), C.size_t(len(nodes)), (*C.char)(unsafe.Pointer(unsafe.SliceData(text))))
 }
@@ -41,4 +45,23 @@ func publishAccess(tree []ui.AccessItem) {
 //export syzygoAccessAction
 func syzygoAccessAction(serial C.uint64_t, action, value *C.char) {
 	deliver(message{access: ui.AccessAction{ID: uint64(serial), Action: C.GoString(action), Value: C.GoString(value)}})
+}
+
+//export syzygoAccessSelection
+func syzygoAccessSelection(serial C.uint64_t, before *C.char, start, end C.size_t, replacement *C.char) {
+	text := C.GoString(before)
+	from, ok := runeOffset(text, int(start))
+	to, valid := runeOffset(text, int(end))
+	if !ok || !valid || from > to {
+		return
+	}
+	action := ui.AccessAction{
+		ID: uint64(serial), Action: "select", Before: text,
+		Selection: ui.TextRange{Start: from, End: to},
+	}
+	// A non-nil empty string deletes the selection.
+	if replacement != nil {
+		action.Action, action.Value = "replace", C.GoString(replacement)
+	}
+	deliver(message{access: action})
 }

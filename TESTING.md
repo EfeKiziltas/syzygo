@@ -85,6 +85,8 @@ in a logged-in desktop session. Each window runs in its own process,
 as it does when you start the two commands. The first test opens a Gio window, checks focus from
 AppKit, uses Command-Z and Up Arrow, checks that the track handle stays
 focused on a move, types unfinished notation and reads its warning.
+It selects one character, replaces the stroke with a ghost note and
+checks the insertion point. The hidden field must refuse further edits.
 It reads successive conflicts, scrolls the compact window back and
 forth, rejects a reference to a step that went out of view and drives its own
 menus and sheets. It cancels each sheet, as [AppKit requires a person

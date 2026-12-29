@@ -11,6 +11,7 @@ typedef struct {
     int x, y, width, height, selected, focused, pressable;
     double number, low, high;
     size_t role, label, value, hint;
+    size_t start, end;
 } SyzygoAccessItem;
 
 void syzygoAccessHost(uintptr_t view);
