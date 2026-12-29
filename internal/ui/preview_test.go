@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"slices"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"gioui.org/f32"
@@ -82,53 +83,59 @@ func TestListenAndDisconnect(t *testing.T) {
 func TestStopBeforePendingPreviews(t *testing.T) {
 	for _, mode := range []string{"button", "menu", "output change"} {
 		t.Run(mode, func(t *testing.T) {
-			w := window(t, 1200, 1020)
-			s := w.session
-			s.Attach(new(app.Library))
-			w.EnableAccess(true)
-			w.activate(t, "metro")
-			w.activate(t, "1/sound")
-			if mode != "output change" {
-				w.menu("play")
-			}
-			// Delay the first buffer until after Stop to exclude any
-			// tails from earlier strokes.
-			tone, sound := s.Practice.Sound, s.Editor.Pattern().Tracks[0].Sound
-			w.QueueAccess(AccessAction{ID: w.accessItem(t, "slider", "Master tempo").ID, Action: "increment"})
-			for _, name := range []string{"1/listen", "click.tone", "1/preset1"} {
-				b := w.controls[name]
-				if b == nil || w.access.ids[&b.Clickable] == 0 {
-					t.Fatal("missing", name)
-				}
-				w.QueueAccess(AccessAction{ID: w.access.ids[&b.Clickable], Action: "press"})
-			}
-			switch mode {
-			case "button":
-				stop := AccessAction{ID: w.accessItem(t, "button", "Stop").ID, Action: "press"}
-				w.QueueAccess(stop)
-				w.QueueAccess(stop)
-			case "menu":
-				w.QueueMenu(MenuAction{Version: w.Menu().Version, Name: "play"})
-			case "output change":
-				w.Connect(new(player.Player), false)
-			}
-			for frame := range 6 {
-				w.frame()
-				if w.Menu().Playing || s.Player.Requested() {
-					t.Fatal("Stop delayed or replayed on frame", frame)
-				}
-			}
-			p := s.Editor.Pattern()
-			if p.BPM != 101 || s.Practice.Sound == tone || p.Tracks[0].Sound == sound {
-				t.Fatal("lost a pending edit")
-			}
-			w.finishSamples(t)
-			w.expectSound(t, false)
-			w.assisted(w.accessItem(t, "button", "Track 1 Listen").ID, "press", "")
-			w.finishSamples(t)
-			w.expectSound(t, true)
+			// A replacement player synthesises the kit on a worker.
+			// Advance the notification deadline only when it is idle.
+			synctest.Test(t, func(t *testing.T) { checkPendingPreviews(t, mode) })
 		})
 	}
+}
+
+func checkPendingPreviews(t *testing.T, mode string) {
+	w := window(t, 1200, 1020)
+	s := w.session
+	s.Attach(new(app.Library))
+	w.EnableAccess(true)
+	w.activate(t, "metro")
+	w.activate(t, "1/sound")
+	if mode != "output change" {
+		w.menu("play")
+	}
+	// Delay the first buffer until after Stop to exclude any
+	// tails from earlier strokes.
+	tone, sound := s.Practice.Sound, s.Editor.Pattern().Tracks[0].Sound
+	w.QueueAccess(AccessAction{ID: w.accessItem(t, "slider", "Master tempo").ID, Action: "increment"})
+	for _, name := range []string{"1/listen", "click.tone", "1/preset1"} {
+		b := w.controls[name]
+		if b == nil || w.access.ids[&b.Clickable] == 0 {
+			t.Fatal("missing", name)
+		}
+		w.QueueAccess(AccessAction{ID: w.access.ids[&b.Clickable], Action: "press"})
+	}
+	switch mode {
+	case "button":
+		stop := AccessAction{ID: w.accessItem(t, "button", "Stop").ID, Action: "press"}
+		w.QueueAccess(stop)
+		w.QueueAccess(stop)
+	case "menu":
+		w.QueueMenu(MenuAction{Version: w.Menu().Version, Name: "play"})
+	case "output change":
+		w.Connect(new(player.Player), false)
+	}
+	for frame := range 6 {
+		w.frame()
+		if w.Menu().Playing || s.Player.Requested() {
+			t.Fatal("Stop delayed or replayed on frame", frame)
+		}
+	}
+	p := s.Editor.Pattern()
+	if p.BPM != 101 || s.Practice.Sound == tone || p.Tracks[0].Sound == sound {
+		t.Fatal("lost a pending edit")
+	}
+	w.finishSamples(t)
+	w.expectSound(t, false)
+	w.assisted(w.accessItem(t, "button", "Track 1 Listen").ID, "press", "")
+	w.finishSamples(t)
+	w.expectSound(t, true)
 }
 
 func TestKnobAudition(t *testing.T) {
