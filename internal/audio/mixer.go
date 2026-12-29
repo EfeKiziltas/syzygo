@@ -230,11 +230,13 @@ func (m *Mixer) renderDry(out []float32) {
 				n = min(n, until(l.next*l.spacing-l.ticks*l.divisions, l.tempo*l.divisions))
 				// A strip returning to neutral changes summation order. Switch
 				// buses on that exact frame, independent of the device block.
-				if l.strip.ramp > 0 {
-					n = min(n, l.strip.ramp)
-				}
-				if l.strip.blend > 0 {
-					n = min(n, l.strip.blend)
+				s := &l.strip
+				if s.blend > 0 {
+					n = min(n, s.blend)
+				} else if s.pending {
+					n = min(n, s.target.smooth)
+				} else if s.flat && s.target.gain == 1 && s.gain != 1 {
+					n = min(n, max(1, int((1-s.gain)*float32(s.target.smooth))))
 				}
 			}
 			for i := range m.plan.Parts {

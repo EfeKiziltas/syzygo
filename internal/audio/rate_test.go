@@ -86,7 +86,9 @@ func TestRateTransitions(t *testing.T) {
 				t.Fatal(rate, x)
 			}
 		}
-		if strip.tick(.5) != 0 || strip.blend != 0 || strip.ramp != 0 {
+		// Repeated float32 steps can leave a fraction of one step on
+		// the final frame. The next one must reach exactly zero.
+		if final := strip.tick(.5); final > .00001 || strip.blend != 0 || strip.tick(.5) != 0 {
 			t.Fatal(rate, "gain or EQ transition length")
 		}
 		clicks := synth.ClicksAt(2, rate)

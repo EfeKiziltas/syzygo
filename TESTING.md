@@ -243,6 +243,13 @@ count. Keep race detection, coverage and profiling out of timing runs.
   swaps and previews. Also report p99, worst time, missed deadlines and
   underruns under background allocation pressure, slider drags and export.
   A fast median can hide audible gaps.
+  Run the [paced test](internal/player/pressure_test.go) once with
+  `SYZYGO_MEASURE_LOAD=quiet go test -count=1 -v -run '^TestPacedBuffers$' ./internal/player`
+  and again with `SYZYGO_MEASURE_LOAD=load`. Each run takes about 11 seconds.
+  `late` counts finishes after a simulated deadline and `slow` counts calls
+  taking at least a whole period. Read actual underruns from the device.
+  `TestDenseEdits` compares the live samples and exported WAV with Syzygy
+  at both tempo settings without waiting for the clock.
 - Count file reads, sample builds and redraws on first use, idle, drag,
   repeated replacement and refused delivery. Change each cache input alone.
   Measure retained memory separately from cumulative allocations. Use CPU,

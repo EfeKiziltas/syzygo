@@ -61,6 +61,22 @@ func TestMixHeadroom(t *testing.T) {
 	}
 }
 
+func TestLimiterRounding(t *testing.T) {
+	// Syzygy v2.1.0, crates/audio/src/limiter.rs. Rounding the
+	// multiplication separately changes the least significant bit.
+	for _, tc := range []struct {
+		level float32
+		want  uint32
+	}{
+		{.963, 0x3f74afa7}, {.974, 0x3f768191}, {.983, 0x3f77d1f7},
+		{.997, 0x3f79911b}, {1.02, 0x3f7bbdd7},
+	} {
+		if got := math.Float32bits(limit(tc.level)); got != tc.want {
+			t.Errorf("limit(%g) = %08x, want %08x", tc.level, got, tc.want)
+		}
+	}
+}
+
 func TestStripTransitions(t *testing.T) {
 	var c channel
 	flat := NewStrip(1, [3]int{})
@@ -71,7 +87,7 @@ func TestStripTransitions(t *testing.T) {
 	c.set(NewStrip(.25, [3]int{}))
 	for i := 1; i <= 240; i++ {
 		got := c.tick(1)
-		if want := 1 - .75*float32(i)/240; abs(got-want) > 1e-5 {
+		if want := max(.25, 1-float32(i)/240); abs(got-want) > 1e-5 {
 			t.Fatal("abrupt gain change", i, got, want)
 		}
 	}
@@ -91,6 +107,45 @@ func TestStripTransitions(t *testing.T) {
 	c.snap(NewStrip(1, [3]int{9, 9, 9}))
 	if !finite(c.tick(float32(math.Inf(1)))) || !finite(c.tick(1)) {
 		t.Fatal("nonfinite sample corrupted filters")
+	}
+}
+
+func TestFaderReversal(t *testing.T) {
+	// Sixteenth steps are exact at this sample rate. Each move should
+	// use one step per frame even if it reverses before settling.
+	unity := NewStripAt(1, [3]int{}, 3200)
+	var c channel
+	c.snap(unity)
+	c.set(unity.WithGain(.5))
+	if c.bypass() || c.tick(1) != 15./16 || c.tick(1) != 14./16 {
+		t.Fatal("gain did not decrease at the full-scale rate", c.gain)
+	}
+	c.set(unity)
+	if c.bypass() || c.tick(1) != 15./16 || c.bypass() || c.tick(1) != 1 || !c.bypass() {
+		t.Fatal("ramp did not reverse from its current value", c.gain)
+	}
+	c.set(unity.WithGain(.98))
+	if got := c.tick(1); got != .98 {
+		t.Fatal("overshot a small change", got)
+	}
+	if unity.WithGain(2) != unity || unity.WithGain(float32(math.NaN())) != unity ||
+		unity.WithGain(-1).gain != 0 {
+		t.Fatal("gain outside the playable range")
+	}
+}
+
+func TestZeroStripReturnsToSilence(t *testing.T) {
+	var c channel
+	c.snap(NewStripAt(1, [3]int{3, 0, 0}, 48000))
+	c.set(Strip{})
+	if c.target.smooth < 1 || c.target.step <= 0 {
+		t.Fatal("an unset strip would stall rendering")
+	}
+	for range 241 {
+		c.tick(1)
+	}
+	if c.gain != 0 || !c.flat || c.pending || c.tick(1) != 0 {
+		t.Fatal("an unset strip did not settle to silence")
 	}
 }
 

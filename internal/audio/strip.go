@@ -5,13 +5,19 @@ import "math"
 // Strip contains only control values and precomputed coefficients. Filter
 // memory belongs to the mixer so a control edit cannot reset a ringing note.
 type Strip struct {
-	gain    float32
-	smooth  int
-	filters [3]biquad
+	gain, step float32
+	smooth     int
+	filters    [3]biquad
 }
 
-// WithGain keeps this strip's EQ and ramp duration at the same output rate.
-func (s Strip) WithGain(gain float32) Strip { s.gain = gain; return s }
+// WithGain keeps this strip's EQ and ramp speed at the same output rate.
+func (s Strip) WithGain(gain float32) Strip {
+	if gain != gain {
+		gain = 1
+	}
+	s.gain = min(1, max(0, gain))
+	return s
+}
 
 type biquad struct{ b0, b1, b2, a1, a2 float32 }
 
@@ -20,7 +26,8 @@ func NewStrip(gain float32, db [3]int) Strip { return NewStripAt(gain, db, Rate)
 // NewStripAt designs two shelves and a peaking filter from the RBJ audio EQ
 // cookbook. Expensive operations happen only when preparing the plan.
 func NewStripAt(gain float32, db [3]int, rate int) Strip {
-	s := Strip{gain: gain, smooth: max(1, rate/200)}
+	frames := max(1, rate/200)
+	s := Strip{step: 1 / float32(frames), smooth: frames}.WithGain(gain)
 	for i, level := range db {
 		if level == 0 {
 			continue
@@ -102,8 +109,8 @@ func (b *bands) filter(x float32) float32 {
 type channel struct {
 	active, coming bands
 	target         Strip
-	gain, delta    float32
-	ramp, blend    int
+	gain           float32
+	blend          int
 	flat, pending  bool
 }
 
@@ -112,9 +119,11 @@ func (c *channel) snap(s Strip) {
 }
 
 func (c *channel) set(s Strip) {
-	if s.gain != c.target.gain {
-		c.ramp = s.smooth
-		c.delta = (s.gain - c.gain) / float32(s.smooth)
+	if s.smooth == 0 {
+		// An unset strip means silence. Keep the current ramp speed
+		// and give any pending EQ change at least one frame to run.
+		s.smooth = max(1, c.target.smooth)
+		s.step = 1 / float32(s.smooth)
 	}
 	c.target = s
 	c.pending = s.filters != c.active.coeff
@@ -123,14 +132,19 @@ func (c *channel) set(s Strip) {
 	}
 }
 
-func (c *channel) bypass() bool { return c.flat && c.gain == 1 && c.ramp == 0 }
+func (c *channel) bypass() bool { return c.flat && c.gain == 1 && c.target.gain == 1 }
 
 func (c *channel) tick(x float32) float32 {
-	if c.ramp > 0 {
-		c.gain += c.delta
-		c.ramp--
-		if c.ramp == 0 {
+	// Five milliseconds is the time for a full-scale change. Smaller
+	// moves and reversals approach their target at the same speed.
+	if c.gain != c.target.gain {
+		distance := c.target.gain - c.gain
+		if abs(distance) <= c.target.step {
 			c.gain = c.target.gain
+		} else if distance > 0 {
+			c.gain += c.target.step
+		} else {
+			c.gain -= c.target.step
 		}
 	}
 	if c.flat {
@@ -172,7 +186,7 @@ func limit(x float32) float32 {
 	if abs(x) <= threshold {
 		return x
 	}
-	y := threshold + float32(room*float32(math.Tanh(float64((abs(x)-threshold)/room))))
+	y := min(float32(1), mulAdd(room, float32(math.Tanh(float64((abs(x)-threshold)/room))), threshold))
 	if x < 0 {
 		return -y
 	}

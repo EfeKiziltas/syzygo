@@ -173,8 +173,9 @@ func TestSpanBeforeFrameRounding(t *testing.T) {
 	}
 }
 
-// Same cells, sample tails, gain, EQ and independent tempi as the busy
-// callback in Syzygy v2.1.0, crates/player/src/player.rs.
+// The busy arrangement from Syzygy v2.1.0 with independent step durations
+// converted at 290 BPM. The player test covers both the raw fixture and
+// this musical interpretation.
 func busy() Plan {
 	p := testPlan()
 	p.BPM = 300

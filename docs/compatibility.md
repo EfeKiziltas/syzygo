@@ -62,6 +62,15 @@ the overview is unavailable. A live tempo change can invalidate the original
 alignment of independent clocks until the next Play. Muting does not shorten
 the cycle or erase written strokes.
 
+For a live [volume change](https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/audio/src/strip.rs),
+move at a constant rate from the current level. A full-scale change takes
+about 5 ms, a quarter-scale change about 1.25 ms. A second edit can turn the
+ramp around before it reaches its target. Apply EQ before volume on each
+track and the master. Only the final output passes through the
+[limiter](https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/audio/src/limiter.rs).
+Through ±0.9 it leaves samples unchanged. Above that the curve approaches
+full scale, with a single rounding of the final multiply and add.
+
 ## Kit and techniques
 
 Preserve the [36 presets][kit] in their original zero-based slots, including
