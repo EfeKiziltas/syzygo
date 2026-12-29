@@ -106,7 +106,7 @@ func watch(c Connection, waitForTiming bool, stop <-chan struct{}, lost chan<- e
 				// A driver can still report "running" long after its
 				// callbacks stop. Count observations, so a sleeping Mac
 				// or a single delayed tick cannot cause a reconnection.
-				n, expected := c.Player.TransportReports()
+				n, expected := c.Player.OutputReports()
 				if !expected || n != previous {
 					previous, waiting = n, 0
 					continue

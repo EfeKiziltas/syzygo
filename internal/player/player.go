@@ -4,6 +4,7 @@ package player
 
 import (
 	"math"
+	"slices"
 	"sync/atomic"
 
 	"github.com/EfeKiziltas/syzygo/internal/audio"
@@ -49,11 +50,16 @@ func (p *Player) Requested() bool {
 	return r != nil && r.playing
 }
 
-// TransportReports counts completed reports and indicates whether the
-// device owes another one. This includes the first Play and final Stop.
-// Idle output and one-shot previews do not publish transport positions.
-func (p *Player) TransportReports() (completed uint64, expected bool) {
-	return p.status.sequence.Load() / 2, p.Requested() || p.status.active.Load() != nil
+// OutputReports lets the monitor detect a stalled device. A preview
+// needs just one delivery. Idle silence owes no report.
+func (p *Player) OutputReports() (completed uint64, expected bool) {
+	r := p.desired.Load()
+	expected = p.status.active.Load() != nil // includes a Stop still to be delivered
+	if !expected && r != nil {
+		last := p.status.preview.Load()
+		expected = r.playing || r.click > last || slices.Max(r.hits[:]) > last
+	}
+	return p.status.sequence.Load() / 2, expected
 }
 
 // Update publishes the latest complete edit. It can never start playback.
@@ -147,6 +153,7 @@ func (p *Player) Awaiting(s State) bool {
 // renderer can always publish without allocating or taking a lock.
 type report struct {
 	sequence          atomic.Uint64
+	preview           atomic.Uint64 // latest one-shot delivered while stopped
 	active            atomic.Pointer[request]
 	ticks, countTicks atomic.Uint64
 	counting          atomic.Bool
@@ -161,9 +168,9 @@ func (p *Player) publish(peak float32, frames, queued int) {
 	prev, r := s.active.Load(), p.active
 	var pos audio.Clock
 	if r == nil || !r.playing {
-		if prev == nil {
+		if prev == nil && p.heard == s.preview.Load() {
 			p.ReportOutput(frames, queued)
-			return // no transport report for idle output or a preview
+			return // silent buffers and ringing tails need no new position
 		}
 		r = nil
 	} else {
@@ -184,6 +191,8 @@ func (p *Player) publish(peak float32, frames, queued int) {
 		for i := range r.plan.Parts {
 			s.lanes[i].Store(pos.Lanes[i])
 		}
+	} else {
+		s.preview.Store(p.heard)
 	}
 	p.ReportOutput(frames, queued)
 	s.sequence.Add(1)

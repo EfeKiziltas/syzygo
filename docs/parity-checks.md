@@ -86,6 +86,15 @@ covers a minute of idle time, Play cancelled before its first report,
 recoverable underruns, a half-second period and stalls before, during
 and at the end of playback. The replacement waits for a new Play.
 
+At `81cb9ac` the same stalled device could silently lose **Listen** or
+a click preview while the transport was stopped. The [preview check](../internal/device/monitor_test.go)
+now stops delivery before a hit or click, and after filling a buffer
+that the device never accepts. Each case must warn and reconnect
+silently. A cancelled request, repeated deliveries and an idle period
+must not cause a reconnection. The [player check](../internal/player/player_test.go)
+also cancels a test click whilst an accent is still pending. Lowering
+the track level to zero then cancels the last outstanding request.
+
 The [latency test](../internal/ui/detail_test.go) checks the top bar at
 four widths from 820 to 1200 points. It distinguishes a measured zero
 from an unavailable timestamp and hides the reading on loss. Rate and

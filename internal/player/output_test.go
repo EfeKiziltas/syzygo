@@ -58,7 +58,7 @@ func TestBlockingWrite(t *testing.T) {
 	if s := p.State(); !s.Requested || s.Playing || s.Timing.Measured || p.TakePeak() != 0 || p.MeasuringPlayback() {
 		t.Fatal("reported before the write finished", s)
 	}
-	if n, due := p.TransportReports(); n != 0 || !due {
+	if n, due := p.OutputReports(); n != 0 || !due {
 		t.Fatal("premature transport report", n, due)
 	}
 	// A control can change while the writer is waiting for space.
@@ -83,7 +83,7 @@ func TestBlockingWrite(t *testing.T) {
 		t.Fatal("reported Stop too early")
 	}
 	stopped.Submit(0)
-	if n, due := p.TransportReports(); n != 3 || due || p.State().Playing || p.MeasuringPlayback() {
+	if n, due := p.OutputReports(); n != 3 || due || p.State().Playing || p.MeasuringPlayback() {
 		t.Fatal("missing Stop report", n, due)
 	}
 	if m := p.Measurements(); m.Buffers != 2 || m.Missing != 1 || !m.Signal || m.Longest != 2*time.Millisecond {
@@ -137,7 +137,7 @@ func TestSilenceBeforePlay(t *testing.T) {
 		if slices.Min(scratch) != 0 || slices.Max(scratch) != 0 || p.State() != before || p.Measurements() != (OutputStats{}) {
 			t.Fatal("silent render affected playback or timing", channels, p.State())
 		}
-		if reports, due := p.TransportReports(); reports != 0 || due {
+		if reports, due := p.OutputReports(); reports != 0 || due {
 			t.Fatal("reported playback before Play")
 		}
 		var cold Player

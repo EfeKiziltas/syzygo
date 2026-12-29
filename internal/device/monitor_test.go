@@ -8,7 +8,9 @@ import (
 	"time"
 
 	"github.com/EfeKiziltas/syzygo/internal/audio"
+	"github.com/EfeKiziltas/syzygo/internal/music"
 	"github.com/EfeKiziltas/syzygo/internal/player"
+	"github.com/EfeKiziltas/syzygo/internal/synth"
 )
 
 type testStream struct {
@@ -131,6 +133,70 @@ func TestFirstLatencyWakesIdleWindowOnce(t *testing.T) {
 			t.Fatal("idle output keeps repainting")
 		}
 	})
+}
+
+func TestMissingPreview(t *testing.T) {
+	for _, stage := range []string{"Listen", "test click", "waiting for queue"} {
+		t.Run(stage, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				m := NewMonitor(func(*player.Player) (Stream, error) { return new(testStream), nil }, func() {})
+				defer m.Close()
+				poll := func() Connection {
+					synctest.Wait()
+					c, _ := m.Poll(time.Now(), false)
+					return c
+				}
+				poll()
+				p := poll().Player
+				synctest.Wait()
+				hit := synth.Hit{Samples: []float32{.25}}
+				strip := audio.NewStrip(1, [3]int{})
+				plan := &audio.Plan{
+					Rate: audio.Rate, BPM: 100, Master: strip,
+					Click: audio.Click{On: true, BeatsPerBar: 4, Sounds: &[2]synth.Hit{hit, hit}},
+					Parts: []audio.Part{{
+						ID: 1, Cell: "X", Grid: music.Sixteenth, Audible: true, Sound: &synth.Sound{Accent: hit},
+					}},
+				}
+				plan.Strips[0] = strip
+				var out [256]float32
+				p.Preview(plan, 1, true)
+				p.CancelPreviews(1, true)
+				time.Sleep(3 * time.Second)
+				// A new preview can be pending at every poll. Keep watching
+				// the output as long as it delivers the previous ones.
+				for range 12 {
+					p.Preview(plan, 1, false)
+					time.Sleep(250 * time.Millisecond)
+					p.Render(out[:])
+				}
+				time.Sleep(3 * time.Second)
+				if c := poll(); c != (Connection{}) || p.State().Playing || out[0] != .25 {
+					t.Fatal("cancelled or delivered preview caused a loss", c)
+				}
+				if stage == "test click" {
+					p.Preview(plan, 0, true)
+				} else {
+					p.Preview(plan, 1, false)
+				}
+				if stage == "waiting for queue" {
+					p.PrepareChannels(out[:], 1)
+				}
+				time.Sleep(2 * time.Second)
+				if c := poll(); c.Err == nil {
+					t.Fatal("no warning after a stalled preview")
+				}
+				if next := poll().Player; next == nil || next == p || next.Requested() {
+					t.Fatal("expected a fresh silent stream")
+				} else {
+					next.Render(out[:])
+					if out != [256]float32{} {
+						t.Fatal("preview leaked into replacement stream")
+					}
+				}
+			})
+		})
+	}
 }
 
 func TestMissingOutputCallbacks(t *testing.T) {

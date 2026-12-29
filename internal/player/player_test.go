@@ -102,39 +102,56 @@ func TestTakePeak(t *testing.T) {
 	}
 }
 
-func TestTransportReports(t *testing.T) {
+func TestOutputReports(t *testing.T) {
 	var p Player
 	var buf [256]float32
 	a := plan()
 	a.Click = audio.Click{On: true, CountBars: 1, BeatsPerBar: 4, Sounds: &[2]synth.Hit{}}
 	check := func(want uint64, expected bool) {
 		t.Helper()
-		if got, active := p.TransportReports(); got != want || active != expected {
+		if got, active := p.OutputReports(); got != want || active != expected {
 			t.Fatalf("got %d reports, waiting %t, want %d and %t", got, active, want, expected)
 		}
 	}
 	check(0, false)
 	p.Preview(a, 1, false)
-	p.Render(buf[:])
-	check(0, false)
-	p.Play(a)
 	check(0, true)
+	first := p.PrepareChannels(buf[:], 1)
+	check(0, true)
+	first.Submit(128)
+	check(1, false)
 	p.Render(buf[:])
+	check(1, false)
+	if s := p.State(); s.Playing || s.Requested || s.Position != (audio.Position{}) {
+		t.Fatal("preview advanced the transport", s)
+	}
+	p.Preview(a, 1, true)
+	p.CancelPreviews(0, true)
 	check(1, true)
+	quiet := *a
+	quiet.Strips[0] = quiet.Strips[0].WithGain(0)
+	p.Update(&quiet)
+	check(1, false)
+	p.Update(a)
+	check(1, false)
+	p.Play(a)
+	check(1, true)
+	p.Render(buf[:])
+	check(2, true)
 	p.Update(a)
 	p.Render(nil)
-	check(1, true)
+	check(2, true)
 	p.Render(buf[:])
 	if p.State().Position.CountLeft == 0 {
 		t.Fatal("missing count-in")
 	}
-	check(2, true)
+	check(3, true)
 	p.Stop()
-	check(2, true)
+	check(3, true)
 	p.Render(buf[:])
-	check(3, false)
+	check(4, false)
 	p.Render(buf[:])
-	check(3, false)
+	check(4, false)
 }
 
 func TestDelivery(t *testing.T) {

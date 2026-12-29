@@ -57,7 +57,7 @@ func TestEditAfterStop(t *testing.T) {
 			t.Fatalf("replaced after Stop, frame %d got %v want %v", i, x, want)
 		}
 	}
-	if n, expected := p.TransportReports(); expected || n != 2 {
+	if n, expected := p.OutputReports(); expected || n != 2 {
 		t.Fatal(n, expected)
 	}
 }
