@@ -75,6 +75,15 @@ window alone while it runs. The test uses no personal session files, GPU
 renderer or physical sound device. Test the final app separately with
 VoiceOver, a recording, real output and a second display where available.
 
+For a [trial build](docs/macos.md#check-the-installed-editor), run
+`--check` from the installed executable. Both Mac installation jobs
+download the same archive, verify it in a fresh folder and run this check
+there. The diagnostic uses the normal window renderer and file workers.
+It supplies temporary destinations to the file panels, and reads the
+mix in memory. [The portable test](cmd/syzygo/check_test.go) also removes
+the saved file to verify that falling back to an untitled session fails
+the installation check.
+
 ## Check Sound Lab
 
 Run `go test -count=1 ./internal/lab` and `go test -count=1 -run TestLab ./internal/ui`.

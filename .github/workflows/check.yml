@@ -88,3 +88,8 @@ jobs:
           path: ${{ runner.temp }}/trial
       - name: Verify the downloaded archive and run its native executable
         run: scripts/verify-macos.sh "$RUNNER_TEMP/trial" "$GITHUB_SHA" "$RUNNER_TEMP/Applications"
+      - name: Launch the installed editor and check an isolated session
+        timeout-minutes: 2
+        run: |
+          cd "$RUNNER_TEMP/Applications"
+          ./Syzygo.app/Contents/MacOS/Syzygo --check
