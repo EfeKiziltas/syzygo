@@ -3,6 +3,7 @@ package app
 import (
 	"path/filepath"
 	"slices"
+	"time"
 
 	"github.com/EfeKiziltas/syzygo/internal/analysis"
 	"github.com/EfeKiziltas/syzygo/internal/audio"
@@ -35,6 +36,7 @@ type Session struct {
 	previews              previews
 	detached, resumed     bool
 	afterPlay             bool
+	retryPlay             time.Time
 }
 
 func New(kit instrument.Kit) *Session {
@@ -147,25 +149,37 @@ func (s *Session) RefreshScore() {
 	}
 }
 
-func (s *Session) Flush() {
-	p := s.Editor.Pattern()
-	s.RefreshScore()
-	requested := s.Player.State().Requested
+func (s *Session) Flush() { s.FlushAt(time.Now()) }
+
+// FlushAt returns the next transport retry, or zero when none is due.
+// Only preparation can hold up Play. Publication to the player accepts
+// the whole mix in one operation, even when no buffer has run yet.
+func (s *Session) FlushAt(now time.Time) time.Time {
+	requested := s.Player.Requested()
 	if !s.WantPlay && (requested || s.samples.playing) {
 		s.Stop()
 	}
-	if s.library == nil && s.samples.wake == nil {
-		return
+	s.RefreshScore()
+	if now.Before(s.retryPlay) || s.library == nil && s.samples.wake == nil {
+		return s.retryPlay
 	}
+	p := s.Editor.Pattern()
 	ready, loaded := s.samples.prepare(p, s.WantPlay, s.library)
 	if !ready || s.library == nil {
 		if s.WantPlay && !requested {
-			s.Player.Stop()
+			// Retry on the next frame, then at most every 50 ms.
+			// A later edit will be read afresh when the retry falls due.
+			if s.retryPlay.IsZero() {
+				s.Player.Stop()
+				s.retryPlay = now
+			} else {
+				s.retryPlay = now.Add(50 * time.Millisecond)
+			}
 			s.previews = previews{}
 		} else {
 			s.cancelObsolete(p)
 		}
-		return
+		return s.retryPlay
 	}
 	previous := s.plan
 	if previous == nil || loaded || p.BPM != s.sent.BPM || p.Master != s.sent.Master || s.prepared != s.Practice || !slices.Equal(p.Tracks, s.sent.Tracks) {
@@ -175,14 +189,16 @@ func (s *Session) Flush() {
 	}
 	if s.WantPlay && !requested {
 		s.afterPlay = false
+		s.retryPlay = time.Time{}
 		s.previews = previews{}
 		s.Player.Play(s.plan)
-		return
+		return time.Time{}
 	}
 	if previous != s.plan {
 		s.Player.Update(s.plan)
 	}
 	s.audition(p)
+	return time.Time{}
 }
 
 // Connect leaves any old player stopped. In-flight file reads and

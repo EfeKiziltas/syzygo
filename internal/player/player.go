@@ -38,6 +38,13 @@ func (p *Player) Play(plan *audio.Plan) {
 	p.desired.Store(&request{generation: p.generation, plan: plan, playing: true})
 }
 
+// Requested reports acceptance immediately, independently of the first
+// rendered buffer. An edit never needs to wait for the output report.
+func (p *Player) Requested() bool {
+	r := p.desired.Load()
+	return r != nil && r.playing
+}
+
 // Update publishes the latest complete edit. It can never start playback.
 func (p *Player) Update(plan *audio.Plan) {
 	if old := p.desired.Load(); old != nil {
@@ -130,8 +137,7 @@ func (p *Player) State() State {
 			continue
 		}
 		r := s.active.Load()
-		want := p.desired.Load()
-		out := State{Requested: want != nil && want.playing, Playing: r != nil, Timing: p.Timing()}
+		out := State{Requested: p.Requested(), Playing: r != nil, Timing: p.Timing()}
 		if r != nil {
 			out.Plan = r.plan
 			out.Position.Beat = math.Float64frombits(s.beat.Load())

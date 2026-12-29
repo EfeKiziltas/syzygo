@@ -57,16 +57,17 @@ func (p *Player) CancelPreviews(lanes uint16, click bool) {
 	if old == nil {
 		return
 	}
-	next := *old
+	updated := *old
 	if click {
-		next.click = 0
+		updated.click = 0
 	}
-	for i := range next.hits {
+	for i := range updated.hits {
 		if lanes&(1<<i) != 0 {
-			next.hits[i] = 0
+			updated.hits[i] = 0
 		}
 	}
-	if next != *old {
+	if updated != *old {
+		next := updated
 		p.desired.Store(&next)
 	}
 }

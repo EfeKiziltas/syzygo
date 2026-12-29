@@ -96,8 +96,10 @@ func (a fileAction) topic() string {
 }
 
 func (v *View) togglePlay() {
-	if v.ready {
-		v.session.WantPlay = !v.session.WantPlay
+	if v.ready && v.session.WantPlay {
+		v.session.Stop()
+	} else if v.ready {
+		v.session.WantPlay = true
 	} else if v.outputError != nil {
 		v.alerts.post("Audio", failure, "Audio unavailable · "+v.outputError.Error())
 		v.noticePage = 0

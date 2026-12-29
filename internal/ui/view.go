@@ -312,7 +312,7 @@ func (v *View) Layout(gtx layout.Context) layout.Dimensions {
 	v.changedOutput = false
 	v.settleKnob(gtx)
 	v.retireControls()
-	v.session.Flush()
+	retry := v.session.FlushAt(gtx.Now)
 	if text, changed := v.session.SampleNotice(); changed {
 		v.alerts.post("Samples", caution, text)
 		gtx.Execute(op.InvalidateCmd{})
@@ -330,7 +330,9 @@ func (v *View) Layout(gtx layout.Context) layout.Dimensions {
 		}
 		gtx.Execute(op.InvalidateCmd{})
 	}
-	if v.session.WantPlay || (v.state.Playing && v.ready) {
+	if !retry.IsZero() {
+		gtx.Execute(op.InvalidateCmd{At: retry})
+	} else if v.session.WantPlay || (v.state.Playing && v.ready) {
 		gtx.Execute(op.InvalidateCmd{At: gtx.Now.Add(time.Second / 60)})
 	}
 	return layout.Dimensions{Size: size}

@@ -1,6 +1,10 @@
 package app
 
-import "github.com/EfeKiziltas/syzygo/internal/document"
+import (
+	"time"
+
+	"github.com/EfeKiziltas/syzygo/internal/document"
+)
 
 // A request stays with the intended row and sound until preparation finishes.
 // It is discarded if the drummer changes the selection in the meantime.
@@ -18,6 +22,7 @@ type previews struct {
 func (s *Session) Stop() {
 	s.WantPlay = false
 	s.Player.Stop()
+	s.retryPlay = time.Time{}
 	s.previews = previews{}
 	s.samples.playing = false
 }
