@@ -177,9 +177,9 @@ func (d *macWindow) checkClient(action, expected string) bool {
 	d.t.Helper()
 	done := make(chan struct{})
 	var problem string
-	var unavailable int
+	var unavailable, notice int
 	go func() {
-		problem, unavailable = checkClient(action, expected)
+		problem, unavailable, notice = checkClient(action, expected)
 		close(done)
 	}()
 	d.wait("accessibility client "+action, func() bool {
@@ -196,6 +196,11 @@ func (d *macWindow) checkClient(action, expected string) bool {
 	}
 	if problem != "" {
 		d.t.Fatalf("accessibility %s at %q: %s", action, expected, problem)
+	}
+	if notice == 1 {
+		d.t.Log("Accessibility client received change notification for", action)
+	} else if notice != 0 {
+		d.t.Logf("Accessibility observer unavailable for %s (AX error %d)", action, notice)
 	}
 	switch action {
 	case "increment":

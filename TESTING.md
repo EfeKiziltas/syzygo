@@ -97,10 +97,16 @@ In the notation field the client reads the selected `x`, finds its
 screen rectangle, then asks which character lies at its centre. It
 replaces the `x` with `g`, checks the caret and selects the ghost note.
 It also looks up the complete text of each conflict through the same
-group of controls.
-It addresses only its own process. Look for `Accessibility client read` or
-`Accessibility client unavailable` in the log. It never prompts for
-permission. Neither result verifies what VoiceOver speaks.
+group of controls. It addresses only its own process and never prompts
+for permission. Look for `Accessibility client read` or `Accessibility
+client unavailable` in the log.
+
+On Macs that allow observers the client listens for a value change
+after adjusting the tempo and replacing the stroke. It also checks for
+a selection change after selecting the ghost. Expect three `received
+change notification` messages. If the observer is unavailable, the test
+logs the error and still tries the actions. A separate VoiceOver check
+is needed to find out what the reader speaks.
 
 It reads successive conflicts, scrolls the compact window back and
 forth, rejects a reference to a step that went out of view and drives its own

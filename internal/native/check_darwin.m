@@ -2,6 +2,7 @@
 
 #import <AppKit/AppKit.h>
 #import <ApplicationServices/ApplicationServices.h>
+#include <stdbool.h>
 #include <string.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -140,7 +141,49 @@ static const char *checkDraft(id item, NSString *value) {
     return NULL;
 }
 
-const char *syzygoCheckClient(const char *action, const char *expected, int *unavailable) {
+static void receivedChange(AXObserverRef observer, AXUIElementRef element,
+                           CFStringRef name, void *context) {
+    *(bool *)context = true;
+}
+
+// Listen on the client thread while the main thread continues to draw.
+// Register for one event on one control in this process only. Some hosts
+// permit actions but deny observers. Still exercise the action there.
+static const char *checkChange(id item, CFStringRef event, int *notice,
+                               const char *(^apply)(void)) {
+    AXUIElementRef control = (__bridge AXUIElementRef)item;
+    AXObserverRef observer = NULL;
+    bool received = false;
+    AXError status = AXObserverCreate(getpid(), receivedChange, &observer);
+    if (status == kAXErrorSuccess)
+        status = AXObserverAddNotification(observer, control, event, &received);
+    if (status != kAXErrorSuccess) {
+        if (observer) CFRelease(observer);
+        if (status == kAXErrorInvalidUIElement || status == kAXErrorIllegalArgument)
+            return "invalid accessibility observer target";
+        *notice = status;
+        return apply();
+    }
+
+    CFRunLoopRef loop = CFRunLoopGetCurrent();
+    CFRunLoopSourceRef source = AXObserverGetRunLoopSource(observer);
+    CFRunLoopAddSource(loop, source, kCFRunLoopDefaultMode);
+    const char *problem = apply();
+    NSTimeInterval deadline = NSProcessInfo.processInfo.systemUptime + 4;
+    while (!problem && !received && NSProcessInfo.processInfo.systemUptime < deadline) {
+        SInt32 result = CFRunLoopRunInMode(kCFRunLoopDefaultMode, 0.05, true);
+        if (result == kCFRunLoopRunFinished || result == kCFRunLoopRunStopped) break;
+    }
+    CFRunLoopRemoveSource(loop, source, kCFRunLoopDefaultMode);
+    AXObserverRemoveNotification(observer, control, event);
+    CFRelease(observer);
+    if (problem) return problem;
+    if (!received) return "no change notification reached the accessibility client";
+    *notice = 1;
+    return NULL;
+}
+
+const char *syzygoCheckClient(const char *action, const char *expected, int *unavailable, int *notice) {
     @autoreleasepool {
         AXUIElementRef app = AXUIElementCreateApplication(getpid());
         if (!app) return "could not address test application";
@@ -161,8 +204,16 @@ const char *syzygoCheckClient(const char *action, const char *expected, int *una
         }
         id item = CFBridgingRelease(focus);
         NSString *value = [NSString stringWithUTF8String:expected];
-        if (strcmp(action, "replace stroke") == 0) return checkNotation(item, value, YES);
-        if (strcmp(action, "select ghost") == 0) return checkNotation(item, value, NO);
+        if (strcmp(action, "replace stroke") == 0) {
+            return checkChange(item, kAXValueChangedNotification, notice, ^const char *(void) {
+                return checkNotation(item, value, YES);
+            });
+        }
+        if (strcmp(action, "select ghost") == 0) {
+            return checkChange(item, kAXSelectedTextChangedNotification, notice, ^const char *(void) {
+                return checkNotation(item, value, NO);
+            });
+        }
         if (strcmp(action, "repair draft") == 0) return checkDraft(item, value);
         if (strcmp(action, "conflict") == 0) {
             if (!value.length) return "missing conflict to check";
@@ -186,9 +237,11 @@ const char *syzygoCheckClient(const char *action, const char *expected, int *una
             return NULL;
         }
         if (strcmp(action, "increment") == 0) {
-            if (AXUIElementPerformAction((__bridge AXUIElementRef)item, kAXIncrementAction) != kAXErrorSuccess)
-                return "could not increment the tempo through accessibility";
-            return NULL;
+            return checkChange(item, kAXValueChangedNotification, notice, ^const char *(void) {
+                if (AXUIElementPerformAction((__bridge AXUIElementRef)item, kAXIncrementAction) != kAXErrorSuccess)
+                    return "could not increment the tempo through accessibility";
+                return NULL;
+            });
         }
         if (strcmp(action, "undo") == 0) return checkSiblings(item, nil);
         return "unknown accessibility check";
