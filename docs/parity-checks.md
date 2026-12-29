@@ -295,6 +295,15 @@ use real Gio input events and a fake clock to reach both ends of a
 16-track pattern. These checks cover Gio's input router and semantic tree.
 VoiceOver and native menu delivery require separate tests on macOS.
 
+On Linux under Xvfb a click to the right of the ride notation left the
+field unfocused. Gio had reduced its input area to the width of the text.
+The [click test](../internal/ui/text_test.go) checks occupied and empty
+fields at 820 × 480 and 1200 × 820. In the 1200 × 820 trial window the
+same click now places the caret after the final rest. Select All and
+`g` replaced the seven steps. Control-Z restored them with the selection
+intact, Control-Shift-Z restored the ghost and Save wrote `g` to the
+first track of the trial JSON.
+
 ## Keyboard, notices and native title
 
 [Router tests](../internal/ui/navigation_test.go) traverse an eight-track
@@ -998,7 +1007,9 @@ leave the typed value editable while Gio hands over focus.
 
 The [selection tests](../internal/ui/access_test.go) repair part of an
 invalid draft before a queued close, delete and insert digits in a tempo
-and reject replacements after the text or caret moves. The [native
+and reject replacements after the text or caret moves. They also send
+selection and deletion together. Undo now selects just the removed
+digit in `100`. It previously selected the whole tempo. The [native
 adapter](../internal/native/text_test.go) translates between rune and
 UTF-16 offsets, including supplementary characters. AppKit gets the
 selected text, range, character count and insertion point of each visible
@@ -1029,11 +1040,15 @@ under their centre. The caret after the edit was at most one point wide. The
 third character to place the caret by clicking. They check a change of
 display scale, both ends of a 240-character draft and an empty field.
 
-On [Intel at `ec7cae3`](https://github.com/EfeKiziltas/syzygo/actions/runs/52465049818/job/162304185124)
+At `1fba222` on [Apple silicon](https://github.com/EfeKiziltas/syzygo/actions/runs/52468672930/job/162316151366)
+and [Intel](https://github.com/EfeKiziltas/syzygo/actions/runs/52468672930/job/162316151315)
 the client found a drum emoji and an e with a combining accent by
 index and screen position. Each occupies two UTF-16 units. The field
 refused an edit to half a character. Replacing both whole characters
-with a rest produced `x.X` and cleared the warning.
+with a rest produced `x.X` and cleared the warning. The Edit menu's
+Undo restored the selection and warning while the playable steps
+stayed `x.X`. Redo restored the rest. After the field closed, Undo
+restored the original seven steps.
 
 At 820 × 480 with the metronome, master EQ and four notices visible,
 a [sixteen-track conflict](../internal/ui/access_test.go) was too tall

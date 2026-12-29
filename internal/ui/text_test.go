@@ -61,6 +61,31 @@ func TestCharacterLocations(t *testing.T) {
 	}
 }
 
+func TestClickBeyondLastNote(t *testing.T) {
+	for _, size := range []image.Point{{X: 820, Y: 480}, {X: 1200, Y: 820}} {
+		w := window(t, size.X, size.Y)
+		w.EnableAccess(true)
+		w.frame()
+		w.assisted(w.accessItem(t, "button", "Track 1 settings").ID, "press", "")
+		field := func() AccessItem { return w.accessItem(t, "editor", "Track 1 notation") }
+		for _, value := range []string{"X.x.x..", ""} {
+			if value == "" {
+				w.assisted(field().ID, "set", "")
+				w.shortcut(key.NameEscape, 0)
+			}
+			b := field().Bounds
+			w.click(b.Max.X-15, (b.Min.Y+b.Max.Y)/2, pointer.ButtonPrimary)
+			if f := field(); !f.Focused || f.Value != value || f.Selection != (TextRange{len(value), len(value)}) {
+				t.Fatal("click after the last note missed the field", size, f)
+			}
+			w.shortcut("Z", key.ModShortcut)
+			if field().Value != "X.x.x.." || w.session.Dirty() {
+				t.Fatal("the opening notation changed", field())
+			}
+		}
+	}
+}
+
 func TestScrolledCharacterLocations(t *testing.T) {
 	w := window(t, 820, 480)
 	w.EnableAccess(true)

@@ -244,7 +244,9 @@ func (c canvas) editBox(b box, field *widget.Editor, name, help string, invalid 
 		style.TextSize = unit.Sp(14)
 		style.Font.Weight = font.Medium
 		layout.W.Layout(gtx, func(ctx layout.Context) layout.Dimensions {
-			ctx.Constraints.Min.Y = 0
+			// W drops the minimum width. Keep the whole line clickable
+			// past the last character, including when the field is empty.
+			ctx.Constraints.Min = image.Pt(ctx.Constraints.Max.X, 0)
 			dims := style.Layout(ctx)
 			if c.access != nil && gtx.Enabled() {
 				area := c.rect(inner).Sub(c.rect(b).Min)
