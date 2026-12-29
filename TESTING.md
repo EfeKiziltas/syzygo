@@ -69,6 +69,7 @@ go test -run 'TestReconnectDuringRead|TestIncrementalPreparation' ./internal/app
 go test -run 'TestBurstBeforeFirstReport|TestIrregularOutput' ./internal/player
 go test -run 'TestPlayRetry|TestStopBeforeRetry|TestSupersededArrangement' ./internal/app
 go test -run 'TestSameDisplayedCommandOnlyOnce|TestIdlePlaybackAndDialogTiming' ./internal/ui
+go test -run '^TestAccessUpdatesDuringPlayback$' ./internal/ui
 go test -run '^$' -bench '^BenchmarkDelivery$' -benchmem -count=5 ./internal/app
 GOMAXPROCS=2 go test -run '^$' -bench '^BenchmarkEditorFrame$' -benchmem -benchtime=1400x -count=5 ./internal/ui
 ```

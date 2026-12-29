@@ -855,6 +855,35 @@ matched in pixels, scroll position and accessibility data. The
 and scrolls from the ride to the kick and back. The hint used to keep
 describing the ride even when the pointer was over the kick.
 
+### Accessibility updates during playback
+
+At `cf5cfd2` moving from beat 1 to beat 2 sent all 692 elements of the
+AllPads window to AppKit. The [window](../internal/ui/access.go) now sends
+the changed beat alone. A change of focus, order or visible controls
+still sends the whole layer. The [playback test](../internal/ui/frame_test.go)
+also skips a frame, changes Mute and opens and cancels a sheet.
+
+The comparison ran for six seconds at 60 frames per second with simulated
+48 kHz playback. It varied the reported delay from 604 to 622 samples to
+exercise the output label and Stop help. The table counts the initial
+playing screen and every update. A Linux test receiver counted the bytes
+of [native records and strings](../internal/native/access_darwin.go)
+prepared for AppKit. It measures data volume, excluding AppKit execution.
+
+| Window | BPM | Complete layers before → after | Entries before → after | Bytes before → after |
+| --- | ---: | ---: | ---: | ---: |
+| Starter | 100 | 21 → 1 | 1,848 → 119 | 341,439 → 22,015 |
+| Compact | 100 | 21 → 1 | 1,743 → 114 | 325,290 → 21,246 |
+| All 512 pads | 100 | 21 → 1 | 14,532 → 723 | 2,797,851 → 138,987 |
+| Starter | 300 | 41 → 3 | 3,668 → 317 | 676,323 → 58,025 |
+| Compact | 300 | 41 → 1 | 3,444 → 135 | 641,568 → 24,564 |
+| All 512 pads | 300 | 41 → 1 | 28,372 → 743 | 5,462,471 → 142,147 |
+
+Replaying the updates reproduced the visible controls on every frame.
+A second run through the [geometry checks](#assistive-input) compared
+6,939 frames and deliberately skipped 1,152 intermediate frames. Every
+comparison matched, including focus, order, text and bounds.
+
 ### Playback redraws
 
 The [folded editor test](../internal/ui/redraw_test.go) plays the starter
