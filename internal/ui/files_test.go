@@ -226,6 +226,37 @@ func TestOrdinarySaveAndExplicitReplacement(t *testing.T) {
 	}
 }
 
+func TestDelayedReplaceCannotSaveADifferentPath(t *testing.T) {
+	w := window(t, 820, 480)
+	w.EnableAccess(true)
+	dir := t.TempDir()
+	path := filepath.Join(dir, "Original.json")
+	copyPath := filepath.Join(dir, "Copy.json")
+	original := []byte("keep this")
+	if err := os.WriteFile(path, original, 0600); err != nil {
+		t.Fatal(err)
+	}
+	w.ask(saveFile)
+	w.dialog.path.SetText(path)
+	w.submit()
+	w.finishFile(t)
+	replace := w.accessItem(t, "button", "Replace")
+	field := w.accessItem(t, "editor", "File path")
+	w.QueueAccess(AccessAction{ID: field.ID, Action: "set", Value: copyPath})
+	w.assisted(replace.ID, "press", "")
+	if w.busy || w.dialog == nil || w.dialog.replacePath != "" || w.session.Path != "" {
+		t.Fatal("delayed Replace applied to a different file")
+	}
+	if _, err := os.Stat(copyPath); !os.IsNotExist(err) {
+		t.Fatal("copy was created before confirmation", err)
+	}
+	w.assisted(w.accessItem(t, "button", "Save").ID, "press", "")
+	w.finishFile(t)
+	if b, err := os.ReadFile(path); err != nil || !bytes.Equal(b, original) || w.session.Path != copyPath {
+		t.Fatal("wrong file after Save", string(b), err, w.session.Path)
+	}
+}
+
 func TestDraftSaveAndOpen(t *testing.T) {
 	w := window(t, 1200, 820)
 	dir := t.TempDir()

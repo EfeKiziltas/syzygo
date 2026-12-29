@@ -204,7 +204,14 @@ func (c canvas) fileDialog(height int) {
 			cancel = true
 		}
 	}
-	if c.chip(box{x + 385, y + 154, 159, 34}, "file.submit", okLabel, okLabel, true, mint) {
+	// A pending Replace belongs to this destination and format. A new
+	// name needs a fresh Save or Export, even inside the same dialog.
+	accept := c.bound(struct {
+		dialog  *dialog
+		action  fileAction
+		replace string
+	}{d, d.action, d.replacePath})
+	if accept.chip(box{x + 385, y + 154, 159, 34}, "file.submit", okLabel, okLabel, true, mint) {
 		submit = true
 	}
 	if c.busy {

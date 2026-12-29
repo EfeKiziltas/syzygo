@@ -270,7 +270,6 @@ func (c canvas) choiceField(b box, d *chooser) {
 	title := "Use up to 14 characters."
 	label := "Apply"
 	showField := true
-	offered := d.offered
 	switch d.mode {
 	case setKnob:
 		a := d.knob
@@ -315,10 +314,20 @@ func (c canvas) choiceField(b box, d *chooser) {
 		c.dismissChoice()
 		return
 	}
-	if c.chip(box{x + b.w - 169, y + 84, 125, 33}, "choice/accept", label, label, true, mint) {
-		// A click on a previous label cannot authorise replacement of
-		// a different instrument typed in this frame.
-		apply = d.mode != saveToShelf || d.offered == nil || d.offered == offered
+	// A press on Save cannot authorise Replace. Retire that target as
+	// soon as the name refers to a different saved instrument.
+	accept := c.bound(struct {
+		dialog  *chooser
+		replace *instrument.Made
+	}{d, d.offered})
+	name := label
+	if d.mode == removeSaved {
+		name += " “" + d.saved.Name + "” from my instruments"
+	} else if d.offered != nil {
+		name += " “" + d.offered.Name + "” in my instruments"
+	}
+	if accept.chip(box{x + b.w - 169, y + 84, 125, 33}, "choice/accept", label, name, true, mint) {
+		apply = true
 	}
 	if apply {
 		c.commitField(d)

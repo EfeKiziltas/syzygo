@@ -472,6 +472,13 @@ at 48 kHz. At 96 kHz with six channels, the longest delay was 7.98 ms
 over 1,125 buffers and the check failed on one driver underrun. A forced
 underrun, a 1,024-frame period and an unpaced driver still failed.
 
+On the [Intel trial at `61567ea`](https://github.com/EfeKiziltas/syzygo/actions/runs/52430033563/job/162187865853),
+the virtual 44.1 kHz output advanced 5.157 beats in 3.09 seconds, then
+stopped. The longest reported delay was 11.45 ms. One of the 533 playing
+buffers lacked a usable timestamp. There was also one jump before Play.
+The diagnostic flagged both. Both silent direct openings on that host
+had complete timing and no underruns.
+
 ## Menu actions and file sheets
 
 The [hosted Mac run](https://github.com/EfeKiziltas/syzygo/actions/runs/52405264193)
@@ -502,6 +509,14 @@ menus during the close question. Escape retained edits and an ordinary
 clean close finished after the native view detached. These checks use a
 custom renderer and an in-memory player. They do not measure graphics or
 sound hardware, interactive overwrite prompts or spoken feedback.
+
+The [Intel window at `61567ea`](https://github.com/EfeKiziltas/syzygo/actions/runs/52430033563/job/162187865853)
+also verified the handoff to the file worker. AppKit requires a person
+to confirm a save. The test read each suggested path, cancelled the real
+sheet and simulated a choice only for a new file in the temporary folder.
+The JSON reopened exactly and the MIDI, WAV and SVG files had the expected
+headers. The test also moved the ride with an accessibility action, then
+back with the Up Arrow, checking keyboard and application focus.
 
 ## Appearance and small windows
 
@@ -577,6 +592,13 @@ immediate. Opening a dialog invalidates the remaining covered targets.
 The [window test](../internal/native/window_test.go) also queues Mute
 immediately before a native close. The close question must reflect that
 edit even when no new Gio frame has arrived.
+
+A queued Save could turn into Replace as the drummer typed a name from
+the library. A queued Replace could also save to a changed file path.
+The [instrument](../internal/ui/maker_test.go) and [file](../internal/ui/files_test.go)
+tests now send those presses while a name edit is pending. The old
+confirmation expires, including when switching between two saved instruments.
+The new confirmation still saves to the chosen destination.
 
 At 820 × 480 with the ride set to 103 BPM, the
 [rendered frames](../internal/ui/screenshots_test.go) `cycle-wrap` and

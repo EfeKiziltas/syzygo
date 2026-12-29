@@ -290,6 +290,47 @@ func TestShelfFreshChoice(t *testing.T) {
 	}
 }
 
+func TestDelayedSaveCannotReplaceInstrument(t *testing.T) {
+	w := window(t, 1200, 1350)
+	w.StartHome(t.TempDir(), nil)
+	defer w.Close()
+	w.EnableAccess(true)
+	w.activate(t, "1/sound")
+	w.activate(t, "1/ownSound")
+	w.activate(t, "1/make/save")
+	w.inputChoice(t, "Rider")
+	w.finishFile(t)
+	w.activate(t, "1/make/save")
+	w.inputChoice(t, "Other")
+	w.finishFile(t)
+	w.activate(t, "1/make/forest")
+	w.activate(t, "1/make/save")
+	w.typeText(t, &w.chooser.field, "Second")
+	save := w.accessItem(t, "button", "Save")
+	field := w.accessItem(t, "editor", "Choose a name")
+	// The reader queued Save while the name still described a new copy.
+	// Let the earlier text edit finish before that press reaches Gio.
+	w.QueueAccess(AccessAction{ID: field.ID, Action: "set", Value: "Rider"})
+	w.assisted(save.ID, "press", "")
+	if w.busy || w.chooser == nil || w.shelf.Named("Rider").Tint == "forest" {
+		t.Fatal("late Save accepted Replace")
+	}
+	replace := w.accessItem(t, "button", "Replace “Rider”")
+	if replace.ID == save.ID {
+		t.Fatal("Save and Replace share a target")
+	}
+	w.QueueAccess(AccessAction{ID: field.ID, Action: "set", Value: "Other"})
+	w.assisted(replace.ID, "press", "")
+	if w.busy || w.chooser == nil || w.shelf.Named("Other").Tint == "forest" {
+		t.Fatal("replaced a different instrument")
+	}
+	w.assisted(w.accessItem(t, "button", "Replace “Other”").ID, "press", "")
+	w.finishFile(t)
+	if len(w.shelf) != 2 || w.shelf.Named("Other").Tint != "forest" || w.shelf.Named("Rider").Tint == "forest" {
+		t.Fatal("deliberate replacement failed")
+	}
+}
+
 func TestShelfRetry(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "instruments.json")
