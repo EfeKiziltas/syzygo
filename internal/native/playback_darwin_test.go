@@ -5,12 +5,14 @@ package native
 import (
 	"errors"
 	"fmt"
+	"math"
 	"os"
 	"testing"
 
 	gio "gioui.org/app"
 
 	"github.com/EfeKiziltas/syzygo/internal/app"
+	"github.com/EfeKiziltas/syzygo/internal/audio"
 	"github.com/EfeKiziltas/syzygo/internal/device"
 	"github.com/EfeKiziltas/syzygo/internal/document"
 	"github.com/EfeKiziltas/syzygo/internal/instrument"
@@ -46,7 +48,9 @@ func checkEditorPlayback(t *testing.T, audible bool) {
 	s := app.New(kit)
 	pattern := document.ThreeLimbs(kit)
 	size := gio.Size(1200, 820)
-	beats := []int{2, 3, 4, 1, 2}
+	// All three parts meet again after 15 beats, one beat before
+	// the next bar. Follow both boundaries.
+	beats := 16
 	if !audible {
 		pattern = s.Editor.Pattern().Clone()
 		pattern.Master.Volume = 0
@@ -54,7 +58,7 @@ func checkEditorPlayback(t *testing.T, audible bool) {
 			pattern.Tracks[i].Muted = true
 		}
 		size = gio.Size(1000, 736)
-		beats = beats[:2]
+		beats = 2
 	}
 	s.Open(pattern, "")
 
@@ -77,17 +81,20 @@ func checkEditorPlayback(t *testing.T, audible bool) {
 	// AppKit has queued the command. The first draw and device startup
 	// can already have cost several periods before the editor sees Play.
 	before := p.Timing().Underruns
-	var last float64
-	for _, beat := range beats {
-		label := fmt.Sprintf("Beat %d", beat)
+	var reports []player.State
+	for elapsed := 1; elapsed <= beats; elapsed++ {
+		label := fmt.Sprintf("Beat %d", elapsed%s.BarLength()+1)
 		d.wait(label, func() bool {
 			if err := output.Err(); err != nil {
 				t.Fatal(err)
 			}
 			state := p.AudibleState()
 			pos := state.Position.Beat
-			if !state.Playing || pos <= last || int(pos)%s.BarLength()+1 != beat {
+			if !state.Playing || pos < float64(elapsed) {
 				return false
+			}
+			if int(pos) > elapsed {
+				t.Fatalf("missed %s at %d beats, now at %.3f", label, elapsed, pos)
 			}
 			plan := state.Plan
 			if plan == nil || plan.BPM != pattern.BPM || len(plan.Parts) != len(pattern.Tracks) || plan.Click.On {
@@ -95,6 +102,9 @@ func checkEditorPlayback(t *testing.T, audible bool) {
 			}
 			for i, part := range plan.Parts {
 				track := pattern.Tracks[i]
+				if state.Position.Lanes[i] != pos {
+					t.Fatalf("track %d at %.3f beats, master at %.3f", i+1, state.Position.Lanes[i], pos)
+				}
 				if part.Cell != track.Cell || part.Grid != track.Grid || plan.CanStrike(i) != audible {
 					t.Fatalf("wrong rhythm or level on track %d", i+1)
 				}
@@ -112,7 +122,7 @@ func checkEditorPlayback(t *testing.T, audible bool) {
 			if result != "" {
 				t.Fatal(result)
 			}
-			last = pos
+			reports = append(reports, state)
 			t.Logf("AppKit %s at %.3f beats, output %+v", label, pos, state.Timing)
 			return true
 		})
@@ -143,6 +153,37 @@ func checkEditorPlayback(t *testing.T, audible bool) {
 			t.Fatal(err)
 		}
 		t.Log(result)
+		checkBeatLevels(t, pattern, reports)
 	}
 	d.close()
+}
+
+// Each meter reading describes one submitted buffer. AudibleState has
+// backed up its position to follow the speakers. Add the delay back to
+// find that buffer in an uninterrupted render of the same pattern.
+func checkBeatLevels(t *testing.T, pattern document.Pattern, reports []player.State) {
+	t.Helper()
+	rate := reports[0].Timing.Rate
+	plan := app.NewLibrary(rate).Prepare(pattern, app.DefaultPractice())
+	var reference audio.Mixer
+	reference.Start(plan)
+	samples := make([]float32, 11*rate) // 16 beats at 100 BPM take 9.6 seconds.
+	reference.Render(samples)
+	for _, report := range reports {
+		timing := report.Timing
+		beat := report.Position.Beat
+		end := int(math.Round(beat*float64(60*rate)/float64(pattern.BPM))) + timing.LatencyFrames
+		start := end - timing.Frames
+		if timing.Frames <= 0 || start < 0 || end > len(samples) {
+			t.Fatalf("unexpected buffer at %.3f beats: %+v", beat, timing)
+		}
+		var peak float32
+		for _, x := range samples[start:end] {
+			peak = max(peak, x, -x)
+		}
+		if peak != report.Peak {
+			t.Fatalf("at %.3f beats, frames [%d, %d): peak %v, want %v", beat, start, end, report.Peak, peak)
+		}
+	}
+	t.Log("Live peaks matched the in-memory render at", len(reports), "beats")
 }

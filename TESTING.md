@@ -206,8 +206,12 @@ SYZYGO_TEST_AUDIO=1 go test -tags appkitcheck -count=1 -timeout=3m -v -run '^Tes
 ```
 
 The editor plays the same kick, pedal hi-hat and ride bell as
-[the trial](docs/macos.md#check-playback-and-output-delay). Look for
-beats 2, 3, 4, 1 and 2, then Stop and `Signal:true`. At any of the six
+[the trial](docs/macos.md#check-playback-and-output-delay) for about
+ten seconds. The parts meet again after 15 beats, on **Beat 4**.
+Look for **Beat 1** after 16 beats, then Stop and `Signal:true`.
+Each of the 16 readings checks the track positions and compares the
+live buffer's peak with the same frames in an uninterrupted render.
+At any of the six
 [reference rates](docs/parity-checks.md#three-limb-playback-at-six-rates)
 expect `Three-part mix matched Syzygy v2.1.0`. This covers the first
 two seconds. Listen for each part on the Mac you use to play.
