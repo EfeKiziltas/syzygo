@@ -4,6 +4,8 @@ package storage
 
 import "syscall"
 
-func renameExclusive(from, to string) error {
+const folderFlags = syscall.O_DIRECTORY
+
+func renameExclusive(dir int, from, to string) error {
 	return syscall.ENOSYS
 }

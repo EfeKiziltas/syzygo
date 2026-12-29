@@ -3,16 +3,20 @@ package storage
 
 import (
 	"bufio"
+	"crypto/rand"
 	"errors"
 	"fmt"
 	"io"
 	"os"
 	"path/filepath"
 	"syscall"
+
+	"golang.org/x/sys/unix"
 )
 
 var ErrChanged = errors.New("the file has changed on disk. Use Save As to choose another name")
 var ErrBusy = errors.New("another window is writing this file. Try again in a moment")
+var errFolderChanged = errors.New("the destination folder has moved or changed. Choose the folder again")
 
 // RealPath follows the final link only if its target exists. A newly named
 // file still resolves the parent, so relative sounds use the right folder.
@@ -41,8 +45,8 @@ func RealPath(path string) (string, error) {
 // Target remembers the file selected before work began. A long export
 // cannot silently replace a new arrival or a different link target.
 type Target struct {
-	path, real string
-	before     os.FileInfo
+	path, real     string
+	folder, before os.FileInfo
 }
 
 func Destination(path string, replace bool) (Target, error) {
@@ -57,7 +61,11 @@ func Destination(path string, replace bool) (Target, error) {
 	if err != nil {
 		return Target{}, err
 	}
-	t := Target{path: path, real: real}
+	folder, err := os.Stat(filepath.Dir(real))
+	if err != nil {
+		return Target{}, err
+	}
+	t := Target{path: path, real: real, folder: folder}
 	info, err := os.Lstat(real)
 	if errors.Is(err, os.ErrNotExist) {
 		return t, nil
@@ -91,11 +99,11 @@ func Replacement(path string) (*Target, error) {
 	return &t, nil
 }
 
-// SameVersion requires both the selected name and the resolved file.
+// SameVersion requires the selected name, folder and resolved file.
 // Choosing another link to the same file needs a fresh confirmation.
 func (t Target) SameVersion(approved Target) bool {
 	return t.Exists() && t.path == approved.path && t.real == approved.real &&
-		SameFileVersion(t.before, approved.before)
+		os.SameFile(t.folder, approved.folder) && SameFileVersion(t.before, approved.before)
 }
 
 // WriteNew never replaces an existing name, including a dangling link.
@@ -111,18 +119,19 @@ func WriteNew(path string, encode func(io.Writer) error) error {
 // drive may support exclusive rename without supporting hard links.
 // Never fall back to a check followed by an unconditional rename.
 func moveNew(from, to string) error {
-	err := renameExclusive(from, to)
+	return moveNewAt(unix.AT_FDCWD, from, to)
+}
+
+func moveNewAt(dir int, from, to string) error {
+	err := renameExclusive(dir, from, to)
 	if err == nil {
 		return nil
 	}
 	if err == syscall.ENOSYS || err == syscall.EINVAL || err == syscall.ENOTSUP || err == syscall.EOPNOTSUPP {
 		// Older kernels and some volumes only offer atomic create via link.
-		err = os.Link(from, to)
+		err = unix.Linkat(dir, from, dir, to, 0)
 		if err == nil {
-			return os.Remove(from)
-		}
-		if link, ok := err.(*os.LinkError); ok {
-			err = link.Err
+			return unix.Unlinkat(dir, from, 0)
 		}
 	}
 	name := Display(filepath.Base(to))
@@ -133,43 +142,57 @@ func moveNew(from, to string) error {
 }
 
 func (t Target) Write(encode func(io.Writer) error) error {
-	return t.write(encode, (*os.File).Sync, os.Rename)
+	return t.write(encode, (*os.File).Sync, replace)
 }
 
-func (t Target) write(encode func(io.Writer) error, sync func(*os.File) error, rename func(string, string) error) error {
-	f, err := os.CreateTemp(filepath.Dir(t.real), ".syzygo-*")
+func replace(dir int, from, to string) error {
+	return unix.Renameat(dir, from, dir, to)
+}
+
+func (t Target) checkFolder(info os.FileInfo, err error) error {
+	if errors.Is(err, os.ErrNotExist) || errors.Is(err, syscall.ENOTDIR) || err == nil && !os.SameFile(info, t.folder) {
+		return errFolderChanged
+	}
+	return err
+}
+
+func (t Target) write(encode func(io.Writer) error, sync func(*os.File) error, rename func(int, string, string) error) error {
+	// Finder can move a folder during a long export. Create, publish and
+	// clean up relative to the same open folder, even if its name is reused.
+	parent := filepath.Dir(t.real)
+	folder, err := os.OpenFile(parent, folderFlags, 0)
 	if err != nil {
+		return t.checkFolder(nil, err)
+	}
+	defer folder.Close()
+	if err := t.checkFolder(folder.Stat()); err != nil {
 		return err
 	}
-	defer os.Remove(f.Name())
-	defer f.Close()
-	w := bufio.NewWriterSize(f, 64*1024)
-	if err = encode(w); err == nil {
-		err = w.Flush()
-	}
-	if err == nil {
-		err = sync(f)
-		// Some devices do not implement sync. Keep reported I/O errors,
-		// timeouts, disk-full and quota errors visible to the caller.
-		if errors.Is(err, syscall.ENOTSUP) || errors.Is(err, syscall.EINVAL) || errors.Is(err, syscall.ENOSYS) {
-			err = nil
-		}
-	}
-	if err == nil && t.before != nil {
-		err = f.Chmod(t.before.Mode().Perm())
-	}
+	dir := int(folder.Fd())
+	tmp := ".syzygo-" + rand.Text()
+	fd, err := unix.Openat(dir, tmp, unix.O_WRONLY|unix.O_CREAT|unix.O_EXCL|unix.O_CLOEXEC, 0600)
 	if err != nil {
-		return fmt.Errorf("write %s: %w", Display(filepath.Base(t.path)), err)
+		return fmt.Errorf("create %s: %w", Display(filepath.Base(t.path)), err)
+	}
+	defer unix.Unlinkat(dir, tmp, 0)
+	f := os.NewFile(uintptr(fd), t.real)
+	defer f.Close()
+	if err = t.writeContents(f, encode, sync); err != nil {
+		return err
 	}
 	if err = f.Close(); err != nil {
+		return err
+	}
+	if err := t.checkFolder(os.Stat(parent)); err != nil {
 		return err
 	}
 	current, err := RealPath(t.path)
 	if err != nil || current != t.real {
 		return ErrChanged
 	}
+	name := filepath.Base(t.real)
 	if t.before == nil {
-		return moveNew(f.Name(), t.real)
+		return moveNewAt(dir, tmp, name)
 	}
 	lock, err := os.OpenFile(t.real, os.O_WRONLY|syscall.O_NONBLOCK|syscall.O_NOFOLLOW, 0)
 	if err != nil {
@@ -186,5 +209,31 @@ func (t Target) write(encode func(io.Writer) error, sync func(*os.File) error, r
 	if err != nil || !SameFileVersion(info, t.before) {
 		return ErrChanged
 	}
-	return rename(f.Name(), t.real)
+	if err = rename(dir, tmp, name); err != nil {
+		return fmt.Errorf("replace %s: %w", Display(filepath.Base(t.path)), err)
+	}
+	return nil
+}
+
+func (t Target) writeContents(f *os.File, encode func(io.Writer) error, sync func(*os.File) error) error {
+	w := bufio.NewWriterSize(f, 64*1024)
+	err := encode(w)
+	if err == nil {
+		err = w.Flush()
+	}
+	if err == nil {
+		err = sync(f)
+		// Some devices do not implement sync. Keep reported I/O errors,
+		// timeouts, disk-full and quota errors visible to the caller.
+		if errors.Is(err, syscall.ENOTSUP) || errors.Is(err, syscall.EINVAL) || errors.Is(err, syscall.ENOSYS) {
+			err = nil
+		}
+	}
+	if err == nil && t.before != nil {
+		err = f.Chmod(t.before.Mode().Perm())
+	}
+	if err != nil {
+		return fmt.Errorf("write %s: %w", Display(filepath.Base(t.path)), err)
+	}
+	return nil
 }

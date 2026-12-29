@@ -261,6 +261,9 @@ Keep row and sound runtime identities out of JSON.
   Try an exclusive rename first, then a hard link if exclusive rename
   is unavailable. If the volume supports neither, report the failure
   and leave the destination alone.
+- If the destination folder moves during export, clean up the temporary
+  file in the original folder. Ask the drummer to choose the folder again
+  even if a different folder has taken its place.
 
 ## Local data
 

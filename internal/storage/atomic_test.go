@@ -48,21 +48,21 @@ func TestAtomicFailures(t *testing.T) {
 		t.Fatal(err)
 	}
 	failed := errors.New("cannot rename")
-	failRename := func(string, string) error { return failed }
+	failRename := func(int, string, string) error { return failed }
 	for _, tc := range []struct {
 		name   string
 		encode func(io.Writer) error
 		sync   func(*os.File) error
-		rename func(string, string) error
+		rename func(int, string, string) error
 		want   error
 	}{
-		{"write", func(w io.Writer) error { payload("partial")(w); return syscall.ENOSPC }, (*os.File).Sync, os.Rename, syscall.ENOSPC},
+		{"write", func(w io.Writer) error { payload("partial")(w); return syscall.ENOSPC }, (*os.File).Sync, replace, syscall.ENOSPC},
 		{"flush", func(w io.Writer) error {
 			w.(*bufio.Writer).Reset(brokenDisk{})
 			_, err := w.Write([]byte("buffered"))
 			return err
-		}, (*os.File).Sync, os.Rename, syscall.EIO},
-		{"sync", payload("would change"), func(*os.File) error { return syscall.ETIMEDOUT }, os.Rename, syscall.ETIMEDOUT},
+		}, (*os.File).Sync, replace, syscall.EIO},
+		{"sync", payload("would change"), func(*os.File) error { return syscall.ETIMEDOUT }, replace, syscall.ETIMEDOUT},
 		{"rename", payload("would change"), (*os.File).Sync, failRename, failed},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -75,7 +75,7 @@ func TestAtomicFailures(t *testing.T) {
 			}
 		})
 	}
-	if err := target.write(payload("ok"), func(*os.File) error { return syscall.ENOTSUP }, os.Rename); err != nil || string(read(t, path)) != "ok" {
+	if err := target.write(payload("ok"), func(*os.File) error { return syscall.ENOTSUP }, replace); err != nil || string(read(t, path)) != "ok" {
 		t.Fatal(err)
 	}
 }
@@ -204,6 +204,66 @@ func TestPreservedModificationDate(t *testing.T) {
 	})
 	if !errors.Is(err, ErrChanged) || string(read(t, path)) != "modified" {
 		t.Fatal("missed an in-place change during export", err)
+	}
+}
+
+func TestMovedFolder(t *testing.T) {
+	for _, when := range []string{"before", "during", "interrupted"} {
+		t.Run("new/"+when, func(t *testing.T) { movedFolder(t, false, when) })
+		t.Run("replacement/"+when, func(t *testing.T) { movedFolder(t, true, when) })
+	}
+}
+
+func movedFolder(t *testing.T, existing bool, when string) {
+	dir, moved := t.TempDir(), filepath.Join(t.TempDir(), "Renamed")
+	move := func() {
+		t.Helper()
+		if err := os.Rename(dir, moved); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Mkdir(dir, 0700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	path := filepath.Join(dir, "take.wav")
+	if existing {
+		put(t, path, []byte("original"))
+	}
+	target, err := Destination(path, existing)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if when == "before" {
+		move()
+	}
+	err = target.Write(func(w io.Writer) error {
+		if when != "before" {
+			move()
+		}
+		if when == "interrupted" {
+			return syscall.ENOSPC
+		}
+		return payload("mix")(w)
+	})
+	want := errFolderChanged
+	if when == "interrupted" {
+		want = syscall.ENOSPC
+	}
+	if !errors.Is(err, want) {
+		t.Errorf("want %v, got %v", want, err)
+	}
+	if files, err := os.ReadDir(dir); err != nil || len(files) != 0 {
+		t.Fatal("wrote to a different folder", files, err)
+	}
+	count := 0
+	if existing {
+		count = 1
+		if string(read(t, filepath.Join(moved, "take.wav"))) != "original" {
+			t.Fatal("changed the original")
+		}
+	}
+	if files, err := os.ReadDir(moved); err != nil || len(files) != count {
+		t.Fatal("temporary file left behind", files, err)
 	}
 }
 

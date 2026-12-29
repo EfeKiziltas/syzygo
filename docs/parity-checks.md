@@ -70,6 +70,20 @@ suggested another drive. No failed export left a partial file or a
 temporary sibling. These checks simulated file system capabilities.
 They did not use an external drive.
 
+The [folder tests](../internal/storage/atomic_test.go) rename the
+destination folder and create another at the old path. They cover new
+files and replacements before writing, during writing and on a disk-full
+error. The [writer](../internal/storage/write.go) keeps the original
+folder open for cleanup. The replacement folder stays empty and the
+original WAV stays intact.
+
+In a separate Linux test with Gio's event router, the folder moved at
+1%, 50% or 100% of a starter WAV export, before the final rename.
+Playback continued on a simulated output. In each of the six cases the
+dialog explained the change and a pad edit could still be undone.
+After Undo, choosing the folder again produced a WAV identical to
+Syzygy's.
+
 ## Desktop restart
 
 The Linux desktop test used a separate home and XDG configuration folder,
