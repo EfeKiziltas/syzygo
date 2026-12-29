@@ -250,7 +250,10 @@ scripts/verify-macos.sh "dist/Syzygo-$(cat VERSION)-$(git rev-parse --short=8 HE
 The [workflow](../.github/workflows/check.yml) has read-only repository
 permissions. On main or a manual run, an Intel job makes a universal ZIP
 and attaches it before the Mac tests start. Wait for both Mac jobs to
-pass. Each downloads that same ZIP to a fresh runner and tests the
-installed app before building from source. Pull requests test packaging
+pass. Each checks the host CPU, downloads that same ZIP to a fresh
+runner and tests the installed app before building from source. The
+[runner images](https://github.com/actions/runner-images#available-images)
+are macOS 26 on Apple silicon and macOS 15 on Intel. The app still
+targets macOS 13. Pull requests test packaging
 without uploading a build. Publication and Developer ID signing are
 separate decisions.
