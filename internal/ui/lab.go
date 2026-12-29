@@ -17,6 +17,7 @@ import (
 )
 
 type labView struct {
+	stopSince      uint64
 	save           *labSave
 	work           *lab.Session
 	audio          *lab.Playback

@@ -251,6 +251,97 @@ func TestLabParkDuringDrag(t *testing.T) {
 	}
 }
 
+func TestLabStopAtSaveCompletion(t *testing.T) {
+	for _, delivery := range []string{"same frame", "next frame"} {
+		t.Run(delivery, func(t *testing.T) {
+			w := labWindow(t)
+			w.activate(t, "lab/new")
+			w.activate(t, "choice/kick")
+			w.activate(t, "choice/kick/0")
+			w.menu("play")
+			if !w.Menu().Playing {
+				t.Fatal("playback was not requested")
+			}
+			// Wait for the worker's own notification, without collecting
+			// the result or advancing the window yet.
+			done := make(chan struct{}, 1)
+			w.invalidate = func() {
+				select {
+				case done <- struct{}{}:
+				default:
+				}
+			}
+			w.controls["lab/save"].Click()
+			w.frame()
+			during := w.Menu()
+			if !w.busy || !during.Playback || !during.Playing || during.Files {
+				t.Fatal("missing Stop during save", during)
+			}
+			select {
+			case <-done:
+			case <-time.After(15 * time.Second):
+				t.Fatal("no save result")
+			}
+			stop := MenuAction{Name: "play", Version: during.Version}
+			if delivery == "next frame" {
+				w.frame()
+			}
+			w.QueueMenu(stop)
+			w.QueueMenu(MenuAction{Name: "save", Version: during.Version})
+			w.frame()
+			w.frame()
+			if w.busy || w.modalOpen() || len(w.lab.work.Supplied) != 1 {
+				t.Fatal("save lost or repeated", w.Menu())
+			}
+			if w.Menu().Playing || w.session.WantPlay || w.session.Player.Requested() {
+				t.Fatal("save dropped Stop", during, w.Menu())
+			}
+			w.menu("play")
+			w.QueueMenu(stop)
+			w.frame()
+			if !w.Menu().Playing {
+				t.Fatal("old Stop interrupted a fresh Play")
+			}
+		})
+	}
+}
+
+func TestLabStopExpires(t *testing.T) {
+	w := labWindow(t)
+	w.menu("play")
+	old := MenuAction{Name: "play", Version: w.Menu().Version}
+	w.menu("open")
+	if !w.Menu().Locked {
+		t.Fatal("no Open question")
+	}
+	w.shortcut(key.NameEscape, 0)
+	w.QueueMenu(old)
+	w.frame()
+	if w.Menu().Locked || !w.Menu().Playing {
+		t.Fatal("old Stop crossed Open")
+	}
+	old.Version = w.Menu().Version
+	w.Output(errors.New("disconnected"))
+	w.frame()
+	w.Connect(new(player.Player), false)
+	w.frame()
+	w.QueueMenu(old)
+	w.frame()
+	if w.Menu().Playing {
+		t.Fatal("old Stop started replacement")
+	}
+	w.menu("play")
+	w.QueueMenu(old)
+	w.frame()
+	if !w.Menu().Playing {
+		t.Fatal("old Stop reached replacement")
+	}
+	w.menu("play")
+	if w.Menu().Playing {
+		t.Fatal("fresh Stop lost")
+	}
+}
+
 func TestLabSaveWhilstPlaying(t *testing.T) {
 	w := labWindow(t)
 	s := w.lab.work

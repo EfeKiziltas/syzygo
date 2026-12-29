@@ -46,7 +46,21 @@ func (v *View) syncMenu() {
 		v.menuBlocked = blocked
 		v.menuPlaying = v.session.WantPlay
 		v.menuVersion++
+		if v.lab != nil {
+			v.lab.stopSince = v.menuVersion
+		}
 	}
+}
+
+func (v *View) currentMenu(action MenuAction) bool {
+	if action.Version == v.menuVersion {
+		return true
+	}
+	// A Sound Lab save replaces the draft and retires its commands.
+	// Stop still belongs to the same uninterrupted playback. Opening a
+	// question, stopping or starting again ends that interval.
+	return v.lab != nil && action.Name == "play" && v.menuPlaying && v.session.WantPlay &&
+		action.Version >= v.lab.stopSince && action.Version < v.menuVersion
 }
 
 // QueueMenu runs on the window goroutine. Recheck the version again
@@ -56,7 +70,7 @@ func (v *View) QueueMenu(action MenuAction) {
 		v.WindowClose()
 		return
 	}
-	if action.Version == v.menuVersion && !v.windowClose && !v.modalOpen() && !v.CloseApproved {
+	if v.currentMenu(action) && !v.windowClose && !v.modalOpen() && !v.CloseApproved {
 		// Stop must remain immediate, even with buffered reader input.
 		if v.access.busy() && !(action.Name == "play" && v.session.WantPlay) {
 			v.access.pending = append(v.access.pending, accessEvent{menu: action})
@@ -75,7 +89,7 @@ func (c canvas) menuInput() {
 		c.command(MenuAction{Name: "play"})
 	}
 	for _, a := range c.menuEvents {
-		if c.modalOpen() || c.CloseApproved || a.Version != c.menuVersion {
+		if c.modalOpen() || c.CloseApproved || !c.currentMenu(a) {
 			continue
 		}
 		c.command(a)

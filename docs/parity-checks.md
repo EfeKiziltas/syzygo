@@ -827,6 +827,14 @@ the clipboard, a held pointer, final digits, Stop during checks and
 close after a failed save. See the [manual steps](../TESTING.md#check-sound-lab)
 for an isolated trial.
 
+The [Apple silicon run at `fbe4429`](https://github.com/EfeKiziltas/syzygo/actions/runs/52440877408/job/162225036561)
+lost a Stop selected whilst saving a kick. Finishing the save had retired
+the draft's menu commands, including Stop. [Two reproductions](../internal/ui/lab_test.go)
+failed on Linux when the worker result arrived in the same frame as the
+menu command or one frame earlier. Stop now belongs to the uninterrupted
+playback. A second Save still expires. Opening a dialog, reconnecting
+or starting again retires the earlier Stop.
+
 ## Universal Mac trial
 
 [Build 13](https://github.com/EfeKiziltas/syzygo/actions/runs/52413775653)
