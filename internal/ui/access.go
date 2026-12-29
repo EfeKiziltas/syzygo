@@ -105,11 +105,20 @@ func (v *View) QueueAccess(action AccessAction) {
 	// of output, playback or modal state, so this cannot become a Play.
 	if action.Action == "press" && v.session.WantPlay {
 		if b := v.controls["play"]; b != nil && b.binding == true && a.ids[&b.Clickable] == action.ID {
-			b.Click()
+			v.pressFromReader(&b.Clickable)
 			return
 		}
 	}
 	a.pending = append(a.pending, accessEvent{AccessAction: action, quiet: v.changedOutput})
+}
+
+func (v *View) pressFromReader(b *widget.Clickable) {
+	// Play and Stop have different tags. The button changes before
+	// navigation has seen the reader's focus on the old tag.
+	if play := v.controls["play"]; play != nil && b == &play.Clickable {
+		v.nav.restore = focusSite{tag: b, id: "play"}
+	}
+	b.Click()
 }
 
 func (a *accessState) reset() {
@@ -316,7 +325,7 @@ func (a *accessTarget) act(c canvas, action AccessAction) bool {
 	case "press":
 		focus()
 		if b, ok := a.tag.(*widget.Clickable); ok {
-			b.Click()
+			c.pressFromReader(b)
 		}
 	case "set", "increment", "decrement":
 		if field, ok := a.tag.(*widget.Editor); ok && action.Action == "set" {

@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"gioui.org/io/key"
+	"gioui.org/io/pointer"
 
 	"github.com/EfeKiziltas/syzygo/internal/app"
 	"github.com/EfeKiziltas/syzygo/internal/document"
@@ -197,6 +198,60 @@ func TestReaderLongConflict(t *testing.T) {
 		if item.ID == first.ID || strings.Contains(item.Label, s.Advice.Steps) {
 			t.Fatal("explanation exposed outside the viewport")
 		}
+	}
+}
+
+func TestReaderTransportFocus(t *testing.T) {
+	for _, name := range []string{"editor", "Sound Lab"} {
+		t.Run(name, func(t *testing.T) {
+			var w *testWindow
+			if name == "editor" {
+				w = window(t, 1000, 736)
+				w.session.Attach(new(app.Library))
+				w.focusButton(t, "metro")
+			} else {
+				w = labWindow(t)
+			}
+			w.EnableAccess(true)
+			w.frame()
+			button := func(name string) AccessItem { return w.accessItem(t, "button", name) }
+			for _, name := range []string{"Play", "Stop"} {
+				id := button(name).ID
+				w.assisted(id, "press", "")
+				want := "Play"
+				if name == "Play" {
+					want = "Stop"
+				}
+				if next := button(want); !next.Focused || next.ID == id {
+					t.Fatal("expected a fresh focused button", next)
+				}
+				w.wantFocus(t, "play")
+			}
+		})
+	}
+}
+
+func TestTransportFocusByInput(t *testing.T) {
+	w := window(t, 1000, 736)
+	w.EnableAccess(true)
+	w.frame()
+	w.click(60, 82, pointer.ButtonPrimary)
+	w.frame()
+	if !w.Menu().Playing || w.focused {
+		t.Fatal("pointer Play took keyboard focus")
+	}
+	w.shortcut(key.NameSpace, 0)
+	if w.Menu().Playing || w.focused {
+		t.Fatal("free Space did not stop")
+	}
+	w.focusButton(t, "metro")
+	w.menu("play")
+	w.wantFocus(t, "metro")
+	w.focusButton(t, "play")
+	w.shortcut(key.NameReturn, 0)
+	w.wantFocus(t, "play")
+	if w.Menu().Playing {
+		t.Fatal("Enter did not stop")
 	}
 }
 
