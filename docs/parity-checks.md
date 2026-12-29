@@ -140,6 +140,22 @@ reference rates closed the stream after 4–117 ms. Six ended there.
 The other six resumed the window and connected a fresh, silent output.
 The time depends on where the change falls between 125 ms checks.
 
+A Linux simulation kept the Core Audio device ID and rate fixed and
+changed its stereo output to mono, six channels or a different port.
+At `fb972d3` all three changes went unnoticed. The [route check](../internal/device/clock_darwin_test.go)
+now includes the output channel count and compares ports when both
+readings have one. A missing optional port leaves playback alone.
+
+The simulation supplied Core Audio properties to the Mac adapter and
+used a controlled clock for the [monitor](../internal/device/monitor.go).
+It exercised both output paths, stopped and playing, at four points in
+the polling interval. Across 352 cases, 144 replacements started with
+a silent buffer and no Play request. The other 208 kept the stream,
+including changes of period and stereo reported as two mono buffers.
+Six further cases changed or lost the output before the [audio check](../cmd/syzygo/audio.go)
+requested Play. It closed the stream without sending a note. These
+checks do not establish which ports a physical Mac reports.
+
 At `83dfd0a` the monitor still waited for a window frame to **start**
 checking a newly opened stream. The window could receive a failed
 player for autoplay. [TestLossBeforeFirstFrame](../internal/device/monitor_test.go)
@@ -1029,8 +1045,9 @@ the second. The queue reported 1,001 frames (22.70 ms). By then its
 device buffer was 256 frames, down from 512 in the earlier run. The
 [silent check](../internal/device/clock_darwin_test.go) now compares the
 period before opening and after closing. The unit asks to restore the
-original period only when the device, sample rate and requested period
-still match. This covers failed initialisation as well as a normal close.
+original period only when the [output route](#output-changes) and
+requested period still match. This covers failed initialisation as
+well as a normal close.
 
 At `7f77daa`, both macOS 15 hosts opened a 256-frame direct unit twice,
 each time restoring the original 512 frames on close. The silent checks

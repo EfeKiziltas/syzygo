@@ -19,6 +19,10 @@ The [parity checklist](docs/parity.md) links each verified result to its evidenc
   preview needs one delivery without moving the playhead. Idle silence
   needs none. On loss, the monitor releases the stream even if the
   window is minimised. Reopening waits for the old stream to close.
+  The [Core Audio route](internal/device/queue_darwin.c) includes the
+  device, rate, output channel count and selected port when reported.
+  A period change alone keeps the connection. The same comparison
+  guards restoration of the previous period on close.
   A [worker](internal/app/load.go)
   prepares selected sounds on demand at that player's rate. The window
   remains usable without an output.

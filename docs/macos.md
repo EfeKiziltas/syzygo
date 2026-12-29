@@ -248,8 +248,12 @@ before Play.
 
 For a test report, keep the command output, the build revision, macOS
 version and the output you used. Include any gap, click or lag you heard.
-When trying another output, check that the normal app stops on a device
-change and waits for Play after reconnecting.
+When trying another output, check that the normal app stops and waits
+for Play after reconnecting. Some Macs keep the same device when you
+change from headphones to speakers. Syzygo can detect a change of port
+if Core Audio reports both selections. The editor checks every 125 ms,
+so sound can briefly reach the new output before it stops. Pause playback
+before unplugging headphones.
 
 To follow the same parts in the editor, open `ThreeLimbs.json` in a
 [trial folder](#try-the-editor-with-a-separate-profile). Lower the
