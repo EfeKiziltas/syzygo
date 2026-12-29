@@ -576,6 +576,16 @@ const char *syzygoCheck(uintptr_t view, const char *step, const char *expected, 
             pressKey(content,@"\033",53,0);
             return NULL;
         }
+        if ([action isEqualToString:@"play adjust save and close"]) {
+            // Send these requests before the next Gio frame. Updating the
+            // Play title must leave the following Save in the queue.
+            if (![control(content,@"Play") accessibilityPerformPress] ||
+                ![control(content,@"Master tempo") accessibilityPerformIncrement])
+                return "could not start playback and adjust the tempo";
+            const char *problem = invoke(find(bar,@"Save"));
+            if (problem) return problem;
+            action = @"close";
+        }
         if ([action isEqualToString:@"close"]) {
             dispatch_async(dispatch_get_main_queue(), ^{ [window performClose:nil]; });
             return NULL;

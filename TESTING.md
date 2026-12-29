@@ -154,7 +154,10 @@ names to the normal file workers in a temporary folder. It loads the
 exported WAV as a recording, cancels and then confirms reopening the
 saved pattern. A different file arrives at the MIDI destination before
 export. Its bytes must survive until the test presses **Replace** in
-Syzygo. It also checks a theme change, a dirty quit and a clean close.
+Syzygo. It also checks a theme change and a dirty quit. At the end,
+the test presses Play, increments the tempo, chooses Save and requests
+a window close together. It reads the temporary pattern back after the
+window has closed and checks for 101 BPM.
 
 The [portable sheet tests](internal/native/window_test.go) simulate
 edits while the system question is open and after the answer is queued.

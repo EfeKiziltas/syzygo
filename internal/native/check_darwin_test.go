@@ -268,6 +268,11 @@ func (d *macWindow) checkClient(action, expected string) bool {
 func (d *macWindow) close() {
 	d.t.Helper()
 	d.perform("close")
+	d.waitClosed()
+}
+
+func (d *macWindow) waitClosed() {
+	d.t.Helper()
 	deadline := time.Now().Add(25 * time.Second)
 	for !d.destroyed {
 		d.event()
@@ -680,7 +685,16 @@ func TestAppKitWindow(t *testing.T) {
 	d.check("focus", "Cycle overview")
 	d.perform("undo")
 	d.wait("undo extra tracks", clean)
-	d.close()
+	if s.Path != pattern || s.Editor.Pattern().BPM != 100 || v.Menu().Playing {
+		t.Fatal("expected the stopped, saved 100 BPM pattern")
+	}
+	d.perform("play adjust save and close")
+	d.waitClosed()
+	if s.Editor.Pattern().BPM != 101 {
+		t.Fatal("closing lost the tempo change")
+	}
+	checkExport(t, s, pattern)
+	t.Log("Read back 101 BPM after requesting Save and close together through AppKit")
 }
 
 func checkDestination(t *testing.T, dir, sheet, path string) {
