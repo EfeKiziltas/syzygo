@@ -126,8 +126,8 @@ conflict** and scrolling in each direction. It also checks for focus
 changes on entering the notation field and following the overview link,
 and a selection change after selecting the ghost. Expect eight
 `received change notification` messages. If the observer is unavailable,
-the test logs the error and
-still tries the actions. Check [VoiceOver](docs/macos.md#check-voiceover)
+the test logs the error and still tries the actions.
+Check [VoiceOver](docs/macos.md#check-voiceover)
 separately to hear what the reader speaks.
 
 The test reads successive conflicts, scrolls the compact window back and
@@ -187,9 +187,10 @@ SYZYGO_TEST_AUDIO=1 go test -tags appkitcheck -count=1 -timeout=3m -v -run '^Tes
 
 The editor plays the same kick, pedal hi-hat and ride bell as
 [the trial](docs/macos.md#check-playback-and-output-delay). Look for
-beats 2, 3, 4, 1 and 2, then Stop and `Signal:true`. The test checks
-the three active parts and the combined signal. Listen for each part
-on the Mac you use to play.
+beats 2, 3, 4, 1 and 2, then Stop and `Signal:true`. At any of the six
+[reference rates](docs/parity-checks.md#three-limb-playback-at-six-rates)
+expect `Three-part mix matched Syzygy v2.1.0`. This covers the first
+two seconds. Listen for each part on the Mac you use to play.
 
 Test the final app separately with
 VoiceOver, a recording, real output and a second display where available.
@@ -289,8 +290,9 @@ The install jobs run `--check-audio` on the GitHub-hosted Macs only.
 When an output is available they run it again in a fresh process
 on the same host. Compare the first silent buffer and jumps before
 Play on both launches. Each run reports VM timing or underruns as
-warnings. A stalled transport, silent mix, failed Stop or crash
-fails the job.
+warnings. A stalled transport, failed Stop or crash fails the job.
+A silent, incomplete or incorrect mix also fails the job, even if the
+same run reports an underrun.
 
 For an independent comparison, set `SYZYGO_REFERENCE_DIR` to an absolute
 directory containing exports from an isolated copy of the

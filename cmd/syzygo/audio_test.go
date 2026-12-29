@@ -62,7 +62,7 @@ func TestAudioCheckSamples(t *testing.T) {
 		{192000, 2, "ca9c834787d223a185fb703a94bbc5efb235b470eac3fc21017440a4f4416c90"},
 	} {
 		t.Run(fmt.Sprint(tc.rate), func(t *testing.T) {
-			var p player.Player
+			p := player.NewMeasured()
 			if err := p.Configure(tc.rate); err != nil {
 				t.Fatal(err)
 			}
@@ -74,7 +74,7 @@ func TestAudioCheckSamples(t *testing.T) {
 			var mono [2049 * 4]byte
 			for i, left := 0, 3*tc.rate; left > 0; i++ {
 				n := min(left, sizes[i%len(sizes)])
-				p.RenderChannels(out[:n*tc.channels], tc.channels)
+				p.PrepareChannels(out[:n*tc.channels], tc.channels).Submit(n)
 				for frame := range n {
 					base := frame * tc.channels
 					bits := math.Float32bits(out[base])
@@ -94,7 +94,27 @@ func TestAudioCheckSamples(t *testing.T) {
 			if s := p.State(); !s.Playing || math.Abs(s.Position.Beat-5) > 1e-10 {
 				t.Fatal("expected five beats", s.Position)
 			}
+			if result, err := app.CheckThreeLimbs(p); err != nil || !strings.Contains(result, "matched Syzygy") {
+				t.Fatal(result, err)
+			}
 		})
+	}
+}
+
+func TestAudioCheckReferenceLimits(t *testing.T) {
+	p := player.NewMeasured()
+	const rate = 32000
+	if err := p.Configure(rate); err != nil {
+		t.Fatal(err)
+	}
+	p.Play(&audio.Plan{Rate: rate, BPM: 100})
+	p.PrepareChannels(make([]float32, 2*rate-1), 1).Submit(0)
+	if _, err := app.CheckThreeLimbs(p); err == nil || !strings.Contains(err.Error(), "incomplete") {
+		t.Fatal("expected an incomplete output", err)
+	}
+	p.PrepareChannels(make([]float32, 2), 1).Submit(0)
+	if result, err := app.CheckThreeLimbs(p); err != nil || !strings.Contains(result, "No reference mix at 32000 Hz") {
+		t.Fatal("claimed a reference comparison at an untested rate", result, err)
 	}
 }
 
@@ -114,6 +134,7 @@ func TestAudioCheck(t *testing.T) {
 		{"slow queue", "exceeds"}, {"slow device", "exceeds"}, {"wireless", "wired output"},
 		{"underrun", "underrun"}, {"silent", "no signal"}, {"lost", "device changed"},
 		{"opening hit only", "no signal at reading 2"},
+		{"missing kick", "three-part mix differs"}, {"pedal alone", "three-part mix differs"},
 		{"startup", "output underrun count 1 (1 before Play)"},
 		{"frozen", "stopped advancing"}, {"unpaced", "clock differs"}, {"ignores stop", "still playing"},
 	} {
@@ -131,6 +152,12 @@ func TestAudioCheck(t *testing.T) {
 			if tc.name == "silent" {
 				q.Master = audio.NewStrip(0, [3]int{})
 			}
+			if tc.name == "missing kick" || tc.name == "pedal alone" {
+				q.Strips[0] = q.Strips[0].WithGain(0)
+				if tc.name == "pedal alone" {
+					q.Strips[2] = q.Strips[2].WithGain(0)
+				}
+			}
 			if tc.name == "opening hit only" {
 				// The output clock keeps running for the full check.
 				q.Parts = []audio.Part{{
@@ -139,6 +166,9 @@ func TestAudioCheck(t *testing.T) {
 				}}
 			}
 			p := player.NewMeasured()
+			if err := p.Configure(audio.Rate); err != nil {
+				t.Fatal(err)
+			}
 			if tc.name == "startup" {
 				p.Underrun()
 			}
@@ -209,6 +239,7 @@ func TestAudioCheck(t *testing.T) {
 			if err != nil || elapsed != 3300*time.Millisecond || reads != 7 || strings.Count(log.String(), " beats · ") != 6 ||
 				strings.Count(log.String(), " dBFS") != 6 ||
 				!strings.Contains(log.String(), "564 playback buffers") ||
+				!strings.Contains(log.String(), "Three-part mix matched Syzygy v2.1.0 for the first 96000 frames.") ||
 				!strings.Contains(log.String(), "5.000 beats") || !strings.Contains(log.String(), "Stopped") || p.State().Playing {
 				t.Fatalf("check failed: %v\n%s", err, &log)
 			}

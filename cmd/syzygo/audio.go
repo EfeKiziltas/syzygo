@@ -136,6 +136,10 @@ func playCheck(w io.Writer, p *player.Player, plan *audio.Plan, info device.Info
 		problems = append(problems, errors.New("no signal seen at the output"))
 	} else if firstSilent != 0 {
 		problems = append(problems, fmt.Errorf("no signal at reading %d (silent throughout the interval)", firstSilent))
+	} else if mix, err := app.CheckThreeLimbs(p); err != nil {
+		problems = append(problems, err)
+	} else {
+		fmt.Fprintln(w, mix)
 	}
 	if end.Timing.Underruns != 0 {
 		problems = append(problems, fmt.Errorf("output underrun count %d (%d before Play)", end.Timing.Underruns, before))

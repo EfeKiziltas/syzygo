@@ -137,5 +137,12 @@ func checkEditorPlayback(t *testing.T, audible bool) {
 	if stats.Buffers == 0 || stats.Signal != audible || s.Dirty() {
 		t.Fatalf("expected playback with Signal:%t and no edits", audible)
 	}
+	if audible {
+		result, err := app.CheckThreeLimbs(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Log(result)
+	}
 	d.close()
 }

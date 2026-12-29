@@ -586,6 +586,17 @@ of the little-endian mono float32 bytes with no header. The Go test uses
 256, 1, 511, 127 and 2,049 frames in turn and compares each extra channel
 with the first.
 
+The device can be part-way through a buffer at the last reading.
+For [the check after Stop](../internal/app/smoke.go), take SHA-256 of
+the first two seconds of the same reference bytes (384,000 at 48 kHz).
+Skip initial silence and count only buffers accepted during playback.
+At 48 kHz, all six ways of muting one or two of the three tracks still
+passed the peak checks at `b3b68c1`. The comparison caught each of
+those six omissions at all six rates in a simulated output. The full
+mix matched at every rate through both the command and the editor on a
+virtual Linux output. The virtual clock also reported underruns. The
+comparison cannot tell whether the device played every sample on time.
+
 ## Streaming WAV
 
 At `b57909e` on Linux amd64, `SYZYGO_LONG_WAV=1 go test -count=1 -v -run

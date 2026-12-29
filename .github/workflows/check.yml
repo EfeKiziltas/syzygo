@@ -134,9 +134,9 @@ jobs:
             cat "$report"
             if [ "$result" -eq 0 ]; then continue; fi
             # Timing on shared VMs is diagnostic. A crash, failed launch,
-            # silent mix, stalled clock or failed Stop is still an error.
+            # missing or wrong mix, stalled clock or failed Stop is an error.
             if [ "$result" -eq 1 ] && grep -qx 'Stopped' "$report" &&
-               ! grep -Eq 'no signal|no output buffers' "$report"; then
+               grep -Eq '^(Three-part mix matched |No reference mix at )' "$report"; then
               echo '::warning::Review the hosted output timing or underruns above'
             elif grep -q '^open output: no default Core Audio output' "$report"; then
               echo '::warning::No output available on this hosted Mac'
