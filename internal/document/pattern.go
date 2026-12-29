@@ -131,6 +131,17 @@ func Starter(kit instrument.Kit) Pattern {
 	}}
 }
 
+// ThreeLimbs is the output check from Syzygy v2.1.0, crates/app/examples/smoke.rs.
+// Use the first preset for each stroke and unity gain on every strip.
+func ThreeLimbs(kit instrument.Kit) Pattern {
+	unity := Strip{Volume: 100}
+	return Pattern{BPM: 100, Master: unity, Tracks: []Track{
+		{ID: 1, Sound: kit[instrument.Kick][0], Cell: "X...", Grid: music.Sixteenth, Strip: unity},
+		{ID: 2, Sound: kit[instrument.HiHat][9], Cell: "X..", Grid: music.Sixteenth, Strip: unity},
+		{ID: 3, Sound: kit[instrument.Ride][3], Cell: "X.xx.", Grid: music.Sixteenth, Strip: unity},
+	}}
+}
+
 func (p Pattern) Clone() Pattern {
 	p.Tracks = slices.Clone(p.Tracks)
 	return p

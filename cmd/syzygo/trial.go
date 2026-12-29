@@ -33,6 +33,9 @@ func startTrial(s *app.Session, dir string) (string, error) {
 	if _, err := app.WriteFile(filepath.Join(dir, "VoiceOver.json"), example, s.Kit); err != nil {
 		return "", fmt.Errorf("write conflict pattern: %w", err)
 	}
+	if _, err := app.WriteFile(filepath.Join(dir, "ThreeLimbs.json"), document.ThreeLimbs(s.Kit), s.Kit); err != nil {
+		return "", fmt.Errorf("write playback pattern: %w", err)
+	}
 	s.Open(starter, path)
 	return filepath.Join(dir, "profile"), nil
 }

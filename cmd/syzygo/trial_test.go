@@ -48,6 +48,10 @@ func TestTrial(t *testing.T) {
 	if err != nil || !bytes.Equal(got, want) {
 		t.Fatal("conflict example differs from the one in the guide", err)
 	}
+	playback, err := storage.Load(filepath.Join(dir, "ThreeLimbs.json"), kit)
+	if err != nil || !playback.Equal(document.ThreeLimbs(kit)) {
+		t.Fatal("trial must reopen the pattern used for --check-audio", err)
+	}
 
 	h := app.StartHome(profile, s, func() {})
 	s.Editor.Change(func(p *document.Pattern) { p.BPM++ })

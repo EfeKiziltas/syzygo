@@ -175,7 +175,7 @@ the installation check.
 
 For an [interactive trial](docs/macos.md#try-the-editor-with-a-separate-profile)
 use `--trial` with a new folder. [The command tests](cmd/syzygo/trial_test.go)
-check the two patterns, refusal of existing paths and the last session
+check the three patterns, refusal of existing paths and the last session
 after an edit. Confirm file choices and spoken feedback in that window.
 
 On the hosted runners, the installed app also plays the

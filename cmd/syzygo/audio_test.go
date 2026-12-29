@@ -14,6 +14,7 @@ import (
 	"github.com/EfeKiziltas/syzygo/internal/app"
 	"github.com/EfeKiziltas/syzygo/internal/audio"
 	"github.com/EfeKiziltas/syzygo/internal/device"
+	"github.com/EfeKiziltas/syzygo/internal/document"
 	"github.com/EfeKiziltas/syzygo/internal/instrument"
 	"github.com/EfeKiziltas/syzygo/internal/music"
 	"github.com/EfeKiziltas/syzygo/internal/player"
@@ -25,7 +26,7 @@ func TestAudioPattern(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p := audioPattern(kit)
+	p := document.ThreeLimbs(kit)
 	if len(p.Tracks) != 3 || p.BPM != 100 || p.Master.Gain() != 1 {
 		t.Fatal(p)
 	}
@@ -65,7 +66,7 @@ func TestAudioCheckSamples(t *testing.T) {
 			if err := p.Configure(tc.rate); err != nil {
 				t.Fatal(err)
 			}
-			plan := app.NewLibrary(tc.rate).Prepare(audioPattern(kit), app.DefaultPractice())
+			plan := app.NewLibrary(tc.rate).Prepare(document.ThreeLimbs(kit), app.DefaultPractice())
 			p.Play(plan)
 			hash := sha256.New()
 			sizes := [...]int{256, 1, 511, 127, 2049}
@@ -104,7 +105,7 @@ func TestAudioCheck(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	plan := app.NewLibrary(audio.Rate).Prepare(audioPattern(kit), app.DefaultPractice())
+	plan := app.NewLibrary(audio.Rate).Prepare(document.ThreeLimbs(kit), app.DefaultPractice())
 	for _, tc := range []struct{ name, want string }{
 		{"limit", ""}, {"zero delay", ""}, {"Virtual", ""}, {"Aggregate", ""},
 		{"no timestamp", "unavailable for 564 of 564"},

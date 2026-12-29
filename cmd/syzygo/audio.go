@@ -13,20 +13,8 @@ import (
 	"github.com/EfeKiziltas/syzygo/internal/device"
 	"github.com/EfeKiziltas/syzygo/internal/document"
 	"github.com/EfeKiziltas/syzygo/internal/instrument"
-	"github.com/EfeKiziltas/syzygo/internal/music"
 	"github.com/EfeKiziltas/syzygo/internal/player"
 )
-
-// Match the three limbs, first kit preset per stroke and unity strips
-// from Syzygy v2.1.0, crates/app/examples/smoke.rs.
-func audioPattern(kit instrument.Kit) document.Pattern {
-	unity := document.Strip{Volume: 100}
-	return document.Pattern{BPM: 100, Master: unity, Tracks: []document.Track{
-		{ID: 1, Sound: kit[instrument.Kick][0], Cell: "X...", Grid: music.Sixteenth, Strip: unity},
-		{ID: 2, Sound: kit[instrument.HiHat][9], Cell: "X..", Grid: music.Sixteenth, Strip: unity},
-		{ID: 3, Sound: kit[instrument.Ride][3], Cell: "X.xx.", Grid: music.Sixteenth, Strip: unity},
-	}}
-}
 
 // Only --check-audio opens an audible output during a diagnostic.
 // No saved pattern, recording, recovery copy or user setting is read.
@@ -38,7 +26,7 @@ func checkAudio(kit instrument.Kit) error {
 		return fmt.Errorf("open output: %w", err)
 	}
 	defer d.Close()
-	plan := app.NewLibrary(p.Rate()).Prepare(audioPattern(kit), app.DefaultPractice())
+	plan := app.NewLibrary(p.Rate()).Prepare(document.ThreeLimbs(kit), app.DefaultPractice())
 	info := d.Info()
 	fmt.Printf("%s · %s · channel count %d · %d Hz\n", info.Backend, info.Route, info.Channels, p.Rate())
 	fmt.Println("Playing kick, pedal hi-hat and ride bell at 100 BPM for three seconds")

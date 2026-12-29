@@ -66,9 +66,10 @@ Keep them with your trial notes. **Local changes** means the checkout
 had uncommitted changes when Go built the app.
 
 The editor opens `Starter.json` at 100 BPM, ready for you to play or
-edit. The folder also contains `VoiceOver.json` and a separate `profile`
-for settings, instruments, recovery and the last session. Choose another
-name each time. Syzygo refuses an existing folder.
+edit. Choose **File → Open…** for `VoiceOver.json` or `ThreeLimbs.json`
+in the same folder. A separate `profile` holds settings, instruments,
+recovery and the last session. Choose a new folder each time.
+Syzygo refuses an existing one.
 
 The regular file and audio controls work here. Keep all your choices
 inside the trial folder. **Save still updates a file you open elsewhere.**
@@ -225,6 +226,14 @@ For a test report, keep the command output, the build revision, macOS
 version and the output you used. Include any gap, click or lag you heard.
 When trying another output, check that the normal app stops on a device
 change and waits for Play after reconnecting.
+
+To follow the same parts in the editor, open `ThreeLimbs.json` in a
+[trial folder](#try-the-editor-with-a-separate-profile). Lower the
+volume and press **Play**. The kick repeats after four steps, the
+pedal after three and the ride bell after five. They start together
+again after 15 beats, or nine seconds at 100 BPM. Try **Solo** on
+each track in turn to hear it by itself. Turn Solo off before choosing
+the next track. Press **Stop** when finished.
 
 ## Compare the sounds
 
