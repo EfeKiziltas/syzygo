@@ -46,6 +46,7 @@ func (c canvas) columns(g geometry) int {
 
 type rowState struct {
 	notation widget.Editor
+	history  textHistory
 	keyHover hoverArea
 	last     string
 	making   bool

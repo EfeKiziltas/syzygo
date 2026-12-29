@@ -119,6 +119,7 @@ widget has no reason to write files or notify every consumer of a mute.
 | Saved musical work | Storage projection of the playable document | Sound relationships, selected WAV, EQ and mute |
 | Practice settings | App, across launches, outside pattern history | Metronome and count-in |
 | Window | Gio, keyed by stable identity | Focus, open inspector, drag and scroll position |
+| [Text field](internal/ui/text_history.go) | UI, up to 100 local edits since the document supplied the value | Undo a correction and restore the selected letters |
 | Prepared playback | App prepares it, player accepts it | Timing, immutable samples and strip values |
 | Live audio | Renderer alone | Running phases, voices, filter memories and gain ramps |
 | File job | Worker until completion | The exact pattern and settings selected for an export |

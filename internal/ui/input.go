@@ -55,6 +55,7 @@ type numberEdit struct {
 	integer
 	id          string
 	field       widget.Editor
+	history     textHistory
 	last        string
 	valid, seen bool
 }
@@ -68,16 +69,7 @@ func (v *View) readInputs(gtx layout.Context) {
 	}
 	if n := v.number; n != nil {
 		n.seen = false
-		done := false
-		for {
-			ev, ok := n.field.Update(gtx)
-			if !ok {
-				break
-			}
-			if _, ok := ev.(widget.SubmitEvent); ok {
-				done = true
-			}
-		}
+		_, done := n.history.read(gtx, &n.field)
 		if s := n.field.Text(); s != n.last {
 			n.last = s
 			i, err := strconv.Atoi(s)
@@ -102,11 +94,7 @@ func (v *View) readInputs(gtx layout.Context) {
 	if r == nil || !gtx.Focused(&r.notation) {
 		return
 	}
-	for {
-		if _, ok := r.notation.Update(gtx); !ok {
-			break
-		}
-	}
+	r.history.read(gtx, &r.notation)
 	if value := r.notation.Text(); value != r.last {
 		v.beginEdit(&r.notation, gtx.Now)
 		r.last = value
@@ -199,7 +187,7 @@ func (c canvas) amount(b box, id, name string, style numberStyle, n integer) {
 			e.Filter += "-+"
 		}
 		e.MaxLen = max(len(strconv.Itoa(n.high)), len(strconv.Itoa(n.low)))
-		e.SetText(text)
+		edit.history.open(e, text)
 		e.SetCaret(0, len(text))
 		c.number = edit
 		c.gtx.Execute(key.FocusCmd{Tag: e})

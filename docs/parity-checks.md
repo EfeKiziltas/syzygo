@@ -857,8 +857,18 @@ They cover consecutive history commands, final input on Save, cancellation
 and a stale reply during a second sheet. New Instrument checks its preset
 and track limit again at delivery. A new menu generation protects question
 boundaries. Held transport controls and an old menu command cannot act on
-a replacement output. The [text editing tests](../internal/ui/input_test.go)
-exercise Gio's own Undo history for the focused editor.
+a replacement output.
+
+Gio included the initial text in Undo. On opening the ride settings,
+focusing notation and pressing Command-Z cleared `X.x.x..` and marked
+the starter as edited. The [field history](../internal/ui/text_history.go)
+now starts at the displayed value. The [field checks](../internal/ui/text_history_test.go)
+cover a final keystroke arriving with Undo, six rapid commands, the
+100-edit limit, branching after Undo and a pad edit replacing the notation.
+They also check the opening tempo, file path and instrument name.
+The [selection check](../internal/ui/text_test.go)
+undoes a correction to a pasted draft, restores the selected characters
+and redoes the correction with the caret after the new rest.
 
 At `dd1f384` the [native run](https://github.com/EfeKiziltas/syzygo/actions/runs/52410748354)
 passed on both Apple silicon and Intel Macs, and on Linux. On the Macs
@@ -1018,6 +1028,12 @@ under their centre. The caret after the edit was at most one point wide. The
 [Gio text tests](../internal/ui/text_test.go) use the location of the
 third character to place the caret by clicking. They check a change of
 display scale, both ends of a 240-character draft and an empty field.
+
+On [Intel at `ec7cae3`](https://github.com/EfeKiziltas/syzygo/actions/runs/52465049818/job/162304185124)
+the client found a drum emoji and an e with a combining accent by
+index and screen position. Each occupies two UTF-16 units. The field
+refused an edit to half a character. Replacing both whole characters
+with a rest produced `x.X` and cleared the warning.
 
 At 820 × 480 with the metronome, master EQ and four notices visible,
 a [sixteen-track conflict](../internal/ui/access_test.go) was too tall

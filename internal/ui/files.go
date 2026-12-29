@@ -41,6 +41,7 @@ type dialog struct {
 	protected       bool
 	action          fileAction
 	path            widget.Editor
+	history         textHistory
 	lastPath        string
 	message         string
 	focus           bool
@@ -88,7 +89,7 @@ func newDialog(a fileAction, path string) *dialog {
 	path = d.lastPath
 	d.path.SingleLine = true
 	d.path.Submit = true
-	d.path.SetText(path)
+	d.history.open(&d.path, path)
 	end := utf8.RuneCountInString(path)
 	d.path.SetCaret(end, end)
 	return d
@@ -140,7 +141,7 @@ func (c canvas) fileDialog(height int) {
 					}
 					path = filepath.Join(filepath.Dir(src), stem+a.ext())
 				}
-				d.path.SetText(path)
+				d.history.open(&d.path, path)
 				d.path.SetCaret(utf8.RuneCountInString(path), utf8.RuneCountInString(path))
 				d.action = a
 				d.message = ""
@@ -165,16 +166,8 @@ func (c canvas) fileDialog(height int) {
 		c.gtx.Execute(key.FocusCmd{Tag: &d.path})
 		d.focus = false
 	}
-	submit := false
-	for {
-		ev, ok := d.path.Update(c.gtx)
-		if !ok {
-			break
-		}
-		if _, ok := ev.(widget.SubmitEvent); ok {
-			submit = !warn && d.replacePath == ""
-		}
-	}
+	_, submitted := d.history.read(c.gtx, &d.path)
+	submit := submitted && !warn && d.replacePath == ""
 	// SetText also emits ChangeEvent when restoring a failed path. Preserve
 	// its explanation until the user actually changes that path.
 	if current := d.path.Text(); current != d.lastPath {

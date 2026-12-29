@@ -1,0 +1,142 @@
+package ui
+
+import (
+	"path/filepath"
+	"strconv"
+	"testing"
+
+	"gioui.org/io/key"
+	"gioui.org/widget"
+)
+
+func TestOpeningTextIsNotAnEdit(t *testing.T) {
+	w := window(t, 1000, 736)
+	w.EnableAccess(true)
+	w.frame()
+	w.assisted(w.accessItem(t, "button", "Track 1 settings").ID, "press", "")
+	field := func() AccessItem { return w.accessItem(t, "editor", "Track 1 notation") }
+	w.assisted(field().ID, "focus", "")
+	before := field()
+	if !before.Focused || before.Value != "X.x.x.." {
+		t.Fatal(before)
+	}
+	w.shortcut("Z", key.ModShortcut)
+	if f := field(); !f.Focused || f.Value != before.Value || w.session.Dirty() {
+		t.Fatalf("Undo cleared the opening notation: %q, dirty=%t", f.Value, w.session.Dirty())
+	}
+	w.router.Queue(key.EditEvent{Range: key.Range{Start: 2, End: 3}, Text: "g"})
+	w.shortcut("Z", key.ModShortcut)
+	if f := field(); f.Value != before.Value || w.session.Dirty() {
+		t.Fatal("Undo missed a simultaneous edit", f.Value)
+	}
+	w.shortcut("Z", key.ModShortcut|key.ModShift)
+	if f := field(); f.Value != "X.g.x.." || !f.Focused || !w.session.Dirty() {
+		t.Fatal("Redo lost the real edit", f)
+	}
+	w.shortcut("Z", key.ModShortcut)
+	w.shortcut("Z", key.ModShortcut)
+	if f := field(); f.Value != before.Value || w.session.Dirty() || w.session.Editor.CanUndo() {
+		t.Fatal("extra Undo crossed the opening value", f)
+	}
+	// A pad changes the notation outside this field. Its old Redo
+	// must not overwrite the new steps.
+	w.assisted(w.accessItem(t, "button", "Track 1 step 1: accent").ID, "press", "")
+	after := field().Value
+	w.assisted(field().ID, "focus", "")
+	w.shortcut("Z", key.ModShortcut|key.ModShift)
+	w.shortcut("Z", key.ModShortcut)
+	if f := field(); f.Value != after || after == before.Value {
+		t.Fatal("history crossed an edit made with a pad", before.Value, after, f.Value)
+	}
+}
+
+func TestUndoStaysWithTheField(t *testing.T) {
+	check := func(w *testWindow, field *widget.Editor, replacement string) {
+		t.Helper()
+		initial := field.Text()
+		caret, anchor := field.Selection()
+		expect := func(want string) {
+			t.Helper()
+			if got := field.Text(); got != want || !w.router.Source().Focused(field) {
+				t.Fatalf("got %q, expected focus on %q", got, want)
+			}
+		}
+		w.shortcut("Z", key.ModShortcut)
+		expect(initial)
+		w.typeText(t, field, replacement)
+		expect(replacement)
+		w.shortcut("Z", key.ModShortcut)
+		expect(initial)
+		if i, j := field.Selection(); i != caret || j != anchor {
+			t.Fatal("starting selection changed", i, j, caret, anchor)
+		}
+		w.shortcut("Z", key.ModShortcut|key.ModShift)
+		expect(replacement)
+		w.shortcut("Z", key.ModShortcut)
+		w.typeText(t, field, "")
+		w.shortcut("Z", key.ModShortcut|key.ModShift)
+		expect("")
+		w.shortcut("Z", key.ModShortcut)
+		expect(initial)
+	}
+	w := window(t, 1200, 1020)
+	w.activate(t, "tempo")
+	check(w, &w.number.field, "124")
+	w.shortcut(key.NameReturn, 0)
+	if w.session.Dirty() {
+		t.Fatal("tempo Undo left a document change")
+	}
+	w.menu("saveAs")
+	check(w, &w.dialog.path, filepath.Join(t.TempDir(), "Ride.json"))
+	w.shortcut(key.NameEscape, 0)
+	w.activate(t, "1/sound")
+	w.activate(t, "1/ownSound")
+	w.activate(t, "1/make/name")
+	check(w, &w.chooser.field, "Çin")
+}
+
+func TestRapidFieldHistory(t *testing.T) {
+	w := window(t, 820, 480)
+	w.activate(t, "tempo")
+	e := &w.number.field
+	w.typeText(t, e, "137")
+	w.typeText(t, e, "173")
+	for _, redo := range []bool{false, false, false, true, true, false} {
+		mods := key.ModShortcut
+		if redo {
+			mods |= key.ModShift
+		}
+		w.router.Queue(key.Event{Name: "Z", Modifiers: mods, State: key.Press},
+			key.Event{Name: "Z", Modifiers: mods, State: key.Release})
+	}
+	w.frame()
+	if e.Text() != "137" || w.session.Editor.Pattern().BPM != 137 {
+		t.Fatal("lost order across the first edit", e.Text())
+	}
+	w.shortcut("Z", key.ModShortcut|key.ModShift)
+	if e.Text() != "173" || w.session.Editor.Pattern().BPM != 173 {
+		t.Fatal("lost Redo", e.Text())
+	}
+}
+
+func TestFieldHistoryLimit(t *testing.T) {
+	w := window(t, 820, 480)
+	w.activate(t, "tempo")
+	e := &w.number.field
+	for i := 1; i <= 105; i++ {
+		w.router.Queue(key.EditEvent{Range: key.Range{End: e.Len()}, Text: strconv.Itoa(100 + i)})
+		w.frame()
+	}
+	for range 106 {
+		w.router.Queue(key.Event{Name: "Z", Modifiers: key.ModShortcut, State: key.Press})
+	}
+	w.frame()
+	if e.Text() != "105" || w.session.Editor.Pattern().BPM != 105 {
+		t.Fatal("expected to undo the last 100 values", e.Text())
+	}
+	w.typeText(t, e, "137")
+	w.shortcut("Z", key.ModShortcut|key.ModShift)
+	if e.Text() != "137" || len(w.number.history.entries) != 2 {
+		t.Fatal("retained superseded entries", e.Text(), len(w.number.history.entries))
+	}
+}

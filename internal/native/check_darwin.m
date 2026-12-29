@@ -478,6 +478,15 @@ const char *syzygoCheck(uintptr_t view, const char *step, const char *expected, 
                 return "expected both pasted characters to be selected";
             return NULL;
         }
+        if ([action isEqualToString:@"field history"]) {
+            NSMenuItem *entry = find(bar,[NSString stringWithUTF8String:expected]);
+            if (!notation.isAccessibilityFocused || !entry.enabled)
+                return "text history unavailable";
+            // Text commands enter Gio through keyDown:. Let the window
+            // thread return to its event loop before sending the command.
+            dispatch_async(dispatch_get_main_queue(), ^{ invoke(entry); });
+            return NULL;
+        }
         if ([action isEqualToString:@"repair draft"]) {
             [notation setAccessibilitySelectedText:@"."];
             return NULL;

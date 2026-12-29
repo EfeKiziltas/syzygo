@@ -47,6 +47,7 @@ type chooser struct {
 	knob        instrument.Knob
 	message     string
 	field       widget.Editor
+	history     textHistory
 	focus       bool
 	page        int
 	scroll      float32
@@ -92,7 +93,7 @@ func (c canvas) rename(mode choiceMode, t document.Track, text string) {
 	d.field.SingleLine = true
 	d.field.Submit = true
 	d.field.MaxLen = 128
-	d.field.SetText(text)
+	d.history.open(&d.field, text)
 	d.field.SetCaret(len([]rune(text)), 0)
 }
 
@@ -288,17 +289,12 @@ func (c canvas) choiceField(b box, d *chooser) {
 			c.gtx.Execute(key.FocusCmd{Tag: &d.field})
 			d.focus = false
 		}
-		for {
-			ev, ok := d.field.Update(c.gtx)
-			if !ok {
-				break
-			}
-			switch ev.(type) {
-			case widget.ChangeEvent:
-				d.message = ""
-			case widget.SubmitEvent:
-				apply = d.mode != saveToShelf || c.shelf.Named(strings.TrimSpace(d.field.Text())) == nil
-			}
+		changed, submitted := d.history.read(c.gtx, &d.field)
+		if changed {
+			d.message = ""
+		}
+		if submitted {
+			apply = d.mode != saveToShelf || c.shelf.Named(strings.TrimSpace(d.field.Text())) == nil
 		}
 		if d.mode == saveToShelf {
 			d.offered = c.shelf.Named(strings.TrimSpace(d.field.Text()))

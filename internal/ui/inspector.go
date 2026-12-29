@@ -193,9 +193,9 @@ func (c canvas) endTyping(r *rowState) {
 
 func (c canvas) notation(b box, r *rowState, t document.Track, name string) {
 	field := &r.notation
-	if t.Notation() != r.last {
+	if t.Notation() != r.last || len(r.history.entries) == 0 {
 		r.last = t.Notation()
-		field.SetText(r.last)
+		r.history.open(field, r.last)
 	}
 	help := music.SpokenNotationKey
 	if t.Error != "" && c.access != nil {

@@ -399,10 +399,19 @@ func TestAppKitWindow(t *testing.T) {
 	if !d.checkClient("repair draft", draft) {
 		d.perform("repair draft")
 	}
-	d.wait("repair pasted draft", func() bool {
+	repaired := func() bool {
 		row := s.Editor.Pattern().Tracks[0]
 		return row.Cell == "x.X" && row.Error == ""
+	}
+	d.wait("repair pasted draft", repaired)
+	d.check("field history", "Undo")
+	d.wait("undo in focused field", func() bool {
+		row := s.Editor.Pattern().Tracks[0]
+		return row.Notation() == draft && row.Cell == "x.X" && row.Error != ""
 	})
+	d.check("selected draft", "🥁e\u0301")
+	d.check("field history", "Redo")
+	d.wait("redo in focused field", repaired)
 	d.check("press", "Close track settings")
 	d.perform("retired notation")
 	d.perform("undo")

@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"gioui.org/io/key"
 	"gioui.org/io/pointer"
 )
 
@@ -136,5 +137,16 @@ func TestRepairPastedNotation(t *testing.T) {
 	row := w.session.Editor.Pattern().Tracks[0]
 	if f.Value != "x.X" || f.Selection != (TextRange{2, 2}) || string(row.Cell) != f.Value || row.Error != "" {
 		t.Fatalf("expected a rest between two notes: %+v %+v", f, row)
+	}
+	w.shortcut("Z", key.ModShortcut)
+	if f := field(); !f.Focused || f.Value != draft || f.Selection != selectDraft.Selection {
+		t.Fatal("Undo lost the selected draft", f)
+	}
+	if row := w.session.Editor.Pattern().Tracks[0]; row.Cell != "x.X" || row.Error == "" {
+		t.Fatal("Undo changed the last playable notes", row)
+	}
+	w.shortcut("Z", key.ModShortcut|key.ModShift)
+	if f := field(); !f.Focused || f.Value != "x.X" || f.Selection != (TextRange{2, 2}) {
+		t.Fatal("Redo lost the insertion point", f)
 	}
 }

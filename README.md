@@ -116,6 +116,9 @@ the wheel, drag the scrollbar or press Page Up and Page Down. With the
 scrollbar focused, use the arrows for small steps and Home or End to
 jump to the top or bottom. Escape returns Space to the transport.
 
+Whilst typing, Undo and Redo apply to that field. Press Escape to
+leave the field before using Undo on the whole pattern.
+
 ### Keep your work
 
 **Save updates the open file.** Use Save As to try changes on a separate
