@@ -19,11 +19,15 @@ func (w *testWindow) finishSamples(t *testing.T) {
 	timeout := time.After(5 * time.Second)
 	for w.session.Loading() {
 		// A worker can wake the window before a pending Play retry is
-		// due. Honour the timer from that frame as the Gio window does.
+		// due. Only advance to a scheduled frame for that retry. Tests
+		// drive the edit and audition timers independently.
 		var timer <-chan time.Time
-		at, scheduled := w.router.WakeupTime()
-		if scheduled {
-			timer = time.After(at.Sub(w.now))
+		var at time.Time
+		if w.session.WantPlay && !w.session.Player.Requested() {
+			if next, scheduled := w.router.WakeupTime(); scheduled {
+				at = next
+				timer = time.After(at.Sub(w.now))
+			}
 		}
 		select {
 		case <-w.wake:
