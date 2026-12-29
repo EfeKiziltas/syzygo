@@ -114,7 +114,10 @@ If the direct unit reports a jump, the report shows up to four examples.
 A positive number means the sample clock skipped frames. A negative one
 means it went backwards relative to the expected position. Each line
 gives the number of frames sent since opening and whether Play was
-requested at the time. The underrun count includes all such jumps.
+requested at the time. On opening, Syzygo gives the device three silent
+buffers to settle, starting that count again if the sample clock jumps.
+The underrun total includes setup. The report tells you how many occurred
+before Play.
 
 For a test report, keep the command output, the build revision, macOS
 version and the output you used. Include any gap, click or lag you heard.

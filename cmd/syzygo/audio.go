@@ -34,6 +34,9 @@ func audioPattern(kit instrument.Kit) document.Pattern {
 // No saved pattern, recording, recovery copy or user setting is read.
 func checkAudio(kit instrument.Kit) error {
 	fmt.Printf("Syzygo %s · %s/%s\n", buildinfo.Version(), runtime.GOOS, runtime.GOARCH)
+	if revision := buildinfo.Revision(); revision != "" {
+		fmt.Println("Source revision", revision)
+	}
 	p := new(player.Player)
 	d, err := device.Open(p)
 	if err != nil {
@@ -75,6 +78,7 @@ func playCheck(w io.Writer, p *player.Player, plan *audio.Plan, info device.Info
 	var signal bool
 	var longest time.Duration
 	var missing int
+	before := p.Timing().Underruns
 	p.Play(plan)
 	defer p.Stop()
 	for i := range 6 {
@@ -115,7 +119,7 @@ func playCheck(w io.Writer, p *player.Player, plan *audio.Plan, info device.Info
 		problems = append(problems, errors.New("no signal seen at the output"))
 	}
 	if end.Timing.Underruns != 0 {
-		problems = append(problems, fmt.Errorf("output underrun count %d", end.Timing.Underruns))
+		problems = append(problems, fmt.Errorf("output underrun count %d (%d before Play)", end.Timing.Underruns, before))
 	}
 	if missing > 0 {
 		problems = append(problems, fmt.Errorf("output delay unavailable for %d of 6 readings", missing))

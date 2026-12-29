@@ -408,6 +408,15 @@ played the three-limb test to 4.992 beats in 3.01 seconds and stopped.
 Its longest reported delay was 11.41 ms, with two underruns. The timing
 check flagged those even though the installation job passed.
 
+The [next Intel trace](https://github.com/EfeKiziltas/syzygo/actions/runs/52425918528/job/162173256946)
+identified jumps of 1,840 frames after the first 256, then 556 frames
+after 4,096. There were none on reopening. The direct unit now keeps
+playing silence on opening until it sees three buffers without a jump
+between them. The [clock tests](../internal/device/clock_test.go) replay
+the initial skip and check that later skips remain visible. The total
+includes startup. The diagnostic keeps at most four examples and reports
+each jump's size, frame position and Play state.
+
 The [audible check](macos.md#check-playback-and-output-delay) was exercised
 on the [same isolated ALSA output](#underruns-at-a-virtual-output) with
 256-frame periods. At 48 kHz stereo it reached 5.013 beats and stopped.
@@ -502,11 +511,18 @@ The [native checks](../internal/native/check_darwin.m) now require the
 specific slider and overview control, and check that focus cannot stay
 on the slider behind a file sheet.
 
+The [Apple silicon run at `d57cd8c`](https://github.com/EfeKiziltas/syzygo/actions/runs/52426198798/job/162174227259)
+passed these focus, hit, shortcut, conflict and sheet checks. The editor
+hands focus back to AppKit when another window becomes key.
+
 [Batched input tests](../internal/ui/access_test.go) reproduced reversed
 Undo order, a lost notation change and a premature Save or Quit. The
 reader's requests now follow arrival order. The editor finishes a field
 edit or press before using the document for the next command. Stop stays
 immediate. Opening a dialog invalidates the remaining covered targets.
+The [window test](../internal/native/window_test.go) also queues Mute
+immediately before a native close. The close question must reflect that
+edit even when no new Gio frame has arrived.
 
 At 820 × 480 with the ride set to 103 BPM, the
 [rendered frames](../internal/ui/screenshots_test.go) `cycle-wrap` and

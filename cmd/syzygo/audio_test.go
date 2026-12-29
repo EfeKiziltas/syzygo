@@ -45,6 +45,7 @@ func TestAudioCheck(t *testing.T) {
 		{"limit", ""}, {"zero delay", ""}, {"no timestamp", "unavailable for 1 of 6"},
 		{"slow queue", "exceeds"}, {"slow device", "exceeds"}, {"wireless", "wired output"},
 		{"underrun", "underrun"}, {"silent", "no signal"}, {"lost", "device changed"},
+		{"startup", "output underrun count 1 (1 before Play)"},
 		{"frozen", "stopped advancing"}, {"unpaced", "clock differs"}, {"ignores stop", "still playing"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -58,6 +59,9 @@ func TestAudioCheck(t *testing.T) {
 				q.Master = audio.NewStrip(0, [3]int{})
 			}
 			p := new(player.Player)
+			if tc.name == "startup" {
+				p.Underrun()
+			}
 			var log bytes.Buffer
 			var out [512]float32
 			var elapsed time.Duration
