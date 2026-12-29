@@ -1230,7 +1230,7 @@ still needs a listener.
 
 On [Apple silicon at `81cb9ac`](https://github.com/EfeKiziltas/syzygo/actions/runs/52481724396/job/162359142587)
 and [Intel at `757bca0`](https://github.com/EfeKiziltas/syzygo/actions/runs/52482837640/job/162363366795)
-the [accessibility client](../internal/native/check_darwin.m) received
+the [accessibility client](../internal/native/client_darwin.m) received
 all four notifications. Three reported changes to the tempo, the
 notation and the conflict explanation. The fourth reported selection
 of the new ghost note. The client read the conflict on beat 2,
