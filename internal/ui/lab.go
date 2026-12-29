@@ -130,6 +130,7 @@ func (v *View) layoutLab(gtx layout.Context) layout.Dimensions {
 	body.Constraints = layout.Exact(image.Pt(size.X, max(1, size.Y-c.px(y))))
 	pos := op.Offset(image.Pt(0, c.px(y))).Push(gtx.Ops)
 	var heights [2]int
+	beforeScroll := v.list.Position
 	v.list.Layout(body, 1, func(ctx layout.Context, _ int) layout.Dimensions {
 		row := canvas{View: v, gtx: ctx, width: c.width, slot: 1}
 		heights[1] = row.px(row.maker(0, s.Current.Row(), v.row(1), "lab/", "Sound Lab "))
@@ -147,7 +148,7 @@ func (v *View) layoutLab(gtx layout.Context) layout.Dimensions {
 	case v.chooser != nil:
 		c.bound(v.chooser).choiceDialog(c.dp(size.Y))
 	}
-	v.navigate(gtx, c.px(y), heights[:])
+	v.navigate(gtx, c.px(y), heights[:], beforeScroll)
 	c.finishAccess(c.px(y), heights[:])
 	v.finishScroll(heights[1:])
 	v.finishInputs(gtx)

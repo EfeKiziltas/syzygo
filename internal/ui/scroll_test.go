@@ -110,6 +110,36 @@ func TestScrollRechecksTargets(t *testing.T) {
 	}
 }
 
+func TestWheelMovesFocusOffClippedControls(t *testing.T) {
+	for _, amount := range []float32{34, 89, 221} {
+		w := window(t, 820, 480)
+		w.EnableAccess(true)
+		w.focusButton(t, "1/mute")
+		w.router.Queue(key.Event{Name: key.NameSpace, State: key.Press})
+		w.frame()
+		w.router.Queue(pointer.Event{Source: pointer.Mouse, Kind: pointer.Scroll,
+			Scroll: f32.Pt(0, amount), Position: f32.Pt(400, 370)})
+		w.frame()
+		w.frame()
+		w.router.Queue(key.Event{Name: key.NameSpace, State: key.Release})
+		w.frame()
+		if amount == 34 {
+			w.wantFocus(t, "1/mute")
+			if !w.session.Editor.Pattern().Tracks[0].Muted {
+				t.Fatal("lost press on a visible control")
+			}
+			continue
+		}
+		if !w.accessItem(t, "scrollbar", "Tracks and overview").Focused {
+			t.Fatal("no visible focus after scrolling", w.nav.last.id)
+		}
+		w.shortcut(key.NameSpace, 0)
+		if w.session.Dirty() || w.session.WantPlay {
+			t.Fatal("Space acted on a hidden button or the transport", amount)
+		}
+	}
+}
+
 func TestScrollKeysAndPointer(t *testing.T) {
 	w := window(t, 820, 480)
 	w.EnableAccess(true)

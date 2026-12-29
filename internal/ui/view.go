@@ -244,6 +244,8 @@ func (v *View) Layout(gtx layout.Context) layout.Dimensions {
 	p := v.session.Editor.Pattern()
 	g := c.geometry()
 	h := max(1, size.Y-c.px(y))
+	var heights [document.MaxTracks + 3]int
+	c.fitFocusedRow(p, g, h, heights[:])
 	if v.reveal != 0 {
 		c.showRow(p, g, h)
 		v.reveal = 0
@@ -252,7 +254,7 @@ func (v *View) Layout(gtx layout.Context) layout.Dimensions {
 	body.Constraints = layout.Exact(image.Pt(size.X, h))
 	pos := op.Offset(image.Pt(0, c.px(y))).Push(gtx.Ops)
 	var plot cyclePlot
-	var heights [document.MaxTracks + 3]int
+	beforeScroll := v.list.Position
 	v.list.Layout(body, len(p.Tracks)+3, func(ctx layout.Context, i int) layout.Dimensions {
 		row := canvas{View: v, gtx: ctx, width: c.width, slot: i}
 		var height int
@@ -307,7 +309,7 @@ func (v *View) Layout(gtx layout.Context) layout.Dimensions {
 		}
 		modal.bound(v.dialog).fileDialog(c.dp(size.Y))
 	}
-	v.navigate(gtx, c.px(y), heights[:len(p.Tracks)+3])
+	v.navigate(gtx, c.px(y), heights[:len(p.Tracks)+3], beforeScroll)
 	if v.access != nil {
 		canvas{View: v, gtx: gtx, width: c.width}.finishAccess(c.px(y), heights[:])
 	}

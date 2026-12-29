@@ -9,7 +9,6 @@ import (
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/op/clip"
-	"gioui.org/unit"
 	"gioui.org/widget"
 )
 
@@ -26,6 +25,8 @@ type focusSite struct {
 
 type navigation struct {
 	sites                    []focusSite
+	viewport                 image.Point
+	scale                    float32
 	last, back               focusSite
 	modal, entering, pointer bool
 	restore                  focusSite
@@ -237,7 +238,7 @@ func (n *navigation) nearby(last focusSite) int {
 
 // Tab follows reading order. Direction keys stay inside a choice grid
 // and find the nearest column in an incomplete final row.
-func (v *View) navigate(gtx layout.Context, top int, heights []int) {
+func (v *View) navigate(gtx layout.Context, top int, heights []int, before layout.Position) {
 	n := &v.nav
 	if n.modal && n.pointer {
 		n.back = focusSite{}
@@ -245,6 +246,7 @@ func (v *View) navigate(gtx layout.Context, top int, heights []int) {
 	if len(n.sites) == 0 || n.modal != v.modalOpen() {
 		return
 	}
+	v.focusAfterScroll(gtx, top, heights, before)
 	current := -1
 	for i, s := range n.sites {
 		if gtx.Focused(s.tag) {
@@ -315,15 +317,8 @@ func (v *View) navigate(gtx layout.Context, top int, heights []int) {
 		gtx.Execute(key.FocusCmd{Tag: s.tag})
 		gtx.Execute(op.InvalidateCmd{})
 	}
-	if !n.modal && s.row > 0 && (s.tag != n.last.tag || s.row != n.last.row) {
-		p := &v.list.Position
-		start := top + rowTop(*p, heights, s.row)
-		a := start + gtx.Dp(unit.Dp(s.b.y-4))
-		z := start + gtx.Dp(unit.Dp(s.b.y+s.b.h+4))
-		if delta := min(0, a-top) + max(0, z-gtx.Constraints.Max.Y); delta != 0 {
-			p.Offset += delta
-			gtx.Execute(op.InvalidateCmd{})
-		}
+	if !n.modal && s.row > 0 && v.scroll != nil {
+		v.revealFocus(gtx, top, heights, s)
 	}
 	n.last = s
 }

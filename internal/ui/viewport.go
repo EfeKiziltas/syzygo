@@ -1,6 +1,8 @@
 package ui
 
 import (
+	"image"
+
 	"gioui.org/layout"
 
 	"github.com/EfeKiziltas/syzygo/internal/document"
@@ -70,6 +72,30 @@ func (c canvas) completeHeights(p document.Pattern, g geometry, heights []int) {
 	heights[len(p.Tracks)+1] = c.px(addTrackHeight)
 	if last := len(p.Tracks) + 2; heights[last] == 0 {
 		heights[last] = c.px(c.overviewHeight(len(p.Tracks)))
+	}
+}
+
+// When the window shrinks or moves between screens, make sure Gio
+// still lays out the focused row. Otherwise it can retire a field or
+// button before revealFocus gets the chance to scroll it into view.
+func (c canvas) fitFocusedRow(p document.Pattern, g geometry, space int, heights []int) {
+	n := &c.nav
+	size, scale := image.Pt(c.width, space), c.gtx.Metric.PxPerDp
+	resized := size != n.viewport || scale != n.scale
+	n.viewport, n.scale = size, scale
+	// A sheet may have had focus throughout the resize. Its opener
+	// still needs to be in the list when the sheet closes.
+	row := n.restore.row
+	if row == 0 && resized && c.gtx.Focused(n.last.tag) {
+		row = n.last.row
+	}
+	if row == 0 || row > len(p.Tracks)+2 || c.reveal != 0 {
+		return
+	}
+	c.completeHeights(p, g, heights)
+	pos := c.list.Position
+	if pos.First > row || rowTop(pos, heights, row) >= space {
+		c.list.ScrollTo(row)
 	}
 }
 

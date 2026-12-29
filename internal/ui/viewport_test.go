@@ -5,6 +5,7 @@ import (
 	"image"
 	"testing"
 
+	"gioui.org/io/key"
 	"gioui.org/io/pointer"
 	"gioui.org/layout"
 	"gioui.org/unit"
@@ -66,6 +67,51 @@ func TestSmallWorkArea(t *testing.T) {
 	ctx := layout.Context{Metric: unit.Metric{PxPerDp: 2, PxPerSp: 2.4}, Constraints: layout.Exact(image.Pt(1230, 720))}
 	if m := fitWindow(ctx).Metric; m.PxPerDp != 1.5 || m.PxPerSp < 1.799 || m.PxPerSp > 1.801 {
 		t.Fatal("lost font scale", m)
+	}
+}
+
+func TestFocusWhenWindowShrinks(t *testing.T) {
+	for _, tc := range []struct {
+		id    string
+		sheet bool
+	}{{"1/listen", false}, {"15/solo", false}, {"nextConflict", false}, {"nextConflict", true}} {
+		t.Run(fmt.Sprintf("%s/sheet=%t", tc.id, tc.sheet), func(t *testing.T) {
+			id := tc.id
+			w := window(t, 1300, 2260)
+			w.EnableAccess(true)
+			if id == "1/listen" {
+				w.activate(t, "1/sound")
+			} else {
+				for range 12 {
+					w.session.Editor.Add(w.session.Kit)
+				}
+				w.frame()
+			}
+			w.focusButton(t, id)
+			before := w.access.ids[w.nav.last.tag]
+			var panel PanelRequest
+			if tc.sheet {
+				w.NativePanels(true)
+				w.shortcut("O", key.ModShortcut)
+				var ok bool
+				panel, ok = w.TakePanel()
+				if !ok || !panel.Open {
+					t.Fatal("no open sheet")
+				}
+			}
+			w.size = image.Pt(820, 480)
+			if tc.sheet {
+				w.frame()
+				w.AnswerPanel(panel.ID, "", nil)
+			}
+			for range 4 {
+				w.frame()
+			}
+			w.wantFocus(t, id)
+			if before == 0 || w.access.ids[w.nav.last.tag] == 0 {
+				t.Fatal("reader lost the focused control")
+			}
+		})
 	}
 }
 

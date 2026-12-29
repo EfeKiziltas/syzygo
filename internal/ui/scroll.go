@@ -27,6 +27,49 @@ func (s *bodyScroll) seek(px int) {
 	s.next, s.pending = px, true
 }
 
+func (v *View) focusRect(gtx layout.Context, top int, heights []int, s focusSite) image.Rectangle {
+	rect := canvas{gtx: gtx}.rect(s.b)
+	return rect.Add(image.Pt(0, top+rowTop(v.list.Position, heights, s.row)))
+}
+
+// A wheel or trackpad can move a focused control behind the transport.
+// Gio may keep the row for layout, so move focus to the visible scrollbar
+// before another key can edit a hidden control or its neighbour.
+func (v *View) focusAfterScroll(gtx layout.Context, top int, heights []int, before layout.Position) {
+	n := &v.nav
+	if v.scroll == nil || n.last.row == 0 || n.modal || n.pointer || n.restore.tag != nil || n.tab.row != 0 {
+		return
+	}
+	now := v.list.Position
+	if before.First >= len(heights) || rowTop(before, heights, 0) == rowTop(now, heights, 0) || !gtx.Focused(n.last.tag) {
+		return
+	}
+	if i := n.find(n.last); i >= 0 {
+		rect := v.focusRect(gtx, top, heights, n.sites[i])
+		if rect.In(image.Rectangle{Min: image.Pt(0, top), Max: gtx.Constraints.Max}) {
+			return
+		}
+	}
+	n.restore = focusSite{tag: v.scroll, id: "scroll"}
+}
+
+// A resize can clip a control without moving keyboard focus. Leave the
+// current frame's geometry intact until the reader has seen it.
+func (v *View) revealFocus(gtx layout.Context, top int, heights []int, s focusSite) {
+	rect := v.focusRect(gtx, top, heights, s)
+	bottom := gtx.Constraints.Max.Y
+	last := v.nav.last
+	if last.tag == s.tag && last.row == s.row && rect.Min.Y >= top && rect.Max.Y <= bottom {
+		return
+	}
+	margin := gtx.Dp(4)
+	delta := min(0, rect.Min.Y-top-margin) + max(0, rect.Max.Y-bottom+margin)
+	if delta != 0 {
+		v.scroll.seek(max(0, delta-rowTop(v.list.Position, heights, 0)))
+		gtx.Execute(op.InvalidateCmd{})
+	}
+}
+
 // Keep the position used for drawing until the last hit and accessibility
 // bounds in this frame have been checked. Skip straight to the target row.
 func (v *View) finishScroll(heights []int) {
