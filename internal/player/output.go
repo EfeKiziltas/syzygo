@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"sync/atomic"
 	"time"
 
 	"github.com/EfeKiziltas/syzygo/internal/audio"
@@ -60,6 +61,52 @@ func (p *Player) ReportOutput(frames, queued int) {
 		delay = uint32(queued) + 1
 	}
 	p.timing.Store(uint64(uint32(frames))<<32 | uint64(delay))
+	if p.meter != nil && p.status.active.Load() != nil {
+		p.meter.record(delay, p.status.peak.Load() != 0)
+	}
+}
+
+// NewMeasured creates a diagnostic player. The usual player only needs
+// the most recent report to draw the playhead.
+func NewMeasured() *Player { return &Player{meter: new(outputMeter)} }
+
+type outputMeter struct {
+	buffers, missing atomic.Uint64
+	maxFrames        atomic.Uint32
+	signal           atomic.Bool
+}
+
+// Only the render thread writes these totals. Encoded delays include
+// one extra frame so zero distinguishes an unavailable timestamp.
+func (m *outputMeter) record(delay uint32, signal bool) {
+	if delay == 0 {
+		m.missing.Add(1)
+	} else if delay-1 > m.maxFrames.Load() {
+		m.maxFrames.Store(delay - 1)
+	}
+	if signal && !m.signal.Load() {
+		m.signal.Store(true)
+	}
+	m.buffers.Add(1)
+}
+
+type OutputStats struct {
+	Buffers, Missing uint64
+	Longest          time.Duration
+	Signal           bool
+}
+
+// Measurements counts every buffer delivered during playback, including
+// those between progress readings. Read after Stop for the final totals.
+func (p *Player) Measurements() OutputStats {
+	m := p.meter
+	if m == nil {
+		return OutputStats{}
+	}
+	return OutputStats{
+		Buffers: m.buffers.Load(), Missing: m.missing.Load(), Signal: m.signal.Load(),
+		Longest: time.Duration(m.maxFrames.Load()) * time.Second / time.Duration(p.Rate()),
+	}
 }
 
 func (p *Player) Underrun() { p.underruns.Add(1) }

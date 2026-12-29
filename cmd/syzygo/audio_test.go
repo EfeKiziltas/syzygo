@@ -105,7 +105,9 @@ func TestAudioCheck(t *testing.T) {
 	}
 	plan := app.NewLibrary(audio.Rate).Prepare(audioPattern(kit), app.DefaultPractice())
 	for _, tc := range []struct{ name, want string }{
-		{"limit", ""}, {"zero delay", ""}, {"no timestamp", "unavailable for 1 of 6"},
+		{"limit", ""}, {"zero delay", ""}, {"no timestamp", "unavailable for 564 of 564"},
+		{"brief spike", "exceeds"}, {"brief gap", "unavailable for 1 of 564"},
+		{"no reports", "no output buffers"},
 		{"slow queue", "exceeds"}, {"slow device", "exceeds"}, {"wireless", "wired output"},
 		{"underrun", "underrun"}, {"silent", "no signal"}, {"lost", "device changed"},
 		{"startup", "output underrun count 1 (1 before Play)"},
@@ -121,7 +123,7 @@ func TestAudioCheck(t *testing.T) {
 			if tc.name == "silent" {
 				q.Master = audio.NewStrip(0, [3]int{})
 			}
-			p := new(player.Player)
+			p := player.NewMeasured()
 			if tc.name == "startup" {
 				p.Underrun()
 			}
@@ -142,14 +144,22 @@ func TestAudioCheck(t *testing.T) {
 				if tc.name == "unpaced" {
 					n *= 2
 				}
-				for n > 0 {
+				for i := 0; n > 0; i++ {
 					frames := min(n, len(out)/2)
 					p.RenderChannels(out[:frames*2], 2)
 					n -= frames
-				}
-				delay := 960 // exactly 20 ms
-				if reads == 2 {
+					delay := 960 // exactly 20 ms
 					switch tc.name {
+					case "no reports":
+						continue
+					case "brief spike":
+						if reads == 2 && i == 1 {
+							delay++
+						}
+					case "brief gap":
+						if reads == 2 && i == 1 {
+							delay = -1
+						}
 					case "no timestamp":
 						delay = -1
 					case "slow queue":
@@ -157,10 +167,12 @@ func TestAudioCheck(t *testing.T) {
 					case "zero delay":
 						delay = 0
 					case "underrun":
-						p.Underrun()
+						if reads == 2 && i == 1 {
+							p.Underrun()
+						}
 					}
+					p.ReportOutput(frames, delay)
 				}
-				p.ReportOutput(256, delay)
 				return elapsed, nil
 			})
 			if p.Requested() {
@@ -173,6 +185,7 @@ func TestAudioCheck(t *testing.T) {
 				return
 			}
 			if err != nil || elapsed != 3300*time.Millisecond || reads != 7 || strings.Count(log.String(), " beats · ") != 6 ||
+				!strings.Contains(log.String(), "564 playback buffers") ||
 				!strings.Contains(log.String(), "5.000 beats") || !strings.Contains(log.String(), "Stopped") || p.State().Playing {
 				t.Fatalf("check failed: %v\n%s", err, &log)
 			}

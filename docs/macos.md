@@ -96,9 +96,12 @@ at 100 BPM. Listen for kick, pedal hi-hat and ride bell at different
 intervals. There should be no count-in. The check reads no saved work.
 
 Expect six increasing beat readings about half a second apart, reaching
-about five beats, then **Stopped**. The report includes the backend, output type,
-channel count, sample rate, actual buffer size and any underruns. The
-delay uses the last frame sent to Core Audio. The direct audio unit uses
+about five beats, then **Stopped**. The check measures every playback
+buffer, including those between readings. Look below **Stopped** for the
+buffer count and the longest measured delay. The report includes the
+backend, output type, channel count, sample rate, actual buffer size and
+any underruns. The delay uses the last frame sent to Core Audio.
+The direct audio unit uses
 the presentation timestamp and the queue fallback uses its sample clock.
 When available, the separate device figure uses buffer size, latency
 and safety offset, as in

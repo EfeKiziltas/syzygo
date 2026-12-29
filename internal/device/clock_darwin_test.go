@@ -20,7 +20,7 @@ func TestCoreAudioClock(t *testing.T) {
 	}
 	for _, name := range []string{"open", "reopen", "queue fallback"} {
 		t.Run(name, func(t *testing.T) {
-			p := new(player.Player)
+			p := player.NewMeasured()
 			d, err := openCoreAudio(p, name != "queue fallback")
 			if errors.Is(err, errNoDevice) {
 				t.Skip(err)
@@ -70,6 +70,11 @@ func TestCoreAudioClock(t *testing.T) {
 			t.Logf("clock %.3f beats, timing %+v, delay %s", s.Position.Beat, s.Timing, s.Timing.Latency())
 			p.Stop()
 			wait("stop", func(s player.State) bool { return !s.Requested && !s.Playing })
+			stats := p.Measurements()
+			t.Logf("playback buffers %+v", stats)
+			if stats.Buffers == 0 || stats.Signal {
+				t.Fatal("expected reports for silent buffers")
+			}
 			if changes := d.Info().ClockJumps; len(changes) > 0 {
 				t.Logf("sample clock changes %+v", changes)
 			}

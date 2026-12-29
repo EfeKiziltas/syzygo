@@ -37,7 +37,7 @@ func checkAudio(kit instrument.Kit) error {
 	if revision := buildinfo.Revision(); revision != "" {
 		fmt.Println("Source revision", revision)
 	}
-	p := new(player.Player)
+	p := player.NewMeasured()
 	d, err := device.Open(p)
 	if err != nil {
 		return fmt.Errorf("open output: %w", err)
@@ -75,9 +75,6 @@ func playCheck(w io.Writer, p *player.Player, plan *audio.Plan, info device.Info
 		fmt.Fprintf(w, "Device buffer %d + latency %d + safety %d frames = %s\n", info.BufferFrames, info.LatencyFrames, info.SafetyFrames, hardware)
 	}
 	var beat float64
-	var signal bool
-	var longest time.Duration
-	var missing int
 	before := p.Timing().Underruns
 	p.Play(plan)
 	defer p.Stop()
@@ -91,13 +88,9 @@ func playCheck(w io.Writer, p *player.Player, plan *audio.Plan, info device.Info
 			return fmt.Errorf("output stopped advancing at reading %d", i+1)
 		}
 		beat = s.Position.Beat
-		signal = signal || s.Peak > 0
 		delay := "unavailable"
 		if s.Timing.Measured {
 			delay = s.Timing.Latency().String()
-			longest = max(longest, s.Timing.Latency())
-		} else {
-			missing++
 		}
 		fmt.Fprintf(w, "%.2f s · %.3f beats · %d frames · output delay %s · underruns %d\n",
 			elapsed.Seconds(), beat, s.Timing.Frames, delay, s.Timing.Underruns)
@@ -114,24 +107,33 @@ func playCheck(w io.Writer, p *player.Player, plan *audio.Plan, info device.Info
 		return errors.New("output still playing 300 ms after Stop")
 	}
 	fmt.Fprintln(w, "Stopped")
+	stats := p.Measurements()
+	if stats.Buffers == 0 {
+		return errors.New("no output buffers reported during playback")
+	}
+	if stats.Buffers == stats.Missing {
+		fmt.Fprintf(w, "%d playback buffers · no measured output delay\n", stats.Buffers)
+	} else {
+		fmt.Fprintf(w, "%d playback buffers · longest reported output delay %s (limit %s)\n", stats.Buffers, stats.Longest, outputLimit)
+	}
 	var problems []error
-	if !signal {
+	if !stats.Signal {
 		problems = append(problems, errors.New("no signal seen at the output"))
 	}
 	if end.Timing.Underruns != 0 {
 		problems = append(problems, fmt.Errorf("output underrun count %d (%d before Play)", end.Timing.Underruns, before))
 	}
-	if missing > 0 {
-		problems = append(problems, fmt.Errorf("output delay unavailable for %d of 6 readings", missing))
+	if stats.Missing > 0 {
+		problems = append(problems, fmt.Errorf("output delay unavailable for %d of %d playback buffers", stats.Missing, stats.Buffers))
 	}
 	if info.Wireless {
 		problems = append(problems, errors.New("use built-in speakers or a wired output for the 20 ms check"))
-	} else if max(longest, hardware) > outputLimit {
+	} else if max(stats.Longest, hardware) > outputLimit {
 		problems = append(problems, fmt.Errorf("reported delay exceeds the %s limit", outputLimit))
 	}
 	if err := errors.Join(problems...); err != nil {
 		return err
 	}
-	fmt.Fprintf(w, "Clock advanced and Stop worked. Longest reported output delay %s (limit %s).\n", longest, outputLimit)
+	fmt.Fprintln(w, "Clock advanced and Stop worked.")
 	return nil
 }

@@ -131,3 +131,45 @@ func TestConfiguredOutput(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+func TestOutputMeasurements(t *testing.T) {
+	p := NewMeasured()
+	if err := p.Configure(44100); err != nil {
+		t.Fatal(err)
+	}
+	a := plan()
+	a.Rate = p.Rate()
+	var out [512]float32
+	send := func(queued int) {
+		p.RenderChannels(out[:], 2)
+		p.ReportOutput(len(out)/2, queued)
+	}
+	send(-1) // silent priming
+	p.Play(a)
+	send(0) // the only signal, with a measured zero delay
+	send(882)
+	send(-1)
+	send(441)
+	if p.State().Peak != 0 || p.Timing().Latency() != 10*time.Millisecond {
+		t.Fatal("wanted a quiet final callback at 10 ms")
+	}
+	p.Stop()
+	send(44100) // outside playback
+	if got, want := p.Measurements(), (OutputStats{Buffers: 4, Missing: 1, Longest: 20 * time.Millisecond, Signal: true}); got != want {
+		t.Fatalf("got %+v, want %+v", got, want)
+	}
+	p.Play(a)
+	if n := testing.AllocsPerRun(1000, func() {
+		send(1024)
+		send(-1)
+	}); n != 0 {
+		t.Fatal("allocations during the output check", n)
+	}
+	// The editor uses a zero Player. It reports current latency only.
+	p = new(Player)
+	p.Play(plan())
+	send(480)
+	if p.Timing().Latency() != 10*time.Millisecond || p.Measurements() != (OutputStats{}) {
+		t.Fatal("ordinary playback recorded extra measurements")
+	}
+}

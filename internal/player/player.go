@@ -30,6 +30,7 @@ type Player struct {
 	mixer             audio.Mixer
 	status            report
 	timing, underruns atomic.Uint64
+	meter             *outputMeter // optional, fixed before the first callback
 }
 
 // Play always rewinds, even if Stop and Play both arrived between buffers.

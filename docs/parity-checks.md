@@ -436,6 +436,20 @@ the initial skip and check that later skips remain visible. The total
 includes startup. The diagnostic keeps at most four examples and reports
 each jump's size, frame position and Play state.
 
+The [installed Apple silicon trial at `132a6b4`](https://github.com/EfeKiziltas/syzygo/actions/runs/52426545446/job/162177334459)
+reached 5.022 beats in 3.01 seconds. The host reported a 48 kHz built-in
+route with 256-frame buffers and a 100-frame safety offset. Its longest
+of six readings was 12.69 ms. It stopped without an underrun. On the Intel
+host a separate WAV test timed out while preparing the starter sounds.
+The [test](../internal/ui/files_test.go) now opens the starter before
+selecting the missing WAV and verifies the fallback before recovery.
+
+The [installed Intel trial at `edc6e1e`](https://github.com/EfeKiziltas/syzygo/actions/runs/52427104399/job/162179196383)
+reported one jump of 1,816 frames after the first 256, before Play.
+It reached 5.012 beats in 3.01 seconds with no further jumps and stopped.
+The longest of six delay readings was 11.47 ms. On the same host both
+silent direct openings ran without a discontinuity.
+
 The [audible check](macos.md#check-playback-and-output-delay) was exercised
 on the [same isolated ALSA output](#underruns-at-a-virtual-output) with
 256-frame periods. At 48 kHz stereo it reached 5.013 beats and stopped.
@@ -446,6 +460,17 @@ underrun, a 1,024-frame period with about 64 ms queued and an unpaced
 null driver each failed for the expected reason. The
 [portable tests](../cmd/syzygo/audio_test.go) cover the 20 ms boundary,
 missing timestamps, a lost output and a delayed Stop.
+
+The [diagnostic player](../internal/player/output_test.go) now records
+the longest delay, missing timestamps and presence of signal across all
+playback buffers. The ordinary editor keeps only the current timing.
+In a 564-buffer simulation, a single delay one frame over 20 ms or a
+single missing timestamp between progress readings used to pass. Each
+now fails. With the isolated ALSA output the longest delay was 17.39 ms
+over 519 mono buffers at 44.1 kHz and 15.98 ms over 564 stereo buffers
+at 48 kHz. At 96 kHz with six channels, the longest delay was 7.98 ms
+over 1,125 buffers and the check failed on one driver underrun. A forced
+underrun, a 1,024-frame period and an unpaced driver still failed.
 
 ## Menu actions and file sheets
 
