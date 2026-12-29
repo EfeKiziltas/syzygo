@@ -5,7 +5,6 @@ import (
 	"strings"
 
 	"gioui.org/font"
-	"gioui.org/io/key"
 	"gioui.org/layout"
 	"gioui.org/op"
 
@@ -93,21 +92,7 @@ func (c canvas) exportFormats(height int) {
 	c.fill(b, 12, panel)
 	c.stroke(b, 12, edge)
 	c.text(box{b.x + 24, b.y + 12, 360, 36}, "Export", 20, font.Bold, foreground, layout.W)
-	cancel := c.iconButton(box{b.x + b.w - 54, b.y + 8, 32, 32}, "file.cancel", "Cancel", closeIcon, true)
-	for {
-		e, ok := c.gtx.Event(key.Filter{Name: key.NameEscape})
-		if !ok {
-			break
-		}
-		if k, ok := e.(key.Event); ok && k.State == key.Press {
-			cancel = true
-		}
-	}
-	if cancel {
-		c.cancelDialog()
-		c.gtx.Execute(op.InvalidateCmd{})
-		return
-	}
+	c.iconButton(box{b.x + b.w - 54, b.y + 8, 32, 32}, cancelFileID, "Cancel", closeIcon, true)
 	for i, action := range []fileAction{wavFile, midiFile, svgFile} {
 		label := [...]string{"WAV audio", "MIDI notes", "SVG overview"}[i]
 		if c.chip(box{b.x + 24 + 149*i, b.y + 66, 139, 36}, "file."+strings.ToUpper(action.ext()[1:]), label, label, false, mint) {

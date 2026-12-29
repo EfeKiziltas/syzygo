@@ -1,0 +1,102 @@
+package ui
+
+import (
+	"slices"
+
+	"gioui.org/io/event"
+	"gioui.org/io/key"
+	"gioui.org/op"
+)
+
+// The same targets handle pointer, keyboard and reader activation.
+const (
+	closeNoticeID  = "alerts.close"
+	cancelChoiceID = "choice/cancel"
+	closeChoiceID  = "choice/close"
+	cancelFileID   = "file.cancel"
+	keepEditingID  = "quit.cancel"
+)
+
+// A dialog still owns the keystrokes that arrived while it covered
+// the window. Leave Quit for the window's normal close check.
+var dialogKeys = slices.Concat(editCommands, leavingKeys, []event.Filter{
+	openKey, saveKey, exportKey, overviewKey, key.Filter{Name: "N", Required: key.ModShortcut},
+})
+
+// Process Cancel against the controls that are still on screen. Restore
+// the editor's targets and reading order in the frame that uncovers it.
+func (c canvas) beginControls() canvas {
+	c.nav.begin(c.gtx, c.modalOpen())
+	if !c.modalOpen() {
+		return c
+	}
+	if !c.cancelModal() {
+		c.gtx = c.gtx.Disabled()
+		return c
+	}
+	for {
+		if _, ok := c.gtx.Event(dialogKeys...); !ok {
+			break
+		}
+	}
+	if c.nav.pointer {
+		c.nav.back = focusSite{}
+	}
+	c.nav.scope(false)
+	// A dialog can be cancelled immediately after opening, before the
+	// controls behind it have had a chance to retire their pending clicks.
+	clear(c.controls)
+	clear(c.sliders)
+	return c
+}
+
+func (c canvas) cancelModal() bool {
+	switch {
+	case c.session.Offer != nil:
+		return false
+	case c.details != nil:
+		if !c.cancelled(closeNoticeID) {
+			return false
+		}
+		c.details = nil
+	case c.confirmClose:
+		if !c.bound(c.question).cancelled(keepEditingID) {
+			return false
+		}
+		c.confirmClose = false
+	case c.busy:
+		return false
+	case c.chooser != nil:
+		if !c.bound(c.chooser).cancelled(closeChoiceID, cancelChoiceID) {
+			return false
+		}
+		c.chooser = nil
+	case c.dialog != nil && (!c.dialog.native || c.dialog.formats):
+		if !c.bound(c.dialog).cancelled(cancelFileID) {
+			return false
+		}
+		c.cancelDialog()
+	default:
+		return false
+	}
+	c.gtx.Execute(key.FocusCmd{})
+	c.gtx.Execute(op.InvalidateCmd{})
+	return true
+}
+
+func (c canvas) cancelled(ids ...string) bool {
+	for _, id := range ids {
+		if c.takeClick(c.controls[id]) {
+			return true
+		}
+	}
+	for {
+		ev, ok := c.gtx.Event(key.Filter{Name: key.NameEscape})
+		if !ok {
+			return false
+		}
+		if ev.(key.Event).State == key.Press {
+			return true
+		}
+	}
+}

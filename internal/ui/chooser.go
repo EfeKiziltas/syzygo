@@ -148,19 +148,8 @@ func (c canvas) choiceDialog(height int) {
 	c.expose("chooser", box{x, y, b.w - 88, 40}, AccessItem{Role: "text", Label: title + " " + d.message})
 	// A question with its own Cancel button needs only one Tab stop
 	// and one reader action for it.
-	back := closeAtTop && c.iconButton(box{b.x + b.w - 54, y + 4, 32, 32}, "choice/close", "Cancel", closeIcon, true)
-	for {
-		e, ok := c.gtx.Event(key.Filter{Name: key.NameEscape})
-		if !ok {
-			break
-		}
-		if k, ok := e.(key.Event); ok && k.State == key.Press {
-			back = true
-		}
-	}
-	if back {
-		c.dismissChoice()
-		return
+	if closeAtTop {
+		c.iconButton(box{b.x + b.w - 54, y + 4, 32, 32}, closeChoiceID, "Cancel", closeIcon, true)
 	}
 	switch d.mode {
 	case labOpen:
@@ -314,10 +303,7 @@ func (c canvas) choiceField(b box, d *chooser) {
 		c.editBox(box{x, y + 34, b.w - 44, 35}, &d.field, title, d.message, d.message != "")
 	}
 	c.label(box{x, y, b.w - 44, 27}, title, 14, grey)
-	if c.chip(box{x + b.w - 300, y + 84, 120, 33}, "choice/cancel", "Cancel", "Cancel", false, mint) {
-		c.dismissChoice()
-		return
-	}
+	c.chip(box{x + b.w - 300, y + 84, 120, 33}, cancelChoiceID, "Cancel", "Cancel", false, mint)
 	// A press on Save cannot authorise Replace. Retire that target as
 	// soon as the name refers to a different saved instrument.
 	accept := c.bound(struct {

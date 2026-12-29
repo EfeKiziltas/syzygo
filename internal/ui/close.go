@@ -73,20 +73,8 @@ func (c canvas) closeDialog(height int) {
 	c.paragraph(x, y+47, 650, message, 14, font.Normal, grey)
 	c.expose("question", box{x, y, 650, 95}, AccessItem{Role: "text", Label: "Save changes before closing? " + message})
 	discard := c.chip(box{x, y + 101, 133, 34}, "quit.discard", label, label+" and quit", false, warning)
-	cancel := c.chip(box{x + 367, y + 101, 116, 34}, "quit.cancel", "Cancel", "Keep editing", false, mint)
+	c.chip(box{x + 367, y + 101, 116, 34}, keepEditingID, "Cancel", "Keep editing", false, mint)
 	save := c.chip(box{x + 493, y + 101, 159, 34}, "quit.save", "Save", "Save before closing", true, mint)
-	for {
-		e, ok := c.gtx.Event(key.Filter{Name: key.NameEscape})
-		if !ok {
-			break
-		}
-		if k, ok := e.(key.Event); ok && k.State == key.Press {
-			cancel = true
-		}
-	}
-	if cancel {
-		discard, save = false, false
-	}
 	if discard && c.home != nil {
 		if err := c.home.Discard(c.session); err != nil && c.discardRisk != err.Error() {
 			c.discardRisk = err.Error()
@@ -95,7 +83,7 @@ func (c canvas) closeDialog(height int) {
 			return
 		}
 	}
-	if cancel || save || discard {
+	if save || discard {
 		c.confirmClose = false
 		c.gtx.Execute(key.FocusCmd{})
 		c.gtx.Execute(op.InvalidateCmd{})

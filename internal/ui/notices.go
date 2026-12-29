@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"gioui.org/font"
-	"gioui.org/io/key"
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/widget"
@@ -237,19 +236,5 @@ func (c canvas) readNotice(height int) {
 		bar := box{x + text.w + 6, text.y + 1, 8, text.h - 2}
 		c.drawScrollbar(&d.scroll, bar, "Notice text", pos.Offset, height, pos.Length)
 	}
-	done := c.iconButton(box{b.x + b.w - 54, y + 4, 32, 32}, "alerts.close", "Close notice", closeIcon, true)
-	for {
-		ev, ok := c.gtx.Event(key.Filter{Name: key.NameEscape})
-		if !ok {
-			break
-		}
-		if k, ok := ev.(key.Event); ok && k.State == key.Press {
-			done = true
-		}
-	}
-	if done {
-		c.details = nil
-		c.gtx.Execute(key.FocusCmd{})
-		c.gtx.Execute(op.InvalidateCmd{})
-	}
+	c.iconButton(box{b.x + b.w - 54, y + 4, 32, 32}, closeNoticeID, "Close notice", closeIcon, true)
 }

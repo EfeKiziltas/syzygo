@@ -470,6 +470,14 @@ folder. Cancelling preserved the seven steps. These checks use the
 portable dialog. The [Mac file checks](#menu-actions-and-file-sheets)
 exercise AppKit separately.
 
+At `4f40094` the portable dialog could still be visible on the frame
+that cancelled it. The next click on a pad was lost. After cancelling
+a native sheet, a keystroke just as the editor returned could go to
+the start of the part. The [Cancel checks](../internal/ui/dismiss_test.go)
+now press a pad on the next frame, type over three selected steps and
+undo the change, and open a new Sound Lab draft straight after cancelling
+Rename. The sheet reply in this test comes from the test window.
+
 In the [instrument editor](../internal/ui/maker_test.go) at `b987635`,
 clicking **Length** with the tempo selected and typing `1.25` before
 the next redraw could change tempo to 125 BPM. The first edit now

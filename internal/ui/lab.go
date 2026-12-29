@@ -105,13 +105,12 @@ func (v *View) layoutLab(gtx layout.Context) layout.Dimensions {
 	v.state = v.session.Player.AudibleState()
 	c := canvas{View: v, gtx: gtx, width: max(MinWidth, int(gtx.Metric.PxToDp(size.X)))}
 	if v.modalOpen() {
-		c.gtx = gtx.Disabled()
 		v.endEdit()
 	} else if !v.busy {
 		v.readInputs(gtx)
 		s.Observe()
 	}
-	v.nav.begin(gtx, v.modalOpen())
+	c = c.beginControls()
 	c.playInput()
 	c.fill(box{0, 0, c.width + 1, c.dp(size.Y) + 1}, 0, background)
 	y := c.labHeader()
@@ -241,19 +240,10 @@ func (c canvas) labCloseDialog(height int) {
 	c.text(box{b.x + 24, b.y + 12, b.w - 48, 42}, title, 20, font.Bold, foreground, layout.W)
 	c.expose("lab question", box{b.x + 24, b.y + 12, b.w - 48, 97}, AccessItem{Role: "text", Label: title + " " + text})
 	c.paragraph(b.x+24, b.y+60, b.w-48, text, 14, font.Normal, grey)
-	keep := c.chip(box{b.x + b.w - 352, b.y + 133, 136, 35}, "quit.cancel", "Keep editing", "Keep editing", true, mint)
+	c.chip(box{b.x + b.w - 352, b.y + 133, 136, 35}, keepEditingID, "Keep editing", "Keep editing", true, mint)
 	discard := c.chip(box{b.x + b.w - 205, b.y + 133, 181, 35}, "quit.discard", "Discard and close", "Discard and close", false, warning)
-	for {
-		ev, ok := c.gtx.Event(key.Filter{Name: key.NameEscape})
-		if !ok {
-			break
-		}
-		if k, ok := ev.(key.Event); ok && k.State == key.Press {
-			keep = true
-		}
-	}
-	if keep || discard {
-		c.CloseApproved = discard && !keep && c.lab.question == c.lab.work.Target()
+	if discard {
+		c.CloseApproved = c.lab.question == c.lab.work.Target()
 		c.confirmClose = false
 		c.gtx.Execute(key.FocusCmd{})
 		c.gtx.Execute(op.InvalidateCmd{})

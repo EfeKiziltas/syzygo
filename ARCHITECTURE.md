@@ -276,6 +276,11 @@ snapshot, undoing or deciding whether to close. When a command restores
 a different pattern, measure its controls again before processing the
 next reader adjustment.
 
+[Cancel](internal/ui/dismiss.go) reads the visible dialog's controls
+before drawing either window. Discard its remaining keys and restore the
+uncovered controls in that frame. Give the input method the restored
+selection before the next character arrives.
+
 Reuse the instrument inspector in Sound Lab. Share semantic control labels,
 theme colours and focus rules across input methods. Keep an accessible
 representation of canvas-drawn steps. Derive the notation key, error messages,

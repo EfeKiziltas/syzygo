@@ -161,10 +161,7 @@ func (c canvas) labConfirm(b box, d *chooser) {
 	c.paragraph(x, y, b.w-44, text, 14, font.Normal, grey)
 	c.expose("lab confirm", box{x, y, b.w - 44, 56}, AccessItem{Role: "text", Label: text})
 	y += 73
-	if c.chip(box{x, y, 120, 33}, "choice/cancel", "Cancel", "Cancel", false, mint) {
-		c.dismissChoice()
-		return
-	}
+	c.chip(box{x, y, 120, 33}, cancelChoiceID, "Cancel", "Cancel", false, mint)
 	var op lab.Operation
 	if d.mode == labRemove {
 		if c.chip(box{x + 468, y, 157, 33}, "choice/remove", "Remove from app", "Remove from app", false, warning) {

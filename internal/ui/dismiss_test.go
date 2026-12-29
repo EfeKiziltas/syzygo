@@ -1,0 +1,100 @@
+package ui
+
+import (
+	"testing"
+
+	"gioui.org/io/key"
+	"gioui.org/io/pointer"
+)
+
+func TestCancelRestoresInput(t *testing.T) {
+	for _, method := range []string{"Escape", "mouse", "reader", "Return"} {
+		t.Run(method, func(t *testing.T) {
+			w := window(t, 1200, 820)
+			w.EnableAccess(true)
+			w.frame()
+			oldPad := w.controls["1/step0"]
+			w.queueShortcut("O", key.ModShortcut)
+			w.frame()
+			cancel := w.accessItem(t, "button", "Cancel")
+			oldPad.Click()
+			switch method {
+			case "Escape":
+				w.queueShortcut(key.NameEscape, 0)
+				// These arrived while the file dialog still covered the pads.
+				w.queueShortcut("S", key.ModShortcut)
+				w.queueShortcut(key.NameSpace, 0)
+			case "mouse":
+				b := cancel.Bounds
+				w.queueClick((b.Min.X+b.Max.X)/2, (b.Min.Y+b.Max.Y)/2, pointer.ButtonPrimary, 0)
+			case "reader":
+				w.QueueAccess(AccessAction{ID: cancel.ID, Action: "press"})
+				w.frame()
+			case "Return":
+				w.focusButton(t, "file.cancel")
+				w.queueShortcut(key.NameReturn, 0)
+			}
+			w.frame()
+			if w.modalOpen() || w.session.Dirty() || w.session.WantPlay || w.busy {
+				t.Fatal("input reached a covered control or left the dialog open")
+			}
+			b := w.accessItem(t, "button", "Track 1 step 1:").Bounds
+			w.click((b.Min.X+b.Max.X)/2, (b.Min.Y+b.Max.Y)/2, pointer.ButtonPrimary)
+			if notes := w.session.Editor.Pattern().Tracks[0].Notation(); notes != "g.x.x.." {
+				t.Fatal("first click after Cancel", notes)
+			}
+		})
+	}
+}
+
+func TestTypeOnReturnFromFileDialog(t *testing.T) {
+	for _, kind := range []string{"path", "sheet"} {
+		t.Run(kind, func(t *testing.T) {
+			w := window(t, 1000, 736)
+			w.EnableAccess(true)
+			w.NativePanels(kind == "sheet")
+			w.activate(t, "1/sound")
+			field := func() AccessItem { return w.accessItem(t, "editor", "Track 1 notation") }
+			w.assisted(field().ID, "focus", "")
+			w.router.Queue(key.SelectionEvent{Start: 3, End: 6})
+			w.frame()
+			w.shortcut("O", key.ModShortcut)
+			if kind == "sheet" {
+				request, ok := w.TakePanel()
+				if !ok {
+					t.Fatal("missing Open sheet")
+				}
+				w.AnswerPanel(request.ID, "", nil)
+			} else {
+				w.queueShortcut(key.NameEscape, 0)
+			}
+			w.frame()
+			f := field()
+			if !f.Focused || !w.Menu().Text || f.Selection != (TextRange{3, 6}) {
+				t.Fatal("selection after Cancel", f.Focused, w.Menu().Text, f.Selection)
+			}
+			// The next edit uses the selection published to the input method.
+			r := w.router.EditorState().Selection.Range
+			w.router.Queue(key.EditEvent{Range: r, Text: "g"}, key.SelectionEvent{Start: 4, End: 4})
+			w.frame()
+			if got := field(); got.Value != "X.xg." || got.Selection != (TextRange{4, 4}) {
+				t.Fatal("first edit after Cancel", got.Value, got.Selection)
+			}
+			w.shortcut("Z", key.ModShortcut)
+			if got := field(); got.Value != "X.x.x.." || got.Selection != (TextRange{3, 6}) {
+				t.Fatal("undo after Cancel", got.Value, got.Selection)
+			}
+		})
+	}
+}
+
+func TestLabCancelThenNew(t *testing.T) {
+	w := labWindow(t)
+	w.activate(t, "lab/rename")
+	w.queueShortcut(key.NameEscape, 0)
+	w.frame()
+	w.shortcut("N", key.ModShortcut)
+	if w.chooser == nil || w.chooser.mode != newInstrument || w.lab.work.Current.Dirty() {
+		t.Fatal("lost the next shortcut after cancelling Rename")
+	}
+}

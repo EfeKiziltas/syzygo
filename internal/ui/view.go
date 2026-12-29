@@ -215,14 +215,13 @@ func (v *View) Layout(gtx layout.Context) layout.Dimensions {
 	var file key.Event
 	c := canvas{View: v, gtx: gtx, width: max(MinWidth, int(gtx.Metric.PxToDp(size.X)))}
 	if v.modalOpen() {
-		c.gtx = gtx.Disabled()
 		if v.drag != nil {
 			v.endEdit()
 		}
 	} else {
 		file = v.readInputs(gtx)
 	}
-	v.nav.begin(gtx, v.modalOpen())
+	c = c.beginControls()
 	c.playInput()
 	c.fill(box{0, 0, c.width + 1, c.dp(size.Y) + 1}, 0, background)
 
@@ -361,6 +360,9 @@ func (c canvas) prepareDialog(gtx layout.Context, file key.Event) (refresh bool)
 	}
 	if c.lab == nil {
 		c.closeInput(gtx)
+	}
+	if !c.nav.modal && c.modalOpen() {
+		c.cancelModal()
 	}
 	if c.modalOpen() {
 		c.nav.scope(true)

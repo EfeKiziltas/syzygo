@@ -185,16 +185,7 @@ func (c canvas) fileDialog(height int) {
 		okLabel = "Replace"
 	}
 	saveFirst := d.action == openFile && warn && c.chip(box{x, y + 154, 155, 34}, "file.saveFirst", "Save and open", "Save before opening", false, mint)
-	cancel := c.chip(box{x + 271, y + 154, 104, 34}, "file.cancel", "Cancel", "Cancel", false, mint)
-	for {
-		e, ok := c.gtx.Event(key.Filter{Name: key.NameEscape})
-		if !ok {
-			break
-		}
-		if k, ok := e.(key.Event); ok && k.State == key.Press {
-			cancel = true
-		}
-	}
+	c.chip(box{x + 271, y + 154, 104, 34}, cancelFileID, "Cancel", "Cancel", false, mint)
 	// A pending Replace belongs to this destination and format. A new
 	// name needs a fresh Save or Export, even inside the same dialog.
 	accept := c.bound(struct {
@@ -208,11 +199,7 @@ func (c canvas) fileDialog(height int) {
 	if c.busy {
 		return
 	}
-	if cancel {
-		c.cancelDialog()
-		c.gtx.Execute(key.FocusCmd{})
-		c.gtx.Execute(op.InvalidateCmd{})
-	} else if saveFirst {
+	if saveFirst {
 		path, err := d.filename()
 		if err != nil {
 			d.message = err.Error()

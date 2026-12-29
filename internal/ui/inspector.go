@@ -270,6 +270,11 @@ func (c canvas) editorStyle(field *widget.Editor) material.EditorStyle {
 
 func (c canvas) editBox(b box, field *widget.Editor, name, help string, invalid bool) {
 	c.register(field, "", b, false)
+	if c.nav.restore.tag == field && !c.nav.pointer {
+		// Restore the selection to the desktop before the field lays
+		// out. The first keystroke after Cancel can arrive immediately.
+		c.gtx.Execute(key.FocusCmd{Tag: field})
+	}
 	col := edge
 	if c.gtx.Focused(field) {
 		col = mint
