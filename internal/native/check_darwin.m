@@ -164,6 +164,17 @@ static void pressKey(NSView *content, NSString *key, unsigned short code, NSEven
     dispatch_async(dispatch_get_main_queue(), ^{ sendPress(content,key,code,mods); });
 }
 
+// Use this view's own events, without moving the system pointer.
+static void clickPoint(NSView *content, NSPoint point) {
+    for (int down = 1; down >= 0; --down) {
+        NSEvent *event = [NSEvent mouseEventWithType:down ? NSEventTypeLeftMouseDown : NSEventTypeLeftMouseUp
+            location:point modifierFlags:0 timestamp:NSProcessInfo.processInfo.systemUptime
+            windowNumber:content.window.windowNumber context:nil eventNumber:0 clickCount:1 pressure:down];
+        if (down) [content mouseDown:event];
+        else [content mouseUp:event];
+    }
+}
+
 const char *syzygoCheck(uintptr_t view, const char *step, const char *expected, const char *version, char **suggested) {
     static id<NSAccessibility> oldTempo;
     static id<NSAccessibility> oldClick;
@@ -305,17 +316,31 @@ const char *syzygoCheck(uintptr_t view, const char *step, const char *expected, 
             NSRect frame = notation.accessibilityFrame;
             if (NSIsEmptyRect(frame)) return "missing notation bounds";
             NSPoint point = [window convertPointFromScreen:NSMakePoint(NSMaxX(frame)-3,NSMidY(frame))];
-            // Use this view's own events, without moving the system pointer.
             dispatch_async(dispatch_get_main_queue(), ^{
-                for (int down = 1; down >= 0; --down) {
-                    NSEvent *event = [NSEvent mouseEventWithType:down ? NSEventTypeLeftMouseDown : NSEventTypeLeftMouseUp
-                        location:point modifierFlags:0 timestamp:NSProcessInfo.processInfo.systemUptime
-                        windowNumber:window.windowNumber context:nil eventNumber:0 clickCount:1 pressure:down];
-                    if (down) [content mouseDown:event];
-                    else [content mouseUp:event];
-                }
+                clickPoint(content,point);
                 if (typeGhost) sendPress(content,@"g",5,0);
             });
+            return NULL;
+        }
+        if ([action isEqualToString:@"click and type tempo"]) {
+            NSRect frame = control(content,@"Master tempo").accessibilityFrame;
+            if (NSIsEmptyRect(frame) || ![content respondsToSelector:@selector(insertText:replacementRange:)])
+                return "missing tempo or text input";
+            NSPoint point = [window convertPointFromScreen:NSMakePoint(NSMidX(frame),NSMidY(frame))];
+            dispatch_async(dispatch_get_main_queue(), ^{
+                clickPoint(content,point);
+                id<NSTextInputClient> client = (id<NSTextInputClient>)content;
+                [client insertText:@"127" replacementRange:NSMakeRange(NSNotFound,0)];
+            });
+            return NULL;
+        }
+        if ([action isEqualToString:@"undo typed tempo"]) {
+            id<NSAccessibility> field = control(content,@"Master tempo");
+            if (!field.isAccessibilityFocused || ![field.accessibilityValue isEqual:@"127"] ||
+                !NSEqualRanges(field.accessibilitySelectedTextRange,NSMakeRange(3,0)) ||
+                ![notation.accessibilityValue isEqual:@"X.x.x.."])
+                return "expected 127 BPM and all seven steps";
+            pressKey(content,@"z",6,NSEventModifierFlagCommand);
             return NULL;
         }
         if ([action isEqualToString:@"undo and type accent"]) {

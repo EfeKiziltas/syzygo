@@ -550,6 +550,20 @@ func TestAppKitWindow(t *testing.T) {
 	clickAndType()
 	d.perform("select all by key")
 	d.perform("all steps selected")
+	d.perform("click and type tempo")
+	d.wait("tempo after leaving notation", func() bool {
+		p := s.Editor.Pattern()
+		return p.BPM == 127 && p.Tracks[0].Notation() == "X.x.x.."
+	})
+	d.perform("undo typed tempo")
+	d.wait("restore selected tempo", func() bool {
+		for _, item := range v.AccessItems() {
+			if item.Focused && item.Role == "editor" && item.Label == "Master tempo" {
+				return clean() && item.Value == "100" && item.Selection == (ui.TextRange{Start: 0, End: 3})
+			}
+		}
+		return false
+	})
 	d.perform("type notation")
 	d.wait("notation error", func() bool {
 		row := s.Editor.Pattern().Tracks[0]
