@@ -52,12 +52,8 @@ func (v *View) readerField(cmd *accessEvent) *AccessItem {
 	if item == nil || item.Role == "editor" {
 		return item
 	}
-	if cmd.Action == "press" && item.CanPress {
-		for _, site := range v.nav.sites {
-			if site.opensField && v.access.ids[site.tag] == cmd.ID {
-				return item
-			}
-		}
+	if cmd.Action == "press" && item.CanPress && item.OpensField {
+		return item
 	}
 	return nil
 }
@@ -94,9 +90,9 @@ func (v *View) keepReaderKeys(gtx layout.Context) {
 			break
 		}
 		if field := v.readerField(cmd); field != nil {
-			if cmd.FromField != 0 && !cmd.afterText {
+			if cmd.EndsText && !cmd.afterText {
 				// The same request can wait across several frames.
-				cmd.afterText = v.finishReaderField(gtx, cmd.FromField, last)
+				cmd.afterText = v.finishReaderField(gtx, last)
 			}
 			last, item = cmd, field
 		}
@@ -129,34 +125,48 @@ func (v *View) asksPath(name string) bool {
 
 // Keys before the first reader action go to the active editor. Between
 // two actions, keep them with the field opened or selected by the first.
-func (v *View) finishReaderField(gtx layout.Context, id uint64, prior *accessEvent) bool {
+func (v *View) finishReaderField(gtx layout.Context, prior *accessEvent) bool {
 	a, k := v.access, v.textInput
-	field := a.item(id)
-	if field == nil || field.Role != "editor" {
-		return false
-	}
 	site := v.nav.focused(gtx)
-	opening := site.opensField && v.nav.readerPress != nil && site.tag == v.nav.readerPress
-	if !opening && (k == nil || !gtx.Focused(k.field) || a.ids[k.field] != id) {
+	if site.tag == nil {
 		return false
 	}
+	// Keyboard focus can already have moved since the last AppKit
+	// publication. Read the input where Gio delivered it.
+	id := a.ids[site.tag]
+	field := a.item(id)
+	active := field != nil && field.Role == "editor" && k != nil && k.field == site.tag
+	opening := site.opensField && v.nav.readerPress != nil && site.tag == v.nav.readerPress
 	var dest *readerKeys
 	if prior != nil {
 		dest = &prior.typing
-	} else if opening {
-		// The press has reached its button. The editor will take
-		// these keys from the button when it opens.
-		a.text.id = a.ids[site.tag]
+	} else if opening || id != 0 && a.text.id == id {
+		// The first action reached its button or selection. The
+		// editor still needs to accept the keys that followed it.
+		a.text.id = id
 		dest = &a.text.batches
 	}
 	if a.unmarked == nil {
-		a.desktop = field.Selection
+		a.desktop = TextRange{}
+		if field != nil && field.Role == "editor" {
+			a.desktop = field.Selection
+		}
 	}
-	batch := readerBatch{selection: a.desktop, focused: prior != nil && prior.ID == id}
+	batch := readerBatch{selection: a.desktop, focused: active && prior != nil && prior.ID == id}
 	filters := []event.Filter{key.FocusFilter{Target: site.tag}}
 	filters = append(filters, editCommands...)
-	if v.session.Path != "" && v.lab == nil && !v.busy {
-		filters = append(filters, namedSave)
+	filters = append(filters, leavingKeys...)
+	if v.lab == nil && !v.busy && !v.modalOpen() {
+		if dest == nil {
+			filters = append(filters, saveKey, openKey, exportKey, overviewKey)
+		} else if v.session.Path != "" {
+			filters = append(filters, namedSave)
+		}
+	}
+	c := canvas{View: v, gtx: gtx}
+	var button *widget.Clickable
+	if !active && dest == nil {
+		button = v.leavingButton(site)
 	}
 	editing := false
 read:
@@ -165,7 +175,13 @@ read:
 		if !ok {
 			break
 		}
-		if dest == nil {
+		if msg, ok := e.(key.Event); ok && dest == nil && (!active || v.asksPath(fileCommand(msg))) {
+			if c.beforeReaderKey(&site, button, msg) {
+				return true
+			}
+			continue
+		}
+		if dest == nil && active {
 			k.batch = append(k.batch, e)
 		}
 		switch msg := e.(type) {
@@ -178,7 +194,7 @@ read:
 			// Gio also clears composition inside a normal insertion,
 			// between the edit and the new selection.
 			if !editing && msg.Start < 0 {
-				if k != nil {
+				if active {
 					a.unmarked = k.field
 				}
 				batch.ended = true
@@ -202,6 +218,35 @@ read:
 		}
 	}
 	return batch.ended
+}
+
+// A command before the reader's first action runs in the current
+// layout. A file sheet takes the remaining keys and closes the old
+// layer to further edits. A named Save leaves the controls available.
+func (c canvas) beforeReaderKey(site *focusSite, button *widget.Clickable, k key.Event) (sheet bool) {
+	name := fileCommand(k)
+	switch {
+	case name != "":
+		if !c.filePress(c.gtx, k) {
+			return false
+		}
+	case k.Name == key.NameEscape:
+		c.shortcut(k)
+		return false
+	default:
+		name = c.controlKey(site, button, k)
+		if name == "" {
+			return false
+		}
+	}
+	menu := MenuAction{Name: name, Version: c.menuVersion}
+	c.menuEvents = append(c.menuEvents, menu)
+	if !c.asksPath(name) {
+		return false
+	}
+	c.access.text = readerInput{file: menu}
+	c.collectReader(c.gtx, nil, &c.access.text.batches, false)
+	return true
 }
 
 // Save and Undo in the active field or with a selection already being

@@ -372,7 +372,7 @@ func (c canvas) amount(b box, id, name string, style numberStyle, source setting
 		c.nav.adjustable(n)
 	}
 	if t := c.exposeNumber(&w.Clickable, b, name, n, 1, style.unit(), "Press to type a value"); t != nil {
-		t.item.CanPress = true
+		t.item.CanPress, t.item.OpensField = true, true
 	}
 	weight := font.Medium
 	if style == tempo {

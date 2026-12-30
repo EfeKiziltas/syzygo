@@ -470,15 +470,17 @@ func fileCommand(k key.Event) string {
 	return ""
 }
 
+func (v *View) spacePressed(k key.Event) bool {
+	was := v.nav.space.down
+	v.nav.space.down = k.State == key.Press
+	return !was && v.nav.space.down && !v.changedOutput && k.Modifiers == 0
+}
+
 func (c canvas) shortcut(k key.Event) {
 	v := c.View
 	gtx := c.gtx
-	if k.Name == key.NameSpace {
-		was := v.nav.space.down
-		v.nav.space.down = k.State == key.Press
-		if was || v.changedOutput || k.Modifiers != 0 {
-			return
-		}
+	if k.Name == key.NameSpace && !v.spacePressed(k) {
+		return
 	}
 	if k.State != key.Press {
 		return

@@ -164,13 +164,18 @@ for direct typing. Drop the keys if the field has disappeared. If the
 selection describes outdated text in the active field, ignore that
 selection and keep typing at the current caret in the same Undo step.
 
-When the reader selects text or changes fields, [AppKit](internal/native/access_darwin.m)
-ends text composition on the active field. Its identity and Gio's end of
-composition together separate the two runs of typing. An ordinary
-insertion also clears composition between the edit and the new caret.
-That belongs to the insertion. Keep Save and Undo with the preceding
-selection even when the reader stays in one field. A Tab after a
-change of field moves from the new one.
+When the reader selects text or presses a control that opens a field,
+[AppKit](internal/native/access_darwin.m) ends composition through Gio.
+Do this even if a button still has focus. A press can open the tempo
+field before AppKit sees the change. Read the keys at Gio's current
+focus and use the end of composition to separate the two runs of typing.
+An ordinary insertion also clears composition between the edit and
+the new caret. That belongs to the insertion. Keep Save and Undo with
+the preceding selection even when the reader stays in one field.
+A Tab after a change of field moves from the new one.
+If focus starts on a button, handle earlier shortcuts on that button
+just as when a mouse click moves focus. Save writes the edits so far.
+An Open sheet blocks a later replacement of the line behind it.
 
 A reader press on an editable number can precede its first digit by
 less than a frame. Keep the digits with the press until that button

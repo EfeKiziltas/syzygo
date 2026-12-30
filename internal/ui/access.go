@@ -22,6 +22,7 @@ type AccessItem struct {
 	Bounds                      image.Rectangle
 	Role, Label, Hint, Value    string
 	Selected, Focused, CanPress bool
+	OpensField                  bool
 	Min, Max, Number            float64
 	Selection                   TextRange
 	Text                        *TextLayout
@@ -41,9 +42,9 @@ type TextRange struct{ Start, End int }
 type AccessAction struct {
 	ID            uint64
 	Action, Value string
-	// FromField identifies the editor where AppKit ended composition
-	// before this action. It can be the same editor as ID.
-	FromField uint64
+	// EndsText means AppKit also sent the end of composition through
+	// Gio. It separates keyboard input on either side of this action.
+	EndsText bool
 	// A selection or replacement applies only to the text the reader saw.
 	Before    string
 	Selection TextRange
@@ -193,7 +194,7 @@ func (c canvas) exposeButton(w *control, id, name string, b box, role semantic.C
 	if c.access == nil {
 		return
 	}
-	item := AccessItem{Label: name, Role: "button", Selected: selected, CanPress: true}
+	item := AccessItem{Label: name, Role: "button", Selected: selected, CanPress: true, OpensField: c.textButton}
 	switch role {
 	case semantic.CheckBox, semantic.Switch:
 		item.Role = "checkbox"
@@ -315,7 +316,8 @@ func (c canvas) finishAccess(top int, heights []int, refresh bool) {
 		// digits would discard the number. Menu commands already
 		// wait for the next layout, after the digits.
 		n := c.number
-		if refresh || a.pending[0].menu.Name == "" && n != nil && n.delayed && len(n.history.first) > 0 {
+		enteringNumber := n != nil && n.delayed && len(n.history.first) > 0
+		if refresh || a.pending[0].menu.Name == "" && enteringNumber {
 			c.gtx.Execute(op.InvalidateCmd{})
 			return
 		}

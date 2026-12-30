@@ -224,12 +224,7 @@ func (v *View) leaveControl(gtx layout.Context, previous focusSite) {
 	filters = append(filters, editCommands...)
 	filters = append(filters, leavingKeys...)
 	c := canvas{View: v, gtx: gtx}
-	button, _ := previous.tag.(*widget.Clickable)
-	// A later click takes precedence over opening another field.
-	if previous.opensField {
-		button = nil
-	}
-	v.nav.keepPress(button)
+	button := v.leavingButton(previous)
 	for {
 		ev, ok := gtx.Event(filters...)
 		if !ok {
@@ -241,25 +236,48 @@ func (v *View) leaveControl(gtx layout.Context, previous focusSite) {
 				return
 			}
 		case key.Event:
-			switch k.Name {
-			case key.NameReturn:
-				v.nav.enter.handle(k, button)
-			case key.NameSpace:
-				if previous.tag == (idleInput{}) {
-					c.shortcut(k)
-				} else {
-					v.nav.space.handle(k, button)
-				}
-			case "Z":
-				if k.State == key.Press {
-					c.command(MenuAction{Name: historyCommand(k)})
-					previous.adjustment = 0
-				}
-			default:
-				if i := previous.adjustment; i > 0 {
-					c.nudgeKey(previous.tag, &v.nav.adjustments[i-1], k)
-				}
+			action := c.controlKey(&previous, button, k)
+			if action == "play" {
+				v.queueCommand(MenuAction{Name: action, Version: v.menuVersion})
+			} else if action != "" {
+				c.command(MenuAction{Name: action})
 			}
 		}
 	}
+}
+
+// A later click or reader action takes precedence over opening another
+// field. A press on an ordinary button still belongs to that button.
+func (v *View) leavingButton(site focusSite) *widget.Clickable {
+	button, _ := site.tag.(*widget.Clickable)
+	if site.opensField {
+		button = nil
+	}
+	v.nav.keepPress(button)
+	return button
+}
+
+// Handle the original control's keys before giving focus to an editor.
+// The caller orders any window command with surrounding file actions.
+func (c canvas) controlKey(site *focusSite, button *widget.Clickable, k key.Event) string {
+	switch k.Name {
+	case key.NameReturn:
+		c.nav.enter.handle(k, button)
+	case key.NameSpace:
+		if site.tag != (idleInput{}) {
+			c.nav.space.handle(k, button)
+		} else if c.spacePressed(k) {
+			return "play"
+		}
+	case "Z":
+		if k.State == key.Press {
+			site.adjustment = 0
+			return historyCommand(k)
+		}
+	default:
+		if i := site.adjustment; i > 0 {
+			c.nudgeKey(site.tag, &c.nav.adjustments[i-1], k)
+		}
+	}
+	return ""
 }

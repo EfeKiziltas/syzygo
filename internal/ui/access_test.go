@@ -906,7 +906,7 @@ func TestDeferredTextUndoLosesFocus(t *testing.T) {
 }
 
 func TestClosedSettingsRejectLateText(t *testing.T) {
-	for _, closeBy := range []string{"reader", "switch track", "escape", "make instrument"} {
+	for _, closeBy := range []string{"reader", "switch track", "escape", "escape before replacement", "make instrument"} {
 		t.Run(closeBy, func(t *testing.T) {
 			w := window(t, 1200, 1020)
 			w.EnableAccess(true)
@@ -921,10 +921,17 @@ func TestClosedSettingsRejectLateText(t *testing.T) {
 				w.controls["2/sound"].Click()
 			case "escape":
 				w.router.Queue(key.Event{Name: key.NameEscape, State: key.Press})
+			case "escape before replacement":
+				w.queueShortcut(key.NameEscape, 0)
 			case "make instrument":
 				w.controls["1/ownSound"].Click()
 			}
-			w.QueueAccess(AccessAction{ID: old.ID, Action: "set", Value: "g"})
+			replace := AccessAction{ID: old.ID, Action: "set", Value: "g"}
+			if closeBy == "escape before replacement" {
+				w.readerText(replace)
+			} else {
+				w.QueueAccess(replace)
+			}
 			w.frame()
 			if closeBy == "reader" {
 				w.frame() // Deliver the reader's press.

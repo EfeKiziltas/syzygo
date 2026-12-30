@@ -29,6 +29,14 @@ func (w *testWindow) typeBeforeRedraw() func(string) {
 	}
 }
 
+// AppKit sends the reader action and the end of composition on
+// separate queues, even if a button still has keyboard focus.
+func (w *testWindow) readerText(action AccessAction) {
+	action.EndsText = true
+	w.QueueAccess(action)
+	w.router.Queue(key.CompositionEvent{Start: -1, End: -1})
+}
+
 func TestTypeAfterReaderSelection(t *testing.T) {
 	for _, start := range []string{
 		"button", "all selected", "selection sent",
@@ -111,7 +119,6 @@ func TestTypeAcrossReaderPress(t *testing.T) {
 			w.shortcut("A", key.ModShortcut)
 			tempo := w.accessItem(t, "slider", "Master tempo")
 			insert := w.typeBeforeRedraw()
-			end := key.CompositionEvent{Start: -1, End: -1}
 			want, saved := line.Value, line.Value
 			switch action {
 			case "Undo then press":
@@ -125,8 +132,7 @@ func TestTypeAcrossReaderPress(t *testing.T) {
 			}
 			// No intermediate redraw. The reader explicitly ends
 			// composition before the first digit arrives.
-			w.QueueAccess(AccessAction{ID: tempo.ID, Action: "press", FromField: line.ID})
-			w.router.Queue(end)
+			w.readerText(AccessAction{ID: tempo.ID, Action: "press"})
 			insert("127")
 			for range 4 {
 				w.frame()
@@ -153,36 +159,120 @@ func TestTypeAcrossReaderPress(t *testing.T) {
 	}
 }
 
+func TestSaveBeforeReaderReplacement(t *testing.T) {
+	for _, trial := range []struct {
+		start, commands     string
+		savedMute, liveMute bool
+	}{
+		{"idle", "S", true, true},
+		{"button", "S", true, true},
+		{"button", "SZ", true, false},
+		{"button", "ZS", false, false},
+	} {
+		t.Run(trial.start+"/"+trial.commands, func(t *testing.T) {
+			w := window(t, 1200, 1020)
+			original := w.saveStarter(t)
+			w.EnableAccess(true)
+			w.activate(t, "1/mute")
+			w.activate(t, "1/sound")
+			if trial.start == "button" {
+				w.focusButton(t, "1/solo")
+			}
+			line := w.accessItem(t, "editor", "Track 1 notation")
+			for _, name := range trial.commands {
+				w.queueShortcut(key.Name(string(name)), key.ModShortcut)
+			}
+			w.readerText(AccessAction{ID: line.ID, Action: "set", Value: "g"})
+			for range 6 {
+				w.frame()
+			}
+			w.finishFile(t)
+			s := w.session
+			disk, err := storage.Load(s.Path, s.Kit)
+			if err != nil {
+				t.Fatal(err)
+			}
+			saved := disk.Tracks[0]
+			if saved.Muted != trial.savedMute || saved.Notation() != original.Tracks[0].Notation() {
+				t.Fatal("Save crossed the reader edit", saved.Notation(), saved.Muted)
+			}
+			live := s.Editor.Pattern().Tracks[0]
+			if live.Muted != trial.liveMute || live.Notation() != "g" || !s.Dirty() {
+				t.Fatal("lost the later replacement or changed the wrong control", live.Notation(), live.Muted)
+			}
+		})
+	}
+}
+
+func TestOpenBeforeReaderReplacement(t *testing.T) {
+	for _, start := range []string{"button", "notation"} {
+		t.Run(start, func(t *testing.T) {
+			w := window(t, 1200, 1020)
+			w.saveStarter(t)
+			w.NativePanels(true)
+			w.EnableAccess(true)
+			w.activate(t, "1/sound")
+			line := w.accessItem(t, "editor", "Track 1 notation")
+			if start == "button" {
+				w.focusButton(t, "1/mute")
+			} else {
+				w.assisted(line.ID, "focus", "")
+			}
+			w.queueShortcut("O", key.ModShortcut)
+			w.readerText(AccessAction{ID: line.ID, Action: "set", Value: "g"})
+			for range 4 {
+				w.frame()
+			}
+			panel, ok := w.TakePanel()
+			if !ok || !panel.Open {
+				t.Fatal("missing Open sheet")
+			}
+			w.AnswerPanel(panel.ID, "", nil)
+			for range 4 {
+				w.frame()
+			}
+			if got := w.accessItem(t, "editor", "Track 1 notation"); got.Value != line.Value || w.session.Dirty() {
+				t.Fatal("replacement reached the covered field", got.Value)
+			}
+		})
+	}
+}
+
 func TestReaderReturnsFromTempo(t *testing.T) {
-	for _, redraw := range []string{"none", "after press", "after Save", "after selection"} {
-		t.Run(redraw, func(t *testing.T) {
+	for _, trial := range []struct{ start, redraw string }{
+		{"notation", "none"}, {"notation", "after press"}, {"notation", "after Save"}, {"notation", "after selection"},
+		{"button", "none"}, {"button", "after press"}, {"button", "after Save"}, {"button", "after selection"},
+	} {
+		t.Run(trial.start+"/"+trial.redraw, func(t *testing.T) {
 			w := window(t, 1000, 736)
 			w.saveStarter(t)
 			w.EnableAccess(true)
 			w.activate(t, "1/sound")
 			line := w.accessItem(t, "editor", "Track 1 notation")
-			w.assisted(line.ID, "focus", "")
-			w.shortcut("A", key.ModShortcut)
+			if trial.start == "button" {
+				w.focusButton(t, "1/mute")
+			} else {
+				w.assisted(line.ID, "focus", "")
+				w.shortcut("A", key.ModShortcut)
+			}
 			insert := w.typeBeforeRedraw()
 			draw := func(at string) {
-				if redraw == at {
+				if trial.redraw == at {
 					w.frame()
 					insert = w.typeBeforeRedraw()
 				}
 			}
-			end := key.CompositionEvent{Start: -1, End: -1}
 			tempo := w.accessItem(t, "slider", "Master tempo")
-			w.QueueAccess(AccessAction{ID: tempo.ID, FromField: line.ID, Action: "press"})
-			w.router.Queue(end)
+			if !tempo.OpensField {
+				t.Fatal("tempo press must tell AppKit it opens a field")
+			}
+			w.readerText(AccessAction{ID: tempo.ID, Action: "press"})
 			draw("after press")
 			insert("127")
 			w.queueShortcut("S", key.ModShortcut)
 			draw("after Save")
-			// AppKit still has the original notation field while Gio
-			// turns the tempo slider into an editor.
-			w.QueueAccess(AccessAction{ID: line.ID, FromField: line.ID, Action: "select",
+			w.readerText(AccessAction{ID: line.ID, Action: "select",
 				Before: line.Value, Selection: TextRange{2, 3}})
-			w.router.Queue(end)
 			draw("after selection")
 			insert("g")
 			for range 6 {
@@ -198,12 +288,15 @@ func TestReaderReturnsFromTempo(t *testing.T) {
 				t.Fatalf("saved %q at %d, want the original notes at 127", disk.Tracks[0].Notation(), disk.BPM)
 			}
 			f := w.accessItem(t, "editor", "Track 1 notation")
-			if !f.Focused || f.Value != "X.g.x.." || !s.Dirty() {
+			if !f.Focused || f.Value != "X.g.x.." || f.Selection != (TextRange{3, 3}) || !s.Dirty() {
 				t.Fatal("lost the ghost after Save", f)
 			}
 			w.shortcut("Z", key.ModShortcut)
 			if s.Dirty() || !disk.Equal(s.Editor.Pattern()) {
 				t.Fatal("Undo changed more than the ghost")
+			}
+			if got := w.accessItem(t, "editor", "Track 1 notation").Selection; got != (TextRange{2, 3}) {
+				t.Fatal("Undo missed step three", got)
 			}
 		})
 	}
@@ -214,6 +307,7 @@ func TestTypingBetweenReaderEdits(t *testing.T) {
 		{"keep typing", "X.x.x..", "gx", "X.x.x.."},
 		{"stale selection", "g", "gx", "g"},
 		{"second selection", "X.x.g..", "X.x.gx..", "X.x.g.."},
+		{"from button", "X.x.g..", "X.x.gx..", "X.x.g.."},
 		{"set text", "g", "x...", "..."},
 		{"undo first", "X.x.x..", "X.x.x..", "X.x.x.."},
 	} {
@@ -223,17 +317,22 @@ func TestTypingBetweenReaderEdits(t *testing.T) {
 			w.EnableAccess(true)
 			w.activate(t, "1/sound")
 			line := w.accessItem(t, "editor", "Track 1 notation")
-			w.assisted(line.ID, "focus", "")
-			w.shortcut("A", key.ModShortcut)
-			insert := w.typeBeforeRedraw()
 			reader := func(action string, step int) {
-				w.QueueAccess(AccessAction{ID: line.ID, FromField: line.ID, Action: action,
+				w.readerText(AccessAction{ID: line.ID, Action: action,
 					Before: line.Value, Selection: TextRange{step - 1, step}, Value: "..."})
-				w.router.Queue(key.CompositionEvent{Start: -1, End: -1})
 			}
-			if step.action == "second selection" || step.action == "undo first" {
+			if step.action == "from button" {
+				w.focusButton(t, "1/mute")
 				reader("select", 5)
+				w.frame() // Gio took focus, AppKit still sees Mute.
+			} else {
+				w.assisted(line.ID, "focus", "")
+				w.shortcut("A", key.ModShortcut)
+				if step.action == "second selection" || step.action == "undo first" {
+					reader("select", 5)
+				}
 			}
+			insert := w.typeBeforeRedraw()
 			insert("g")
 			if step.action == "undo first" {
 				w.queueShortcut("Z", key.ModShortcut)
@@ -276,6 +375,12 @@ func TestTypingBetweenReaderEdits(t *testing.T) {
 			if f := field(); f.Value != step.undo || s.Dirty() != (step.undo != step.saved) {
 				t.Fatalf("after Undo %+v, want %q", f, step.undo)
 			}
+			if step.action == "second selection" || step.action == "from button" {
+				w.shortcut("Z", key.ModShortcut)
+				if f := field(); f.Value != line.Value || f.Selection != (TextRange{4, 5}) || !s.Dirty() {
+					t.Fatal("Undo missed step five", f)
+				}
+			}
 		})
 	}
 }
@@ -287,15 +392,13 @@ func TestLeaveNotationAfterReaderSelection(t *testing.T) {
 			w.EnableAccess(true)
 			w.activate(t, "1/sound")
 			w.assisted(w.accessItem(t, "slider", "Master tempo").ID, "press", "")
-			tempo := w.accessItem(t, "editor", "Master tempo")
 			line := w.accessItem(t, "editor", "Track 1 notation")
 			w.insertRune('9')
-			w.QueueAccess(AccessAction{
-				ID: line.ID, FromField: tempo.ID, Action: "select", Before: line.Value,
+			w.readerText(AccessAction{
+				ID: line.ID, Action: "select", Before: line.Value,
 				Selection: TextRange{2, 3},
 			})
-			w.router.Queue(key.CompositionEvent{Start: -1, End: -1},
-				key.EditEvent{Range: key.Range{Start: 1, End: 1}, Text: "g"},
+			w.router.Queue(key.EditEvent{Range: key.Range{Start: 1, End: 1}, Text: "g"},
 				key.SelectionEvent{Start: 2, End: 2})
 			w.queueShortcut(k, 0)
 			for range 5 {
