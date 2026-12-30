@@ -1,0 +1,8 @@
+--- !tapi-tbd
+tbd-version: 4
+targets: [ x86_64-macos, arm64-macos ]
+install-name: '/System/Library/Frameworks/AudioUnit.framework/Versions/A/AudioUnit'
+reexported-libraries:
+  - targets: [ x86_64-macos, arm64-macos ]
+    libraries: [ '/System/Library/Frameworks/AudioToolbox.framework/Versions/A/AudioToolbox' ]
+...

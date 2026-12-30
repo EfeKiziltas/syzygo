@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Produce a local trial. This script never creates tags or a release.
+# Build the same universal archive for a local trial or a tagged release.
 set -euo pipefail
 umask 022
 cd "$(dirname "$0")/.."
@@ -8,10 +8,6 @@ version="$(scripts/check-version.sh)"
 commit="$(git rev-parse HEAD)"
 build="${GITHUB_RUN_NUMBER:-1}"
 out="${1:-$root/dist/Syzygo-$version-${commit:0:8}}"
-if [[ "$(uname -s)" != Darwin ]]; then
-    echo "Build on macOS with the Xcode Command Line Tools" >&2
-    exit 1
-fi
 if [[ ! "$build" =~ ^[1-9][0-9]{0,3}$ || -n "$(git status --porcelain)" ]]; then
     echo "Use a clean checkout and a build number between 1 and 9999" >&2
     exit 1
@@ -34,30 +30,35 @@ mkdir -p "$resources" "$app/Contents/MacOS"
 # Use the same target for cgo and the system linker on both architectures.
 export MACOSX_DEPLOYMENT_TARGET=13.0
 export CGO_ENABLED=1 GOOS=darwin
+host=$(uname -s)
+case "$host" in
+    Darwin) lipo=lipo ;;
+    Linux)
+        export LLVM_BIN="${LLVM_BIN:-/usr/lib/llvm-18/bin}"
+        lipo="$LLVM_BIN/llvm-lipo"
+        : "${SDKROOT:?Set SDKROOT to the extracted OSXCross Open SDK}"
+        export SYZYGO_FRAMEWORKS="$work/frameworks"
+        bash scripts/macos-frameworks.sh "$SYZYGO_FRAMEWORKS"
+        # cgo does not track headers outside each package in its build cache.
+        export GOCACHE="$work/cache"
+        export PATH="$root/scripts:$PATH"
+        export CC=clang-macos.sh
+        export CGO_LDFLAGS="-O2 -g -framework Foundation -framework CoreVideo"
+        ;;
+    *) echo "Use Linux or macOS to build Syzygo" >&2; exit 1 ;;
+esac
 go mod verify
 for arch in arm64 amd64; do
     GOARCH="$arch" go build -mod=readonly -trimpath -buildvcs=true \
         -ldflags "-s -w -X github.com/EfeKiziltas/syzygo/internal/buildinfo.Release=$version" \
         -o "$work/$arch" ./cmd/syzygo
 done
-lipo -create -output "$binary" "$work/arm64" "$work/amd64"
+"$lipo" -create -output "$binary" "$work/arm64" "$work/amd64"
 chmod 755 "$binary"
 
 sed -e "s/@VERSION@/$version/" -e "s/@BUILD@/$build/" -e "s/@COMMIT@/$commit/" \
     packaging/macos/Info.plist > "$app/Contents/Info.plist"
-plutil -lint "$app/Contents/Info.plist"
-icons="$work/Syzygo.iconset"
-mkdir "$icons"
-for points in 16 32 128 256 512; do
-    for scale in 1 2; do
-        size=$((points * scale))
-        suffix=""
-        if [[ "$scale" = 2 ]]; then suffix="@2x"; fi
-        sips -z "$size" "$size" packaging/macos/Syzygo.png \
-            --out "$icons/icon_${points}x${points}${suffix}.png" >/dev/null
-    done
-done
-iconutil -c icns "$icons" -o "$resources/Syzygo.icns"
+cp packaging/macos/Syzygo.icns "$resources/Syzygo.icns"
 
 # The kit, supplied instruments and fonts are embedded in the binary.
 # Package the licences of the modules actually used for the Mac target.
@@ -81,10 +82,14 @@ go list -mod=readonly -deps -f '{{with .Module}}{{if not .Main}}{{.Path}} {{.Ver
 } > "$resources/Third-party.txt"
 
 # An ad hoc signature checks integrity. It provides no developer identity.
-codesign --force --sign - --timestamp=none "$app"
-codesign --verify --deep --strict --all-architectures --verbose=2 "$app"
 name="Syzygo-$version-macOS-universal.zip"
-ditto -c -k --norsrc --keepParent "$app" "$work/$name"
+if [[ "$host" == Darwin ]]; then
+    codesign --force --sign - --timestamp=none "$app"
+    ditto -c -k --norsrc --keepParent "$app" "$work/$name"
+else
+    rcodesign sign --config-file /dev/null --timestamp-url none "$app"
+    (cd "$work" && zip -q -X -r "$name" Syzygo.app)
+fi
 (cd "$work" && shasum -a 256 "$name" > "$name.sha256")
 scripts/verify-macos.sh "$work" "$commit"
 mkdir -p "$out"
