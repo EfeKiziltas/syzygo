@@ -1200,6 +1200,28 @@ pairs. Both allocated 15,136 bytes per frame. With the compact settings
 panel open the ratio was 1.00. These timings exclude the GPU and
 physical audio device.
 
+At `0e37cb5` the [track controls](../internal/ui/tracks.go) reuse
+their names and descriptions between changes. Six alternating runs of
+500 frames compared `BenchmarkEditorFrame` with `515677b` on Linux
+using Go 1.27.5 and `GOMAXPROCS=2`. These are medians, rounded to the
+nearest eight bytes for memory.
+
+| Window | Bytes allocated per frame | Allocations per frame |
+| --- | ---: | ---: |
+| Starter | 6,624 → 5,088 | 241 → 153 |
+| Compact | 6,096 → 4,576 | 227 → 139 |
+| Settings open | 6,736 → 5,968 | 277 → 233 |
+| All 512 pads | 15,832 → 8,736 | 761 → 361 |
+
+Across three pairs of runs the median heap retained after four frames
+and garbage collection grew by 352 bytes for the starter and 1,320
+bytes for all pads. With playback advancing by 800 samples per frame,
+the median ratio of new to old CPU time ranged from 0.94 to 1.01 across
+these four layouts in 100 paired trials each. There was no consistent
+speed change. All 27 standard captures and 66 dense comparisons matched.
+The [test for moving a part](../internal/ui/frame_test.go) checks nine
+controls, changes the repeat length and undoes the edits.
+
 ### Drawing a complete frame
 
 During playback, Gio used to turn the same rounded borders and cymbal
