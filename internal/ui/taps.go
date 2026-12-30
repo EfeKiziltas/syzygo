@@ -135,7 +135,13 @@ func (v *View) startTap(gtx layout.Context) bool {
 	if !v.canReadTaps() {
 		return false
 	}
+	down := v.saveNotice.down
 	p := v.saveNotice.next(gtx)
+	// A button held across frames can be released over empty space.
+	// Keep any following Save ahead of a fresh click on that button.
+	if p.Kind == pointer.Release && down.Kind == pointer.Press && v.tapAt(down).button != nil {
+		return true
+	}
 	if p.Kind == 0 {
 		return false
 	}
@@ -159,11 +165,34 @@ func (v *View) tapAfterField(gtx layout.Context) bool {
 	// The field keeps its real click. Retire only the markers for
 	// that click, leaving subsequent taps and commands in order.
 	for {
-		ev, ok := gtx.Event(pointer.Filter{Target: savePress{}, Kinds: pointer.Press | pointer.Release})
+		ev, ok := gtx.Event(tapEvents)
 		if !ok || ev.(pointer.Event).Kind == pointer.Release {
 			return true
 		}
 	}
+}
+
+var tapEvents = pointer.Filter{Target: savePress{}, Kinds: pointer.Press | pointer.Release}
+
+// Clickable.Clicked reads up to the next completed click, even past
+// a cancelled press. Only ask after a release on the original button.
+// For a press in an earlier frame the widget remembers whether it is held.
+func (v *View) tapRelease(down, up pointer.Event) pointer.Event {
+	if up.Kind != pointer.Release {
+		return pointer.Event{}
+	}
+	w := v.tapAt(up).button
+	if w == nil {
+		return pointer.Event{}
+	}
+	if down.Kind == 0 && w.Pressed() {
+		return up
+	}
+	if down.Kind == pointer.Press && down.PointerID == up.PointerID &&
+		(down.Source != pointer.Mouse || down.Buttons == pointer.ButtonPrimary) && v.tapAt(down).button == w {
+		return down
+	}
+	return pointer.Event{}
 }
 
 // Layout order can differ from click order. Finish a tap before the next
@@ -178,7 +207,7 @@ func (v *View) finishTaps(gtx layout.Context) *widget.Editor {
 	c := canvas{View: v, gtx: gtx}
 	previous := v.nav.focused(gtx)
 	filters := [3 + len(adjustmentKeys)]event.Filter{
-		pointer.Filter{Target: savePress{}, Kinds: pointer.Press | pointer.Release}, save, undoKey,
+		tapEvents, save, undoKey,
 	}
 	n := 3
 	if previous.adjustment > 0 {
@@ -222,14 +251,7 @@ func (v *View) finishTaps(gtx layout.Context) *widget.Editor {
 					v.finishTap(gtx, p)
 				}
 			case pointer.Release:
-				if press.Kind == 0 {
-					pending = p
-				} else if !press.Buttons.Contain(pointer.ButtonSecondary) {
-					target := v.tapAt(press)
-					if target.button != nil && target == v.tapAt(p) {
-						pending = press
-					}
-				}
+				pending = v.tapRelease(press, p)
 				press = pointer.Event{}
 			case pointer.Cancel:
 				press = pointer.Event{}
@@ -241,10 +263,6 @@ func (v *View) finishTaps(gtx layout.Context) *widget.Editor {
 func (v *View) finishTap(gtx layout.Context, press pointer.Event) {
 	target := v.tapAt(press)
 	if s := target.slider; s != nil {
-		// readInputs has already finished a drag begun in a previous frame.
-		if press.Kind == pointer.Release {
-			return
-		}
 		n := v.nav.adjustments[target.adjustment-1].bind(canvas{View: v, gtx: gtx})
 		if n.set != nil {
 			v.trackDrag(gtx, &s.drag, n, s.span)
@@ -252,7 +270,7 @@ func (v *View) finishTap(gtx layout.Context, press pointer.Event) {
 		return
 	}
 	w := target.button
-	if w == nil || press.Kind == pointer.Release && !w.Pressed() {
+	if w == nil {
 		return
 	}
 	secondary := press.Buttons.Contain(pointer.ButtonSecondary)

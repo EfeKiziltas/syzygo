@@ -131,12 +131,13 @@ func (c canvas) activity() string {
 // Wait for release before showing the first Save notice. Let the file
 // job finish and the edited mark change immediately.
 type saveNotice struct {
-	pressed, visible bool
+	down    pointer.Event
+	visible bool
 }
 
 func (s *saveNotice) next(gtx layout.Context) pointer.Event {
 	if !gtx.Enabled() {
-		s.pressed = false
+		s.down = pointer.Event{}
 	}
 	for {
 		ev, ok := gtx.Event(pointer.Filter{Target: s, Kinds: pointer.Press | pointer.Release})
@@ -144,7 +145,10 @@ func (s *saveNotice) next(gtx layout.Context) pointer.Event {
 			return pointer.Event{}
 		}
 		p := ev.(pointer.Event)
-		s.pressed = p.Kind == pointer.Press
+		s.down = pointer.Event{}
+		if p.Kind == pointer.Press {
+			s.down = p
+		}
 		if p.Kind == pointer.Press || p.Kind == pointer.Release {
 			return p
 		}
@@ -154,7 +158,7 @@ func (s *saveNotice) next(gtx layout.Context) pointer.Event {
 func (s *saveNotice) waiting(gtx layout.Context) bool {
 	for s.next(gtx).Kind != 0 {
 	}
-	return s.pressed && !s.visible
+	return s.down.Kind == pointer.Press && !s.visible
 }
 
 // Keep the progress line visible. Reserve space for the actual editor,

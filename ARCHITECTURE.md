@@ -304,6 +304,9 @@ that snapshot. If Save comes last, let the other controls finish first
 so the file includes a tap or fader move from the same frame.
 If Save comes first, the button or fader marks its press in the
 input queue so Save can use the pattern from before that press.
+For a button, wait for a release on the original control before
+asking Gio for the click. Otherwise a cancelled press could take
+the next click and include it in a file saved between the two.
 Let the file job run whilst a track is held. Delay the first Save
 notice until release to keep the pad under the pointer. Always
 show errors straight away.

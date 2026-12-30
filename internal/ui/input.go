@@ -95,7 +95,7 @@ func (v *View) readInputs(gtx layout.Context) {
 	if click.Kind == pointer.Release && gtx.Focused(fieldButton{}) && v.finishFirstNumber(gtx, r, click) {
 		notation = enteringField | pressedField
 	}
-	if notation&enteringField != 0 && v.saveNotice.pressed && v.tapAfterField(gtx) {
+	if notation&enteringField != 0 && v.saveNotice.down.Kind == pointer.Press && v.tapAfterField(gtx) {
 		v.releaseFocus(gtx)
 		v.readNotation(gtx, r, notation|leavingField|toTap)
 		v.finishTaps(gtx)

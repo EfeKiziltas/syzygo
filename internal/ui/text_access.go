@@ -176,11 +176,17 @@ func (cmd accessEvent) afterControl(c canvas, site focusSite) []accessEvent {
 
 // Keep a complete click after the reader action and any intervening Save.
 // The target must still be visible and enabled when its turn arrives.
-func (v *View) readerTap(gtx layout.Context, dest *readerKeys, b *readerBatch, p pointer.Event) {
-	if p.Kind != pointer.Press || p.Buttons != pointer.ButtonPrimary {
+func (v *View) readerTap(gtx layout.Context, dest *readerKeys, b *readerBatch, down *pointer.Event, p pointer.Event) {
+	if p.Kind == pointer.Press {
+		*down = p
 		return
 	}
-	w := v.tapAt(p).button
+	click := v.tapRelease(*down, p)
+	*down = pointer.Event{}
+	if click.Kind == 0 {
+		return
+	}
+	w := v.tapAt(click).button
 	if !w.editsValue() {
 		return
 	}
@@ -188,7 +194,9 @@ func (v *View) readerTap(gtx layout.Context, dest *readerKeys, b *readerBatch, p
 	if id == 0 || !w.Clicked(gtx) {
 		return
 	}
-	gtx.Event(presses(&w.secondary))
+	if click.Kind == pointer.Press {
+		gtx.Event(presses(&w.secondary))
+	}
 	b.tap = id
 	*dest = append(*dest, *b)
 	*b = readerBatch{}
@@ -273,11 +281,12 @@ func (v *View) finishReaderField(gtx layout.Context, prior *accessEvent) (ended 
 	filters := append(v.readerFilters(site.tag), leavingKeys...)
 	c := canvas{View: v, gtx: gtx}
 	var button *widget.Clickable
+	var down pointer.Event
 	if !active && dest == nil {
 		button = v.leavingButton(site)
 		filters = append(filters, presses(savePress{}))
 	} else if prior != nil && prior.afterText && !a.item(prior.ID).takesTyping(prior.Action) {
-		filters = append(filters, presses(savePress{}))
+		filters = append(filters, tapEvents)
 	}
 	editing := false
 read:
@@ -290,7 +299,7 @@ read:
 			// A click before the reader moved focus must reach
 			// its own control before Save takes a snapshot.
 			if dest != nil {
-				v.readerTap(gtx, dest, &batch, p)
+				v.readerTap(gtx, dest, &batch, &down, p)
 			} else if p.Kind == pointer.Press {
 				site.adjustment = 0
 			}
@@ -373,6 +382,7 @@ func (v *View) collectReader(gtx layout.Context, cmd *accessEvent, dest *readerK
 	site := v.nav.focused(gtx)
 	tag := site.tag
 	var b readerBatch
+	var down pointer.Event
 	var filters []event.Filter
 	var item *AccessItem
 	var afterText, takesTyping bool
@@ -400,7 +410,7 @@ func (v *View) collectReader(gtx layout.Context, cmd *accessEvent, dest *readerK
 		}
 		filters = v.withReaderFiles([]event.Filter{undoKey})
 		if afterText {
-			filters = append(filters, presses(savePress{}))
+			filters = append(filters, tapEvents)
 		}
 		if afterText && (site.adjustment > 0 || item.Role == "slider") {
 			// Only the new control can use an arrow after the marker.
@@ -431,7 +441,7 @@ func (v *View) collectReader(gtx layout.Context, cmd *accessEvent, dest *readerK
 			continue
 		}
 		if p, ok := e.(pointer.Event); ok {
-			v.readerTap(gtx, dest, &b, p)
+			v.readerTap(gtx, dest, &b, &down, p)
 			continue
 		}
 		if k, ok := e.(key.Event); ok {

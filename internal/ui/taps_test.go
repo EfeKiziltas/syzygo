@@ -238,6 +238,69 @@ func TestCancelledDragReleasesFader(t *testing.T) {
 	}
 }
 
+// A button can be held through Save or released away from the target.
+// Only a completed click before Save belongs in the file.
+func TestSaveDuringPress(t *testing.T) {
+	for _, trial := range []string{"drag out", "reader then drag out", "reader then cancel", "reader then hold", "reader then click"} {
+		t.Run(trial, func(t *testing.T) {
+			w := window(t, 1200, 820)
+			s := w.session
+			want := w.saveStarter(t).Clone()
+			w.EnableAccess(true)
+			w.frame()
+			if trial != "drag out" {
+				fader := w.accessItem(t, "slider", "Track 1 volume")
+				w.readerText(AccessAction{ID: fader.ID, Action: "decrement"})
+				want.Tracks[0].Volume--
+			}
+			b := w.accessItem(t, "checkbox", "Track 1 mute").Bounds
+			pt := b.Min.Add(b.Max).Div(2)
+			p := f32.Pt(float32(pt.X), float32(pt.Y))
+			w.router.Queue(
+				pointer.Event{Source: pointer.Mouse, Kind: pointer.Move, Position: p},
+				pointer.Event{Source: pointer.Mouse, Kind: pointer.Press, Position: p, Buttons: pointer.ButtonPrimary})
+			switch trial {
+			case "drag out", "reader then drag out":
+				if trial == "drag out" {
+					w.frame() // the button is already held when Save arrives
+				}
+				away := p.Add(f32.Pt(56, 38))
+				w.router.Queue(
+					pointer.Event{Source: pointer.Mouse, Kind: pointer.Move, Position: away, Buttons: pointer.ButtonPrimary},
+					pointer.Event{Source: pointer.Mouse, Kind: pointer.Release, Position: away})
+			case "reader then cancel":
+				w.router.Queue(pointer.Event{Kind: pointer.Cancel})
+			case "reader then click":
+				w.router.Queue(pointer.Event{Source: pointer.Mouse, Kind: pointer.Release, Position: p})
+				want.Tracks[0].Muted = true
+			}
+			w.queueShortcut("S", key.ModShortcut)
+			if trial == "reader then hold" {
+				w.router.Queue(pointer.Event{Source: pointer.Mouse, Kind: pointer.Release, Position: p})
+			} else {
+				w.queueClick(pt.X, pt.Y, pointer.ButtonPrimary, 0)
+			}
+			for range 6 {
+				w.frame()
+			}
+			w.finishFile(t)
+			saved, err := storage.Load(s.Path, s.Kit)
+			if err != nil || !saved.Equal(want) || !s.SavePoint().Equal(want) {
+				t.Fatal("Save crossed the release", err)
+			}
+			live := want.Clone()
+			live.Tracks[0].Muted = !live.Tracks[0].Muted
+			if !s.Dirty() || !s.Editor.Pattern().Equal(live) {
+				t.Fatal("the new click should still be unsaved")
+			}
+			w.shortcut("Z", key.ModShortcut)
+			if s.Dirty() || !s.Editor.Pattern().Equal(want) {
+				t.Fatal("Undo did not reverse just that click")
+			}
+		})
+	}
+}
+
 func TestSaveWhilstDragging(t *testing.T) {
 	for _, start := range []string{"same redraw", "held", "already moving"} {
 		t.Run(start, func(t *testing.T) {

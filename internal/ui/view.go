@@ -426,7 +426,7 @@ func (c canvas) shortcuts(file key.Event, before document.Pattern) {
 	}
 	var tap pointer.Filter
 	if c.lab == nil {
-		tap = pointer.Filter{Target: savePress{}, Kinds: pointer.Press | pointer.Release}
+		tap = tapEvents
 	}
 	for {
 		ev, ok := c.gtx.Event(
