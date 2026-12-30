@@ -215,6 +215,9 @@ operating system. The first reading shows how much time elapsed before
 mixing and, within that, how much elapsed before calling Go. All three
 times start when the native callback reads the clock. **Over one buffer
 period** counts renders that took longer than their own buffer.
+A render can exceed that period and still finish before the first
+sample is due. Check the first-sample timings, missing delay readings
+and underruns separately.
 
 During playback, **Longest wait before mixing** covers the time from
 the native call to the start of the mixer. **Longest mix and report**
