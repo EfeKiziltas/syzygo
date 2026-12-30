@@ -526,6 +526,22 @@ saving and releasing beyond the fader wrote 90%, left the editor at
 100% and returned to 80% with one Undo. The gaps either side of Save
 were 1, 8, 25 and 200 ms, with and without a pause during the drag.
 
+At `4298e2b`, a pad, Save and immediate typing could reach the editor
+out of order. In a private Linux window, three of eight trials saved
+the original part and one missed the typed ghost. After stopping each
+edit at the next press, all eight wrote `g.x.x..` and kept `g.x.x..g`
+in the editor with the edited mark. The gaps were 1, 8, 25 and 100 ms,
+starting with and without focus on the notation. A second run copied
+the field after Undo and Redo. All eight gave the saved seven steps
+after Undo and all eight steps after Redo.
+
+The [typing and tap tests](../internal/ui/taps_test.go) check what Undo
+restores, including a return to the same field and a tempo change just
+after Save. In a separate Gio comparison, drawing once for several
+actions originally gave different results in 122 of 160 sequences.
+All 160 agreed after the change, as did 96 sequences starting with
+typing and 336 trials with a redraw during a click.
+
 On Linux under Xvfb a click to the right of the ride notation left the
 field unfocused. Gio had reduced its input area to the width of the text.
 The [click test](../internal/ui/text_test.go) checks occupied and empty

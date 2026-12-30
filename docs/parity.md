@@ -2,8 +2,10 @@
 
 **Target** — [Syzygy v2.1.0 at `60c975a`][ref-baseline].
 Each box describes an observable outcome to reproduce in Syzygo. The
-[first milestone](first-milestone.md) records the test setup and outstanding
-native checks. Use the [compatibility tables](compatibility.md) for precise values
+[first milestone](first-milestone.md) records the original test setup.
+See the [remaining Mac checks](parity-checks.md#checks-on-a-physical-mac)
+for what still needs a device and a listener.
+Use the [compatibility tables](compatibility.md) for precise values
 and the [test plan](../TESTING.md) for reproducible checks. Links under
 each heading point to the source of the expected behaviour. Evidence for
 Syzygo belongs beside the individual check.
@@ -55,7 +57,7 @@ Syzygo belongs beside the individual check.
 - [x] **KEY-05** Give each step, track action, numeric field and choice an accessible name, value, state and action. Expose the correct track number after moving. [Semantic descriptions](../internal/ui/detail_test.go) · [Choice and slider navigation](../internal/ui/navigation_test.go) · [Numeric fields](../internal/ui/input_test.go)
 - [ ] **KEY-06** VoiceOver can identify selection, change a value, invoke a command and read conflict details. Covered, clipped and disabled controls cannot act.
   - [AppKit and input checks](parity-checks.md#assistive-input) cover the actions, focus and [text locations](../internal/ui/text_test.go). Confirm the [spoken feedback](macos.md#check-voiceover).
-- [x] **KEY-07** Drag, type and nudge numeric controls by key. Honour the last digit or released drag before simultaneous Save, Play, Quit or assistive activation. [Final input on commands](../internal/ui/input_test.go) · [Knob changes](../internal/ui/preview_test.go) · [Reader adjustments](../internal/ui/access_test.go)
+- [x] **KEY-07** Drag, type and nudge numeric controls by key. Honour the last digit or released drag before simultaneous Save, Play, Quit or assistive activation. [Final input on commands](../internal/ui/input_test.go) · [Save during a drag](../internal/ui/taps_test.go) · [Knob changes](../internal/ui/preview_test.go) · [Reader adjustments](../internal/ui/access_test.go)
 - [x] **KEY-08** A surviving control keeps focus through Undo, Redo, a rename or a move. Transfer focus nearby when it disappears. A held key cannot remove a second item. [Focus, held keys and removal](../internal/ui/navigation_test.go) · [Reordering](../internal/ui/reorder_test.go)
 - [x] **KEY-09** Discard stale presses across dialogs, dragging, preset replacement and reconnect. A fresh key or click still arrives exactly once. [First input after Cancel](../internal/ui/dismiss_test.go) · [Preset clicks](../internal/ui/navigation_test.go) · [Drag and release](../internal/ui/reorder_test.go) · [Reconnection](../internal/ui/view_test.go)
 - [x] **KEY-10** Cancel a question to restore focus. Keys typed behind it and queued menu events cannot change the underlying pattern. [Cancel and blocked commands](../internal/ui/menu_test.go) · [Focus and keys](../internal/ui/navigation_test.go)
@@ -96,7 +98,7 @@ Syzygo belongs beside the individual check.
 - [x] **UNDO-01** Undo and redo up to 100 pattern changes, including timing, sound, linking, limb, mix, order, addition and removal. Disable unavailable actions. [100 edits in both directions](../internal/document/editor_test.go) · [Control availability](../internal/ui/transport.go)
 - [x] **UNDO-02** One drag or held nudge is one step. Consecutive typing in the same field groups until focus changes or a one-second pause. A later click or drag is separate. [Grouped edits and drags](../internal/ui/input_test.go)
 - [x] **UNDO-03** A gesture ending back at its starting value consumes no step and preserves Redo. A committed new edit drops the old redo branch. [History and no-op gesture](../internal/document/editor_test.go)
-- [x] **UNDO-04** Text-field Undo takes priority while editing text. Handle rapid Undo, Redo and menu events in order, including a final character in the same frame. [Text and rapid shortcuts](../internal/ui/input_test.go) · [Ordered menu actions](../internal/ui/menu_test.go)
+- [x] **UNDO-04** Text-field Undo takes priority while editing text. Handle rapid Undo, Redo and menu events in order, including a final character in the same frame. [Text and rapid shortcuts](../internal/ui/input_test.go) · [Ordered menu actions](../internal/ui/menu_test.go) · [Tap, save and type](../internal/ui/taps_test.go)
 - [x] **UNDO-05** Restore identities and selections even after swapping two identical rows or linking equal instruments. A removed row returns with its surviving UI state. [Equal rows](../internal/document/editor_test.go) · [Linked choices](../internal/document/instrument_test.go) · [Restored inspector](../internal/ui/reorder_test.go)
 - [x] **UNDO-06** Continue playback through Undo and Redo with the restored mix and tempo. Refresh score, edited mark and recovery. Leave practice settings alone. [Live Undo and Redo](../internal/app/session_test.go) · [Stale recovery removal](../internal/app/local_test.go)
 - [x] **UNDO-07** Save keeps history. Opening a document or restarting clears it. A failed or cancelled operation leaves the current history intact. [File and history checks](../internal/ui/files_test.go) · [Restarts](../internal/app/local_test.go)

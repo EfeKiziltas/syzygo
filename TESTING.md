@@ -202,6 +202,13 @@ another ghost, saves and immediately undoes the change. The seven steps
 should be selected again with an unsaved change. Redo should restore
 the saved ghost and clear the edited mark.
 
+The test then clicks the pad, saves, clicks into notation and types
+`g` in one turn of the AppKit event loop. The first file should contain
+a rest and the editor should read `.g`. After Undo, close and reopen the
+track settings and try again. This time the file should contain `x`
+and the editor should read `xg`. In both cases check that the caret
+follows the ghost and that Undo restores the file contents.
+
 The [portable sheet tests](internal/native/window_test.go) simulate
 edits while the system question is open and after the answer is queued.
 The [Gio tests](internal/ui/menu_test.go) change the destination while

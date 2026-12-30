@@ -480,6 +480,25 @@ func TestAppKitFileInput(t *testing.T) {
 	d.wait("redo the saved ghost", func() bool { return !s.Dirty() })
 	checkExport(t, s, path)
 	t.Log("Save kept the ghost on disk through an immediate Undo and Redo")
+	// Cycle the single ghost to a rest, then the rest to a stroke.
+	// In both cases the next typed ghost must stay out of the file.
+	for _, step := range []struct{ focus, saved string }{
+		{"focused", "."}, {"unfocused", "x"},
+	} {
+		if step.focus == "unfocused" {
+			d.check("press", "Track 1 settings")
+			d.check("press", "Track 1 settings")
+		}
+		d.check("pad save and type", step.focus)
+		d.wait("Save before typing "+step.saved+"g", func() bool {
+			return d.editor.Menu().Files && s.Dirty() && s.SavePoint().Tracks[0].Notation() == step.saved &&
+				s.Editor.Pattern().Tracks[0].Notation() == step.saved+"g"
+		})
+		d.check("notation after Save", step.saved+"g")
+		d.check("field history", "Undo")
+		d.wait("undo just the typed ghost", func() bool { return !s.Dirty() })
+		checkExport(t, s, path)
+	}
 	d.close()
 }
 

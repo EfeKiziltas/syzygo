@@ -329,6 +329,25 @@ const char *syzygoCheck(uintptr_t view, const char *step, const char *expected, 
             });
             return NULL;
         }
+        if ([action isEqualToString:@"pad save and type"]) {
+            NSRect pad = control(content,@"Track 1 step 1:").accessibilityFrame;
+            notation = control(content,@"Track 1 notation");
+            NSRect line = notation.accessibilityFrame;
+            NSMenuItem *save = find(bar,@"Save");
+            if (NSIsEmptyRect(pad) || NSIsEmptyRect(line) || !save.enabled)
+                return "missing ride pad, notation or Save";
+            if (notation.isAccessibilityFocused != [[NSString stringWithUTF8String:expected] isEqual:@"focused"])
+                return "wrong initial focus for the ride";
+            NSPoint a = [window convertPointFromScreen:NSMakePoint(NSMidX(pad),NSMidY(pad))];
+            NSPoint b = [window convertPointFromScreen:NSMakePoint(NSMaxX(line)-3,NSMidY(line))];
+            dispatch_async(dispatch_get_main_queue(), ^{
+                clickPoint(content,a);
+                invoke(save);
+                clickPoint(content,b);
+                sendPress(content,@"g",5,0);
+            });
+            return NULL;
+        }
         BOOL openAfterClick = [action isEqualToString:@"click type and open"];
         BOOL typeGhost = openAfterClick || [action isEqualToString:@"click and type ghost"];
         if (typeGhost || [action isEqualToString:@"click notation margin"]) {
@@ -463,13 +482,13 @@ const char *syzygoCheck(uintptr_t view, const char *step, const char *expected, 
             });
             return NULL;
         }
-        if ([action isEqualToString:@"notation after Cancel"]) {
+        if ([action isEqualToString:@"notation after Cancel"] || [action isEqualToString:@"notation after Save"]) {
             if (window.attachedSheet || !window.keyWindow) return "wait";
             notation = control(content,@"Track 1 notation");
             NSString *notes = [NSString stringWithUTF8String:expected];
             if (!notation.isAccessibilityFocused || ![notation.accessibilityValue isEqual:notes] ||
                 !NSEqualRanges(notation.accessibilitySelectedTextRange,NSMakeRange(notes.length,0)))
-                return "lost the last stroke or its caret after Cancel";
+                return "lost the last stroke or its caret after the file command";
             return NULL;
         }
         if ([action isEqualToString:@"type notation"]) {
