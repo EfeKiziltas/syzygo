@@ -9,8 +9,20 @@ import (
 	"gioui.org/io/pointer"
 
 	"github.com/EfeKiziltas/syzygo/internal/app"
+	"github.com/EfeKiziltas/syzygo/internal/document"
 	"github.com/EfeKiziltas/syzygo/internal/storage"
 )
+
+func (w *testWindow) saveStarter(t *testing.T) document.Pattern {
+	t.Helper()
+	s := w.session
+	s.Path = filepath.Join(t.TempDir(), "Ride.json")
+	p := s.Editor.Pattern()
+	if _, err := app.WriteFile(s.Path, p, s.Kit); err != nil {
+		t.Fatal(err)
+	}
+	return p
+}
 
 // Queue both taps and Save before the same redraw. The first edit must
 // be on disk. Undoing just the second edit should clear the edited mark.
@@ -28,11 +40,7 @@ func TestSaveBetweenTaps(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			w := window(t, 1200, 820)
 			s := w.session
-			s.Path = filepath.Join(t.TempDir(), "Ride.json")
-			before := s.Editor.Pattern()
-			if _, err := app.WriteFile(s.Path, before, s.Kit); err != nil {
-				t.Fatal(err)
-			}
+			before := w.saveStarter(t)
 			if tc.toolbar {
 				w.focusButton(t, "play")
 			} else {
@@ -99,6 +107,117 @@ func TestTapBetweenTypingAndUndo(t *testing.T) {
 	}
 }
 
+// A tap can finish before the next editor is drawn. Check a new
+// field and a return to the same field after the tap.
+func TestTapThenType(t *testing.T) {
+	const notes, tempo = "Track 1 notation", "Master tempo"
+	for _, field := range []string{notes, tempo} {
+		for _, start := range []string{"button", "same field"} {
+			t.Run(start+" to "+field, func(t *testing.T) {
+				w := window(t, 1200, 820)
+				s := w.session
+				want := w.saveStarter(t).Clone()
+				w.EnableAccess(true)
+				w.activate(t, "1/sound")
+				role := "editor"
+				if start == "button" {
+					w.focusButton(t, "1/mute")
+					if field == tempo {
+						role = "slider"
+					}
+				} else if field == tempo {
+					w.activate(t, "tempo")
+				} else {
+					b := w.accessItem(t, role, field).Bounds
+					w.click(b.Max.X-3, b.Min.Y+6, pointer.ButtonPrimary)
+				}
+				step := w.findLabel(t, "Track 1 step 1:").Bounds
+				p := step.Min.Add(step.Max).Div(2)
+				target := w.accessItem(t, role, field).Bounds
+				span := w.router.EditorState().Selection.Range
+				w.queueClick(p.X, p.Y, pointer.ButtonPrimary, 0)
+				w.queueShortcut("S", key.ModShortcut)
+				want.Tracks[0].Type("g.x.x..")
+				live := want.Clone()
+				pt := target.Min.Add(target.Max).Div(2)
+				value := "97"
+				if field == notes {
+					pt.X, value = target.Max.X-3, "g"
+					live.Tracks[0].Type("g.x.x..g")
+				} else {
+					live.BPM = 97
+				}
+				w.queueClick(pt.X, pt.Y, pointer.ButtonPrimary, 0)
+				end := min(span.Start, span.End) + len(value)
+				w.router.Queue(key.EditEvent{Range: span, Text: value}, key.SelectionEvent{Start: end, End: end})
+				w.frame()
+				w.frame()
+				w.finishFile(t)
+				disk, err := storage.Load(s.Path, s.Kit)
+				if err != nil || !disk.Equal(want) || !s.SavePoint().Equal(want) {
+					t.Error("Save did not capture the pad alone", err)
+				}
+				if !s.Dirty() || !s.Editor.Pattern().Equal(live) || !w.accessItem(t, "editor", field).Focused {
+					t.Fatal("lost the typing or its focus")
+				}
+				w.shortcut("Z", key.ModShortcut)
+				if s.Dirty() || !s.Editor.Pattern().Equal(want) {
+					t.Fatal("Undo changed the pad")
+				}
+			})
+		}
+	}
+}
+
+func TestTypeThenTwoTaps(t *testing.T) {
+	w := window(t, 1200, 820)
+	w.EnableAccess(true)
+	w.activate(t, "1/sound")
+	b := w.accessItem(t, "editor", "Track 1 notation").Bounds
+	at := f32.Pt(float32(b.Max.X-3), float32(b.Min.Y+6))
+	w.router.Queue(pointer.Event{Source: pointer.Mouse, Kind: pointer.Press, Position: at, Buttons: pointer.ButtonPrimary})
+	w.frame()
+	span := w.router.EditorState().Selection.Range
+	end := min(span.Start, span.End) + 1
+	w.router.Queue(
+		pointer.Event{Source: pointer.Mouse, Kind: pointer.Release, Position: at},
+		key.EditEvent{Range: span, Text: "g"}, key.SelectionEvent{Start: end, End: end})
+	b = w.findLabel(t, "Track 1 step 1:").Bounds
+	p := b.Min.Add(b.Max).Div(2)
+	w.queueClick(p.X, p.Y, pointer.ButtonPrimary, 0)
+	w.queueClick(p.X, p.Y, pointer.ButtonPrimary, 0)
+	w.frame()
+	w.frame()
+	for i, want := range []string{"..x.x..g", "g.x.x..g", "X.x.x..g", "X.x.x.."} {
+		if i > 0 {
+			w.shortcut("Z", key.ModShortcut)
+		}
+		if got := w.session.Editor.Pattern().Tracks[0].Notation(); got != want {
+			t.Fatalf("after %d undos got %q, want %q", i, got, want)
+		}
+	}
+}
+
+func TestClickTypeThenFaster(t *testing.T) {
+	w := window(t, 1200, 820)
+	w.saveStarter(t)
+	w.queueClick(225, 85, pointer.ButtonPrimary, 0)
+	w.router.Queue(key.EditEvent{Text: "97"}, key.SelectionEvent{Start: 2, End: 2})
+	w.queueShortcut("S", key.ModShortcut)
+	w.queueClick(345, 84, pointer.ButtonPrimary, 0)
+	w.frame()
+	w.frame()
+	w.finishFile(t)
+	s := w.session
+	if !s.Dirty() || s.SavePoint().BPM != 97 || s.Editor.Pattern().BPM != 98 {
+		t.Fatal("wanted 97 saved and 98 in the editor", s.SavePoint().BPM, s.Editor.Pattern().BPM)
+	}
+	w.shortcut("Z", key.ModShortcut)
+	if s.Dirty() || s.Editor.Pattern().BPM != 97 {
+		t.Fatal("Undo changed the typed tempo")
+	}
+}
+
 func TestCancelledDragReleasesFader(t *testing.T) {
 	w := window(t, 1200, 820)
 	w.router.Queue(pointer.Event{Source: pointer.Touch, Kind: pointer.Press, Position: f32.Pt(1030, 203), PointerID: 7})
@@ -124,11 +243,7 @@ func TestSaveWhilstDragging(t *testing.T) {
 		t.Run(start, func(t *testing.T) {
 			w := window(t, 1200, 820)
 			s := w.session
-			s.Path = filepath.Join(t.TempDir(), "Ride.json")
-			before := s.Editor.Pattern()
-			if _, err := app.WriteFile(s.Path, before, s.Kit); err != nil {
-				t.Fatal(err)
-			}
+			before := w.saveStarter(t)
 			move := func(kind pointer.Kind, x float32) {
 				e := pointer.Event{Source: pointer.Mouse, Kind: kind, Position: f32.Pt(x, 203)}
 				if kind != pointer.Release {

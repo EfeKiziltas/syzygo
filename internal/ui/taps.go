@@ -6,6 +6,7 @@ import (
 	"gioui.org/io/pointer"
 	"gioui.org/layout"
 	"gioui.org/op"
+	"gioui.org/widget"
 
 	"github.com/EfeKiziltas/syzygo/internal/document"
 	"github.com/EfeKiziltas/syzygo/internal/music"
@@ -94,20 +95,81 @@ func (v *View) tapAt(p pointer.Event) tapTarget {
 	return tapTarget{}
 }
 
-// Stop the previous field at the first tap. The notice already follows
-// every press until release, independently of the markers for Save.
+// A tap can come between typing in two fields, or two visits to the
+// same field. Close the first edit at the press. Return true when a
+// number has already reopened, so the caller leaves its typing alone.
+func (v *View) readTaps(gtx layout.Context, r *rowState) bool {
+	if !v.startTap(gtx) {
+		return false
+	}
+	previous := v.number
+	if v.textFocused(gtx) {
+		number := previous != nil && gtx.Focused(&previous.field)
+		v.releaseFocus(gtx)
+		if number {
+			v.readNumber(gtx, leavingField|toTap)
+		} else {
+			v.readNotation(gtx, r, leavingField|toTap)
+		}
+	}
+	field := v.finishTaps(gtx)
+	if previous == nil || field != &previous.field || firstPointer(gtx, presses(fieldPress{field})).Kind != pointer.Press {
+		return false
+	}
+	// The old editor is still on screen. The preceding action may
+	// have changed its value or removed its owner.
+	if n := previous.source.bind(v); n.set != nil {
+		gtx.Execute(key.FocusCmd{Tag: fieldButton{}})
+		canvas{View: v, gtx: gtx}.openNumber(previous.id, previous.source, n)
+	}
+	return true
+}
+
+func (v *View) canReadTaps() bool {
+	return v.lab == nil && v.nav.file.Name == "" && len(v.menuEvents) == 0 && !v.access.busy()
+}
+
+// The notice follows each press and release independently of Save.
+// Use it to stop typing at the first tap, including after a caret move.
 func (v *View) startTap(gtx layout.Context) bool {
-	if v.lab != nil || v.nav.file.Name != "" || len(v.menuEvents) != 0 || v.access.busy() {
+	if !v.canReadTaps() {
 		return false
 	}
 	p := v.saveNotice.next(gtx)
-	return p.Kind != 0 && v.tapAt(p) != (tapTarget{})
+	if p.Kind == 0 {
+		return false
+	}
+	if field, ok := v.nav.at(p).tag.(*widget.Editor); ok && gtx.Focused(field) {
+		return v.tapAfterField(gtx)
+	}
+	return v.tapAt(p) != (tapTarget{})
+}
+
+func (v *View) tapAfterField(gtx layout.Context) bool {
+	if !v.canReadTaps() {
+		return false
+	}
+	p := v.saveNotice.next(gtx)
+	if p.Kind == pointer.Release {
+		p = v.saveNotice.next(gtx)
+	}
+	if p.Kind != pointer.Press || v.tapAt(p) == (tapTarget{}) {
+		return false
+	}
+	// The field keeps its real click. Retire only the markers for
+	// that click, leaving subsequent taps and commands in order.
+	for {
+		ev, ok := gtx.Event(pointer.Filter{Target: savePress{}, Kinds: pointer.Press | pointer.Release})
+		if !ok || ev.(pointer.Event).Kind == pointer.Release {
+			return true
+		}
+	}
 }
 
 // Layout order can differ from click order. Finish a tap before the next
 // press or command, leaving the trailing click for its usual widget.
-// This also keeps two consecutive clicks on one button distinct.
-func (v *View) finishTaps(gtx layout.Context) {
+// Stop at the next field and return its editor if already on screen.
+func (v *View) finishTaps(gtx layout.Context) *widget.Editor {
 	var save event.Filter
 	if v.session.Path != "" && !v.busy {
 		save = namedSave
@@ -116,7 +178,7 @@ func (v *View) finishTaps(gtx layout.Context) {
 	for {
 		ev, ok := gtx.Event(pointer.Filter{Target: savePress{}, Kinds: pointer.Press | pointer.Release}, save, undoKey)
 		if !ok {
-			return
+			return nil
 		}
 		if k, ok := ev.(key.Event); ok && k.State != key.Press {
 			continue
@@ -135,6 +197,10 @@ func (v *View) finishTaps(gtx layout.Context) {
 		case pointer.Event:
 			switch p.Kind {
 			case pointer.Press:
+				site := v.nav.at(p)
+				if e, ok := site.tag.(*widget.Editor); ok || site.opensField {
+					return e
+				}
 				press = p
 				if p.Buttons.Contain(pointer.ButtonSecondary) || v.tapAt(p).slider != nil {
 					v.finishTap(gtx, p)

@@ -281,6 +281,7 @@ func (c canvas) editBox(b box, field *widget.Editor, name, help string, invalid 
 		// Gio still owns selection, multiple clicks and dragging.
 		defer clip.Rect(c.rect(b)).Push(c.gtx.Ops).Pop()
 		event.Op(c.gtx.Ops, fieldPress{field})
+		c.watchPress(c.gtx.Ops)
 	}
 	c.fieldMargins(b, inner, field)
 	c.at(inner, func(gtx layout.Context) {

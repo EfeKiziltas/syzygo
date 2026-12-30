@@ -181,7 +181,7 @@ func (c canvas) transport(y int) int {
 	x += gap
 	speed := setting{field: masterTempo}
 	bpm := c.stepValue("tempo", "Slower", "Faster", speed.bind(c.View))
-	c.amount(box{x, mid - 21, 58, 42}, "tempo", "Master tempo", tempo, bpm)
+	c.amount(box{x, mid - 21, 58, 42}, "tempo", "Master tempo", tempo, speed, bpm)
 	c.centreLabel(box{x + 58, mid - 20, 35, 40}, "BPM", 13, grey)
 	x += 101
 	for i, op := range []int{-1, 1} {

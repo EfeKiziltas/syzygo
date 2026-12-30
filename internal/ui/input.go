@@ -69,30 +69,25 @@ type integer struct {
 
 type numberEdit struct {
 	integer
+	source               setting
 	id                   string
 	field                widget.Editor
 	history              textHistory
 	valid, seen, delayed bool
 }
 
-// Process the focused editors before button actions. A pointer press may
-// clear keyboard focus during the frame containing the final digit.
+// Read each field up to the press that ends it. The final digit, a tap
+// and the first letter in another field can all arrive before a redraw.
 func (v *View) readInputs(gtx layout.Context) {
 	v.released = nil
 	if d := v.drag; d != nil {
 		v.trackDrag(gtx, d.tag, d.integer, d.span)
 	}
 	r := v.rows[v.inspector]
-	number, notation, click := v.fieldTransfer(gtx, r)
-	taps := click.Kind == 0 && number == sameField && notation == sameField && v.startTap(gtx)
-	if taps && v.textFocused(gtx) {
-		if v.number != nil && gtx.Focused(&v.number.field) {
-			number = leavingField | toTap
-		} else {
-			notation = leavingField | toTap
-		}
-		v.releaseFocus(gtx)
+	if v.readTaps(gtx, r) {
+		return
 	}
+	number, notation, click := v.fieldTransfer(gtx, r)
 	if v.number != nil {
 		v.number.seen = false
 		v.readNumber(gtx, number)
@@ -100,10 +95,13 @@ func (v *View) readInputs(gtx layout.Context) {
 	if click.Kind == pointer.Release && gtx.Focused(fieldButton{}) && v.finishFirstNumber(gtx, r, click) {
 		notation = enteringField | pressedField
 	}
-	v.readNotation(gtx, r, notation)
-	if taps {
+	if notation&enteringField != 0 && v.saveNotice.pressed && v.tapAfterField(gtx) {
+		v.releaseFocus(gtx)
+		v.readNotation(gtx, r, notation|leavingField|toTap)
 		v.finishTaps(gtx)
+		return
 	}
+	v.readNotation(gtx, r, notation)
 }
 
 // Finish an entire number edit that falls between two clicks.
@@ -116,6 +114,7 @@ func (v *View) finishFirstNumber(gtx layout.Context, r *rowState, first pointer.
 	}
 	next := fieldClick(gtx, r)
 	var target event.Tag
+	focus := enteringField | leavingField | fromButton
 	switch next.Kind {
 	case pointer.Press:
 		target = &r.notation
@@ -125,7 +124,11 @@ func (v *View) finishFirstNumber(gtx layout.Context, r *rowState, first pointer.
 			return false
 		}
 	default:
-		return false
+		if !v.tapAfterField(gtx) {
+			return false
+		}
+		target = idleInput{}
+		focus |= toTap
 	}
 	w := v.controls[site.id]
 	if w == nil || &w.Clickable != site.tag || !w.Clicked(gtx) {
@@ -140,7 +143,10 @@ func (v *View) finishFirstNumber(gtx layout.Context, r *rowState, first pointer.
 	if v.released != &w.drag {
 		v.endEdit()
 		v.number = newNumber(site.id, n)
-		v.readNumber(gtx, enteringField|leavingField|fromButton)
+		v.readNumber(gtx, focus)
+	}
+	if focus&toTap != 0 {
+		v.finishTaps(gtx)
 	}
 	return next.Kind == pointer.Press
 }
@@ -301,7 +307,7 @@ func (c canvas) numberField(b box, name string, edit *numberEdit) {
 	c.editBox(b, &edit.field, name, help, !edit.valid)
 }
 
-func (c canvas) amount(b box, id, name string, style numberStyle, n integer) {
+func (c canvas) amount(b box, id, name string, style numberStyle, source setting, n integer) {
 	if edit := c.number; edit != nil && edit.id == id {
 		edit.seen = true
 		edit.integer = n
@@ -337,7 +343,7 @@ func (c canvas) amount(b box, id, name string, style numberStyle, n integer) {
 		pressed = false
 	}
 	if pressed {
-		edit := c.openNumber(id, n)
+		edit := c.openNumber(id, source, n)
 		if c.number == edit {
 			// The field replaces this Tab stop until the edit is finished.
 			c.nav.sites = c.nav.sites[:len(c.nav.sites)-1]
@@ -387,8 +393,9 @@ func newNumber(id string, n integer) *numberEdit {
 	return edit
 }
 
-func (c canvas) openNumber(id string, n integer) *numberEdit {
+func (c canvas) openNumber(id string, source setting, n integer) *numberEdit {
 	edit := newNumber(id, n)
+	edit.source = source
 	e := &edit.field
 	c.number = edit
 	edit.delayed = !c.focusField(e)

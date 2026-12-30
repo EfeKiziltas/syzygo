@@ -226,7 +226,7 @@ func (c canvas) stepper(b box, id, name string, style numberStyle, source settin
 	c.stroke(b, 5, edge)
 	left, right := box{b.x, b.y, side, b.h}, box{b.x + b.w - side, b.y, side, b.h}
 	c.hit(left, decrease, "Decrease "+name, value > low)
-	c.amount(box{b.x + side, b.y, b.w - 2*side, b.h}, amount, name, style, n)
+	c.amount(box{b.x + side, b.y, b.w - 2*side, b.h}, amount, name, style, source, n)
 	c.hit(right, increase, "Increase "+name, value < high)
 	c.bindSteps(decrease, increase, source)
 	for _, x := range []int{left.x + side, right.x} {
@@ -266,7 +266,7 @@ func (c canvas) fader(b, field box, id, name string, source setting, tint ink, s
 	n = c.readAmount(value, n, false)
 	n.value = c.adjust(b, id, name, n, tint, style.unit(), "", 1)
 	c.sliders[id].source = source
-	c.amount(field, value, "Edit "+name, style, n)
+	c.amount(field, value, "Edit "+name, style, source, n)
 }
 
 // Read the release position, even when the OS combined the last motion

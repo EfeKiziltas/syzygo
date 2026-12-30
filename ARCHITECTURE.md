@@ -189,6 +189,10 @@ Use window coordinates even for a scrolled row. Check the original
 button received a click and finish its edit before moving to the
 second field, regardless of which row Gio draws first. A number
 that gains focus on the next frame still needs its initial selection.
+When a tap separates two visits to the same field, leave the second
+click for the return. The old editor may still be visible after a
+change. Reopen the number with its current value and start a fresh
+text history, so Undo leaves the intervening tap intact.
 
 The [length edit](internal/document/editor.go) keeps the original steps
 and any unfinished notation until the gesture ends. Typing `12` can

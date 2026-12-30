@@ -169,9 +169,11 @@ func (v *View) readKeys(gtx layout.Context, e *widget.Editor, h *textHistory, fo
 		h.breakTyping()
 		readMargin(gtx, e)
 	}
-	// The real window handles the pointer gestures before the keys
-	// that depend on the new selection.
-	u.read(gtx, len(batch) == 0, actions)
+	// Apply the click before keys that depend on its selection. When
+	// leaving for a tap, keep any later click for the return to this field.
+	if focus&toTap == 0 || click >= 0 || focus&pressedField != 0 {
+		u.read(gtx, len(batch) == 0, actions)
+	}
 	if len(batch) > 0 {
 		u.apply(gtx, k, batch, actions, focus&leavingField != 0)
 	}
