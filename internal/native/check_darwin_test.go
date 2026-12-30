@@ -390,6 +390,10 @@ func (d *macWindow) cancelSheet(focus string) {
 			focused = append(focused, item.Label)
 		}
 	}
+	if focus == "" && len(focused) == 0 {
+		d.t.Log("No control retained focus after clicking Open and cancelling")
+		return
+	}
 	if len(focused) != 1 || focused[0] != focus {
 		d.t.Fatalf("first focus after Cancel was %q, wanted %q", focused, focus)
 	}
@@ -499,6 +503,15 @@ func TestAppKitFileInput(t *testing.T) {
 	d.tapOrder(s, path)
 	d.volumeKeys(s, path)
 	d.muteSaves(s, path)
+	d.perform("open between fader changes")
+	checkDestination(t, dir, "open", d.check("sheet open", dir))
+	d.cancelSheet("")
+	if volume := s.Editor.Pattern().Tracks[0].Volume; volume != 79 {
+		t.Fatal("wanted only the change before Open, got", volume)
+	}
+	d.perform("undo")
+	d.wait("restore the volume after Cancel", func() bool { return !s.Dirty() })
+	checkExport(t, s, path)
 	d.check("press", "Track 1 settings")
 	// The click, the ghost and Open may all arrive while the
 	// menu still describes the previous, unfocused part.

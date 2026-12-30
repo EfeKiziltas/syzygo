@@ -518,6 +518,20 @@ const char *syzygoCheck(uintptr_t view, const char *step, const char *expected, 
             });
             return NULL;
         }
+        if ([action isEqualToString:@"open between fader changes"]) {
+            id<NSAccessibility> slider = control(content,@"Track 1 volume");
+            NSRect button = control(content,@"Open pattern").accessibilityFrame;
+            if (NSIsEmptyRect(button) || ![slider.accessibilityValue isEqual:@80] ||
+                ![slider isAccessibilitySelectorAllowed:@selector(accessibilityPerformDecrement)])
+                return "expected Open and an 80% fader";
+            NSPoint point = [window convertPointFromScreen:NSMakePoint(NSMidX(button),NSMidY(button))];
+            dispatch_async(dispatch_get_main_queue(), ^{
+                [slider accessibilityPerformDecrement];
+                clickPoint(content,point);
+                [slider accessibilityPerformDecrement];
+            });
+            return NULL;
+        }
         BOOL held = [action isEqualToString:@"save with Mute held"];
         BOOL beforeFader = [action isEqualToString:@"click Save before fader"];
         if (held || beforeFader || [action isEqualToString:@"click Save after fader"]) {

@@ -231,6 +231,11 @@ them. Decrease the fader first, then repeat with Mute first. Expect
 79% unmuted in the first file and 80% muted in the second. Both times
 the editor should show 79% muted. Compare the file again after Undo.
 
+Decrease volume through accessibility, click Open and immediately
+ask to decrease it again. The file sheet should block that second
+change. Cancel should leave volume at 79% and keyboard focus clear.
+Undo once and compare with the saved starter.
+
 It clicks the end of the unfocused part, types `g`, invokes Open and types `x`.
 After Cancel it should read `X.x.x..g` with the caret at the end.
 It undoes the ghost note. It repeats the edit and Open command with
