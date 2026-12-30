@@ -82,6 +82,10 @@ func (v *View) tapAt(p pointer.Event) tapTarget {
 	if s := v.sliders[site.id]; s != nil && &s.tag == site.tag && site.adjustment > 0 {
 		return tapTarget{slider: s, adjustment: site.adjustment}
 	}
+	return v.buttonTap(site)
+}
+
+func (v *View) buttonTap(site focusSite) tapTarget {
 	w := v.controls[site.id]
 	if w == nil || &w.Clickable != site.tag || !w.enabled {
 		return tapTarget{}
@@ -286,24 +290,34 @@ func (v *View) finishTap(gtx layout.Context, press pointer.Event) {
 	}
 	v.pointerFocus(gtx)
 	gtx.Execute(op.InvalidateCmd{})
-	if target.command == "" {
-		w.applyEdit(v, secondary)
-	} else if !secondary {
-		v.endEdit()
-		canvas{gtx: gtx, View: v}.command(MenuAction{Name: target.command})
-	}
+	target.apply(canvas{gtx: gtx, View: v}, secondary)
 }
 
 func (w *control) editsValue() bool {
 	return w != nil && (w.trackAction.kind != 0 || w.step.delta != 0)
 }
 
-func (w *control) applyEdit(v *View, secondary bool) {
-	v.endEdit()
+// A click on the toolbar always acts on the pattern. Gio can still
+// report text focus until the next layout.
+func (target tapTarget) apply(c canvas, secondary bool) {
+	if target.command != "" {
+		if secondary {
+			return
+		}
+		if target.command == "save" {
+			c.endEdit()
+			c.save()
+		} else {
+			c.patternHistory(target.command)
+		}
+		return
+	}
+	w := target.button
+	c.endEdit()
 	if w.trackAction.kind != 0 {
-		w.trackAction.apply(v.session.Editor, secondary)
+		w.trackAction.apply(c.session.Editor, secondary)
 	} else if !secondary {
-		n := w.step.source.bind(v)
+		n := w.step.source.bind(c.View)
 		n.add(w.step.delta)
 	}
 }

@@ -90,6 +90,18 @@ func (v *View) keepReaderKeys(gtx layout.Context) {
 		v.collectReader(gtx, nil, &a.text.batches)
 		return
 	}
+	if len(a.pending) == 0 {
+		return
+	}
+	// A mouse click can precede the very first reader request. Keep
+	// it ahead of that request, after any typing in the old field.
+	// Wait until we finish reading the queue before changing its indices.
+	var first readerKeys
+	defer func() {
+		if len(first) > 0 {
+			a.pending = slices.Insert(a.pending, 0, first.click())
+		}
+	}()
 	var last *accessEvent
 	for i := range a.pending {
 		cmd := &a.pending[i]
@@ -114,7 +126,7 @@ func (v *View) keepReaderKeys(gtx layout.Context) {
 		// A request can wait across several frames. Read its marker once.
 		if cmd.EndsText && !cmd.afterText {
 			var file string
-			cmd.afterText, file = v.finishReaderField(gtx, last)
+			cmd.afterText, file = v.finishReaderField(gtx, last, &first)
 			if file != "" {
 				v.readerFile(gtx, i, file)
 				return
@@ -163,15 +175,19 @@ func (cmd accessEvent) afterControl(c canvas, site focusSite) []accessEvent {
 		if b.tap != 0 {
 			// The click releases the reader's focus. Run any later
 			// shortcuts only if this click still reaches its target.
-			return append(next, accessEvent{
-				AccessAction: AccessAction{ID: b.tap, Action: "press"},
-				pointer:      true,
-				afterText:    true,
-				typing:       cmd.typing[i+1:],
-			})
+			return append(next, cmd.typing[i:].click())
 		}
 	}
 	return next
+}
+
+func (keys readerKeys) click() accessEvent {
+	return accessEvent{
+		AccessAction: AccessAction{ID: keys[0].tap, Action: "press"},
+		pointer:      true,
+		afterText:    true,
+		typing:       keys[1:],
+	}
 }
 
 // Keep a complete click after the reader action and any intervening Save.
@@ -187,7 +203,7 @@ func (v *View) readerTap(gtx layout.Context, dest *readerKeys, b *readerBatch, d
 		return
 	}
 	w := v.tapAt(click).button
-	if !w.editsValue() {
+	if w == nil {
 		return
 	}
 	id := v.access.ids[&w.Clickable]
@@ -250,7 +266,7 @@ func (v *View) withReaderFiles(filters []event.Filter) []event.Filter {
 // Keys before the first reader action go to the current control. Keep
 // the keys between two actions with the target of the first.
 // Stop at the next composition boundary or a file shortcut opening a sheet.
-func (v *View) finishReaderField(gtx layout.Context, prior *accessEvent) (ended bool, file string) {
+func (v *View) finishReaderField(gtx layout.Context, prior *accessEvent, first *readerKeys) (ended bool, file string) {
 	a, k := v.access, v.textInput
 	site := v.nav.focused(gtx)
 	if site.tag == nil {
@@ -282,9 +298,11 @@ func (v *View) finishReaderField(gtx layout.Context, prior *accessEvent) (ended 
 	c := canvas{View: v, gtx: gtx}
 	var button *widget.Clickable
 	var down pointer.Event
-	if !active && dest == nil {
-		button = v.leavingButton(site)
-		filters = append(filters, presses(savePress{}))
+	if dest == nil {
+		if !active {
+			button = v.leavingButton(site)
+		}
+		filters = append(filters, tapEvents)
 	} else if prior != nil && prior.afterText && !a.item(prior.ID).takesTyping(prior.Action) {
 		filters = append(filters, tapEvents)
 	}
@@ -300,8 +318,14 @@ read:
 			// its own control before Save takes a snapshot.
 			if dest != nil {
 				v.readerTap(gtx, dest, &batch, &down, p)
-			} else if p.Kind == pointer.Press {
-				site.adjustment = 0
+			} else {
+				if p.Kind == pointer.Press {
+					site.adjustment = 0
+				}
+				v.readerTap(gtx, first, &batch, &down, p)
+				if len(*first) > 0 {
+					dest = first
+				}
 			}
 			continue
 		}

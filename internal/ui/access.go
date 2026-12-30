@@ -416,7 +416,8 @@ func (a *accessState) target(cmd AccessAction) *accessTarget {
 }
 
 // A pad, mute, stepper or fader can edit the pattern immediately.
-// Other buttons need a layout to take the click or open their field.
+// A mouse click can also complete a toolbar command. A reader
+// request on that button still needs a layout to press it.
 func (c canvas) editSite(t *accessTarget, cmd accessEvent) focusSite {
 	if c.lab != nil || c.modalOpen() || t.item.takesTyping(cmd.Action) {
 		return focusSite{}
@@ -427,7 +428,8 @@ func (c canvas) editSite(t *accessTarget, cmd accessEvent) focusSite {
 	}
 	site := c.nav.sites[i]
 	if cmd.Action == "press" {
-		if !c.controls[site.id].editsValue() {
+		target := c.buttonTap(site)
+		if target.button == nil || target.command != "" && !cmd.pointer {
 			return focusSite{}
 		}
 	} else if site.adjustment == 0 {
@@ -447,7 +449,7 @@ func (t *accessTarget) deliver(c canvas, cmd accessEvent, site focusSite) bool {
 			c.gtx.Execute(key.FocusCmd{Tag: t.tag})
 			c.nav.last = site
 		}
-		c.controls[site.id].applyEdit(c.View, false)
+		c.buttonTap(site).apply(c, false)
 	case cmd.pointer:
 		return false
 	case cmd.moveText != nil:
