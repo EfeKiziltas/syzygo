@@ -155,8 +155,10 @@ group intact.
 
 A reader can select a step just before a drummer types on the keyboard.
 The [field](internal/ui/text_access.go) keeps those keystrokes with the
-reader's request until the window checks that the field is still visible.
-Keep the desktop selection with each group of keys. Apply the reader's
+last field request before the next menu command. The window checks that
+the field is still visible. Keep the desktop selection with each group
+of keys. Gio clears that selection when focus moves, even if the reader
+returns to the same field before the next redraw. Apply the reader's
 change first, then use the same keyboard handling and Undo history as
 for direct typing. Drop the keys if the field has disappeared. Leave
 the last digits of a different focused field with their original owner.

@@ -17,7 +17,10 @@ func (w *testWindow) insertRune(letter rune) {
 }
 
 func TestTypeAfterReaderSelection(t *testing.T) {
-	for _, start := range []string{"button", "all selected", "selection sent"} {
+	for _, start := range []string{
+		"button", "all selected", "selection sent",
+		"via mute", "mute focused", "focus returned", "two selections",
+	} {
 		t.Run(start, func(t *testing.T) {
 			w := window(t, 1000, 736)
 			w.saveStarter(t)
@@ -33,9 +36,23 @@ func TestTypeAfterReaderSelection(t *testing.T) {
 				w.frame()
 				w.frame()
 			}
+			// A reader can move away from the notation, then back to
+			// it before either field has published a new selection.
+			if start == "two selections" {
+				cmd.Selection = TextRange{4, 5}
+				w.QueueAccess(cmd)
+			}
+			switch start {
+			case "via mute", "mute focused", "focus returned", "two selections":
+				id := w.accessItem(t, "checkbox", "Track 1 mute").ID
+				w.QueueAccess(AccessAction{ID: id, Action: "focus"})
+				if start == "mute focused" {
+					w.frame()
+				}
+			}
 			cmd.Selection = TextRange{2, 3}
 			w.QueueAccess(cmd)
-			if start == "selection sent" {
+			if start == "selection sent" || start == "focus returned" {
 				w.frame()
 			}
 			w.insertRune('g')

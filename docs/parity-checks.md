@@ -2073,6 +2073,15 @@ The [Mac window check](../internal/native/check_darwin_test.go) sends
 the selection and the keystroke in one AppKit callback. It checks
 the resulting caret and selection. Spoken feedback still needs a listener.
 
+At `b18d1bc`, moving focus via Mute before selecting the third stroke
+could still replace the whole line or put the ghost at the start.
+The [field tests](../internal/ui/text_access_test.go) now cover the
+return to notation with a redraw at either change of focus or with
+both moves in one frame. They also select the fifth stroke, move to
+Mute, select the third and type `g`. Save must write `X.g.x..` and
+leave a following `x` for the next save. Undo returns to the saved
+line and then to the original seven steps with the third selected.
+
 Changing the fader from 80% to 50% and immediately increasing its
 number used to give 81%. The [volume test](../internal/ui/access_test.go)
 now gets 51% and checks both directions between the two controls.

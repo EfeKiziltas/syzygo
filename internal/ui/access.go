@@ -81,6 +81,7 @@ type accessState struct {
 	items, previous   []AccessItem
 	pending           []accessEvent
 	text              readerInput
+	resetFocus        bool
 	ready, committing bool
 	quiet             bool
 }
@@ -251,6 +252,7 @@ func (c canvas) finishAccess(top int, heights []int, refresh bool) {
 	defer a.reset()
 	// Any keys not taken by the original field have now expired.
 	a.text = readerInput{}
+	a.resetFocus = false
 	// Keep the last published layer for comparison even if the native
 	// window skips a frame.
 	if !a.ready {
@@ -326,20 +328,24 @@ func (a *accessState) dispatch(c canvas) {
 			if t.item.ID != cmd.ID || t.item.Role == "text" || cmd.Action == "press" && !t.item.CanPress {
 				continue
 			}
+			focused := c.gtx.Focused(t.tag)
 			if cmd.moveText != nil {
-				if !c.gtx.Focused(t.tag) || !cmd.moveText() && len(cmd.typing) == 0 {
+				if !focused || !cmd.moveText() && len(cmd.typing) == 0 {
 					break
 				}
 			} else if cmd.Action == "select" || cmd.Action == "replace" {
 				// Reject a stale range. Fresh typing still belongs to
 				// the field if it remains visible and focused.
-				if !t.editSelection(cmd.AccessAction) && (len(cmd.typing) == 0 || !c.gtx.Focused(t.tag)) {
+				if !t.editSelection(cmd.AccessAction) && (len(cmd.typing) == 0 || !focused) {
 					break
 				}
 				c.gtx.Execute(key.FocusCmd{Tag: t.tag})
 			} else if !t.act(c, cmd.AccessAction) {
 				break
 			}
+			// Gio clears the desktop selection on a change of focus,
+			// even if the reader returns to the field in this frame.
+			a.resetFocus = a.resetFocus || !focused
 			if t.item.Role == "editor" {
 				a.text = readerInput{id: cmd.ID, batches: cmd.typing}
 			}

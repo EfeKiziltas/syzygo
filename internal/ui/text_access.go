@@ -32,24 +32,33 @@ func (a *accessState) editor(id uint64) *AccessItem {
 	return nil
 }
 
-// Keep typing with the last consecutive action for this field until
-// dispatch has rechecked visibility and focus. Another focused field
-// still gets its own final digits before the reader takes over.
+// The reader can visit other controls on the way to a selection.
+// Keep typing with the last field request before the next command.
+// Another focused field still gets its own final digits.
 func (v *View) keepReaderKeys(gtx layout.Context) {
 	a := v.access
 	if a == nil || len(a.pending) == 0 {
 		return
 	}
-	id := a.pending[0].ID
-	item := a.editor(id)
-	if item == nil {
+	var last *accessEvent
+	var item *AccessItem
+	for i := range a.pending {
+		cmd := &a.pending[i]
+		if cmd.menu.Name != "" {
+			break
+		}
+		if field := a.editor(cmd.ID); field != nil {
+			last, item = cmd, field
+		}
+	}
+	if last == nil {
 		return
 	}
 	tag := v.nav.focused(gtx).tag
 	if tag == nil {
 		return
 	}
-	if _, ok := tag.(*widget.Editor); ok && a.ids[tag] != id {
+	if _, ok := tag.(*widget.Editor); ok && a.ids[tag] != last.ID {
 		return
 	}
 	filters := append([]event.Filter{key.FocusFilter{Target: tag}}, editCommands...)
@@ -69,12 +78,7 @@ func (v *View) keepReaderKeys(gtx layout.Context) {
 	if len(keys) == 0 {
 		return
 	}
-	i := 0
-	for i+1 < len(a.pending) && a.pending[i+1].ID == id {
-		i++
-	}
-	last := &a.pending[i]
-	last.typing = append(last.typing, readerBatch{item.Selection, item.Focused, keys})
+	last.typing = append(last.typing, readerBatch{item.Selection, item.Focused && !a.resetFocus, keys})
 }
 
 func (u *fieldUpdate) afterReader(gtx layout.Context, k *textKeys, actions fieldActions) {
@@ -95,6 +99,6 @@ func (u *fieldUpdate) afterReader(gtx layout.Context, k *textKeys, actions field
 		u.desktop, u.entering = b.selection, !b.focused
 		u.apply(gtx, k, b.events, actions, true)
 	}
-	u.desktop, u.entering = prior.Selection, !prior.Focused
+	u.desktop, u.entering = prior.Selection, !prior.Focused || a.resetFocus
 	a.text = readerInput{}
 }
