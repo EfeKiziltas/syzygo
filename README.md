@@ -102,8 +102,11 @@ copy with `go run ./cmd/render starter.json` and open that file.
    `.` for a rest. Each part can have 1–32 steps. Use the handle at the
    left to move a track. Drag it, focus it and use the up and down arrows,
    or adjust the track position with VoiceOver.
-3. Switch the hi-hat from **Pedal · Chick** to **Bow · Open**. The overview
-   flags nine places where the pattern needs a third hand. Whilst playing,
+3. Switch the hi-hat from **Pedal · Chick** to **Bow · Open**. Press
+   **9 limb conflicts** below the pattern title to see where you would
+   need a third hand. Hover over **Cycle overview** for a summary, even
+   when it is folded. If a track has its own tempo or the cycle is too
+   large, press **Limbs not checked** to see why. Whilst playing,
    use the arrows beside the beat range to inspect a different page.
    Choose **Follow** to return to the playhead. Undo the hi-hat change
    with **⌘Z** on macOS or **Ctrl+Z** on Linux. Add Shift to redo.

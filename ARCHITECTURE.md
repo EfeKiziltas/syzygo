@@ -357,6 +357,10 @@ sound. A changed WAV can require fresh audio without a document edit.
 Use the same conflict check to test [limb advice](docs/compatibility.md#limb-advice)
 across a full cycle. Renaming an unselected pedal sound can change the advice
 while leaving the score and audio untouched.
+The [written score](internal/analysis/score.go) supplies the cached beat
+count, the limb warning above the tracks and the overview description.
+A blank pattern has no warning. A hidden chart for a non-empty pattern
+must say that the limbs have yet to be checked.
 The [cycle summary](internal/app/alignment.go) depends on the exact cycle,
 the length of a bar and whether the parts realign after the next Play.
 Keep its short and spoken versions together until one of these changes.

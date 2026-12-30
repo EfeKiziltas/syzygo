@@ -127,8 +127,10 @@ follow a link.
    accent without pressing it.
 2. Find the **Master tempo** slider. Increase it once and check for a
    change from 100 to 101 BPM. Press **Undo** and check for 100 again.
-3. Follow **Show the overview**. The focus should move to **Cycle
-   overview**. Look for **Beats 1–14 of 42** and **Conflict 1 of 9**.
+3. Press **9 limb conflicts** below the pattern title. Like the
+   **Show the overview** link, it should move focus to **Cycle overview**.
+   Check its help for 42 beats, 4 tracks, 52 limb meetings and 9 limb
+   conflicts. Look for **Beats 1–14 of 42** and **Conflict 1 of 9**.
    At beat 2, tracks 1, 2 and 3 need more than two hands. Check for
    steps 5, 1 and 5 respectively, followed by a suggestion to choose
    **Pedal · Chick** on track 2.

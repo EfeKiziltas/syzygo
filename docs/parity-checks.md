@@ -2322,6 +2322,22 @@ Check actual menu bar, Dock, display and theme changes on a Mac.
 
 ## Assistive input
 
+At `649e3a1` the [limb warning](../internal/ui/transport.go) stays
+visible above the tracks when the chart is folded or off screen.
+The [cycle heading](../internal/ui/overview_test.go) has the same
+summary on hover and in accessibility help. The [written score](../internal/analysis/score.go)
+keeps that text and the warning until a relevant edit.
+
+On Linux, two 820 × 480 desktop windows used a simulated output.
+Clicking **9 limb conflicts** showed the first conflict on beat 2.
+Clicking **Limbs not checked** showed the independent tempo explanation.
+Space still started and stopped playback. Both patterns were unchanged
+after Quit. In a separate Gio simulation 48 warning presses over four
+window sizes, two themes and three scales moved focus to the overview
+without stopping playback. The sequence included undoing the tempo
+and reading the starter and conflict summaries. The [Mac test](../internal/native/check_darwin_test.go)
+exercises the native controls separately.
+
 The [Intel client at `83dfd0a`](https://github.com/EfeKiziltas/syzygo/actions/runs/52548433782/job/162584772999)
 pressed **Track 1 step 1** four times. It checked the current stroke,
 selection and next action and received four title changes as it went
