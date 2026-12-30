@@ -249,6 +249,16 @@ dialog should receive them. An immediate Return can apply the text.
 An immediate Escape should leave focus on the button. A second press
 behind the new dialog must leave its text and target alone.
 
+While [editing a pattern instrument](internal/ui/choice_input.go),
+allow Save alongside the text commands. Open, Save As, export and
+playback stay unavailable. Apply the name or knob value at the time
+of Save, even if Return and Save arrive in the same frame. Keep an
+invalid value available for correction. A later digit can start
+another edit before the first write finishes. On Untitled, hand that
+typing to the filename field. Escape after Save cancels the request
+for a filename and leaves the applied edit in the pattern. Cancel
+before Save retires the command with its dialog.
+
 When quitting, finish [instrument edits](internal/ui/close.go) and
 Load WAV before checking for unsaved work. A valid final name or knob
 value counts even without Return. Keep an invalid field open so the

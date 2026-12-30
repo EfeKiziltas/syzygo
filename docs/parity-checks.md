@@ -448,6 +448,27 @@ Quit without Return. Each window asked about saving. After Save, the
 JSON contained the exact input. The personal sound name also cleared
 the flag for following preset names. No other settings changed.
 
+At `43f38ef`, typing `40` into the ride's Stick field and pressing Save
+left 96% on disk. Even Return followed by Save in the same frame
+changed only the editor. The [instrument input tests](../internal/ui/choice_input_test.go)
+now reopen the pattern and check for 40%. They also save an instrument
+name between two words and check that Quit asks about the second word.
+
+At `6b323ac` all 459 simulated Gio trials agreed with the expected
+edit and file. They covered opening the field and saving (120),
+applying a value or handling invalid input and cancellation (72),
+first saves of an untitled pattern (75), cancellation with a separate
+unsaved mute (60), further input after Save (72) and writing to a new
+path with a space and an accented character (60).
+
+At `b0fbf23` four Linux windows on a virtual display each opened a
+fresh copy of the same ride. After typing directly into a field we
+pressed Ctrl+S without Return and closed the window. The files contained
+40% Stick, a length of `1.73867` seconds, the instrument name `High ride`
+and the sound name `Dark` respectively. All other JSON values matched,
+apart from clearing the preset name flag for `Dark`. The virtual sound
+device reported underruns. These were file checks only.
+
 At `91c3c22`, typing `12` for the starter ride could leave just the
 initial accent and eleven rests. Undo in the length field restored
 the number but could lose the other strokes. Across three parts,

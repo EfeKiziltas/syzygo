@@ -113,8 +113,10 @@ copy with `go run ./cmd/render starter.json` and open that file.
    in place of Command and accepts a typed or pasted path. Escape cancels.
 5. In a track's sound controls, try **Listen**, load a WAV or make an
    instrument. A shared instrument changes on every track that uses it.
-   Use an independent copy to edit a single track. Save a design to the
-   local instrument list to use it again in other patterns.
+   Use an independent copy to edit a single track. When typing an
+   instrument name, sound name or knob value, **⌘S** applies the edit
+   and saves the pattern. **Save to my instruments** keeps a separate
+   copy for use in other patterns.
 
 Use **Tab** to move through a track's steps in order, even when they
 wrap onto another line. **Shift-Tab** goes back. In the MIDI note

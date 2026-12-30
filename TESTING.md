@@ -237,12 +237,18 @@ track settings and try again. This time the file should contain `x`
 and the editor should read `xg`. In both cases check that the caret
 follows the ghost and that Undo restores the file contents.
 
-Finally the test mutes the part and invokes Save just before the
+The test mutes the part and invokes Save just before the
 reader replaces `x` with `g`. Undo should restore the saved, muted
 stroke. It then types the ghost, saves and immediately presses Mute
 through accessibility. The unmuted part should contain `g`. Undo
 should restore just the mute and leave the ghost on disk. Check the
 file after both Undo commands.
+
+Finally choose **Make my own** and press the ride's **96 %** Stick
+value. Check that Save is available while Open, Save As, Export MIDI
+and Play are unavailable. The test types `40` and invokes Save in a
+single AppKit callback, without pressing Return. It reopens the file
+and checks for 40% Stick and a clean editor.
 
 The [portable sheet tests](internal/native/window_test.go) simulate
 edits while the system question is open and after the answer is queued.
