@@ -649,7 +649,7 @@ With Mac key bindings on Linux, put a click on Save between a reader
 decrement and a click on Mute. Then reverse the two edits. The files
 held 79% unmuted and 80% muted respectively. In all 64 trials the
 editor showed 79% muted and Undo returned to the file.
-On the [Intel Mac at `f0ff9f1`](https://github.com/EfeKiziltas/syzygo/actions/runs/52725190603)
+On [both Macs at `f0ff9f1`](https://github.com/EfeKiziltas/syzygo/actions/runs/52725190603)
 AppKit repeated both orders and checked the file after Undo.
 
 At `f0ff9f1` a quick Open, Export or first Save could lose a reader
@@ -673,6 +673,24 @@ trials, Cancel left the volume at 79%. Command-O returned focus to
 the fader. A reader press returned focus to Open. A mouse click
 left no control focused. In all 64 mouse timings, Space then started
 playback. Undo in a separate pass restored 80%.
+At [`590c642`](https://github.com/EfeKiziltas/syzygo/actions/runs/52733011189)
+AppKit repeated the click on Apple silicon and Intel. Both confirmed
+79% and no focused control after Cancel, then 80% after Undo.
+
+At that revision, 19 of 21 [file input tests](../internal/ui/file_taps_test.go)
+failed. A click just after Open could still mute a track. A filename
+could change the tempo or a part. Two quick file clicks could open the
+wrong dialog. With clicks and keys read in order, all 21 passed.
+Another 2,400 trials varied the order of the edits and the redraws
+around Open, first Save and Export. All kept the earlier edits and
+ignored clicks on covered controls. Stop still worked. In 1,060
+trials with early typing, `kit4` reached the portable filename or
+was discarded for the native sheet. It never entered the pattern.
+
+In 768 more trials with Mac shortcuts on Linux, decrease volume,
+invoke Open, click Mute and request another decrease. Vary the
+redraws and open by mouse, keyboard or reader. After Cancel the
+ride stayed unmuted at 79%. Undo restored 80%.
 
 At `4298e2b`, a pad, Save and immediate typing could reach the editor
 out of order. In a private Linux window, three of eight trials saved

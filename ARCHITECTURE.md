@@ -195,6 +195,14 @@ covered controls. Cancel returns focus to the control that opened
 the sheet by keyboard or reader. A mouse click leaves Space free for
 playback. Export offers the formats in Gio before the native sheet.
 
+Read [file shortcuts](internal/ui/text_focus.go) alongside the next
+pointer press. A number or a line of notation can open and close
+in one frame. Even leaving the field can advance Gio past the start
+of a filename. The first completed file click wins, regardless of
+toolbar layout. [Finish earlier edits](internal/ui/menu.go) before
+disabling the controls the sheet covers. While waiting for the
+reader, discard [later clicks](internal/ui/taps.go) on those controls.
+
 Stop must reach the player on the next frame, even when the reader
 has other edits waiting. Leave its composition marker in the queue
 so that a later command stays in sequence. The marker has no target
