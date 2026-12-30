@@ -116,7 +116,7 @@ Syzygo belongs beside the individual check.
 - [x] **TIME-07** Changing master tempo preserves the musical position of following tracks and the speed of independent tracks. Check changes between buffers and during a count-in. [Own tempo](../internal/ui/edit_test.go) · [Switching clocks](../internal/audio/mixer_test.go) · [Count changes](../internal/audio/click_test.go)
 - [x] **TIME-08** After a live tempo edit shifts relative phases, explain that the displayed alignment applies after the next Play. A pure reorder keeps alignment. Clear stale advice on restart or return to shared tempo. [Live alignment](../internal/app/alignment_test.go) · [Fractional beats and bars](../internal/music/music_test.go)
 - [x] **TIME-09** Different frame sizes, rounding boundaries, high-rate tuplets and very long positions give the same ordered strokes without accumulating drift. [Clock and far-future step boundaries](../internal/audio/mixer_test.go) · [Split buffers](../internal/audio/voices_test.go)
-- [x] **TIME-10** Display exact beats and bars, including common fraction glyphs, mixed numbers and singular units. Explain an unrepresentable cycle without displaying a misleading time. [Live alignment](../internal/app/alignment_test.go) · [Fractional beats and bars](../internal/music/music_test.go)
+- [x] **TIME-10** Display exact beats and bars, including common fraction glyphs, mixed numbers and singular units. Explain an unrepresentable cycle without displaying a misleading time. [Live alignment](../internal/app/alignment_test.go) · [Fractional beats and bars](../internal/music/music_test.go) · [Long cycles](../internal/ui/cycle_labels_test.go)
 
 ## Transport
 

@@ -450,6 +450,24 @@ An offscreen comparison checked 540 link layouts across both themes,
 solid underline, including all 216 two-line links. The score, link
 and SVG now reuse [one beat count](../internal/analysis/score.go).
 
+With seven tracks at 397 BPM against a master of 97, the
+[long cycle test](../internal/ui/cycle_labels_test.go) uses the same
+prime number for each part’s length and tuplet beat count. The cycle
+lasts 355104451577793 6385/12704 beats. At `b2b4ad3` neither the beat
+count nor the bar count fitted even a 170-point line. **Cycle details**
+now opens both figures beside the reason the chart is unavailable.
+The test changes the bar length from 13 to 4 and checks that the
+same accessible text updates. In a separate render at four window
+sizes from 620 × 360 to 1640 × 960, the time signature stayed on the
+same line as the bar count. The extended underline check covered
+630 layouts including 246 two-line links.
+
+The [tuplet checks](../internal/ui/detail_test.go) type 1 over 3,
+3 over 1, 1 over 1 and 32 over 32. The part retains its one-step
+repeat and the hint over **Rate** follows the two numbers. The
+[accessible description](../internal/ui/frame_test.go) also updates
+after a move, a change of length and Undo.
+
 [Input tests](../internal/ui/input_test.go) simulate a final digit arriving
 with a pointer click on Save, a slider release arriving with a programmatic
 Save, and a final character on Play and Quit. They reopen the saved file

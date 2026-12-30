@@ -121,6 +121,13 @@ copy with `go run ./cmd/render starter.json` and open that file.
    and saves the pattern. **Save to my instruments** keeps a separate
    copy for use in other patterns.
 
+To try a tuplet, click a track’s **Rate** and choose **Tuplet**.
+The default spaces five steps over four beats. A seven-step part
+still repeats after seven steps. Hover over **5:4** for both counts.
+Click the underlined beat and bar counts to open the overview.
+When they are too long to fit, click **Cycle details** to see
+the exact numbers, even if the chart is unavailable.
+
 Use **Tab** to move through a track's steps in order, even when they
 wrap onto another line. **Shift-Tab** goes back. In the MIDI note
 chooser, Tab follows note numbers and the arrow keys move across or
