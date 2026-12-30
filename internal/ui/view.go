@@ -191,6 +191,7 @@ func (v *View) Layout(gtx layout.Context) layout.Dimensions {
 	}
 	gtx = fitWindow(gtx)
 	v.tip = hoverTip{}
+	v.continueDrag(gtx)
 	v.keepReaderKeys(gtx)
 	v.artwork.begin()
 	v.playPressed = false

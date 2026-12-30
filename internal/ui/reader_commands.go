@@ -27,6 +27,11 @@ func (c canvas) beforeReaderKey(site *focusSite, button *widget.Clickable, k key
 // A shortcut between two reader actions belongs just after the
 // preceding control. Undo and Redo must stay with that control.
 func (cmd accessEvent) afterControl(c canvas, site focusSite) []accessEvent {
+	// A mouse press releases keyboard focus. A following arrow
+	// can no longer adjust the fader.
+	if cmd.slide != nil {
+		site.adjustment = 0
+	}
 	var next []accessEvent
 	for i, b := range cmd.typing {
 		for _, e := range b.events {
@@ -62,8 +67,13 @@ func (cmd accessEvent) afterControl(c canvas, site focusSite) []accessEvent {
 }
 
 func (keys readerKeys) click() accessEvent {
+	action := "press"
+	if keys[0].slide != nil {
+		action = "drag"
+	}
 	return accessEvent{
-		AccessAction: AccessAction{ID: keys[0].tap, Action: "press"},
+		AccessAction: AccessAction{ID: keys[0].tap, Action: action},
+		slide:        keys[0].slide,
 		pointer:      true,
 		afterText:    true,
 		typing:       keys[1:],
@@ -76,44 +86,45 @@ func (a *accessState) beforeClick(keys readerKeys) readerKeys {
 	for i, b := range keys {
 		if b.tap != 0 {
 			a.pending = slices.Insert(a.pending, 0, keys[i:].click())
-			keys[i].tap = 0
+			keys[i].tap, keys[i].slide = 0, nil
 			return slices.Clip(keys[:i+1])
 		}
 	}
 	return keys
 }
 
-// Keep a complete click after the reader action and any intervening Save.
-// The target must still be visible and enabled when its turn arrives.
-func (v *View) readerTap(gtx layout.Context, down *pointer.Event, p pointer.Event) (uint64, MenuAction) {
+// A fader starts on press. Buttons need a completed click. Check
+// again for a visible, enabled target when its turn arrives.
+func (v *View) readerTap(gtx layout.Context, down *pointer.Event, p pointer.Event, b *readerBatch) MenuAction {
 	if p.Kind == pointer.Press {
 		*down = p
-		return 0, MenuAction{}
+		v.queueSlide(gtx, p, b)
+		return MenuAction{}
 	}
 	site, click := v.tapRelease(*down, p)
 	*down = pointer.Event{}
 	if click.Kind == 0 {
-		return 0, MenuAction{}
+		return MenuAction{}
 	}
 	var file MenuAction
 	if site.opensField && v.asksPath(site.id) {
 		file = MenuAction{Name: site.id, pointer: true}
 	} else if v.buttonTap(site).button == nil {
-		return 0, MenuAction{}
+		return MenuAction{}
 	}
 	w := v.controls[site.id]
 	id := v.access.ids[&w.Clickable]
 	if id == 0 || !w.Clicked(gtx) {
-		return 0, MenuAction{}
+		return MenuAction{}
 	}
 	if click.Kind == pointer.Press {
 		gtx.Event(presses(&w.secondary))
 	}
-	return id, file
+	b.tap = id
+	return file
 }
 
-func (dest *readerKeys) tapped(b *readerBatch, id uint64) {
-	b.tap = id
+func (dest *readerKeys) tapped(b *readerBatch) {
 	*dest = append(*dest, *b)
 	*b = readerBatch{}
 }

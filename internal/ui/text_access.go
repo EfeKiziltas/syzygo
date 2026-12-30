@@ -18,6 +18,7 @@ type readerBatch struct {
 	ended     bool // another reader action or a file sheet followed these keys
 	events    []event.Event
 	tap       uint64
+	slide     *queuedSlide
 	tabs      int
 	escape    bool
 }
@@ -226,17 +227,17 @@ read:
 			if dest == nil && p.Kind == pointer.Press {
 				site.adjustment = 0
 			}
-			id, action := v.readerTap(gtx, &down, p)
+			action := v.readerTap(gtx, &down, p, &batch)
 			if action.Name != "" {
 				file = action
 				batch.ended = true
 				break read
 			}
-			if id != 0 {
+			if batch.tap != 0 {
 				if dest == nil {
 					dest = first
 				}
-				dest.tapped(&batch, id)
+				dest.tapped(&batch)
 			}
 			continue
 		}
@@ -364,13 +365,13 @@ func (v *View) collectReader(gtx layout.Context, cmd *accessEvent) MenuAction {
 				v.coveredTap(gtx, &down, p)
 				continue
 			}
-			id, action := v.readerTap(gtx, &down, p)
+			action := v.readerTap(gtx, &down, p, &b)
 			if action.Name != "" {
 				file = action
 				break
 			}
-			if id != 0 {
-				cmd.typing.tapped(&b, id)
+			if b.tap != 0 {
+				cmd.typing.tapped(&b)
 			}
 			continue
 		}

@@ -301,29 +301,31 @@ func TestSaveDuringPress(t *testing.T) {
 	}
 }
 
+// The ride fader lies at y = 203 in the 1200 × 820 starter.
+func (w *testWindow) rideVolume(kind pointer.Kind, x float32) {
+	e := pointer.Event{Source: pointer.Mouse, Kind: kind, Position: f32.Pt(x, 203)}
+	if kind != pointer.Release {
+		e.Buttons = pointer.ButtonPrimary
+	}
+	w.router.Queue(e)
+}
+
 func TestSaveWhilstDragging(t *testing.T) {
 	for _, start := range []string{"same redraw", "held", "already moving"} {
 		t.Run(start, func(t *testing.T) {
 			w := window(t, 1200, 820)
 			s := w.session
 			before := w.saveStarter(t)
-			move := func(kind pointer.Kind, x float32) {
-				e := pointer.Event{Source: pointer.Mouse, Kind: kind, Position: f32.Pt(x, 203)}
-				if kind != pointer.Release {
-					e.Buttons = pointer.ButtonPrimary
-				}
-				w.router.Queue(e)
-			}
-			move(pointer.Press, 1030)
+			w.rideVolume(pointer.Press, 1030)
 			if start == "already moving" {
-				move(pointer.Move, 1016)
+				w.rideVolume(pointer.Move, 1016)
 			}
 			if start != "same redraw" {
 				w.frame()
 			}
-			move(pointer.Move, 1090) // 90 percent
+			w.rideVolume(pointer.Move, 1090) // 90 percent
 			w.queueShortcut("S", key.ModShortcut)
-			move(pointer.Release, 1120) // beyond the fader
+			w.rideVolume(pointer.Release, 1120) // beyond the fader
 			w.frame()
 			w.finishFile(t)
 			want := before.Clone()

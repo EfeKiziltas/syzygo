@@ -56,6 +56,7 @@ type accessEvent struct {
 	AccessAction
 	menu          MenuAction
 	pointer       bool
+	slide         *queuedSlide
 	moveText      func() bool
 	typing        readerKeys
 	afterText     bool
@@ -82,6 +83,7 @@ type accessTarget struct {
 }
 
 type accessState struct {
+	slide             *queuedSlide
 	serial            uint64
 	ids, next         map[event.Tag]uint64
 	targets           []accessTarget
@@ -462,7 +464,9 @@ func (t *accessTarget) deliver(c canvas, cmd accessEvent, site focusSite) bool {
 		}
 		c.buttonTap(site).apply(c, false)
 	case cmd.pointer:
-		return false
+		if cmd.slide == nil || !cmd.slide.apply(c, site) {
+			return false
+		}
 	case cmd.moveText != nil:
 		if !focused || !cmd.moveText() && len(cmd.typing) == 0 {
 			return false
