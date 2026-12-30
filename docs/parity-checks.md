@@ -2062,6 +2062,17 @@ now reopen the file to check for `X.g.x..` and check that Undo restores
 followed by Undo, Redo, closing the field before Undo and stopping
 immediately with a mute still pending.
 
+A related timing check uses the reader to select a stroke and the
+keyboard to type the replacement. At `53a3a49` the letter could land
+at the old caret or replace all seven steps. The [field tests](../internal/ui/text_access_test.go)
+now save `X.g.x..` and keep the following `x` in the editor. Undo first
+returns to the saved notes and then selects just the original stroke.
+In the tempo field, a reader replacement of `100` with `20` and a
+typed zero give `200`. Undo returns to `20` and then `100`.
+The [Mac window check](../internal/native/check_darwin_test.go) sends
+the selection and the keystroke in one AppKit callback. It checks
+the resulting caret and selection. Spoken feedback still needs a listener.
+
 Changing the fader from 80% to 50% and immediately increasing its
 number used to give 81%. The [volume test](../internal/ui/access_test.go)
 now gets 51% and checks both directions between the two controls.

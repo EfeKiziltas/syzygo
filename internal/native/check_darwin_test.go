@@ -688,15 +688,22 @@ func TestAppKitWindow(t *testing.T) {
 		p := s.Editor.Pattern()
 		return p.BPM == 127 && p.Tracks[0].Notation() == "X.x.x.."
 	})
-	d.perform("undo typed tempo")
-	d.wait("restore selected tempo", func() bool {
+	selectedTempo := func() bool {
 		for _, item := range v.AccessItems() {
 			if item.Focused && item.Role == "editor" && item.Label == "Master tempo" {
 				return clean() && item.Value == "100" && item.Selection == (ui.TextRange{Start: 0, End: 3})
 			}
 		}
 		return false
-	})
+	}
+	d.check("undo typed tempo", "127")
+	d.wait("restore selected tempo", selectedTempo)
+	d.perform("type after reader tempo")
+	d.wait("add a zero to the reader's tempo", func() bool { return s.Editor.Pattern().BPM == 200 })
+	d.check("undo typed tempo", "200")
+	d.wait("undo just the zero", func() bool { return s.Editor.Pattern().BPM == 20 })
+	d.check("undo typed tempo", "20")
+	d.wait("undo the reader's tempo", selectedTempo)
 	d.perform("type notation")
 	d.wait("notation error", func() bool {
 		row := s.Editor.Pattern().Tracks[0]
@@ -739,6 +746,24 @@ func TestAppKitWindow(t *testing.T) {
 	d.check("press", "Close track settings")
 	d.perform("undo")
 	d.wait("undo ghost note", clean)
+
+	d.check("press", "Track 1 settings")
+	for _, start := range []string{"button", "all steps"} {
+		if start == "all steps" {
+			d.perform("click notation margin")
+			d.perform("select all by key")
+			d.perform("all steps selected")
+		}
+		d.check("type after reader selection", start)
+		d.wait("keyboard replacement of the selected stroke", func() bool {
+			return s.Editor.Pattern().Tracks[0].Notation() == "X.g.x.."
+		})
+		d.perform("notation caret")
+		d.check("field history", "Undo")
+		d.wait("undo keyboard replacement", clean)
+		d.check("selected notation", "x")
+	}
+	d.check("press", "Close track settings")
 
 	const draft = "x🥁e\u0301X"
 	d.check("press", "Track 1 settings")

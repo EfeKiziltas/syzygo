@@ -395,12 +395,24 @@ const char *syzygoCheck(uintptr_t view, const char *step, const char *expected, 
             });
             return NULL;
         }
+        if ([action isEqualToString:@"type after reader tempo"]) {
+            id<NSAccessibility> field = control(content,@"Master tempo");
+            if (!field.isAccessibilityFocused || ![field.accessibilitySelectedText isEqual:@"100"])
+                return "missing tempo selection before the reader edit";
+            dispatch_async(dispatch_get_main_queue(), ^{
+                [field setAccessibilitySelectedTextRange:NSMakeRange(0,3)];
+                [field setAccessibilitySelectedText:@"20"];
+                sendPress(content,@"0",29,0);
+            });
+            return NULL;
+        }
         if ([action isEqualToString:@"undo typed tempo"]) {
             id<NSAccessibility> field = control(content,@"Master tempo");
-            if (!field.isAccessibilityFocused || ![field.accessibilityValue isEqual:@"127"] ||
-                !NSEqualRanges(field.accessibilitySelectedTextRange,NSMakeRange(3,0)) ||
+            NSString *digits = [NSString stringWithUTF8String:expected];
+            if (!field.isAccessibilityFocused || ![field.accessibilityValue isEqual:digits] ||
+                !NSEqualRanges(field.accessibilitySelectedTextRange,NSMakeRange(digits.length,0)) ||
                 ![notation.accessibilityValue isEqual:@"X.x.x.."])
-                return "expected 127 BPM and all seven steps";
+                return "expected the edited tempo and all seven steps";
             pressKey(content,@"z",6,NSEventModifierFlagCommand);
             return NULL;
         }
@@ -592,6 +604,21 @@ const char *syzygoCheck(uintptr_t view, const char *step, const char *expected, 
             [notation setAccessibilitySelectedTextRange:NSMakeRange(index,1)];
             NSString *value = replace ? [NSString stringWithCharacters:(unichar[]){'x',0,'.'} length:3] : @"";
             [notation setAccessibilitySelectedText:value];
+            return NULL;
+        }
+        if ([action isEqualToString:@"type after reader selection"]) {
+            notation = control(content,@"Track 1 notation");
+            BOOL all = strcmp(expected, "all steps") == 0;
+            if (![notation.accessibilityValue isEqual:@"X.x.x.."] ||
+                notation.isAccessibilityFocused != all ||
+                (all && ![notation.accessibilitySelectedText isEqual:@"X.x.x.."]))
+                return "unexpected selection before the reader edit";
+            // Select one stroke through accessibility and type on the
+            // keyboard before the desktop has seen the new selection.
+            dispatch_async(dispatch_get_main_queue(), ^{
+                [notation setAccessibilitySelectedTextRange:NSMakeRange(2,1)];
+                sendPress(content,@"g",5,0);
+            });
             return NULL;
         }
         if ([action isEqualToString:@"select notation"]) {
