@@ -226,6 +226,11 @@ track audible. Expect the same level with Mute on in the editor.
 Undo the click and compare the file with the editor, then undo the
 fader change and save the starter.
 
+Try the same edits with a click on the toolbar's Save button between
+them. Decrease the fader first, then repeat with Mute first. Expect
+79% unmuted in the first file and 80% muted in the second. Both times
+the editor should show 79% muted. Compare the file again after Undo.
+
 It clicks the end of the unfocused part, types `g`, invokes Open and types `x`.
 After Cancel it should read `X.x.x..g` with the caret at the end.
 It undoes the ghost note. It repeats the edit and Open command with

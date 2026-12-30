@@ -454,23 +454,36 @@ func (d *macWindow) volumeKeys(s *app.Session, path string) {
 	checkExport(d.t, s, path)
 }
 
-// The volume adjustment precedes Save. The click takes effect on release.
-func (d *macWindow) heldMute(s *app.Session, path string) {
+// The same two edits in either order. The click takes effect on release.
+func (d *macWindow) muteSaves(s *app.Session, path string) {
 	d.t.Helper()
-	d.perform("save with Mute held")
-	d.wait("save 79% before the release", func() bool {
-		saved, live := s.SavePoint().Tracks[0], s.Editor.Pattern().Tracks[0]
-		return d.editor.Menu().Files && s.Dirty() && saved.Volume == 79 && !saved.Muted &&
-			live.Volume == 79 && live.Muted
-	})
-	d.perform("undo")
-	d.wait("undo just the release", func() bool { return !s.Dirty() })
-	checkExport(d.t, s, path)
-	d.perform("undo")
-	d.wait("restore the first fader", func() bool { return s.Editor.Pattern().Tracks[0].Volume == 80 })
-	d.perform("save")
-	d.wait("save the unmuted starter", func() bool { return d.editor.Menu().Files && !s.Dirty() })
-	checkExport(d.t, s, path)
+	for _, trial := range []struct {
+		action string
+		volume int
+		muted  bool
+	}{
+		{"save with Mute held", 79, false},
+		{"click Save after fader", 79, false},
+		{"click Save before fader", 80, true},
+	} {
+		d.perform(trial.action)
+		d.wait(trial.action, func() bool {
+			saved, live := s.SavePoint().Tracks[0], s.Editor.Pattern().Tracks[0]
+			return d.editor.Menu().Files && s.Dirty() && saved.Volume == trial.volume &&
+				saved.Muted == trial.muted && live.Volume == 79 && live.Muted
+		})
+		d.perform("undo")
+		d.wait("undo just the second edit", func() bool { return !s.Dirty() })
+		checkExport(d.t, s, path)
+		d.perform("undo")
+		d.wait("restore the first track", func() bool {
+			track := s.Editor.Pattern().Tracks[0]
+			return track.Volume == 80 && !track.Muted
+		})
+		d.perform("save")
+		d.wait("save the unmuted starter", func() bool { return d.editor.Menu().Files && !s.Dirty() })
+		checkExport(d.t, s, path)
+	}
 }
 
 // The g belongs to the selected part. The x arrives after the menu
@@ -485,7 +498,7 @@ func TestAppKitFileInput(t *testing.T) {
 	path := d.file(s, dir, "saveAs", "json")
 	d.tapOrder(s, path)
 	d.volumeKeys(s, path)
-	d.heldMute(s, path)
+	d.muteSaves(s, path)
 	d.check("press", "Track 1 settings")
 	// The click, the ghost and Open may all arrive while the
 	// menu still describes the previous, unfocused part.

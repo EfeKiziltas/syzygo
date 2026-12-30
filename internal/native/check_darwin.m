@@ -518,19 +518,31 @@ const char *syzygoCheck(uintptr_t view, const char *step, const char *expected, 
             });
             return NULL;
         }
-        if ([action isEqualToString:@"save with Mute held"]) {
+        BOOL held = [action isEqualToString:@"save with Mute held"];
+        BOOL beforeFader = [action isEqualToString:@"click Save before fader"];
+        if (held || beforeFader || [action isEqualToString:@"click Save after fader"]) {
             id<NSAccessibility> slider = control(content,@"Track 1 volume");
             NSRect frame = control(content,@"Track 1 mute").accessibilityFrame;
+            NSRect button = control(content,@"Save pattern").accessibilityFrame;
             NSMenuItem *save = find(bar,@"Save");
-            if (NSIsEmptyRect(frame) || !save.enabled || ![slider.accessibilityValue isEqual:@80] ||
+            if (NSIsEmptyRect(frame) || NSIsEmptyRect(button) || !save.enabled ||
+                ![slider.accessibilityValue isEqual:@80] ||
                 ![slider isAccessibilitySelectorAllowed:@selector(accessibilityPerformDecrement)])
                 return "expected Mute, Save and an 80% fader";
-            NSPoint point = [window convertPointFromScreen:NSMakePoint(NSMidX(frame),NSMidY(frame))];
+            NSPoint mute = [window convertPointFromScreen:NSMakePoint(NSMidX(frame),NSMidY(frame))];
+            NSPoint disk = [window convertPointFromScreen:NSMakePoint(NSMidX(button),NSMidY(button))];
             dispatch_async(dispatch_get_main_queue(), ^{
-                [slider accessibilityPerformDecrement];
-                sendMouse(content,point,YES);
-                invoke(save);
-                sendMouse(content,point,NO);
+                if (beforeFader) clickPoint(content,mute);
+                else [slider accessibilityPerformDecrement];
+                if (held) {
+                    sendMouse(content,mute,YES);
+                    invoke(save);
+                    sendMouse(content,mute,NO);
+                } else {
+                    clickPoint(content,disk);
+                    if (beforeFader) [slider accessibilityPerformDecrement];
+                    else clickPoint(content,mute);
+                }
             });
             return NULL;
         }
