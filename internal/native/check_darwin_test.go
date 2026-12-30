@@ -379,6 +379,11 @@ func (d *macWindow) cancelExport(dir string) {
 	d.check("renamed export", copyPath)
 	d.check("rename and escape", cancelled)
 	d.wait("cancelled export", func() bool { return d.editor.Menu().Files })
+	for _, item := range d.editor.AccessItems() {
+		if strings.HasPrefix(item.Label, "Read Export error") {
+			d.t.Fatal("cancelled replacement left an error", item.Label)
+		}
+	}
 	if content, err := os.ReadFile(original); err != nil || string(content) != prior {
 		d.t.Fatal("old Replace overwrote the earlier file", err)
 	}
@@ -387,7 +392,7 @@ func (d *macWindow) cancelExport(dir string) {
 			d.t.Fatalf("unexpected export to %q after renaming: %v", filepath.Base(path), err)
 		}
 	}
-	d.t.Log("The old Replace and Escape both preserved the original and wrote no copy")
+	d.t.Log("Replace and Escape preserved the original without a copy or export error")
 }
 
 // Use only files just written by this test. Cancel the real Open sheets,

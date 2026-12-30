@@ -414,11 +414,14 @@ func (v *View) finishJob(gtx layout.Context) {
 		if r.err != nil {
 			v.dialog = newDialog(r.action, r.path)
 			v.openAfterSave = ""
-			v.dialog.message = storage.Display(r.err.Error())
-			v.alerts.post(r.action.topic(), failure, v.dialog.message)
 			if r.replace != nil {
+				// The dialog owns this question. Cancelling it should leave
+				// earlier results alone, including any genuine write error.
 				v.dialog.message = "Name taken. Choose a different name or click Replace."
 				v.dialog.replace = r.replace
+			} else {
+				v.dialog.message = storage.Display(r.err.Error())
+				v.alerts.post(r.action.topic(), failure, v.dialog.message)
 			}
 			return
 		}

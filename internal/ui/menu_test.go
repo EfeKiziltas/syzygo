@@ -384,6 +384,37 @@ func TestDestinationAppearsAfterPanel(t *testing.T) {
 	}
 }
 
+func TestCancelRenamedReplacementNotice(t *testing.T) {
+	w := window(t, 1000, 736)
+	w.EnableAccess(true)
+	w.NativePanels(true)
+	w.menu("midi")
+	req, ok := w.TakePanel()
+	if !ok {
+		t.Fatal("no MIDI sheet")
+	}
+	dir := t.TempDir()
+	path, renamed := filepath.Join(dir, "Trial.mid"), filepath.Join(dir, "Étoile.mid")
+	if err := os.WriteFile(path, []byte("original"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	w.AnswerPanel(req.ID, path, nil)
+	w.finishFile(t)
+	w.accessItem(t, "button", "Replace")
+	w.assisted(w.accessItem(t, "editor", "File path").ID, "set", renamed)
+	w.accessItem(t, "button", "Export")
+	w.shortcut(key.NameEscape, 0)
+	if w.dialog != nil || w.busy || w.alerts.text("Export") != "" {
+		t.Fatal("cancelling a replacement left an export error", w.alerts)
+	}
+	if data, err := os.ReadFile(path); err != nil || string(data) != "original" {
+		t.Fatal("original changed", err)
+	}
+	if _, err := os.Stat(renamed); !os.IsNotExist(err) {
+		t.Fatal("cancelled export wrote the new file", err)
+	}
+}
+
 func TestFileChangesDuringReplaceQuestion(t *testing.T) {
 	w := window(t, 1000, 736)
 	w.EnableAccess(true)
@@ -411,6 +442,9 @@ func TestFileChangesDuringReplaceQuestion(t *testing.T) {
 	w.finishFile(t)
 	w.frame()
 	w.accessItem(t, "text", "the destination has changed")
+	if w.alerts.text("Export") == "" {
+		t.Fatal("missing failure for a changed destination")
+	}
 	w.assisted(w.accessItem(t, "button", "Export").ID, "press", "")
 	w.finishFile(t)
 	w.frame()
