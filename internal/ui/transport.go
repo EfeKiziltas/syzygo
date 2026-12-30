@@ -12,7 +12,6 @@ import (
 	"gioui.org/op"
 	"golang.org/x/exp/shiny/materialdesign/icons"
 
-	"github.com/EfeKiziltas/syzygo/internal/document"
 	"github.com/EfeKiziltas/syzygo/internal/music"
 	"github.com/EfeKiziltas/syzygo/internal/player"
 )
@@ -180,10 +179,8 @@ func (c canvas) transport(y int) int {
 	x := 16 + playWidth + gap
 	divider(x)
 	x += gap
-	e := s.Editor
-	bpm := c.stepValue("tempo", "Slower", "Faster", integer{p.BPM, music.MinBPM, music.MaxBPM, func(n int) {
-		e.Change(func(p *document.Pattern) { p.BPM = n })
-	}})
+	speed := setting{field: masterTempo}
+	bpm := c.stepValue("tempo", "Slower", "Faster", speed.bind(c.View))
 	c.amount(box{x, mid - 21, 58, 42}, "tempo", "Master tempo", tempo, bpm)
 	c.centreLabel(box{x + 58, mid - 20, 35, 40}, "BPM", 13, grey)
 	x += 101
@@ -247,7 +244,7 @@ func (c canvas) transport(y int) int {
 		}
 	}
 	c.label(box{x, mid - 18, 54, 36}, "Master", 14, foreground)
-	master := integer{p.Master.Volume, 0, 100, func(n int) { e.Change(func(p *document.Pattern) { p.Master.Volume = n }) }}
+	master := setting{field: mixLevel}
 	c.fader(box{x + 56, mid - 15, right - x - 154, 30}, box{right - 98, mid - 16, 52, 32},
 		"master.gain", "Master volume", master, mint, percent)
 	eq := box{right - 36, mid - 15, 36, 30}
@@ -359,7 +356,7 @@ func (c canvas) practice(y int) int {
 		}
 	}
 	c.label(box{188, y, 60, 48}, "Beats/bar", 12, grey)
-	c.stepper(box{250, y + 10, 82, 28}, "click.bar", "beats per bar", plain, integer{p.BeatsPerBar, 1, 16, func(n int) { p.BeatsPerBar = n }})
+	c.stepper(box{250, y + 10, 82, 28}, "click.bar", "beats per bar", plain, setting{field: beatsPerBar})
 	c.label(box{350, y, 62, 48}, "Count-in", 13, grey)
 	counts := [...]string{"Off", "1 bar", "2 bars"}
 	length := counts[p.CountBars]
@@ -376,7 +373,7 @@ func (c canvas) practice(y int) int {
 		p.WhilePlaying = !p.WhilePlaying
 	}
 	c.hint(play, "click.play", countOnlyTip)
-	volume := integer{p.Volume, 0, 100, func(n int) { p.Volume = n }}
+	volume := setting{field: clickVolume}
 	c.fader(box{645, y + 9, c.width - 730, 30}, box{c.width - 80, y + 9, 50, 30},
 		"click.vol", "Click volume", volume, mint, percent)
 	c.line(0, y+47, c.width, y+47, border)

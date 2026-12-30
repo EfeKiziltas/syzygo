@@ -159,20 +159,14 @@ func (c canvas) inspect(y int, t document.Track, w *rowState, id, name string) i
 	}
 	c.selectable(box{476, yy, 105, 28}, id+"own", "Own tempo", name+"own tempo", t.OwnBPM != 0, tint, semantic.CheckBox)
 	if t.OwnBPM != 0 {
-		c.stepper(box{590, yy, 110, 28}, id+"bpm", name+"tempo in BPM", plain, integer{t.OwnBPM, music.MinBPM, music.MaxBPM, func(n int) {
-			change(func(t *document.Track) { t.OwnBPM = n })
-		}})
+		c.stepper(box{590, yy, 110, 28}, id+"bpm", name+"tempo in BPM", plain, setting{field: trackTempo, track: t.ID})
 		c.label(box{711, yy, 45, 28}, "BPM", 13, grey)
 	}
 	yy += 38
 	if t.Grid.Tuplet {
-		c.stepper(box{116, yy, 96, 28}, id+"tsteps", name+"tuplet steps", spacing, integer{t.Grid.Steps, 1, 32, func(n int) {
-			change(func(t *document.Track) { t.Grid.Steps = n })
-		}})
+		c.stepper(box{116, yy, 96, 28}, id+"tsteps", name+"tuplet steps", spacing, setting{field: tupletSteps, track: t.ID})
 		c.label(box{224, yy, 83, 28}, "steps over", 13, grey)
-		c.stepper(box{308, yy, 96, 28}, id+"tbeats", name+"tuplet beats", spacing, integer{t.Grid.Beats, 1, 32, func(n int) {
-			change(func(t *document.Track) { t.Grid.Beats = n })
-		}})
+		c.stepper(box{308, yy, 96, 28}, id+"tbeats", name+"tuplet beats", spacing, setting{field: tupletBeats, track: t.ID})
 		c.label(box{414, yy, 366, 28}, "beats   ·   Spacing only. Set the repeat length above.", 13, grey)
 		yy += 40
 	}
@@ -319,7 +313,6 @@ func (c canvas) editBox(b box, field *widget.Editor, name, help string, invalid 
 func (c canvas) equalizer(y int, id document.ID) int {
 	e := c.session.Editor
 	p := e.Pattern()
-	eq := p.Master.EQ
 	tint := mint
 	label := "Master"
 	if id != 0 {
@@ -328,14 +321,13 @@ func (c canvas) equalizer(y int, id document.ID) int {
 			return 0
 		}
 		t := p.Tracks[i]
-		tint, eq, label = trackTint(t), t.EQ, fmt.Sprintf("Track %d", i+1)
+		tint, label = trackTint(t), fmt.Sprintf("Track %d", i+1)
 	} else {
 		c.panel.open = &c.masterEQ
 		c.fill(box{0, y, c.width, 48}, 0, panel)
 	}
 	reset := fmt.Sprintf("flat%d", id)
 	if c.takeClick(c.controls[reset]) {
-		eq = [3]int{}
 		if id == 0 {
 			e.Change(func(p *document.Pattern) { p.Master.EQ = [3]int{} })
 		} else {
@@ -348,13 +340,7 @@ func (c canvas) equalizer(y int, id document.ID) int {
 		x := 116 + i*width
 		c.label(box{x, y, 35, 44}, band, 13, grey)
 		key := fmt.Sprintf("%d.eq%d", id, i)
-		binding := integer{eq[i], -12, 12, func(n int) {
-			if id == 0 {
-				e.Change(func(p *document.Pattern) { p.Master.EQ[i] = n })
-			} else {
-				e.EditTrack(id, func(t *document.Track) { t.EQ[i] = n })
-			}
-		}}
+		binding := setting{field: equalisation, track: id, band: i}
 		c.fader(box{x + 36, y + 7, width - 102, 30}, box{x + width - 59, y + 7, 55, 30},
 			key, label+" "+band, binding, tint, decibels)
 	}

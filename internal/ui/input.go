@@ -270,12 +270,10 @@ func (c canvas) readAmount(id string, n integer, scrub bool) integer {
 func (c canvas) stepValue(id, minus, plus string, n integer) integer {
 	n = c.readAmount(id, n, true)
 	if n.value > n.low && c.takeClick(c.controls[minus]) {
-		n.value--
-		n.set(n.value)
+		n.add(-1)
 	}
 	if n.value < n.high && c.takeClick(c.controls[plus]) {
-		n.value++
-		n.set(n.value)
+		n.add(1)
 	}
 	return n
 }

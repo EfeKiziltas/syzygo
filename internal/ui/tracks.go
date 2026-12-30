@@ -145,16 +145,11 @@ func (c canvas) track(g geometry, p document.Pattern, i int) int {
 		c.pad(pads.at(j), t.ID, j, w.labels.pads[j], w.art.faces[j], j == step)
 	}
 
-	editor, trackID := c.session.Editor, t.ID
-	change := func(fn func(*document.Track)) { editor.EditTrack(trackID, fn) }
 	lenBox := box{g.length, mid - 15, g.rate - g.length - 14, 30}
 	if t.Grid.Tuplet {
 		c.centreLabel(box{g.length - 3, mid - 34, g.mix - g.length, 18}, "Repeats after "+countLabel(len(t.Cell), "step"), 11, grey)
 	}
-	gesture := &c.edit
-	c.stepper(lenBox, id+"length", name+"length", plain, integer{len(t.Cell), 1, music.MaxSteps, func(n int) {
-		change(func(t *document.Track) { gesture.resize(t, n) })
-	}})
+	c.stepper(lenBox, id+"length", name+"length", plain, setting{field: trackLength, track: t.ID})
 	rateBox := box{g.rate, mid - 15, g.mix - g.rate - 14, 30}
 	grid := t.Grid.String()
 	duration := name + "step duration " + grid
@@ -175,10 +170,10 @@ func (c canvas) track(g geometry, p document.Pattern, i int) int {
 	bw := min(30, max(25, c.width/39))
 	mute, solo := box{g.mix, mid - bw/2, bw, bw}, box{g.mix + bw + 7, mid - bw/2, bw, bw}
 	if c.selectable(mute, id+"mute", "M", name+"mute", t.Muted, warning, semantic.CheckBox) {
-		change(func(t *document.Track) { t.Muted = !t.Muted })
+		c.session.Editor.EditTrack(t.ID, func(t *document.Track) { t.Muted = !t.Muted })
 	}
 	if c.selectable(solo, id+"solo", "S", name+"solo", t.Solo, gold, semantic.CheckBox) {
-		change(func(t *document.Track) { t.Solo = !t.Solo })
+		c.session.Editor.EditTrack(t.ID, func(t *document.Track) { t.Solo = !t.Solo })
 	}
 	c.hint(mute, id+"mute", "Mute this track")
 	c.hint(solo, id+"solo", "Solo: hear only the soloed tracks")
@@ -187,7 +182,7 @@ func (c canvas) track(g geometry, p document.Pattern, i int) int {
 	if c.width < 1000 {
 		volumeEnd += 10
 	}
-	volume := integer{t.Volume, 0, 100, func(n int) { change(func(t *document.Track) { t.Volume = n }) }}
+	volume := setting{field: mixLevel, track: t.ID}
 	c.fader(box{x, mid - 15, volumeEnd - x, 30}, box{volumeEnd + 1, mid - 16, c.width - volumeEnd - 40, 32},
 		id+"volume", name+"volume", volume, tint, percent)
 	settings := "settings"

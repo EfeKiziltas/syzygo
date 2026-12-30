@@ -215,7 +215,11 @@ func (c canvas) selectable(b box, id, label, name string, on bool, tint ink, rol
 	return click
 }
 
-func (c canvas) stepper(b box, id, name string, style numberStyle, n integer) {
+func (c canvas) stepper(b box, id, name string, style numberStyle, source setting) {
+	n := source.bind(c.View)
+	if n.set == nil {
+		return
+	}
 	amount, decrease, increase := id+"/value", id+"/minus", id+"/plus"
 	n = c.stepValue(amount, decrease, increase, n)
 	value, low, high := n.value, n.low, n.high
@@ -251,7 +255,11 @@ type slider struct {
 	visible, enabled bool
 }
 
-func (c canvas) fader(b, field box, id, name string, n integer, tint ink, style numberStyle) {
+func (c canvas) fader(b, field box, id, name string, source setting, tint ink, style numberStyle) {
+	n := source.bind(c.View)
+	if n.set == nil {
+		return
+	}
 	value := id + "/value"
 	n = c.readAmount(value, n, false)
 	n.value = c.adjust(b, id, name, n, tint, style.unit(), "", 1)
