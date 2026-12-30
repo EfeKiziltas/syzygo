@@ -76,6 +76,7 @@ go test -run 'TestPlayRetry|TestStopBeforeRetry|TestSupersededArrangement' ./int
 go test -run 'TestSameDisplayedCommandOnlyOnce|TestIdlePlaybackAndDialogTiming' ./internal/ui
 go test -run '^TestAccessUpdatesDuringPlayback$' ./internal/ui
 GOMAXPROCS=1 go test -run '^$' -bench '^BenchmarkPrepareStarter$' -benchmem -count=5 ./internal/app
+go test -count=1 -run '^TestRinging(Rise|End)$' ./internal/synth
 go test -run '^$' -bench '^BenchmarkDelivery$' -benchmem -count=5 ./internal/app
 GOMAXPROCS=2 go test -run '^$' -bench '^BenchmarkEditorFrame$' -benchmem -benchtime=1400x -count=5 ./internal/ui
 ```
@@ -84,6 +85,10 @@ The [starter benchmark](internal/app/output_test.go) prepares four
 parts from an empty sound cache at each reference rate. Compare the
 same rate across builds on the same host. The result excludes opening
 the device, window events and the time until a listener hears a beat.
+Push checks record two runs at 44.1, 48 and 192 kHz on each test host.
+Run the [ringing checks](internal/synth/sound_test.go) on both Intel
+and Apple silicon when changing synthesis. They check a soft attack
+sample by sample and a tone that ends partway through a group of four.
 The [delivery benchmark](internal/app/delivery_test.go) covers edits,
 retries and reuse with a recording already selected.
 

@@ -61,9 +61,10 @@ jobs:
         run: |
           SYZYGO_SCREENSHOTS="$RUNNER_TEMP/screenshots" go test -mod=readonly -count=1 -v -run '^TestScreenshots$' ./internal/ui
       - &timing
-        name: Measure 16 tracks in memory and against a simulated device clock
+        name: Measure first playback preparation and 16-track delivery
         if: github.event_name != 'pull_request'
         run: |
+          GOMAXPROCS=1 go test -mod=readonly -run '^$' -bench '^BenchmarkPrepareStarter$/(44100|48000|192000)$' -benchtime=3x -benchmem -count=2 ./internal/app
           SYZYGO_MEASURE_BUFFERS=1 go test -mod=readonly -count=3 -v -run '^TestBufferTiming$' ./internal/audio
           for mode in quiet load; do
             SYZYGO_MEASURE_LOAD="$mode" go test -mod=readonly -count=1 -v -run '^TestPacedBuffers$' ./internal/player

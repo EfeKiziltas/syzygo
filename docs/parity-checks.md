@@ -1087,6 +1087,44 @@ samples, including the contacts. Under Linux ARM64 emulation the
 copies when the sign mask was omitted or either threshold for fading
 partials was moved past equality.
 
+#### Four samples at a time
+
+The [oscillator](../internal/synth/ring.go) now reads the coordinates
+for one mode, advances four consecutive samples and writes them back
+once. The eight modes still contribute to each sample in the same
+order. This keeps the existing worker and scratch buffer. A separate
+experiment with two extra workers needed another 1.34 MB for the first
+groove at 48 kHz and gave inconsistent timings on a shared host.
+
+With Go 1.27.5 on Linux amd64, run the [starter benchmark](../internal/app/output_test.go)
+with one Go processor on the same core. Shuffle the three rates and
+alternate the two builds in 21 pairs per rate. Use four preparations
+per run at 44.1 and 48 kHz and one at 192 kHz. Here are the median
+times per groove in milliseconds.
+
+| Rate | At `08da3f7` | At `dfeb83d` | Faster in |
+| --- | ---: | ---: | ---: |
+| 44.1 kHz | 130.2 | 115.8 | 18 of 21 |
+| 48 kHz | 137.9 | 108.2 | 21 of 21 |
+| 192 kHz | 473.0 | 473.9 | 16 of 21 |
+
+Both builds needed 80 allocations per groove. The host also ran
+sample comparisons. The two medians at 192 kHz were within 1 ms.
+None of these timings measures delay at a device.
+
+In an earlier trial the ARM64 compiler combined the multiplication
+that advances the attack with the subtraction for the next sample.
+The [soft attack test](../internal/synth/sound_test.go) caught this at
+sample six in Linux ARM64 emulation. Rounding the envelope to float32
+before the subtraction restored the previous values. The test for
+partial blocks also checks pitch and decay at the last sample.
+
+After the correction all 76,768,380 samples matched the Rust
+capture on Linux amd64. The comparison with the previous Go
+oscillator matched all 176,118,027 samples across the 12 rates above.
+At 8 and 48 kHz all 12,014,320 samples matched across Linux amd64
+and emulated ARM64, including the custom designs and click sounds.
+
 ## Kit and groove comparison
 
 On Linux amd64, Syzygo at `0df6779` generated 114 patterns. A temporary
@@ -1990,6 +2028,16 @@ submission, native updates and time between frames accounted for all
 20,480 injected underruns. They ignored jumps before and after the
 measurement. Earlier results also included a separate counter for
 device queries on the window thread.
+
+The [Intel editor at `08da3f7`](https://github.com/EfeKiziltas/syzygo/actions/runs/52769007313/job/163329648621)
+showed two count-in bars of three followed by Beat 1. It reported two
+underruns during that check. The separate three-part run matched all
+16 live peaks and the first 132,300 frames of the reference mix. It
+reported 112 underruns between Play and Stop. Of 1,780 playing callbacks,
+91 arrived late and another 11 missed the first sample during rendering.
+One draw took 464 ms. The longest background query took 77 ms. Both
+standalone checks matched the mix with no late playing callbacks. The
+first launch reported a clock jump before Play.
 
 In [build 155](https://github.com/EfeKiziltas/syzygo/actions/runs/52765391556)
 both Mac editors passed the four live edits and matched the reference
