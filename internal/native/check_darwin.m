@@ -224,7 +224,7 @@ const char *syzygoCheck(uintptr_t view, const char *step, const char *expected, 
         }
         if ([action isEqualToString:@"live beat"]) {
             NSString *beat = [NSString stringWithUTF8String:expected];
-            id<NSAccessibility> place = control(content,@"Beat ");
+            id<NSAccessibility> place = control(content,beat);
             if (![place.accessibilityValue isEqual:beat]) return "AppKit beat differs from the displayed clock";
             if (![place.accessibilityRole isEqual:NSAccessibilityStaticTextRole] ||
                 !find(bar,@"Stop").enabled || !control(content,@"Stop"))
@@ -926,7 +926,8 @@ const char *syzygoCheck(uintptr_t view, const char *step, const char *expected, 
             position = nil;
             return NULL;
         }
-        if ([action isEqualToString:@"conflict"] || [action isEqualToString:@"beat range"]) {
+        if ([action isEqualToString:@"conflict"] || [action isEqualToString:@"beat range"] ||
+            [action isEqualToString:@"cycle time"]) {
             NSString *text = [NSString stringWithUTF8String:expected];
             id<NSAccessibility> note = control(content,text);
             if (![note.accessibilityRole isEqual:NSAccessibilityStaticTextRole] ||

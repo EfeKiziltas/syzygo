@@ -31,6 +31,7 @@ func TestScreenshots(t *testing.T) {
 	t.Run("Drawing changes", checkDrawingChanges)
 	t.Run("Score changes", checkScoreChanges)
 	t.Run("Cycle length", checkCycleLength)
+	t.Run("Beats per bar", checkBarDots)
 	snap := func(name string, w *testWindow) {
 		t.Helper()
 		w.frame()

@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"fmt"
 	"image"
 	"os"
 	"slices"
@@ -28,7 +29,7 @@ func TestDisplayedPlayback(t *testing.T) {
 	beat := make([]float32, 28800) // 100 BPM at 48 kHz
 	p.Render(make([]float32, 604))
 	p.ReportOutput(256, 604)
-	for _, label := range []string{"Beat 1", "Beat 2", "Beat 3", "Beat 4", "Beat 1"} {
+	for _, label := range []string{"Beat 1", "Beat 2", "Beat 3", "Beat 4", "Beat 5"} {
 		before := p.AudibleState()
 		w.frame()
 		// The output can cross a boundary before a reader inspects
@@ -39,6 +40,56 @@ func TestDisplayedPlayback(t *testing.T) {
 			t.Fatal("lost the displayed clock", got.Position, before.Position)
 		}
 		w.accessItem(t, "text", label)
+	}
+}
+
+// The running number crosses the bar line. Only the highlighted dot
+// should return to its starting point. All 16 dots must be distinct.
+func checkBarDots(t *testing.T) {
+	w := window(t, 820, 480)
+	defer w.Stop()
+	w.EnableAccess(true)
+	s := w.session
+	s.Attach(new(app.Library))
+	s.Practice.Enabled = true
+	s.Practice.BeatsPerBar, s.Practice.CountBars = 16, 0
+	w.activate(t, "play")
+	gpu, err := headless.NewWindow(w.size.X, w.size.Y)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer gpu.Release()
+	img := image.NewRGBA(image.Rectangle{Max: w.size})
+	beat := make([]float32, 28800)
+	p := s.Player
+	p.Render(beat[:256])
+	seen := make(map[image.Point]int)
+	for i := 1; i <= 17; i++ {
+		p.ReportOutput(256, 256)
+		w.frame()
+		r := w.accessItem(t, "text", fmt.Sprintf("Beat %d", i)).Bounds
+		if err := gpu.Frame(&w.ops); err != nil {
+			t.Fatal(err)
+		}
+		if err := gpu.Screenshot(img); err != nil {
+			t.Fatal(err)
+		}
+		var lit image.Rectangle
+		for y := r.Min.Y; y < r.Max.Y; y++ {
+			for x := r.Min.X; x < r.Max.X; x++ {
+				px := img.RGBAAt(x, y)
+				// The mint dot is the only coloured mark in this row.
+				if int(px.G)-int(px.R) > 60 {
+					lit = lit.Union(image.Rect(x, y, x+1, y+1))
+				}
+			}
+		}
+		prev := seen[lit.Min]
+		if lit.Empty() || lit.Dx() > 9 || lit.Dy() > 9 || i <= 16 && prev != 0 || i == 17 && prev != 1 {
+			t.Fatal("wrong dot on beat", i, lit, prev)
+		}
+		seen[lit.Min] = i
+		p.Render(beat)
 	}
 }
 

@@ -117,7 +117,7 @@ func checkEditorPlayback(t *testing.T, audible bool) {
 	m := &d.frames
 	var reports []player.State
 	for elapsed := 1; elapsed <= beats; elapsed++ {
-		label := fmt.Sprintf("Beat %d", elapsed%s.BarLength()+1)
+		label := fmt.Sprintf("Beat %d", elapsed+1)
 		// Check every frame. On a slow display an entire beat can
 		// pass during the usual wait for an input to take effect.
 		d.waitFrames(label, 1, func() bool {

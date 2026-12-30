@@ -283,11 +283,11 @@ func TestReaderCountInAndBeat(t *testing.T) {
 	w.accessItem(t, "text", "Waiting for playback")
 	s.Player.Render(make([]float32, 256))
 	w.frame()
-	w.accessItem(t, "text", "Count-in 4")
+	w.accessItem(t, "text", "Count-in 1")
 	s.Player.ReportOutput(256, 512)
 	s.Player.Render(make([]float32, 4*28800))
 	w.frame()
-	w.accessItem(t, "text", "Count-in 1")
+	w.accessItem(t, "text", "Count-in 4")
 	s.Player.Render(make([]float32, 256))
 	w.frame()
 	w.accessItem(t, "text", "Beat 1")
@@ -296,6 +296,32 @@ func TestReaderCountInAndBeat(t *testing.T) {
 		if item.Role == "text" && (strings.HasPrefix(item.Label, "Count-in") || strings.HasPrefix(item.Label, "Beat ")) {
 			t.Fatal("position stayed visible after Stop", item)
 		}
+	}
+}
+
+func TestTwoBarCount(t *testing.T) {
+	w := window(t, 820, 480)
+	defer w.Stop()
+	w.EnableAccess(true)
+	s := w.session
+	s.Attach(new(app.Library))
+	s.Practice.Enabled = true
+	s.Practice.BeatsPerBar, s.Practice.CountBars = 3, 2
+	w.activate(t, "play")
+	p := s.Player
+	beat := make([]float32, 28800)
+	p.Render(beat[:256])
+	for _, want := range []string{
+		"Count-in 1", "Count-in 2", "Count-in 3",
+		"Count-in 1", "Count-in 2", "Count-in 3",
+		"Beat 1", "Beat 2", "Beat 3", "Beat 4",
+	} {
+		p.ReportOutput(256, 256)
+		w.frame()
+		if got := w.accessItem(t, "text", want); got.Label != want || w.findLabel(t, want).Label != want {
+			t.Fatal("the reader and clock must agree", want, got)
+		}
+		p.Render(beat)
 	}
 }
 

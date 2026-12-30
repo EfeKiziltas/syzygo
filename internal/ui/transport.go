@@ -304,44 +304,70 @@ func masterMeterWidth(width int) int {
 
 func (c canvas) beats(b box) {
 	n := c.session.BarLength()
-	position := c.state.Position
-	beat := int(position.Beat) % n
-	status := fmt.Sprintf("Beat %d", beat+1)
-	if position.CountLeft > 0 {
-		beat = (n - position.CountLeft%n) % n
-		status = fmt.Sprintf("In %d", position.CountLeft)
-	}
-	if !c.session.WantPlay {
-		beat = -1
-		status = "Beat —"
-	} else if !c.state.Playing {
-		beat = -1
-		status = "Starting…"
-	}
-	if c.access != nil && c.session.WantPlay {
+	status, current, size := "Beat —", -1, 14
+	if c.session.WantPlay {
+		pos := c.state.Position
+		switch {
+		case !c.state.Playing:
+			status = "Starting…"
+		case pos.CountLeft > 0:
+			// Count forward with the click, even if the bar changed
+			// during the lead-in. Beat one of the groove is a downbeat.
+			current = (n - pos.CountLeft%n) % n
+			status = fmt.Sprintf("Count-in %d", current+1)
+			size = 12
+		default:
+			// Keep counting past the bar. Only the dots wrap.
+			beat := int(pos.Beat)
+			current = beat % n
+			status = fmt.Sprintf("Beat %d", beat+1)
+			if beat+1 >= 10000 {
+				size = 12
+			}
+		}
 		place := status
 		if !c.state.Playing {
 			place = "Waiting for playback"
-		} else if position.CountLeft > 0 {
-			place = fmt.Sprintf("Count-in %d", position.CountLeft)
 		}
 		c.expose("place", box{b.x, b.y, b.w, 21}, AccessItem{Role: "text", Label: place})
 	}
-	c.text(box{b.x, b.y, 70, 23}, status, 14, font.Bold, foreground, layout.W)
-	count := min(n, (b.w-65)/11)
-	for i := range count {
-		col := edge
-		if i == beat%max(1, count) {
-			col = mint
-		}
-		c.dot(b.x+b.w-7-(count-1-i)*11, b.y+11, 4, col)
-	}
+	width := c.text(box{b.x, b.y, b.w, 23}, status, size, font.Bold, foreground, layout.W)
+	c.barDots(b, n, current, max(65, c.dp(width)+5))
 	title, detail := c.session.Realignment()
 	link := c.cycleLink(box{b.x, b.y + 23, b.w, 21}, title)
 	if clicked, _ := c.hit(link, "cycle", "Show the overview · "+detail, true); clicked {
 		c.showOverview("cycle")
 	}
 	c.hint(link, "cycle", "Show the overview · "+detail)
+}
+
+// Fit each beat beside the label. With less than five points per
+// dot, wrap the whole bar into two or three evenly spaced rows.
+func (c canvas) barDots(b box, n, current, used int) {
+	space := b.w - used
+	capacity := space / 5
+	if capacity < 1 {
+		return
+	}
+	rows := (n + capacity - 1) / capacity
+	if rows > 3 {
+		return
+	}
+	columns := (n + rows - 1) / rows
+	pitch := min(11, space/columns)
+	height := min(10, 21/rows)
+	radius := min(4, (min(pitch, height)-1)/2)
+	right := b.x + b.w - (pitch+3)/2
+	top := b.y + 11 - (rows-1)*height/2
+	for i := range n {
+		col := edge
+		if i == current {
+			col = mint
+		}
+		x := right - (columns-1-i%columns)*pitch
+		y := top + (i/columns)*height
+		c.dot(x, y, radius, col)
+	}
 }
 
 func (c canvas) showOverview(id string) {

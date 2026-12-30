@@ -745,6 +745,24 @@ func TestAppKitWindow(t *testing.T) {
 		d.check("press", "Count-in length · "+length)
 	}
 	d.perform("restore click")
+	// Advance the in-memory output by a beat at a time. AppKit should
+	// count with the click, then keep numbering past the first bar.
+	d.check("press", "Play")
+	beat := make([]float32, 60*s.Player.Rate()/s.Editor.Pattern().BPM)
+	d.wait("first count-in click", func() bool {
+		s.Player.Render(beat[:256])
+		return s.Player.State().Playing
+	})
+	for _, place := range []string{
+		"Count-in 1", "Count-in 2", "Count-in 3", "Count-in 4",
+		"Beat 1", "Beat 2", "Beat 3", "Beat 4", "Beat 5",
+	} {
+		d.check("live beat", place)
+		s.Player.Render(beat)
+	}
+	d.perform("stop")
+	d.wait("stop after count-in", func() bool { return !v.Menu().Playing && clean() })
+	s.Player.Render(beat[:256])
 	d.check("press", "Metronome")
 	d.wait("restore metronome", func() bool { return s.Practice == app.DefaultPractice() && clean() })
 	d.check("press", "Play")
@@ -1114,12 +1132,14 @@ func TestAppKitWindow(t *testing.T) {
 	}
 	s.Editor.EditTrack(1, func(row *document.Track) { row.OwnBPM = 103 })
 	showLimbs("Limbs not checked", "Cycle overview · A track has its own tempo.")
+	d.check("cycle time", "Tempo changed while playing. Realigns every 1050 beats after the next Play.")
 	d.perform("undo")
 	d.wait("undo independent tempo", func() bool { return v.Menu().Playing && clean() })
 
 	// Replace the pedal by a hand stroke and check the complete AX text.
 	s.Editor.EditTrack(2, func(row *document.Track) { row.Select(kit[instrument.HiHat][2]) })
 	showLimbs("9 limb conflicts", "Cycle overview")
+	d.check("cycle time", "42 beats")
 	d.check("overview summary", "42 beats, 4 tracks, 52 limb meetings, 9 limb conflicts.")
 	for i, step := range []string{"conflict", "next conflict"} {
 		d.wait(step, func() bool {
