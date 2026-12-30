@@ -486,6 +486,20 @@ const char *syzygoCheck(uintptr_t view, const char *step, const char *expected, 
                 return "expected all seven steps to be selected";
             return NULL;
         }
+        if ([action isEqualToString:@"save typed Stick"]) {
+            NSMenuItem *save = find(bar,@"Save");
+            id<NSAccessibility> field = control(content,@"Emphasise the stick landing");
+            if (!field.isAccessibilityFocused || ![field.accessibilitySelectedText isEqual:@"96"] ||
+                !save.enabled || find(bar,@"Save As…").enabled || find(bar,@"Open…").enabled ||
+                find(bar,@"Export MIDI…").enabled || find(bar,@"Play").enabled)
+                return "expected just Save alongside the selected Stick value";
+            dispatch_async(dispatch_get_main_queue(), ^{
+                sendPress(content,@"4",21,0);
+                sendPress(content,@"0",29,0);
+                invoke(save);
+            });
+            return NULL;
+        }
         if ([action isEqualToString:@"insert volume"]) {
             id<NSAccessibility> field = control(content,@"Edit Track 1 volume");
             if (!field.isAccessibilityFocused || ![field.accessibilitySelectedText isEqual:@"80"] ||

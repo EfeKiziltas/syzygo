@@ -537,6 +537,15 @@ func TestAppKitFileInput(t *testing.T) {
 	d.perform("undo")
 	d.wait("undo just the unmute", func() bool { return !s.Dirty() })
 	checkExport(t, s, path)
+	// Command-S while typing into a knob must include both digits,
+	// even without a Return or a separate press on Apply.
+	d.check("press", "Track 1 Make my own")
+	d.check("press", "Track 1 Bright Stick 96 %")
+	d.perform("save typed Stick")
+	d.wait("save 40% Stick", func() bool {
+		return d.editor.Menu().Files && !s.Dirty() && s.Editor.Pattern().Tracks[0].Sound.Knobs.Stick == 0.4
+	})
+	checkExport(t, s, path)
 	d.close()
 }
 
