@@ -66,6 +66,22 @@ func TestSVG(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestFractionalCycleSVG(t *testing.T) {
+	p := starter(t)
+	p.Tracks = p.Tracks[:1]
+	p.Tracks[0].Grid = music.Eighth
+	p.Tracks[0].SetCell("X")
+	var b bytes.Buffer
+	if err := export.SVG(&b, p, "One eighth"); err != nil {
+		t.Fatal(err)
+	}
+	// Both the accessible description and printed subtitle use the same unit.
+	if strings.Count(b.String(), "100 bpm, realigns every ½ beat<") != 2 {
+		t.Fatal("expected half a beat in the description and subtitle", b.String())
+	}
+}
+
 func TestSVGMarks(t *testing.T) {
 	k, err := instrument.Load()
 	if err != nil {

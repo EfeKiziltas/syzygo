@@ -143,12 +143,12 @@ func (b Beat) Bars(beatsPerBar int) Beat {
 	return Beat{b.Num / cancel, den}
 }
 
-// Label formats a count in the given unit, including fractional counts.
+// Label uses the singular for a fraction of one beat or bar.
 func (b Beat) Label(unit string) string {
 	if b.Den == 0 {
 		return "–"
 	}
-	if b != Beats(1, 1) {
+	if b.Num > b.Den {
 		unit += "s"
 	}
 	return b.String() + " " + unit

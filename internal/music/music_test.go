@@ -62,7 +62,9 @@ func TestBarLabels(t *testing.T) {
 		{Beats(42, 1), 4, "42 beats", "10½ bars"},
 		{Beats(42, 1), 7, "42 beats", "6 bars"},
 		{Beats(1, 1), 1, "1 beat", "1 bar"},
-		{Beats(4, 3), 4, "1⅓ beats", "⅓ bars"},
+		{Beats(1, 2), 4, "½ beat", "⅛ bar"},
+		{Beats(4, 3), 4, "1⅓ beats", "⅓ bar"},
+		{Beats(15, 4), 4, "3¾ beats", "15/16 bar"},
 		{Beats(33, 7), 3, "4 5/7 beats", "1 4/7 bars"},
 		{Beat{}, 4, "–", "–"},
 	} {
