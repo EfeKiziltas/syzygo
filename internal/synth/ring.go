@@ -18,19 +18,28 @@ func (p *partials) tune(tones []mode, pitch, rate float64) {
 	}
 }
 
-func (p *partials) next() float32 {
-	var sum float32
-	// Index both arrays in place. Ranging over the values copies eight
-	// coordinates for every sample of every group.
+// Round each product before combining them. Fusing these operations on
+// ARM64 would change the phase over thousands of samples.
+func rotate(x, y, cos, sin float32) (float32, float32) {
+	return float32(x*cos) - float32(y*sin), float32(x*sin) + float32(y*cos)
+}
+
+// Advance four samples per visit to the coordinates. Each sample still
+// adds the eight modes in order. Both tuning intervals divide into fours.
+func (p *partials) nextFour() (a, b, c, d float32) {
 	for i := range p.x {
-		x, y := p.x[i], p.y[i]
-		// Round each product before rotating. Fusing these operations on
-		// ARM64 would change the phase over thousands of samples.
-		p.x[i] = float32(x*p.cos[i]) - float32(y*p.sin[i])
-		p.y[i] = float32(x*p.sin[i]) + float32(y*p.cos[i])
-		sum += p.y[i]
+		x, y, cos, sin := p.x[i], p.y[i], p.cos[i], p.sin[i]
+		x, y = rotate(x, y, cos, sin)
+		a += y
+		x, y = rotate(x, y, cos, sin)
+		b += y
+		x, y = rotate(x, y, cos, sin)
+		c += y
+		x, y = rotate(x, y, cos, sin)
+		d += y
+		p.x[i], p.y[i] = x, y
 	}
-	return sum
+	return a, b, c, d
 }
 
 func (p *partials) quiet() bool {
@@ -89,9 +98,20 @@ func ring(out []float32, g group, hardness, edge, rate float64) {
 			if missing < 1e-30 {
 				missing = 0
 			}
-			for i := start; i < min(start+block, len(out)); i++ {
-				out[i] += float32(p.next() * (1 - missing))
-				missing *= rise
+			limit := min(start+block, len(out))
+			add := func(i int, sample float32) {
+				if i < limit {
+					out[i] += float32(sample * (1 - missing))
+					// Round before the next 1 - missing, including on ARM64.
+					missing = float32(missing * rise)
+				}
+			}
+			for i := start; i < limit; i += 4 {
+				a, b, c, d := p.nextFour()
+				add(i, a)
+				add(i+1, b)
+				add(i+2, c)
+				add(i+3, d)
 			}
 			if p.quiet() {
 				break

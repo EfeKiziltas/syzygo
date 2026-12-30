@@ -78,6 +78,48 @@ func TestQuietPartials(t *testing.T) {
 	}
 }
 
+func TestRingingRise(t *testing.T) {
+	// Compare a mode with a soft attack to the same mode at full level.
+	// Round the envelope at every sample, even within a group of four.
+	const rate = 48000
+	g := group{modes: []mode{{6000, 2, 1}}}
+	var full, soft [64]float32
+	ring(full[:], g, 1, 6000, rate)
+	g.rise = .0025
+	ring(soft[:], g, 1, 6000, rate)
+	missing, step := float32(1), float32(math.Exp(-1/(rate*g.rise)))
+	for i, v := range full {
+		if want := float32(v * (1 - missing)); soft[i] != want {
+			t.Fatalf("sample %d = %g, want %g", i, soft[i], want)
+		}
+		missing = float32(missing * step)
+	}
+}
+
+func TestRingingEnd(t *testing.T) {
+	// One mode at the edge frequency starts at half its level. Check
+	// its phase and decay up to a partial block at both block sizes.
+	const rate, hz = 48000, 6000
+	for _, settle := range []float64{.1, 2} {
+		g := group{modes: []mode{{hz, 2, 1}}, settle: settle}
+		for _, n := range []int{1, 2, 3, 4, 31, 32, 33, 255, 256, 257} {
+			out := make([]float32, n+1)
+			out[n] = 9
+			ring(out[:n], g, 1, hz, rate)
+			if out[n] != 9 {
+				t.Fatal("wrote past the last sample", n)
+			}
+			for i, v := range out[:n] {
+				seconds := float64(i+1) / rate
+				want := math.Sin(tau*hz*seconds) * math.Exp(-6.9*seconds)
+				if delta := math.Abs(float64(v) - want); math.IsNaN(delta) || delta > 1e-5 {
+					t.Fatalf("length %d sample %d = %g, want %g", n, i, v, want)
+				}
+			}
+		}
+	}
+}
+
 func BenchmarkRide(b *testing.B) {
 	k, err := instrument.Load()
 	if err != nil {
