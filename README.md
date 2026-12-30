@@ -18,12 +18,11 @@ by the [screenshot test](internal/ui/screenshots_test.go). See also the
 
 ## Try it on macOS
 
-See the [trial download and installation guide](docs/macos.md) for
-the universal app, checksum, launch warnings and audio troubleshooting.
-Pushes and pull requests run the Linux checks. To make a trial, open
-[Check Syzygo](https://github.com/EfeKiziltas/syzygo/actions/workflows/check.yml)
-and choose **Run workflow** on `main`. Leave the extra Mac tests unticked
-for a quick build.
+[Download the latest macOS release](https://github.com/EfeKiziltas/syzygo/releases/latest)
+for Apple silicon or Intel. The universal app requires macOS 13 or later.
+It is ad hoc signed and has no Apple notarisation. See the [installation
+guide](docs/macos.md) for checksum verification, first launch and audio
+troubleshooting.
 
 ## Run from source
 

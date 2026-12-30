@@ -21,10 +21,10 @@ No Go installation is needed for these steps.
 
 ## Go checks
 
-The [workflow](.github/workflows/check.yml) uses Ubuntu for pushes to
-`main` and for pull requests. A [manual run](docs/macos.md#download-and-verify)
-also packages the universal Mac trial. Select **Test the trial on both
-Apple silicon and Intel Macs** to include the native jobs described below.
+[Checks](.github/workflows/check.yml) and [releases](.github/workflows/release.yml)
+run on Ubuntu. The release workflow checks both Mac executables without
+launching them. Run the [AppKit tests](#check-appkit-on-a-mac) on a Mac
+when changing native behaviour or updating the compiler declarations.
 
 Run from the repository root after installing the
 [build prerequisites](README.md#run-from-source). The usual tests use temporary
@@ -334,7 +334,7 @@ discard question and Undo. Leave the windows alone during the tests.
 The two checks above use no personal session files, GPU renderer or
 physical sound device.
 
-To connect the rendered editor to Core Audio as in the two Mac jobs,
+To connect the rendered editor to Core Audio,
 quit Syzygo and run
 
 ```sh
@@ -379,8 +379,8 @@ and longest query cover the entire window session, including Stop.
 The checks run alongside the window, so their times overlap the frames.
 
 **The next check makes sound.** Lower the output volume first and
-leave `SYZYGO_TEST_SILENCE` unset. The hosted Mac jobs run this check
-separately after the silent test.
+leave `SYZYGO_TEST_SILENCE` unset. Run this check separately after
+the silent test.
 
 ```sh
 SYZYGO_TEST_AUDIO=1 go test -tags appkitcheck -count=1 -timeout=3m -v -run '^TestAppKitThreeLimbs$' ./internal/native
@@ -403,9 +403,9 @@ Test the final app separately with
 VoiceOver, a recording, real output and a second display where available.
 
 For a [trial build](docs/macos.md#check-the-installed-editor), run
-`--check` from the installed executable. Both Mac jobs
-download the same archive, verify it in a fresh folder and run this check
-there. The diagnostic uses the normal window renderer and file workers.
+`--check` from the installed executable. Test the same ZIP on each
+Mac architecture where available. The diagnostic uses the normal window
+renderer and file workers.
 It supplies temporary destinations to the file panels, and reads the
 mix in memory. Check the [101 BPM reference exports](cmd/syzygo/check.go)
 before changing the expected digests. [The portable test](cmd/syzygo/check_test.go)
@@ -418,13 +418,10 @@ use `--trial` with a new folder. [The command tests](cmd/syzygo/trial_test.go)
 check the three patterns, refusal of existing paths and the last session
 after an edit. Confirm file choices and spoken feedback in that window.
 
-On the hosted runners, the installed app also plays the
-[three-limb audio check](docs/macos.md#check-playback-and-output-delay).
-The [sample comparison](cmd/syzygo/audio_test.go)
-also runs without an audio device.
-Look for timing warnings in each job, even if it passed. A driver can
-report a built-in route in a virtual machine. Record physical playback
-and listening separately.
+On a Mac, run the [three-limb audio check](docs/macos.md#check-playback-and-output-delay)
+at low volume. The [sample comparison](cmd/syzygo/audio_test.go) also
+runs without an audio device. Record physical playback and listening
+separately.
 
 ## Check Sound Lab
 
@@ -509,16 +506,10 @@ time before calling Go, before mixing and after rendering. Only the
 diagnostic takes these extra readings. Compare [late arrivals and late renders](docs/macos.md#check-playback-and-output-delay)
 before attributing an underrun to the mixer. A host without an output skips this
 check. Neither a skip nor the silent check counts as a listening test.
-The install jobs run `--check-audio` on the GitHub-hosted Macs only.
-When an output is available they run it again in a fresh process
-on the same host. Compare the first silent buffer and jumps before
-Play on both launches. Each run reports VM timing or underruns as
-warnings. A stalled transport, failed Stop or crash fails the job.
-A silent, incomplete or incorrect mix also fails the job, even if the
-same run reports an underrun.
-After the source checks pass, a failure in one playback or AppKit step
-still leaves the others and the Go tests running. Inspect each result.
-The Mac job uses its output for one check at a time.
+
+Run `--check-audio` twice, once on first launch and once in a new
+process. Compare the first silent buffer and jumps before Play. Use
+one output check at a time.
 
 For an independent comparison, set `SYZYGO_REFERENCE_DIR` to an absolute
 directory containing exports from an isolated copy of the
@@ -633,8 +624,7 @@ count. Keep race detection, coverage and profiling out of timing runs.
   `TestDenseEdits` compares the live samples and exported WAV with Syzygy
   at both tempo settings without waiting for the clock.
 - Main-branch and manual [checks](.github/workflows/check.yml) include
-  three busy-buffer runs and both paced runs on Linux. The optional Mac
-  jobs repeat these measurements on each host.
+  three busy-buffer runs and both paced runs on Linux.
   The loaded run makes 667 edits, allocates in the background and exports
   four WAVs. Inspect **Measure first playback preparation and 16-track delivery**. The
   tests check the audio against the reference even when the host runs late.

@@ -1,0 +1,90 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  # A manual build keeps the ZIP with the run and never publishes it.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    uses: ./.github/workflows/check.yml
+
+  package:
+    name: Build universal macOS ZIP on Linux
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Check VERSION against the tag
+        run: scripts/check-version.sh
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
+        with:
+          go-version: '1.26.x'
+          cache: false
+      - name: Install the Linux cross compiler
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang-18 llvm-18 lld-18 zip unzip
+      - name: Verify the Open SDK and signing tool before extracting them
+        env:
+          SDK_URL: https://github.com/tpoechtrager/osxcross-open-sdk/releases/download/c5f472a/MacOSX26.5-open-sdk-c5f472a.tar.xz
+          SDK_SHA256: 8d47392136faf4d4052eec828c3efac8fed723e0361ae93f39f1b414a9f0018d
+          SIGNER_URL: https://github.com/indygreg/apple-platform-rs/releases/download/apple-codesign%2F0.29.0/apple-codesign-0.29.0-x86_64-unknown-linux-musl.tar.gz
+          SIGNER_SHA256: dbe85cedd8ee4217b64e9a0e4c2aef92ab8bcaaa41f20bde99781ff02e600002
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 "$SDK_URL" -o sdk.tar.xz
+          curl -fsSL --retry 3 "$SIGNER_URL" -o signer.tar.gz
+          printf '%s  sdk.tar.xz\n%s  signer.tar.gz\n' "$SDK_SHA256" "$SIGNER_SHA256" | sha256sum --strict -c -
+          mkdir sdk signer
+          tar -xJf sdk.tar.xz -C sdk --strip-components=1
+          tar -xzf signer.tar.gz -C signer --strip-components=1
+          echo "$RUNNER_TEMP/signer" >> "$GITHUB_PATH"
+      - name: Build, ad hoc sign and check both architectures
+        env:
+          SDKROOT: ${{ runner.temp }}/sdk
+        run: |
+          go mod download
+          scripts/package-macos.sh "$RUNNER_TEMP/trial"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: Syzygo-macOS-trial
+          path: ${{ runner.temp }}/trial/
+          if-no-files-found: error
+          retention-days: 30
+          compression-level: 0
+
+  publish:
+    name: Publish the verified download
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: [checks, package]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: Syzygo-macOS-trial
+          path: dist
+      - name: Publish the macOS ZIP and checksum on GitHub Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        working-directory: dist
+        run: |
+          set -euo pipefail
+          name="Syzygo-${TAG#v}-macOS-universal.zip"
+          sha256sum --strict -c "$name.sha256"
+          gh release create "$TAG" "$name" "$name.sha256" \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --latest --title "Syzygo $TAG" \
+            --notes "Universal macOS app for Apple silicon and Intel. Requires macOS 13 or later.
+
+          Download the ZIP and SHA-256 checksum below. The app is ad hoc signed and has no Apple notarisation. See the [installation guide](https://github.com/$GITHUB_REPOSITORY/blob/$TAG/docs/macos.md) for verification and first launch."

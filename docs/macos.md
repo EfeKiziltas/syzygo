@@ -1,33 +1,22 @@
-# Try Syzygo on a Mac
+# Syzygo on macOS
 
-The trial is a development build. Keep your saved patterns backed up.
-It has its own identity and data folder, separate from Syzygy. You can
-keep both apps installed.
-
-Use the [trial notes](#trial-notes) to record any checks you try.
+Syzygo keeps its own data folder, separate from Syzygy. You can keep
+both apps installed. Back up your patterns before trying a new version.
 
 ## Download and verify
 
-1. Sign in to GitHub and open [Check Syzygo on main](https://github.com/EfeKiziltas/syzygo/actions/workflows/check.yml?query=branch%3Amain).
-   Choose a successful run with **Package the universal Mac trial**.
-   To make a new trial with write access, choose **Run workflow** on
-   `main`. Tick **Test the trial on both Apple silicon and Intel Macs**
-   if you also want the two native test jobs.
-   Check the commit and the repository owner, `EfeKiziltas/syzygo`.
-2. In **Artifacts**, download **Syzygo-macOS-trial**. Unzip that outer
-   download to find `Syzygo-0.1.0-macOS-universal.zip` and the matching
-   `.sha256` file. GitHub keeps each trial for up to 30 days.
-3. In Terminal change to the folder containing those two files and run
+1. Open [Syzygo Releases](https://github.com/EfeKiziltas/syzygo/releases/latest).
+   Choose the universal ZIP and its matching `.sha256` file under **Assets**.
+   You can download the release without signing in to GitHub.
+2. In Terminal change to the folder containing both files. Use the version
+   number you downloaded in the following command.
 
    ```sh
    shasum -a 256 -c Syzygo-0.1.0-macOS-universal.zip.sha256
    ```
 
-   Expect `OK`. Compare `shasum -a 256 Syzygo-0.1.0-macOS-universal.zip`
-   with the checksum in the **Build, sign and verify** step of the same
-   run. GitHub's artifact digest covers the outer download. Stop on a
-   mismatch.
-4. Unzip the verified inner ZIP. Move **Syzygo.app** to Applications
+   Expect `OK`. Stop on a mismatch.
+3. Unzip the verified ZIP. Move **Syzygo.app** to Applications
    and open it. The same app contains native code for Apple silicon and
    Intel. The deployment target is macOS 13. See **Syzygo → About Syzygo**
    for the version. To check the exact source revision, read the signed
@@ -310,8 +299,8 @@ Full --check-audio output
 
 ## If macOS warns about opening
 
-The trial has an **ad hoc signature**. This seals the app's contents but
-does not identify the developer to Apple. The trial has no notarisation.
+The app has an **ad hoc signature**. This seals the app's contents but
+does not identify the developer to Apple. The app has no notarisation.
 If macOS says it cannot verify the developer, first check the source,
 checksum and signature above. If you trust this build, try opening it once,
 then look in **System Settings → Privacy & Security** for the entry naming
@@ -355,18 +344,42 @@ directory containing the ZIP and checksum.
 scripts/verify-macos.sh "dist/Syzygo-$(cat VERSION)-$(git rev-parse --short=8 HEAD)" "$(git rev-parse HEAD)"
 ```
 
-The [workflow](../.github/workflows/check.yml) has read-only repository
-permissions. Pushes to `main` and pull requests run on Ubuntu only.
-Starting a run manually also builds the universal ZIP on a single Mac
-in parallel with the Linux checks. Packaging uses macOS 15 on Intel
-on the first attempt. If that queue times out, **Re-run failed jobs**
-requests an Apple silicon host for the same build.
+## Build and publish from Linux
 
-The ZIP is available as soon as packaging succeeds. For changes to
-AppKit, VoiceOver or Core Audio, select the extra Mac tests. Each job
-checks the host CPU, downloads the same ZIP to a fresh runner and
-tests the installed app before building from source. The
-[runner images](https://github.com/actions/runner-images#available-images)
-for those tests use macOS 26 on Apple silicon and macOS 15 on Intel. The app still
-targets macOS 13. A packaging check alone does not test either editor window.
-Publication and Developer ID signing are separate decisions.
+The [Release workflow](../.github/workflows/release.yml) runs on Ubuntu
+and calls the same [checks](../.github/workflows/check.yml) as the main
+branch. **Run workflow** builds a trial without publishing. Download
+**Syzygo-macOS-trial** from the run, then unzip that outer archive to
+get the app ZIP and checksum. Trial artifacts expire after 30 days.
+
+For a public release, update `VERSION` on the main branch and push a
+matching tag such as `v0.1.0` for `0.1.0`. A mismatched tag fails the
+build. Only the publishing job has write access. It waits for the Linux
+tests and both Mac architectures, checks the downloaded ZIP against its
+checksum and attaches both files to the GitHub release.
+
+For a local Linux build, use Go 1.26 or newer, Git, Python 3, zip, unzip,
+shasum, Clang, LLD and LLVM. Follow the workflow's **Verify the Open SDK
+and signing tool** step to download and check the pinned OSXCross Open
+SDK and `rcodesign`. Add the signing tool to `PATH`, set `SDKROOT` to the
+extracted SDK and set `LLVM_BIN` if LLVM is outside `/usr/lib/llvm-18/bin`.
+Run `go mod download` and `scripts/package-macos.sh` from a clean checkout.
+
+The Open SDK provides the C runtime and link information.
+[Build-only declarations](../packaging/macos/include/AppKit/AppKit.h)
+cover the framework interfaces used by Gio and the editor. The
+[linker script](../scripts/macos-frameworks.sh) supplies the Objective-C
+class names. The installed app uses the frameworks on the Mac.
+When upgrading Gio or changing a native call, check its types, constants
+and ownership rules on both architectures. The Mac build uses Xcode's
+headers directly.
+
+Linux checks the archive contents, Mach-O files, minimum system version,
+linked libraries, source revision, [ad hoc signature and resources](../scripts/check-adhoc.py).
+Only macOS can run Apple's `codesign` checks, launch the editor and
+exercise VoiceOver and Core Audio. Follow the [installed editor](#check-the-installed-editor)
+and [AppKit](../TESTING.md#check-appkit-on-a-mac) checks on a Mac.
+
+Both builds use the same `packaging/macos/Syzygo.icns`. If the artwork
+changes, regenerate that file from `Syzygo.png` with `iconutil` on macOS,
+including 16, 32, 128, 256 and 512 point icons at 1× and 2×.
