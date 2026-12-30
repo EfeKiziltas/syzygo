@@ -448,9 +448,14 @@ const char *syzygoCheck(uintptr_t view, const char *step, const char *expected, 
             [action isEqualToString:@"select all and type accent"] ||
             [action isEqualToString:@"left and type accent"] ||
             [action isEqualToString:@"select rest and type accent"]) {
+            NSRange before = NSMakeRange(7,0);
+            if (strcmp(expected,"step five") == 0) before = NSMakeRange(4,1);
+            if (strcmp(expected,"step three") == 0) before = NSMakeRange(2,1);
             if (!notation.isAccessibilityFocused ||
-                !NSEqualRanges(notation.accessibilitySelectedTextRange,NSMakeRange(7,0)))
-                return "margin click missed the end of the notation";
+                !NSEqualRanges(notation.accessibilitySelectedTextRange,before))
+                return before.length ? "Undo missed the selected stroke" : "margin click missed the end of the notation";
+            if (before.length && ![notation.accessibilitySelectedText isEqual:@"x"])
+                return "Undo did not restore the original x";
             // Deliver both keys in one turn, while AppKit can still
             // have the old insertion point at the end of the field.
             dispatch_async(dispatch_get_main_queue(), ^{
@@ -496,21 +501,38 @@ const char *syzygoCheck(uintptr_t view, const char *step, const char *expected, 
             pressKey(content,@"g",5,0);
             return NULL;
         }
+        if ([action isEqualToString:@"save before reader replacement"]) {
+            NSMenuItem *save = find(bar,@"Save");
+            notation = control(content,@"Track 1 notation");
+            if (!control(content,@"Track 1 mute").isAccessibilityFocused ||
+                !save.enabled || ![notation.accessibilityValue isEqual:@"x"])
+                return "expected a single stroke with Mute focused before Save";
+            dispatch_async(dispatch_get_main_queue(), ^{
+                invoke(save);
+                [notation setAccessibilityValue:@"g"];
+            });
+            return NULL;
+        }
         BOOL saveTempo = [action isEqualToString:@"save tempo and return to notation"];
         if (saveTempo || [action isEqualToString:@"save between reader selections"]) {
+            BOOL fromMute = strcmp(expected,"mute") == 0;
             NSMenuItem *save = find(bar,@"Save");
             id<NSAccessibility> tempo = saveTempo ? control(content,@"Master tempo") : nil;
             if (saveTempo && (![tempo.accessibilityRole isEqual:NSAccessibilitySliderRole] ||
                               ![content respondsToSelector:@selector(insertText:replacementRange:)]))
                 return "missing tempo button or text input before Save";
-            if (!save.enabled || !notation.isAccessibilityFocused ||
-                ![notation.accessibilitySelectedText isEqual:@"X.x.x.."])
+            if (!save.enabled || ![notation.accessibilityValue isEqual:@"X.x.x.."])
+                return "missing the original seven steps or Save";
+            if (fromMute) {
+                if (notation.isAccessibilityFocused || !control(content,@"Track 1 mute").isAccessibilityFocused)
+                    return "expected focus on Mute before Save";
+            } else if (!notation.isAccessibilityFocused || ![notation.accessibilitySelectedText isEqual:@"X.x.x.."])
                 return "expected all seven steps selected before Save";
             dispatch_async(dispatch_get_main_queue(), ^{
                 if (saveTempo) {
                     [tempo accessibilityPerformPress];
                     id<NSTextInputClient> client = (id<NSTextInputClient>)content;
-                    [client insertText:@"127" replacementRange:NSMakeRange(NSNotFound,0)];
+                    [client insertText:(fromMute ? @"123" : @"127") replacementRange:NSMakeRange(NSNotFound,0)];
                 } else {
                     [notation setAccessibilitySelectedTextRange:NSMakeRange(4,1)];
                     sendPress(content,@"g",5,0);

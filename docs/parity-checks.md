@@ -2120,6 +2120,31 @@ file after Undo removes the next stroke. In a second pass the drummer
 sets the tempo to 127 BPM and saves before returning to step three.
 Undo must remove the ghost there and keep the saved tempo.
 
+With Mute focused at `69d3bd5`, a quick return to the part could put
+the tempo digits in the notation. In 71 of 180 Gio trials the result
+differed from letting each action finish. The [input checks](../internal/ui/text_access_test.go)
+also start on Mute now. A reader can select a step just as a previous
+press gives keyboard focus to a field. Check which control received
+the typing in Gio even if AppKit still reports focus on Mute. All 180
+trials then agreed. The AppKit check repeats the tempo change at
+123 BPM starting on Mute.
+
+At `69d3bd5`, Save on a muted track could also include a whole line
+replaced afterwards through accessibility. The [shortcut tests](../internal/ui/text_access_test.go)
+reopen the saved copy and check that the track is muted, the original
+notes are on disk and the replacement remains unsaved. In a separate
+Gio trial, 64 of 147 shortcut sequences differed from waiting for a
+redraw between actions. All 147 now agree, as do another 123 sequences
+with combinations such as Save then Undo and Undo then Save.
+
+On [Apple silicon](https://github.com/EfeKiziltas/syzygo/actions/runs/52678659457/job/163027691057)
+and [Intel](https://github.com/EfeKiziltas/syzygo/actions/runs/52678659457/job/163027691076)
+the file check at `69d3bd5` read back the correct notes, then expected
+a caret at the end of the line. Undo restores the selected stroke.
+Before Select All, check for the original x on step five after undoing
+both letters, and on step three after undoing just the ghost at the
+new tempo.
+
 At `5f41c83`, with all seven steps selected, pressing tempo through
 accessibility and typing `127` immediately could put the digits in
 the part. In 112 of 224 Gio trials the result differed from waiting

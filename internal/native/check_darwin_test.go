@@ -481,33 +481,8 @@ func TestAppKitFileInput(t *testing.T) {
 		checkExport(t, s, path)
 	}
 	d.perform("all steps selected")
-	d.perform("save between reader selections")
-	d.wait("save step five before the next selection", func() bool {
-		return d.editor.Menu().Files && s.Dirty() && s.SavePoint().Tracks[0].Notation() == "X.x.g.." &&
-			s.Editor.Pattern().Tracks[0].Notation() == "X.x.gx.."
-	})
-	d.check("field history", "Undo")
-	d.wait("undo just the stroke after Save", func() bool { return !s.Dirty() })
-	checkExport(t, s, path)
-	d.check("undo before Save", "Save")
-	d.wait("restore the original seven steps", func() bool {
-		return d.editor.Menu().Files && !s.Dirty() && s.Editor.Pattern().Tracks[0].Notation() == "X.x.x.."
-	})
-	checkExport(t, s, path)
-	d.perform("select all by key")
-	d.perform("all steps selected")
-	d.perform("save tempo and return to notation")
-	d.wait("save 127 BPM before the ghost", func() bool {
-		saved := s.SavePoint()
-		return d.editor.Menu().Files && s.Dirty() && saved.BPM == 127 && saved.Tracks[0].Notation() == "X.x.x.." &&
-			s.Editor.Pattern().Tracks[0].Notation() == "X.g.x.."
-	})
-	d.perform("notation caret")
-	d.check("field history", "Undo")
-	d.wait("keep the saved tempo", func() bool { return !s.Dirty() && s.Editor.Pattern().BPM == 127 })
-	checkExport(t, s, path)
-	d.perform("select all by key")
-	d.perform("all steps selected")
+	d.readerSaves(s, path, "notation", 127)
+	d.readerSaves(s, path, "mute", 123)
 	d.check("undo after Save", "Save")
 	d.wait("Undo after saving the ghost", func() bool {
 		return d.editor.Menu().Files && s.Dirty() && s.SavePoint().Tracks[0].Notation() == "g" &&
@@ -537,7 +512,60 @@ func TestAppKitFileInput(t *testing.T) {
 		d.wait("undo just the typed ghost", func() bool { return !s.Dirty() })
 		checkExport(t, s, path)
 	}
+	d.check("press", "Track 1 mute")
+	d.wait("mute before Save", func() bool { return s.Dirty() && s.Editor.Pattern().Tracks[0].Muted })
+	d.perform("save before reader replacement")
+	d.wait("save the mute before the ghost", func() bool {
+		saved := s.SavePoint().Tracks[0]
+		return d.editor.Menu().Files && s.Dirty() && saved.Muted && saved.Notation() == "x" &&
+			s.Editor.Pattern().Tracks[0].Notation() == "g"
+	})
+	d.check("field history", "Undo")
+	d.wait("undo just the reader replacement", func() bool { return !s.Dirty() })
+	checkExport(t, s, path)
 	d.close()
+}
+
+// A change of selection can still be waiting for Gio when the drummer
+// types and saves. Check both a focused field and a button as the source.
+func (d *macWindow) readerSaves(s *app.Session, path, start string, bpm int) {
+	t := d.t
+	t.Helper()
+	focus := func() {
+		if start == "mute" {
+			d.check("set focus", "Track 1 mute")
+			d.check("focus", "Track 1 mute")
+		}
+	}
+	focus()
+	d.check("save between reader selections", start)
+	d.wait("save step five before the next selection", func() bool {
+		return d.editor.Menu().Files && s.Dirty() && s.SavePoint().Tracks[0].Notation() == "X.x.g.." &&
+			s.Editor.Pattern().Tracks[0].Notation() == "X.x.gx.."
+	})
+	d.check("field history", "Undo")
+	d.wait("undo just the stroke after Save", func() bool { return !s.Dirty() })
+	checkExport(t, s, path)
+	d.check("undo before Save", "Save")
+	d.wait("restore the original seven steps", func() bool {
+		return d.editor.Menu().Files && !s.Dirty() && s.Editor.Pattern().Tracks[0].Notation() == "X.x.x.."
+	})
+	checkExport(t, s, path)
+	d.check("select all by key", "step five")
+	d.perform("all steps selected")
+	focus()
+	d.check("save tempo and return to notation", start)
+	d.wait("save tempo before the ghost", func() bool {
+		saved := s.SavePoint()
+		return d.editor.Menu().Files && s.Dirty() && saved.BPM == bpm && saved.Tracks[0].Notation() == "X.x.x.." &&
+			s.Editor.Pattern().Tracks[0].Notation() == "X.g.x.."
+	})
+	d.perform("notation caret")
+	d.check("field history", "Undo")
+	d.wait("keep the saved tempo", func() bool { return !s.Dirty() && s.Editor.Pattern().BPM == bpm })
+	checkExport(t, s, path)
+	d.check("select all by key", "step three")
+	d.perform("all steps selected")
 }
 
 func showPattern(t *testing.T) (*macWindow, *app.Session) {
