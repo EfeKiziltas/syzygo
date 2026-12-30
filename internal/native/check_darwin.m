@@ -168,14 +168,17 @@ static void pressKey(NSView *content, NSString *key, unsigned short code, NSEven
 }
 
 // Use this view's own events, without moving the system pointer.
+static void sendMouse(NSView *content, NSPoint point, BOOL down) {
+    NSEvent *event = [NSEvent mouseEventWithType:down ? NSEventTypeLeftMouseDown : NSEventTypeLeftMouseUp
+        location:point modifierFlags:0 timestamp:NSProcessInfo.processInfo.systemUptime
+        windowNumber:content.window.windowNumber context:nil eventNumber:0 clickCount:1 pressure:down];
+    if (down) [content mouseDown:event];
+    else [content mouseUp:event];
+}
+
 static void clickPoint(NSView *content, NSPoint point) {
-    for (int down = 1; down >= 0; --down) {
-        NSEvent *event = [NSEvent mouseEventWithType:down ? NSEventTypeLeftMouseDown : NSEventTypeLeftMouseUp
-            location:point modifierFlags:0 timestamp:NSProcessInfo.processInfo.systemUptime
-            windowNumber:content.window.windowNumber context:nil eventNumber:0 clickCount:1 pressure:down];
-        if (down) [content mouseDown:event];
-        else [content mouseUp:event];
-    }
+    sendMouse(content,point,YES);
+    sendMouse(content,point,NO);
 }
 
 const char *syzygoCheck(uintptr_t view, const char *step, const char *expected, const char *version, char **suggested) {
@@ -512,6 +515,22 @@ const char *syzygoCheck(uintptr_t view, const char *step, const char *expected, 
                 sendPress(content,@"z",6,NSEventModifierFlagCommand);
                 sendPress(content,@"\uF700",126,0);
                 invoke(save);
+            });
+            return NULL;
+        }
+        if ([action isEqualToString:@"save with Mute held"]) {
+            id<NSAccessibility> slider = control(content,@"Track 1 volume");
+            NSRect frame = control(content,@"Track 1 mute").accessibilityFrame;
+            NSMenuItem *save = find(bar,@"Save");
+            if (NSIsEmptyRect(frame) || !save.enabled || ![slider.accessibilityValue isEqual:@80] ||
+                ![slider isAccessibilitySelectorAllowed:@selector(accessibilityPerformDecrement)])
+                return "expected Mute, Save and an 80% fader";
+            NSPoint point = [window convertPointFromScreen:NSMakePoint(NSMidX(frame),NSMidY(frame))];
+            dispatch_async(dispatch_get_main_queue(), ^{
+                [slider accessibilityPerformDecrement];
+                sendMouse(content,point,YES);
+                invoke(save);
+                sendMouse(content,point,NO);
             });
             return NULL;
         }

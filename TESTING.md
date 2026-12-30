@@ -220,6 +220,12 @@ the volume through accessibility. Follow it immediately with Undo,
 Up and Save. Check for 81% in the file, 100 BPM and focus on volume.
 Undo the last arrow and save the starter.
 
+Decrease volume once through accessibility, press the mouse button
+on Mute, invoke Save and release. The file should hold 79% with the
+track audible. Expect the same level with Mute on in the editor.
+Undo the click and compare the file with the editor, then undo the
+fader change and save the starter.
+
 It clicks the end of the unfocused part, types `g`, invokes Open and types `x`.
 After Cancel it should read `X.x.x..g` with the caret at the end.
 It undoes the ghost note. It repeats the edit and Open command with
