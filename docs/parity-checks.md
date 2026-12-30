@@ -8,7 +8,8 @@ for each feature.
 ## Checks on a physical Mac
 
 Start with a [separate trial folder](macos.md#try-the-editor-with-a-separate-profile).
-Record the Syzygo revision, macOS version and processor. For sound,
+Use the [trial notes](macos.md#trial-notes) to record the Syzygo
+revision, macOS version and processor. For sound,
 lower the volume and note the device and sample rate.
 
 | Open item | What to check | Evidence so far |
@@ -519,6 +520,30 @@ the file and edited mark agreed in both orders, with and without the
 tempo field open. Wait for both the file and title to update before
 reading them.
 
+At `1a1bccd`, press Mute, drag off the button, release, save and
+click Mute again. The saved pattern could include the last click.
+After a reader adjustment, Save could also capture a held button
+before release. The [release tests](../internal/ui/taps_test.go)
+reproduced four failures in five trials. Waiting for the release
+on the original button passed all five and 50 more combinations
+of focus, cancellation and redraw timing. All trials checked the
+file and the edited mark. The five release tests also checked Undo.
+
+Another 1,200 trials repeated this check with Mute, the first ride
+pad and Faster at 100%, 125%, 150% and 200% scale. Start from a
+button, tempo, notation or a reader adjustment. Save during a hold,
+after cancelling, before or after dragging off the button, or between
+two completed clicks. All four layouts gave the expected file and
+live pattern, and Undo returned to the saved pattern. With Mac key
+bindings on Linux, 32 timings of a reader adjustment and Save whilst
+holding Mute saved the unmuted ride at 79% and muted it on release.
+
+In a private Linux window, increase the tempo to 101 BPM. Then try
+the cancelled press with 1, 4 and 8 ms key delays and a fourth trial
+with Save during a held press. All four saved the unmuted ride at
+101 BPM, left Mute on in the editor and cleared the edited mark on
+Undo. The virtual output was silent and reported underruns.
+
 At `b885819`, clicking tempo, typing `97`, saving and immediately
 typing `g` in the ride could leave the saved tempo at 100. In the
 other direction, the tempo digits could land in the notation.
@@ -605,6 +630,9 @@ trials with different gaps between actions. In 32 more trials
 using Mac key bindings on Linux, select the tempo, decrease the
 volume through accessibility and follow with Undo, Up and Save.
 Each file held 81% volume and 100 BPM. Undo returned volume to 80%.
+At [`1a1bccd`](https://github.com/EfeKiziltas/syzygo/actions/runs/52717832808)
+the same actions in AppKit gave both results on Apple silicon and
+Intel. The editor kept focus on volume after Save.
 
 At `4298e2b`, a pad, Save and immediate typing could reach the editor
 out of order. In a private Linux window, three of eight trials saved

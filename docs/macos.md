@@ -4,6 +4,8 @@ The trial is a development build. Keep your saved patterns backed up.
 It has its own identity and data folder, separate from Syzygy. You can
 keep both apps installed.
 
+Use the [trial notes](#trial-notes) to record any checks you try.
+
 ## Download and verify
 
 1. Sign in to GitHub and open [Check Syzygo on main](https://github.com/EfeKiziltas/syzygo/actions/workflows/check.yml?query=branch%3Amain).
@@ -289,6 +291,33 @@ Start quietly. Take breaks between families.
 Keep the build revisions, output, sample rate, file names and whether
 you heard live playback or exports. Report the first different hit or
 beat, or say which comparisons sounded the same.
+
+## Trial notes
+
+Copy the lines you need. A partial result is useful. Leave out personal
+folder names and device serial numbers. For a problem, include the steps
+that led to it and what happened when you tried again.
+
+```text
+Syzygo revision and build number, or source checkout
+macOS version and processor
+
+Save As and suggested MIDI name
+MIDI after Cancel, then after confirming Replace
+WAV sound after cancelling Open, then after Discard and open
+
+What VoiceOver said for the accent, tempo change and Undo
+Conflict details on beats 2 and 8, focus during Open and after Cancel
+Scroll, track order, invalid notation, selected letter and ghost note
+
+Output, connection and sample rate
+What I heard during --check-audio and saw in the editor
+Full --check-audio output
+
+Listening comparison, versions and live playback or exports
+Single hits, quiet rolls, ordinary strokes and accents
+Grooves, pedal closures, repeats and any different hit or beat
+```
 
 ## If macOS warns about opening
 
