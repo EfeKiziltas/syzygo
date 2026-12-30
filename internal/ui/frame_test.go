@@ -158,6 +158,7 @@ func benchmarkFrame(b *testing.B, draw bool) {
 		{"Compact", image.Pt(820, 480), 4, false},
 		{"LongInspector", image.Pt(820, 480), 16, false},
 		{"AllPads", image.Pt(2100, 1700), 16, true},
+		{"Score", image.Pt(1000, 715), 16, true},
 	} {
 		b.Run(tc.name, func(b *testing.B) {
 			s := app.New(kit)
@@ -178,6 +179,9 @@ func benchmarkFrame(b *testing.B, draw bool) {
 					w.inspector = 1
 				}
 			}
+			if tc.name == "Score" {
+				w.list.ScrollTo(tc.tracks + 2)
+			}
 			s.Attach(new(app.Library))
 			b.Cleanup(w.Stop)
 			s.WantPlay = true
@@ -196,7 +200,12 @@ func benchmarkFrame(b *testing.B, draw bool) {
 			if !s.Player.State().Playing || len(w.access.items) == 0 {
 				b.Fatal("missing rendered state")
 			}
-			if tc.dense {
+			switch tc.name {
+			case "Score":
+				if w.list.Position.First == 0 || len(s.Score.Lanes) != tc.tracks || len(s.Score.Conflicts) == 0 {
+					b.Fatal("missing dense score")
+				}
+			case "AllPads":
 				pads := 0
 				for _, item := range w.access.items {
 					if item.Role == "button" && strings.Contains(item.Label, " · Change to ") {

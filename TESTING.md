@@ -81,8 +81,9 @@ GOMAXPROCS=2 go test -run '^$' -bench '^BenchmarkEditorFrame$' -benchmem -bencht
 
 The [editor benchmark](internal/ui/frame_test.go) uses the Gio input
 router, the accessibility tree and the same playback report for each
-frame. The AllPads case checks for all 512 pads in the accessibility
-tree before timing a 16-track pattern. Compare allocation counts and
+frame. AllPads checks for all 512 pads in the accessibility tree
+before timing a 16-track pattern. Score scrolls the same pattern to
+the cycle overview with its conflicts. Compare allocation counts and
 time separately. To check a drawing change, render the same screenshot
 set in both revisions and compare the PNGs. Capture with the same Go
 version, fonts and graphics driver.
@@ -383,7 +384,7 @@ changes to steps, sound family, tint, theme, geometry and display scale.
 Inspect the default, narrow, expanded, playing, conflict and export
 views. The PNG files are local review material.
 
-Measure the [same four layouts](internal/ui/frame_test.go) with and
+Measure the [same five layouts](internal/ui/frame_test.go) with and
 without drawing. For the second command use a working graphics backend
 as above. It waits for the full picture to be read back after each
 frame, so include the backend and screen size when reporting results.

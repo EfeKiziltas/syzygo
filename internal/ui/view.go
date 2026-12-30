@@ -43,6 +43,7 @@ type View struct {
 	light                             bool
 	theme                             *material.Theme
 	artwork                           artwork
+	scorePage                         pageArt
 	icons                             map[iconKey]*widget.Icon
 	iconScale                         float32
 	controls                          map[string]*control
