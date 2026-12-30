@@ -817,6 +817,39 @@ func TestStopBeforeReaderEdit(t *testing.T) {
 	}
 }
 
+func TestReaderStopThenSave(t *testing.T) {
+	w := window(t, 1200, 820)
+	w.saveStarter(t)
+	w.EnableAccess(true)
+	s := w.session
+	s.Attach(new(app.Library))
+	w.menu("play")
+	s.Player.Render(make([]float32, 256))
+	w.activate(t, "1/sound")
+	w.assisted(w.accessItem(t, "editor", "Track 1 notation").ID, "focus", "")
+	w.queueShortcut("A", key.ModShortcut)
+	w.typeBeforeRedraw()("g")
+	w.readerText(AccessAction{ID: w.accessItem(t, "button", "Stop").ID, Action: "press"})
+	w.queueShortcut("S", key.ModShortcut)
+	w.readerText(AccessAction{ID: w.accessItem(t, "checkbox", "Track 1 mute").ID, Action: "press"})
+	w.frame()
+	if s.Player.Requested() || s.WantPlay {
+		t.Fatal("Stop waited for Save or Mute")
+	}
+	for range 5 {
+		w.frame()
+	}
+	w.finishFile(t)
+	disk, err := storage.Load(s.Path, s.Kit)
+	if err != nil {
+		t.Fatal(err)
+	}
+	saved, live := disk.Tracks[0], s.Editor.Pattern().Tracks[0]
+	if saved.Muted || !live.Muted || saved.Notation() != "g" || live.Notation() != "g" || !s.Dirty() {
+		t.Fatal("Stop moved Save past the mute", saved.Notation(), saved.Muted, live.Notation(), live.Muted)
+	}
+}
+
 func TestReaderEditThenShortcut(t *testing.T) {
 	for _, action := range []struct {
 		name             string
@@ -891,17 +924,26 @@ func TestReaderEditThenShortcut(t *testing.T) {
 }
 
 func TestDeferredTextUndoLosesFocus(t *testing.T) {
-	w := window(t, 1000, 736)
-	w.EnableAccess(true)
-	w.frame()
-	w.assisted(w.accessItem(t, "button", "Track 1 settings").ID, "press", "")
-	field := w.accessItem(t, "editor", "Track 1 notation")
-	w.assisted(field.ID, "set", "g.x.x..")
-	w.QueueAccess(AccessAction{ID: w.accessItem(t, "button", "Close track settings").ID, Action: "press"})
-	w.shortcut("Z", key.ModShortcut)
-	w.frame()
-	if w.inspector != 0 || w.session.Editor.Pattern().Tracks[0].Cell != "g.x.x.." {
-		t.Fatal("a delayed Undo escaped the closing editor")
+	for _, source := range []string{"AppKit", "direct"} {
+		t.Run(source, func(t *testing.T) {
+			w := window(t, 1000, 736)
+			w.EnableAccess(true)
+			w.frame()
+			w.assisted(w.accessItem(t, "button", "Track 1 settings").ID, "press", "")
+			field := w.accessItem(t, "editor", "Track 1 notation")
+			w.assisted(field.ID, "set", "g.x.x..")
+			closePanel := AccessAction{ID: w.accessItem(t, "button", "Close track settings").ID, Action: "press"}
+			if source == "AppKit" {
+				w.readerText(closePanel)
+			} else {
+				w.QueueAccess(closePanel)
+			}
+			w.shortcut("Z", key.ModShortcut)
+			w.frame()
+			if w.inspector != 0 || w.session.Editor.Pattern().Tracks[0].Cell != "g.x.x.." {
+				t.Fatal("a delayed Undo escaped the closing editor")
+			}
+		})
 	}
 }
 

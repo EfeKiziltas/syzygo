@@ -35,8 +35,7 @@ func publishAccess(update ui.AccessUpdate) {
 			serial: C.uint64_t(item.ID), x: C.int(b.Min.X), y: C.int(b.Min.Y),
 			width: C.int(b.Dx()), height: C.int(b.Dy()),
 			selected: flag(item.Selected), focused: flag(item.Focused), pressable: flag(item.CanPress),
-			opensField: flag(item.OpensField),
-			number:     C.double(item.Number), low: C.double(item.Min), high: C.double(item.Max),
+			number: C.double(item.Number), low: C.double(item.Min), high: C.double(item.Max),
 			role: put(item.Role), label: spoken(item.Label), hint: spoken(item.Hint),
 			value: put(item.Value), valueBytes: C.size_t(len(item.Value)),
 		}

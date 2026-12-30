@@ -150,6 +150,37 @@ func TestCancelKeepsEditing(t *testing.T) {
 	}
 }
 
+func TestCancelAfterReaderFocus(t *testing.T) {
+	for _, kind := range []string{"path", "sheet"} {
+		t.Run(kind, func(t *testing.T) {
+			w := window(t, 1000, 736)
+			w.EnableAccess(true)
+			w.NativePanels(kind == "sheet")
+			w.focusButton(t, "1/solo")
+			mute := w.accessItem(t, "checkbox", "Track 1 mute")
+			w.readerText(AccessAction{ID: mute.ID, Action: "focus"})
+			w.queueShortcut("O", key.ModShortcut)
+			for range 4 {
+				w.frame()
+			}
+			if kind == "sheet" {
+				panel, ok := w.TakePanel()
+				if !ok || !panel.Open {
+					t.Fatal("lost Open")
+				}
+				w.AnswerPanel(panel.ID, "", nil)
+			} else {
+				w.accessItem(t, "button", "Cancel")
+				w.queueShortcut(key.NameEscape, 0)
+			}
+			w.frame()
+			if got := w.accessItem(t, "checkbox", "Track 1 mute"); !got.Focused || got.Selected {
+				t.Fatal("expected Mute focused and off after Cancel", got)
+			}
+		})
+	}
+}
+
 func TestCancelSheetBeforeRedraw(t *testing.T) {
 	w := window(t, 820, 480)
 	w.EnableAccess(true)

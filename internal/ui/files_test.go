@@ -1193,6 +1193,62 @@ func TestFileShortcutOrder(t *testing.T) {
 	}
 }
 
+// A button can still be waiting for Gio to read the press when
+// the drummer saves, undoes the last change and opens another file.
+func TestSaveAndUndoBeforeOpen(t *testing.T) {
+	for _, trial := range []string{"button focused", "reader press", "after focus"} {
+		t.Run(trial, func(t *testing.T) {
+			w := window(t, 1200, 820)
+			w.saveStarter(t)
+			w.NativePanels(true)
+			w.EnableAccess(true)
+			w.activate(t, "1/solo")
+			if trial == "button focused" {
+				w.activate(t, "1/mute")
+				w.focusButton(t, "1/mute")
+			} else {
+				w.activate(t, "1/sound")
+				w.assisted(w.accessItem(t, "editor", "Track 1 notation").ID, "focus", "")
+				mute := w.accessItem(t, "checkbox", "Track 1 mute")
+				w.readerText(AccessAction{ID: mute.ID, Action: "press"})
+				if trial == "after focus" {
+					w.frame()
+				}
+			}
+			w.queueShortcut("S", key.ModShortcut)
+			w.queueShortcut("Z", key.ModShortcut)
+			w.queueShortcut("O", key.ModShortcut)
+			// The sheet owns the next keys.
+			w.typeBeforeRedraw()("x")
+			w.queueShortcut("Z", key.ModShortcut)
+			for range 8 {
+				w.frame()
+			}
+			w.finishFile(t)
+			for range 3 {
+				w.frame()
+			}
+			panel, ok := w.TakePanel()
+			if !ok || !panel.Open {
+				t.Fatal("lost Open")
+			}
+			w.AnswerPanel(panel.ID, "", nil)
+			w.frame()
+			s := w.session
+			disk, err := storage.Load(s.Path, s.Kit)
+			if err != nil {
+				t.Fatal(err)
+			}
+			saved := disk.Tracks[0]
+			live := s.Editor.Pattern().Tracks[0]
+			if !saved.Solo || !saved.Muted || live.Muted || !live.Solo || !s.Dirty() ||
+				saved.Notation() != "X.x.x.." || live.Notation() != saved.Notation() {
+				t.Fatal("want Mute on disk only", saved.Notation(), saved.Muted, live.Notation(), live.Muted)
+			}
+		})
+	}
+}
+
 func TestFileShortcutWhileSaveStarts(t *testing.T) {
 	for _, trial := range []string{"path", "native", "escape", "quit", "changed on disk"} {
 		t.Run(trial, func(t *testing.T) {

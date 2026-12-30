@@ -219,10 +219,16 @@ func (v *View) filePress(gtx layout.Context, k key.Event) bool {
 // with their original control so a pending Paste or Return cannot
 // reach the field that is about to open.
 func (v *View) leaveControl(gtx layout.Context, previous focusSite) {
-	filters := make([]event.Filter, 0, 1+len(editCommands)+len(leavingKeys))
+	filters := make([]event.Filter, 0, 2+len(editCommands)+len(leavingKeys))
 	filters = append(filters, key.FocusFilter{Target: previous.tag})
 	filters = append(filters, editCommands...)
 	filters = append(filters, leavingKeys...)
+	// Read Save alongside Undo when a file sheet takes focus. Both
+	// must follow any reader press still waiting for its button.
+	sheet := v.nav.file.Name != ""
+	if sheet && v.session.Path != "" {
+		filters = append(filters, namedSave)
+	}
 	c := canvas{View: v, gtx: gtx}
 	button := v.leavingButton(previous)
 	for {
@@ -237,9 +243,12 @@ func (v *View) leaveControl(gtx layout.Context, previous focusSite) {
 			}
 		case key.Event:
 			action := c.controlKey(&previous, button, k)
-			if action == "play" {
+			if action == "" {
+				continue
+			}
+			if sheet || action == "play" {
 				v.queueCommand(MenuAction{Name: action, Version: v.menuVersion})
-			} else if action != "" {
+			} else {
 				c.command(MenuAction{Name: action})
 			}
 		}
@@ -268,6 +277,10 @@ func (c canvas) controlKey(site *focusSite, button *widget.Clickable, k key.Even
 			c.nav.space.handle(k, button)
 		} else if c.spacePressed(k) {
 			return "play"
+		}
+	case "S":
+		if k.State == key.Press {
+			return fileCommand(k)
 		}
 	case "Z":
 		if k.State == key.Press {

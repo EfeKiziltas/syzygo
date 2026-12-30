@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"strings"
 	"testing"
 	"unicode/utf8"
 
@@ -199,6 +200,66 @@ func TestSaveBeforeReaderReplacement(t *testing.T) {
 			live := s.Editor.Pattern().Tracks[0]
 			if live.Muted != trial.liveMute || live.Notation() != "g" || !s.Dirty() {
 				t.Fatal("lost the later replacement or changed the wrong control", live.Notation(), live.Muted)
+			}
+		})
+	}
+}
+
+// A reader press on Mute can move focus away from the editor, but
+// the shortcut on each side still refers to a different pattern.
+func TestReaderMuteAndSave(t *testing.T) {
+	for _, trial := range []struct {
+		order               string
+		savedMute, liveMute bool
+		tempo               int
+	}{
+		{"Save Mute", false, true, 100},
+		{"Mute Save Undo", true, false, 100},
+		{"Mute Undo Save", false, false, 100},
+		{"Mute Save Tempo", true, true, 101},
+	} {
+		t.Run(trial.order, func(t *testing.T) {
+			w := window(t, 1200, 1020)
+			w.saveStarter(t)
+			w.EnableAccess(true)
+			w.activate(t, "1/sound")
+			w.assisted(w.accessItem(t, "editor", "Track 1 notation").ID, "focus", "")
+			w.shortcut("A", key.ModShortcut)
+			w.typeBeforeRedraw()("g")
+			for _, action := range strings.Fields(trial.order) {
+				switch action {
+				case "Save":
+					w.queueShortcut("S", key.ModShortcut)
+				case "Undo":
+					w.queueShortcut("Z", key.ModShortcut)
+				case "Mute":
+					mute := w.accessItem(t, "checkbox", "Track 1 mute")
+					w.readerText(AccessAction{ID: mute.ID, Action: "press"})
+				case "Tempo":
+					tempo := w.accessItem(t, "slider", "Master tempo")
+					w.readerText(AccessAction{ID: tempo.ID, Action: "increment"})
+				default:
+					t.Fatal("unknown action", action)
+				}
+			}
+			for range 8 {
+				w.frame()
+			}
+			w.finishFile(t)
+			s := w.session
+			disk, err := storage.Load(s.Path, s.Kit)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if saved := disk.Tracks[0]; saved.Muted != trial.savedMute || saved.Notation() != "g" || disk.BPM != 100 {
+				t.Fatal("wrong saved pattern", saved.Notation(), saved.Muted, disk.BPM)
+			}
+			p := s.Editor.Pattern()
+			if live := p.Tracks[0]; live.Muted != trial.liveMute || live.Notation() != "g" || p.BPM != trial.tempo {
+				t.Fatal("wrong live pattern", live.Notation(), live.Muted, p.BPM)
+			}
+			if s.Dirty() == p.Equal(disk) {
+				t.Fatal("wrong edited mark")
 			}
 		})
 	}

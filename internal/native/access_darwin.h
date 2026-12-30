@@ -11,7 +11,7 @@ typedef struct { SyzygoTextBox character, caret; } SyzygoTextPosition;
 
 typedef struct {
     uint64_t serial;
-    int x, y, width, height, selected, focused, pressable, opensField;
+    int x, y, width, height, selected, focused, pressable;
     double number, low, high;
     size_t role, label, value, valueBytes, hint;
     size_t start, end, visibleStart, visibleEnd, offset, positions;

@@ -164,18 +164,27 @@ for direct typing. Drop the keys if the field has disappeared. If the
 selection describes outdated text in the active field, ignore that
 selection and keep typing at the current caret in the same Undo step.
 
-When the reader selects text or presses a control that opens a field,
-[AppKit](internal/native/access_darwin.m) ends composition through Gio.
-Do this even if a button still has focus. A press can open the tempo
-field before AppKit sees the change. Read the keys at Gio's current
-focus and use the end of composition to separate the two runs of typing.
+[AppKit](internal/native/access_darwin.m) ends composition through Gio
+with each reader action. A press can open the tempo field or leave
+the notation for Mute before AppKit sees the change. Read the keys
+at Gio's current focus and use the end of composition to separate
+the two runs of typing.
 An ordinary insertion also clears composition between the edit and
 the new caret. That belongs to the insertion. Keep Save and Undo with
 the preceding selection even when the reader stays in one field.
 A Tab after a change of field moves from the new one.
-If focus starts on a button, handle earlier shortcuts on that button
-just as when a mouse click moves focus. Save writes the edits so far.
-An Open sheet blocks a later replacement of the line behind it.
+Keep Save and Undo in order when leaving a button, including when
+Open follows them. Save writes the edits so far. If Undo follows
+a reader press, wait for the control to act and check that it still
+has focus. Closing a panel retires its controls and any Undo waiting
+for one of them. Record a reader's change of focus straight away.
+A sheet can open before the next navigation pass. It blocks later
+edits to the pattern and returns focus to that control on Cancel.
+
+Stop must reach the player on the next frame, even when the reader
+has other edits waiting. Leave its composition marker in the queue
+so that a later command stays in sequence. The marker has no target
+and cannot press Play.
 
 A reader press on an editable number can precede its first digit by
 less than a frame. Keep the digits with the press until that button

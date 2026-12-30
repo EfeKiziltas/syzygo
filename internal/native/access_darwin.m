@@ -1,7 +1,6 @@
 //go:build darwin && cgo && !ios
 
 #import <AppKit/AppKit.h>
-#include <string.h>
 #import "access_darwin.h"
 #import "_cgo_export.h"
 
@@ -11,7 +10,7 @@
 @property (nonatomic, weak) NSView *host;
 @property (nonatomic) uint64_t serial;
 @property (nonatomic) NSRect pixels;
-@property (nonatomic) BOOL chosen, focused, adjustable, editable, readOnly, pressable, opensField;
+@property (nonatomic) BOOL chosen, focused, adjustable, editable, readOnly, pressable;
 @property (nonatomic, strong) id reading;
 @end
 
@@ -40,9 +39,9 @@
 }
 - (NSRect)accessibilityFrame { return [self screenRect:self.pixels]; }
 
-// A reader action and typing reach the window on different queues.
-// Mark each change through Gio's text input client. An earlier press
-// may have opened a field that AppKit has yet to see.
+// Reader actions and keys reach the window on different queues.
+// Mark each action through Gio's text input client so a shortcut
+// such as Save stays on the right side of a press or edit.
 - (BOOL)canEndText {
     return [self.host respondsToSelector:@selector(unmarkText)];
 }
@@ -51,7 +50,7 @@
     if (!self.isAccessibilityEnabled || self.readOnly) return NO;
     NSData *data = [value dataUsingEncoding:NSUTF8StringEncoding];
     if (value && !data) return NO;
-    BOOL endText = (self.editable || (self.opensField && strcmp(action,"press") == 0)) && self.canEndText;
+    BOOL endText = self.canEndText;
     syzygoAccessAction(self.serial, action, (void *)data.bytes, data.length, endText);
     if (endText) [(id<NSTextInputClient>)self.host unmarkText];
     return YES;
@@ -251,7 +250,6 @@ void syzygoAccessItems(const SyzygoAccessItem *items, size_t count, const char *
             node.focused = item->focused;
             node.chosen = item->selected;
             node.pressable = item->pressable;
-            node.opensField = item->opensField;
             if (node.adjustable) {
                 node.reading = @(item->number);
                 node.accessibilityMinValue = @(item->low);

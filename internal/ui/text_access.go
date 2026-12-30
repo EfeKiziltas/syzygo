@@ -57,15 +57,8 @@ func (a *accessState) item(id uint64) *AccessItem {
 
 // The last published field can still be a button or slider. Use the
 // same targets that open a field on Return or a click.
-func (v *View) readerField(cmd *accessEvent) *AccessItem {
-	item := v.access.item(cmd.ID)
-	if item == nil || item.Role == "editor" {
-		return item
-	}
-	if cmd.Action == "press" && item.CanPress && item.OpensField {
-		return item
-	}
-	return nil
+func (item *AccessItem) takesTyping(action string) bool {
+	return item != nil && (item.Role == "editor" || action == "press" && item.CanPress && item.OpensField)
 }
 
 // A dialog remembers its initiating button for Cancel. Match that
@@ -78,54 +71,78 @@ func (a *accessState) keysForPress(tag event.Tag) readerKeys {
 }
 
 // The reader can visit other controls on the way to a selection.
-// Keep typing with the last field request before the next command.
+// Keep keys with the last action, including a press that leaves a field.
 func (v *View) keepReaderKeys(gtx layout.Context) {
 	a := v.access
 	if a == nil {
 		return
 	}
 	if a.text.file.Name != "" {
-		v.collectReader(gtx, nil, &a.text.batches, false)
+		v.collectReader(gtx, nil, &a.text.batches)
 		return
 	}
 	var last *accessEvent
-	var item *AccessItem
 	for i := range a.pending {
 		cmd := &a.pending[i]
 		if cmd.menu.Name != "" {
 			if v.asksPath(cmd.menu.Name) {
-				v.collectReader(gtx, nil, &cmd.typing, false)
+				v.collectReader(gtx, nil, &cmd.typing)
 				return
 			}
 			break
 		}
-		if field := v.readerField(cmd); field != nil {
-			if cmd.EndsText && !cmd.afterText {
-				// The same request can wait across several frames.
-				var file string
-				cmd.afterText, file = v.finishReaderField(gtx, last)
-				if file != "" {
-					v.readerFile(gtx, i, file)
-					return
-				}
+		// A request can wait across several frames. Read its marker once.
+		if cmd.EndsText && !cmd.afterText {
+			var file string
+			cmd.afterText, file = v.finishReaderField(gtx, last)
+			if file != "" {
+				v.readerFile(gtx, i, file)
+				return
 			}
-			last, item = cmd, field
+		}
+		if cmd.ID != 0 && (cmd.EndsText || a.item(cmd.ID).takesTyping(cmd.Action)) {
+			last = cmd
 		}
 	}
 	if last == nil {
 		return
 	}
-	after := last.afterText || a.unmarked != nil
-	if name := v.collectReader(gtx, item, &last.typing, after); name != "" {
+	if name := v.collectReader(gtx, last, &last.typing); name != "" {
 		v.readerFile(gtx, len(a.pending), name)
 	}
+}
+
+// A shortcut between two reader actions belongs just after the
+// preceding control. Undo and Redo must stay with that control.
+func (cmd accessEvent) afterControl(version uint64) []accessEvent {
+	var next []accessEvent
+	for _, b := range cmd.typing {
+		for _, e := range b.events {
+			k, ok := e.(key.Event)
+			if !ok || k.State != key.Press {
+				continue
+			}
+			action := accessEvent{menu: MenuAction{Version: version}}
+			switch k.Name {
+			case "Z":
+				action.ID = cmd.ID
+				action.menu.Name = historyCommand(k)
+			case "S":
+				action.menu.Name = fileCommand(k)
+			default:
+				continue
+			}
+			next = append(next, action)
+		}
+	}
+	return next
 }
 
 // Put a file sheet after the preceding edits. Give it any typing
 // intended for the filename.
 func (v *View) readerFile(gtx layout.Context, at int, name string) {
 	file := accessEvent{menu: MenuAction{Version: v.menuVersion, Name: name}}
-	v.collectReader(gtx, nil, &file.typing, false)
+	v.collectReader(gtx, nil, &file.typing)
 	a := v.access
 	// Later requests refer to controls the sheet is about to cover.
 	// An immediate Escape in the portable dialog leaves them in use.
@@ -153,15 +170,18 @@ func (v *View) asksPath(name string) bool {
 
 func (v *View) readerFilters(tag event.Tag) []event.Filter {
 	filters := []event.Filter{key.FocusFilter{Target: tag}}
-	filters = append(filters, editCommands...)
+	return v.withReaderFiles(append(filters, editCommands...))
+}
+
+func (v *View) withReaderFiles(filters []event.Filter) []event.Filter {
 	if v.lab == nil && !v.busy && !v.modalOpen() {
 		filters = append(filters, saveKey, openKey, exportKey, overviewKey)
 	}
 	return filters
 }
 
-// Keys before the first reader action go to the current control. Between
-// two actions, keep them with the field opened or selected by the first.
+// Keys before the first reader action go to the current control. Keep
+// the keys between two actions with the target of the first.
 // Stop at the next composition boundary or a file shortcut opening a sheet.
 func (v *View) finishReaderField(gtx layout.Context, prior *accessEvent) (ended bool, file string) {
 	a, k := v.access, v.textInput
@@ -275,25 +295,38 @@ func (a *accessState) beforeKeys(e *widget.Editor) bool {
 	return a != nil && a.unmarked != e && len(a.pending) > 0
 }
 
-// A nil item denotes the filename. AppKit handles its own keyboard
+// A nil action denotes the filename. AppKit handles its own keyboard
 // input, so consume stray keys from Gio while a sheet is opening.
-func (v *View) collectReader(gtx layout.Context, item *AccessItem, dest *readerKeys, afterText bool) string {
+func (v *View) collectReader(gtx layout.Context, cmd *accessEvent, dest *readerKeys) string {
 	tag := v.nav.focused(gtx).tag
 	var b readerBatch
 	var filters []event.Filter
-	if item != nil {
-		if tag == nil {
+	var item *AccessItem
+	var afterText, takesTyping bool
+	if cmd != nil {
+		item = v.access.item(cmd.ID)
+		if tag == nil || item == nil {
 			return ""
 		}
+		afterText = cmd.afterText || v.access.unmarked != nil
+		takesTyping = item.takesTyping(cmd.Action)
 		// Until the old field has finished, its last digits stay there.
 		if field, ok := tag.(*widget.Editor); ok && !afterText && v.access.ids[field] != item.ID {
 			return ""
 		}
 	}
-	dialog := item == nil || item.Role == "button"
-	if dialog {
+	dialog := cmd == nil || item.Role == "button" && takesTyping
+	switch {
+	case dialog:
 		filters = append([]event.Filter{key.FocusFilter{Target: tag}}, dialogKeys...)
-	} else {
+	case !takesTyping:
+		// A press on Mute can leave focus in the notation until the
+		// next layout. Keep the old field from taking a later shortcut.
+		if v.lab != nil || v.modalOpen() {
+			return ""
+		}
+		filters = v.withReaderFiles([]event.Filter{undoKey})
+	default:
 		b.selection = item.Selection
 		b.focused = item.Role == "editor" && item.Focused && !v.access.resetFocus
 		if b.focused && tag == v.access.unmarked {

@@ -158,6 +158,11 @@ func (v *View) QueueAccess(action AccessAction) {
 	if action.Action == "press" && v.session.WantPlay {
 		if b := v.controls["play"]; b != nil && b.binding == true && a.ids[&b.Clickable] == action.ID {
 			v.pressFromReader(&b.Clickable)
+			// Stop takes effect now. Keep only the composition marker
+			// so the next request cannot read past an earlier Save.
+			if action.EndsText {
+				a.pending = append(a.pending, accessEvent{AccessAction: AccessAction{EndsText: true}})
+			}
 			return
 		}
 	}
@@ -333,6 +338,12 @@ func (a *accessState) dispatch(c canvas) {
 	for i, cmd := range a.pending {
 		a.quiet = cmd.quiet
 		if cmd.menu.Name != "" {
+			// A delayed Undo cannot follow a button out of a closed panel.
+			if cmd.ID != 0 {
+				if item := a.item(cmd.ID); item == nil || !item.Focused {
+					continue
+				}
+			}
 			// The preceding change is now part of the document. Run
 			// the command during the next layout.
 			if c.asksPath(cmd.menu.Name) {
@@ -350,12 +361,16 @@ func (a *accessState) dispatch(c canvas) {
 			a.pending = slices.Delete(a.pending, 0, i+1)
 			return
 		}
+		if cmd.ID == 0 { // Stop has already reached its button.
+			continue
+		}
 		for j := range a.targets {
 			t := &a.targets[j]
 			if t.item.ID != cmd.ID || t.item.Role == "text" || cmd.Action == "press" && !t.item.CanPress {
 				continue
 			}
-			if t.item.Role == "button" && cmd.typing.cancelled() {
+			takesTyping := t.item.takesTyping(cmd.Action)
+			if t.item.Role == "button" && takesTyping && cmd.typing.cancelled() {
 				// Escape arrived before the dialog opened. Leave
 				// focus on its button without covering the editor.
 				cmd.Action, cmd.typing = "focus", nil
@@ -380,8 +395,10 @@ func (a *accessState) dispatch(c canvas) {
 			// Gio clears the desktop selection on a change of focus,
 			// even if the reader returns to the field in this frame.
 			a.resetFocus = a.resetFocus || !focused
-			if t.item.Role == "editor" || len(cmd.typing) > 0 {
+			if t.item.Role == "editor" || takesTyping && len(cmd.typing) > 0 {
 				a.text = readerInput{id: cmd.ID, batches: cmd.typing, stale: stale}
+			} else if len(cmd.typing) > 0 {
+				a.pending = slices.Insert(a.pending, i+1, cmd.afterControl(c.menuVersion)...)
 			}
 			c.gtx.Execute(op.InvalidateCmd{})
 			if cmd.Action == "focus" && len(cmd.typing) == 0 {
@@ -434,6 +451,11 @@ func (a *accessTarget) act(c canvas, action AccessAction) bool {
 	switch action.Action {
 	case "focus":
 		focus()
+		// The reader can open a sheet before the next navigation
+		// pass. Return to this control when the sheet is cancelled.
+		if i := c.nav.find(focusSite{tag: a.tag}); i >= 0 {
+			c.nav.last = c.nav.sites[i]
+		}
 	case "press":
 		focus()
 		if b, ok := a.tag.(*widget.Clickable); ok {
