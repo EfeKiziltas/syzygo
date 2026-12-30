@@ -344,79 +344,103 @@ func (a *accessState) dispatch(c canvas) {
 					continue
 				}
 			}
-			// The preceding change is now part of the document. Run
-			// the command during the next layout.
-			if c.asksPath(cmd.menu.Name) {
-				// This command was accepted while the menu was still
-				// enabled. An earlier Save can start in the meantime.
-				// Its worker will wake the window to resume the queue.
-				if c.busy && c.working == saveFile && !c.windowClose && c.currentMenu(cmd.menu) {
-					a.pending = slices.Delete(a.pending, 0, i)
-					return
-				}
-				a.text = readerInput{file: cmd.menu, batches: cmd.typing}
-			}
-			c.menuEvents = append(c.menuEvents, cmd.menu)
-			c.gtx.Execute(op.InvalidateCmd{})
-			a.pending = slices.Delete(a.pending, 0, i+1)
+			a.dispatchMenu(c, i, cmd)
 			return
 		}
-		if cmd.ID == 0 { // Stop has already reached its button.
+		t := a.target(cmd.AccessAction)
+		if t == nil {
 			continue
 		}
-		for j := range a.targets {
-			t := &a.targets[j]
-			if t.item.ID != cmd.ID || t.item.Role == "text" || cmd.Action == "press" && !t.item.CanPress {
-				continue
-			}
-			takesTyping := t.item.takesTyping(cmd.Action)
-			if t.item.Role == "button" && takesTyping && cmd.typing.cancelled() {
-				// Escape arrived before the dialog opened. Leave
-				// focus on its button without covering the editor.
-				cmd.Action, cmd.typing = "focus", nil
-			}
-			focused := c.gtx.Focused(t.tag)
-			stale := false
-			if cmd.moveText != nil {
-				if !focused || !cmd.moveText() && len(cmd.typing) == 0 {
-					break
-				}
-			} else if cmd.Action == "select" || cmd.Action == "replace" {
-				// Reject a stale range. Fresh typing still belongs to
-				// the field if it remains visible and focused.
-				stale = !t.editSelection(cmd.AccessAction)
-				if stale && (len(cmd.typing) == 0 || !focused) {
-					break
-				}
-				c.gtx.Execute(key.FocusCmd{Tag: t.tag})
-			} else if !t.act(c, cmd.AccessAction) {
-				break
-			}
-			// Gio clears the desktop selection on a change of focus,
-			// even if the reader returns to the field in this frame.
-			a.resetFocus = a.resetFocus || !focused
-			if t.item.Role == "editor" || takesTyping && len(cmd.typing) > 0 {
-				a.text = readerInput{id: cmd.ID, batches: cmd.typing, stale: stale}
-			} else if len(cmd.typing) > 0 {
-				a.pending = slices.Insert(a.pending, i+1, cmd.afterControl(c.menuVersion)...)
-			}
-			c.gtx.Execute(op.InvalidateCmd{})
-			if cmd.Action == "focus" && len(cmd.typing) == 0 {
-				break
-			}
-			// Recheck visibility after scrolling or moving a track.
-			// Give Undo the exact selection before replacing any text.
-			a.committing = true
-			// A click takes effect in the next layout. Keep the
-			// preview decision with it until Gio consumes it.
-			a.quiet = cmd.quiet && cmd.Action == "press"
-			a.pending = slices.Delete(a.pending, 0, i+1)
-			return
+		takesTyping := t.item.takesTyping(cmd.Action)
+		if t.item.Role == "button" && takesTyping && cmd.typing.cancelled() {
+			// Escape arrived before the dialog opened. Leave focus on
+			// its button without covering the editor.
+			cmd.Action, cmd.typing = "focus", nil
 		}
+		if !t.deliver(c, cmd) {
+			continue
+		}
+		c.gtx.Execute(op.InvalidateCmd{})
+		if cmd.Action == "focus" && len(cmd.typing) == 0 {
+			continue
+		}
+
+		// A click takes effect in the next layout. Keep the preview
+		// decision with it and run its shortcuts before the next request.
+		a.committing = true
+		a.quiet = cmd.quiet && cmd.Action == "press"
+		var next []accessEvent
+		if !takesTyping && len(cmd.typing) > 0 {
+			next = cmd.afterControl(c.menuVersion)
+		}
+		a.pending = slices.Replace(a.pending, 0, i+1, next...)
+		return
 	}
 	clear(a.pending)
 	a.pending = a.pending[:0]
 	a.quiet = false
+}
+
+// Run the command after the current control has finished its edit.
+// A file sheet may still have to wait for an earlier Save.
+func (a *accessState) dispatchMenu(c canvas, i int, cmd accessEvent) {
+	if c.asksPath(cmd.menu.Name) {
+		if c.busy && c.working == saveFile && !c.windowClose && c.currentMenu(cmd.menu) {
+			// The worker will wake the window to resume the queue.
+			a.pending = slices.Delete(a.pending, 0, i)
+			return
+		}
+		a.text = readerInput{file: cmd.menu, batches: cmd.typing}
+	}
+	c.menuEvents = append(c.menuEvents, cmd.menu)
+	c.gtx.Execute(op.InvalidateCmd{})
+	a.pending = slices.Delete(a.pending, 0, i+1)
+}
+
+// Recheck visibility after scrolling, moving a track or closing a panel.
+// An immediate Stop has already reached its button and has no target.
+func (a *accessState) target(cmd AccessAction) *accessTarget {
+	if cmd.ID == 0 {
+		return nil
+	}
+	for i := range a.targets {
+		t := &a.targets[i]
+		if t.item.ID == cmd.ID && t.item.Role != "text" && (cmd.Action != "press" || t.item.CanPress) {
+			return t
+		}
+	}
+	return nil
+}
+
+func (t *accessTarget) deliver(c canvas, cmd accessEvent) bool {
+	focused := c.gtx.Focused(t.tag)
+	stale := false
+	switch {
+	case cmd.moveText != nil:
+		if !focused || !cmd.moveText() && len(cmd.typing) == 0 {
+			return false
+		}
+	case cmd.Action == "select" || cmd.Action == "replace":
+		// Reject a stale range. Fresh typing still belongs to the field
+		// if it remains visible and focused.
+		stale = !t.editSelection(cmd.AccessAction)
+		if stale && (len(cmd.typing) == 0 || !focused) {
+			return false
+		}
+		c.gtx.Execute(key.FocusCmd{Tag: t.tag})
+	default:
+		if !t.act(c, cmd.AccessAction) {
+			return false
+		}
+	}
+	// Gio clears the desktop selection on a change of focus, even if
+	// the reader returns to the field in this frame.
+	a := c.access
+	a.resetFocus = a.resetFocus || !focused
+	if t.item.Role == "editor" || len(cmd.typing) > 0 && t.item.takesTyping(cmd.Action) {
+		a.text = readerInput{id: cmd.ID, batches: cmd.typing, stale: stale}
+	}
+	return true
 }
 
 func selection(field *widget.Editor) TextRange {
