@@ -236,9 +236,11 @@ Check that a fresh decision can still replace the file.
 
 The [Sound Lab test](internal/native/lab_darwin_test.go) clicks the
 sound name and types `r` immediately. It clicks the **Length** value
-and enters `1.25`. Each field should show the new text with the caret
-at the end. Escape should leave the ride unchanged. The test also
-checks the separate menus, starts and stops a kick in memory, saves to a temporary
+and enters `1.25`. It repeats both edits with accessibility presses.
+Each field should show the new text with the caret at the end.
+Escape should leave the ride unchanged and return focus to the
+button pressed through accessibility. The test also checks the
+separate menus, starts and stops a kick in memory, saves to a temporary
 copy of the supplied list, parks a two-sound instrument and checks the
 discard question and Undo. Leave the windows alone during the tests.
 The two checks above use no personal session files, GPU renderer or

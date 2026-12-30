@@ -382,15 +382,18 @@ const char *syzygoCheck(uintptr_t view, const char *step, const char *expected, 
                 text = nil;
             }
             id<NSAccessibility> target = control(content,label);
+            BOOL press = pressTempo || strcmp(expected,"press") == 0;
             if (pressTempo && (!target.isAccessibilityFocused ||
                 ![target.accessibilityRole isEqual:NSAccessibilitySliderRole]))
                 return "missing focused tempo button";
+            if (press && ![target isAccessibilitySelectorAllowed:@selector(accessibilityPerformPress)])
+                return "cannot press this field";
             NSRect frame = target.accessibilityFrame;
             if (NSIsEmptyRect(frame) || ![content respondsToSelector:@selector(insertText:replacementRange:)])
                 return "missing button or text input";
             NSPoint point = [window convertPointFromScreen:NSMakePoint(NSMidX(frame),NSMidY(frame))];
             dispatch_async(dispatch_get_main_queue(), ^{
-                if (pressTempo) [target accessibilityPerformPress];
+                if (press) [target accessibilityPerformPress];
                 else clickPoint(content,point);
                 if (!text) {
                     sendPress(content,@"r",15,0);
