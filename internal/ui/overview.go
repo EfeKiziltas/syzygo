@@ -3,6 +3,7 @@ package ui
 import (
 	"fmt"
 	"math"
+	"strings"
 
 	"gioui.org/font"
 	"gioui.org/io/key"
@@ -65,6 +66,21 @@ type cyclePlot struct {
 	playing  bool
 }
 
+// A cycle can be exact even when the chart is unavailable. Keep the
+// bar count and time signature together, clear of the disclosure button.
+func (c canvas) hiddenCycleTime() {
+	_, detail := c.session.Realignment()
+	c.line(213, 16, 213, 37, edge)
+	b := box{230, 4, c.width - 254, 45}
+	if beats, bars, ok := strings.Cut(detail, " ("); ok {
+		c.label(box{b.x, 5, b.w, 22}, beats, 14, foreground)
+		c.label(box{b.x, 27, b.w, 21}, strings.TrimSuffix(bars, ")"), 13, grey)
+	} else {
+		c.lines(b, detail, 14, font.Normal, foreground, layout.W, 2)
+	}
+	c.expose("cycleLength", b, AccessItem{Role: "text", Label: detail})
+}
+
 func (c canvas) overview(rows int, plot *cyclePlot) int {
 	score := &c.session.Score
 	h := overviewTitle
@@ -91,6 +107,9 @@ func (c canvas) overview(rows int, plot *cyclePlot) int {
 	c.icon(box{16, 8, 22, 37}, ic, 21, foreground)
 	c.text(box{46, 8, 154, 37}, "Cycle overview", 17, font.Bold, foreground, layout.W)
 	if score.Hidden != "" {
+		if score.Cycle.Den != 0 {
+			c.hiddenCycleTime()
+		}
 		if c.folded {
 			return h
 		}

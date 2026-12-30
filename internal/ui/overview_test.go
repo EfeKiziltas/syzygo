@@ -371,6 +371,7 @@ func TestCycleLink(t *testing.T) {
 	if title, _ := s.Realignment(); title != "Overview needs a track" {
 		t.Fatal(title)
 	}
+	w.findLabel(t, "needs a track")
 	w.folded = true
 	w.router.Source().Execute(key.FocusCmd{})
 	w.frame()

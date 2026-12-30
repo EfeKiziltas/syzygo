@@ -58,6 +58,52 @@ func TestFractionalCycleLink(t *testing.T) {
 	}
 }
 
+func TestLongCycleDetails(t *testing.T) {
+	w := window(t, 820, 480)
+	defer w.Stop()
+	w.EnableAccess(true)
+	s := w.session
+	for range 3 {
+		s.Editor.Add(s.Kit)
+	}
+	p := s.Editor.Pattern().Clone()
+	p.BPM = 97
+	// Each length contributes a square to the common cycle. Both
+	// counts exceed the space in the link, even when it wraps.
+	for i, n := range []int{7, 11, 13, 17, 19, 23, 29} {
+		row := &p.Tracks[i]
+		row.OwnBPM = 397
+		row.Grid = music.Grid{Steps: 32, Beats: n, Tuplet: true}
+		row.SetCell(row.Cell.Resize(n))
+	}
+	s.Open(p, "")
+	s.Practice.Enabled, s.Practice.BeatsPerBar = true, 13
+	w.folded = true
+	w.frame()
+	w.frame()
+	const beats = "Realigns every 355104451577793 6385/12704 beats"
+	const bars = "27315727044445 8309/12704 bars of 13/4"
+	const detail = beats + " (" + bars + ")"
+	w.findLabel(t, "Cycle details")
+	link := w.accessItem(t, "link", "Show the overview · "+detail)
+	w.assisted(link.ID, "press", "")
+	heading := w.accessItem(t, "button", "Cycle overview · A track has its own tempo")
+	timing := w.accessItem(t, "text", detail)
+	if !heading.Focused || w.folded || timing.Bounds.Overlaps(heading.Bounds) {
+		t.Fatal("expected the exact time beside the explanation", heading, timing)
+	}
+	first, last := w.findLabel(t, beats).Bounds, w.findLabel(t, bars).Bounds
+	if first.Max.Y > last.Min.Y || last.Max.Y > w.size.Y {
+		t.Fatal("beat and bar lines overlap or leave the window", first, last)
+	}
+	s.Practice.Enabled = false
+	w.frame()
+	_, updated := s.Realignment()
+	if !strings.HasSuffix(updated, "of 4/4)") || w.accessItem(t, "text", updated).ID != timing.ID {
+		t.Fatal("did not update the bar length", updated)
+	}
+}
+
 func TestLastConflict(t *testing.T) {
 	w := window(t, 820, 480)
 	defer w.Stop()

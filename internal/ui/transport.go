@@ -357,15 +357,24 @@ func (c canvas) cycleLink(link box, title string) box {
 	recording := op.Record(c.gtx.Ops)
 	fits := c.underlined(link, title)
 	single := recording.Stop()
-	beats, bars, both := strings.Cut(title, " · ")
-	if fits || !both {
+	if fits {
 		single.Add(c.gtx.Ops)
 		return link
 	}
-	link.y -= 2
-	link.h = 32
-	c.underlined(box{link.x, link.y, link.w, 16}, beats)
-	c.underlined(box{link.x, link.y + 16, link.w, 16}, bars)
+	top, bottom, both := strings.Cut(title, " · ")
+	if !both {
+		top, bottom, _ = strings.Cut(title, " ")
+	}
+	recording = op.Record(c.gtx.Ops)
+	first := c.underlined(box{link.x, link.y - 2, link.w, 16}, top)
+	last := c.underlined(box{link.x, link.y + 14, link.w, 16}, bottom)
+	wrapped := recording.Stop()
+	if first && last {
+		wrapped.Add(c.gtx.Ops)
+		return box{link.x, link.y - 2, link.w, 32}
+	}
+	// Very long exact counts are still available in the overview and on hover.
+	c.underlined(link, "Cycle details")
 	return link
 }
 
