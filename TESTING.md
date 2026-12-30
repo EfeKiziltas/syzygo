@@ -331,6 +331,12 @@ should show an advancing beat and the same part in the editor and
 the mixer. The last line should show `100 BPM` and `modified false`.
 This second run should stay silent too.
 
+On the third Play, the test enables the metronome and selects a
+two-bar count-in with three beats per bar. Expect `AppKit Count-in`
+1, 2, 3 twice, then `AppKit Beat 1`. The four track positions stay at
+zero during the count and join the master on the first beat. The
+master volume stays at zero throughout.
+
 Look for `AppKit Beat` and a non-zero buffer count with `Signal:false`.
 Compare the underrun totals at Play and after Stop. With the direct
 output, `Editor callbacks` shows how many buffers were already late
@@ -339,12 +345,15 @@ rendering. The queue fallback has no direct callback measurements.
 A Mac without a default output skips this check.
 
 `Editor frames` divides the time from Play to Stop between event
-waits and commands, Gio layout, frame submission, native updates and
-the test's output checks. Compare each duration with its count of
-new underruns. The count shows when the window observed the jump.
-It cannot establish which operation caused it. These tests check the
-device on every frame while following the beat. The installed app
-uses a [background check](internal/device/monitor.go) every 125 ms.
+waits and commands, Gio layout, frame submission and native updates.
+Compare each duration with its count of new underruns. The count
+shows when the window observed a jump. It cannot establish the cause.
+
+Both editor tests use the installed app's [background check](internal/device/monitor.go)
+every 125 ms. A change of output or stalled clock fails the test.
+Look for `Background output checks` at the end of each run. The count
+and longest query cover the entire window session, including Stop.
+The checks run alongside the window, so their times overlap the frames.
 
 **The next check makes sound.** Lower the output volume first and
 leave `SYZYGO_TEST_SILENCE` unset. The hosted Mac jobs run this check

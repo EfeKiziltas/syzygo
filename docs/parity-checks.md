@@ -1295,6 +1295,30 @@ playing. The [updated display](../internal/ui/transport.go) passed all
 each of the 16 dots lights in turn. On **Beat 17** the first lights again.
 Earlier Mac results below used the previous numbering.
 
+With the counter change at `6db11df` the Linux editor at 820 × 480
+showed 1, 2, 3 twice at 60 BPM, then beats 1–7. The six-step ride
+stayed still through the lead-in, visited all six pads and returned
+to the first. Stop cleared the highlight. The pattern file stayed
+unchanged. This was a virtual output with 35 underruns in the
+playback session.
+
+The [silent Mac playback test](../internal/native/playback_darwin_test.go)
+also follows a two-bar lead-in and checks that every track waits.
+In a Linux simulation the same checks passed all 588 readings with
+64, 127, 256 and 512 frames per buffer, 35, 250 and 510 ms between
+draws and seven rates from 8 to 192 kHz. A 745 ms interval missed the
+first click and failed as expected. Allow time for the sounds to load
+before the first frame of playback. At 176.4 kHz the simulation could
+draw 480 idle frames before the preparation worker finished.
+
+At `6db11df` the [Apple silicon](https://github.com/EfeKiziltas/syzygo/actions/runs/52765391556/job/163316889605)
+and [Intel](https://github.com/EfeKiziltas/syzygo/actions/runs/52765391556/job/163316889625)
+tests read **Count-in 1** through **Count-in 4**, then **Beat 1**
+through **Beat 5**, from AppKit with an in-memory clock. Both also
+read the live tempo warning for a 1,050-beat cycle and the restored
+42-beat summary after Undo. In the rendered editor on Core Audio,
+AppKit read **Beat 17** at 16.014 and 16.032 elapsed beats respectively.
+
 The [fraction tests](../internal/music/music_test.go) cover singular
 units below one. For a single eighth note in 4/4 the overview reads
 **½ beat** and the link also shows **⅛ bar**. The [SVG test](../internal/export/svg_test.go)
@@ -1947,12 +1971,36 @@ Undo. These checks simulated the device and used Gio's event router.
 After the synthesis change, all 528 edits passed in two plays at
 each of 11 rates and six buffer sizes, including 127 and 441 frames.
 
-The [frame timings](../internal/native/playback_darwin_test.go) at
-`ae6d63a` separate the test's Core Audio queries from Gio layout,
-frame submission, native updates and time between frames. In a
-Linux simulation the five counters accounted for all 20,480
-injected underruns across 10,240 intervals and ignored jumps before
-and after the measurement.
+The [editor tests](../internal/native/playback_darwin_test.go) used to
+query Core Audio on the window thread every frame whilst tracking beats.
+One query on [Intel at `d919deb`](https://github.com/EfeKiziltas/syzygo/actions/runs/52750488652/job/163266648601)
+took 25.19 ms. The tests now share the app's [background checks](../internal/device/monitor.go).
+They continue to inspect the displayed beat on every frame.
+
+With a simulated 25 ms query and 360 frames in 12 seconds, the window
+spent nine seconds in the old checks. The worker made 96 checks without
+holding up the window. In the same simulation the window received a
+failure for both an unplugged output and a stalled clock. The
+[shutdown test](../internal/device/monitor_test.go) stops during a
+query and checks that the worker finishes before the device closes.
+These delays come from a simulated clock.
+
+Across 10,240 intervals, the four frame counters for Gio layout,
+submission, native updates and time between frames accounted for all
+20,480 injected underruns. They ignored jumps before and after the
+measurement. Earlier results also included a separate counter for
+device queries on the window thread.
+
+In [build 155](https://github.com/EfeKiziltas/syzygo/actions/runs/52765391556)
+both Mac editors passed the four live edits and matched the reference
+levels at 16 beats. During the three-part run the Apple silicon editor
+reported zero underruns. Intel went from four at Play to 28 after
+Stop. Of 1,664 playing callbacks on Intel, 11 arrived late and two more
+missed the first sample during rendering. One device query took
+33.71 ms on the window thread. Both standalone checks matched the
+mix on both hosts. Each host had one jump before Play on the first
+launch. The second Intel launch had three more jumps after Play and
+four buffers without a delay reading.
 
 At `d919deb` the hosted [Apple silicon](https://github.com/EfeKiziltas/syzygo/actions/runs/52750488652/job/163266648717)
 and [Intel](https://github.com/EfeKiziltas/syzygo/actions/runs/52750488652/job/163266648601)
