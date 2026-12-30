@@ -54,13 +54,13 @@ type AccessAction struct {
 // Preserve that boundary when Gio needs a frame to consume the first.
 type accessEvent struct {
 	AccessAction
-	menu      MenuAction
-	pointer   bool
-	moveText  func() bool
-	typing    readerKeys
-	afterText bool
-	waited    bool
-	quiet     bool
+	menu          MenuAction
+	pointer       bool
+	moveText      func() bool
+	typing        readerKeys
+	afterText     bool
+	waitedForText bool
+	quiet         bool
 }
 
 // A later row or Escape can close a panel after Gio has drawn it.
@@ -353,8 +353,8 @@ func (a *accessState) dispatch(c canvas) {
 		// marker. Give Gio one frame to deliver it so the next request
 		// cannot mistake that marker for its own. Without text focus
 		// Gio may drop it altogether.
-		if cmd.EndsText && !cmd.afterText && !cmd.waited {
-			a.pending[i].waited = true
+		if cmd.EndsText && !cmd.afterText && !cmd.waitedForText {
+			a.pending[i].waitedForText = true
 			a.pending = slices.Delete(a.pending, 0, i)
 			c.gtx.Execute(op.InvalidateCmd{})
 			return
