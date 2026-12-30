@@ -433,16 +433,23 @@ const char *syzygoCheckClient(const char *action, const char *expected, int *una
             });
         }
         if (strcmp(action, "repair draft") == 0) return checkDraft(item, value);
-        if (strcmp(action, "overview") == 0) {
-            if (![attribute(item, kAXRoleAttribute) isEqual:@"AXLink"])
-                return "the focused control was not a link";
-            if (![attribute(item, kAXHelpAttribute) isEqual:@"Show the overview"])
-                return "missing help for the overview link";
+        if (strcmp(action, "overview") == 0 || strcmp(action, "limb notice") == 0) {
+            BOOL link = strcmp(action, "overview") == 0;
+            NSString *role = link ? @"AXLink" : NSAccessibilityButtonRole;
+            NSString *help = link ? @"Show the overview" : @"Show the limb check in the overview";
+            if (![attribute(item, kAXRoleAttribute) isEqual:role])
+                return "incorrect role for the overview shortcut";
+            if (![attribute(item, kAXHelpAttribute) isEqual:help])
+                return "missing help for the overview shortcut";
+            if (!link) {
+                NSString *label = attribute(item, kAXDescriptionAttribute) ?: attribute(item, kAXTitleAttribute);
+                if (![label isEqual:value]) return "wrong limb warning";
+            }
             if (![attribute(item, kAXFocusedAttribute) boolValue])
-                return "the overview link did not report focus";
+                return "the overview shortcut did not report focus";
             return checkChange(application, kAXFocusedUIElementChangedNotification, notice, ^const char *(void) {
                 if (AXUIElementPerformAction((__bridge AXUIElementRef)item, kAXPressAction) != kAXErrorSuccess)
-                    return "could not follow the overview link";
+                    return "could not follow the overview shortcut";
                 return NULL;
             });
         }

@@ -265,6 +265,8 @@ func (d *macWindow) checkClient(action, expected string) bool {
 		d.t.Log("Accessibility client located both pasted characters in", expected, "and replaced them with a rest")
 	case "overview":
 		d.t.Log("Accessibility client followed the overview link")
+	case "limb notice":
+		d.t.Log("Accessibility client followed", expected, "to the overview")
 	case "Next beats", "Follow playhead":
 		d.t.Log("Accessibility client read", expected, "and pressed", action)
 	case "next conflict":
@@ -1077,6 +1079,7 @@ func TestAppKitWindow(t *testing.T) {
 		d.perform("overview")
 	}
 	d.check("focus", "Cycle overview")
+	d.check("overview summary", "42 beats, 4 tracks, 52 limb meetings, no limb conflicts.")
 	// Advance the in-memory player to its first beat. Press Follow
 	// directly from the second page, without first focusing it by Tab.
 	block := make([]float32, 256)
@@ -1095,8 +1098,29 @@ func TestAppKitWindow(t *testing.T) {
 		d.check("focus", "Next beats")
 	}
 	d.check("beat range", "Beats 1–14 of 42")
+	// Both warnings lead to the same heading. Only a checked score
+	// can show a conflict count and the steps behind it.
+	showLimbs := func(label, heading string) {
+		t.Helper()
+		d.check("set focus", label)
+		d.check("focus", label)
+		if !d.checkClient("limb notice", label) {
+			d.check("press", label)
+		}
+		d.check("focus", heading)
+		if !v.Menu().Playing {
+			t.Fatal("following the limb warning stopped playback")
+		}
+	}
+	s.Editor.EditTrack(1, func(row *document.Track) { row.OwnBPM = 103 })
+	showLimbs("Limbs not checked", "Cycle overview · A track has its own tempo.")
+	d.perform("undo")
+	d.wait("undo independent tempo", func() bool { return v.Menu().Playing && clean() })
+
 	// Replace the pedal by a hand stroke and check the complete AX text.
 	s.Editor.EditTrack(2, func(row *document.Track) { row.Select(kit[instrument.HiHat][2]) })
+	showLimbs("9 limb conflicts", "Cycle overview")
+	d.check("overview summary", "42 beats, 4 tracks, 52 limb meetings, 9 limb conflicts.")
 	for i, step := range []string{"conflict", "next conflict"} {
 		d.wait(step, func() bool {
 			return s.Conflict == i && s.Advice.Reason != "" && s.Advice.Steps != "" && s.Advice.Suggestion != ""

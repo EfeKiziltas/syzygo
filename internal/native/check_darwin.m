@@ -935,6 +935,12 @@ const char *syzygoCheck(uintptr_t view, const char *step, const char *expected, 
             if ([note accessibilityPerformPress]) return "overview text accepted a press";
             return NULL;
         }
+        if ([action isEqualToString:@"overview summary"]) {
+            id<NSAccessibility> heading = control(content,@"Cycle overview");
+            if (![heading.accessibilityHelp isEqual:[NSString stringWithUTF8String:expected]])
+                return "missing or stale cycle summary";
+            return NULL;
+        }
         if ([action isEqualToString:@"overview link"] || [action isEqualToString:@"overview"]) {
             id<NSAccessibility> link = control(content,@"Show the overview");
             if (![link.accessibilityRole isEqual:@"AXLink"] ||

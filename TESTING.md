@@ -171,7 +171,11 @@ the original steps. Deleting the null character restores the seven steps.
 The client follows the overview link. With the in-memory player on
 the first beat, it presses **Next beats** to read beats 15–28, then
 **Follow playhead** to read beats 1–14 again. Focus must return to
-**Next beats**. It checks the first two conflict numbers alongside the
+**Next beats**. The client follows **Limbs not checked** to the reason
+for an independent tempo and **9 limb conflicts** to the overview.
+Playback must continue. AppKit reads the summary on **Cycle overview**
+for both the starter and the nine-conflict pattern. The client
+checks the first two conflict numbers alongside the
 full text of each conflict. It addresses only its own process and never
 prompts for permission. Look for `Accessibility client read` or
 `Accessibility client unavailable` in the log.
@@ -185,10 +189,10 @@ On Macs that allow observers the client listens for a value change
 after adjusting the tempo, replacing the stroke, turning the page,
 resuming playback tracking, pressing **Next conflict** and scrolling
 in each direction. It also checks for focus changes on entering the
-notation field and following the overview link,
+notation field, following the overview link and pressing both limb warnings,
 and a selection change after selecting the ghost. All four pad presses
 must report a title change, including the two that also change whether
-the pad is selected. Expect fourteen
+the pad is selected. Expect sixteen
 `received change notification` messages. If the observer is unavailable,
 the test logs the error and still tries the actions.
 Check [VoiceOver](docs/macos.md#check-voiceover)
