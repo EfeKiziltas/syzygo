@@ -304,7 +304,7 @@ func (v *View) Layout(gtx layout.Context) layout.Dimensions {
 	} else if v.chooser != nil {
 		modal := c
 		modal.gtx = gtx
-		if v.busy {
+		if v.busy && v.working == shelfChange {
 			modal.gtx = gtx.Disabled()
 		}
 		modal.bound(v.chooser).choiceDialog(c.dp(size.Y))

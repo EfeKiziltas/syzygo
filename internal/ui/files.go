@@ -376,6 +376,12 @@ func (v *View) finishJob(gtx layout.Context) {
 	select {
 	case r := <-v.jobs:
 		v.busy = false
+		if r.err != nil {
+			// A close request may still be in Gio or AppKit's queue
+			// on the frame that brings the failure. Show it first.
+			v.takeClose(gtx)
+			v.closePending = false
+		}
 		if r.action == shelfChange {
 			v.finishShelf(r, gtx)
 			return
@@ -384,7 +390,6 @@ func (v *View) finishJob(gtx layout.Context) {
 			v.session.RefreshSamples()
 		}
 		if r.err != nil {
-			v.closePending = false
 			v.dialog = newDialog(r.action, r.path)
 			v.openAfterSave = ""
 			v.dialog.message = storage.Display(r.err.Error())

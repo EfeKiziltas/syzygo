@@ -41,6 +41,11 @@ func (c canvas) saveInstrument(t document.Track) {
 
 func (c canvas) instrumentList(b box, d *chooser) {
 	e := c.session.Editor
+	// Reading an existing choice does not need the file worker.
+	files := c
+	if c.busy || c.dialog != nil {
+		files.gtx = c.gtx.Disabled()
+	}
 	x, y := b.x+22, b.y+56
 	list := c.shelf
 	detail := "Each saved instrument opens as an independent copy."
@@ -55,7 +60,7 @@ func (c canvas) instrumentList(b box, d *chooser) {
 			detail = "The saved list could not be opened. Check the file, then Reload."
 			d.message = c.shelfIssue
 		}
-		if c.chip(box{x + b.w - 151, y - 3, 105, 30}, "choice/reload", "Reload", "Reload my instruments", false, mint) {
+		if files.chip(box{x + b.w - 151, y - 3, 105, 30}, "choice/reload", "Reload", "Reload my instruments", false, mint) {
 			c.startShelf(nil, nil, true)
 			return
 		}
@@ -106,7 +111,7 @@ func (c canvas) instrumentList(b box, d *chooser) {
 		}
 		c.dot(btn.x+14, btn.mid(), 5, col)
 		c.hint(btn, tag, fmt.Sprintf("%s · %s · %d sounds", m.Name, m.Tint, len(m.Sounds)))
-		if d.mode == useSaved && c.iconButton(box{btn.x + 296, btn.y + 2, 37, 35}, tag+"/delete", "Remove "+m.Name+" from my instruments", trashIcon, true) {
+		if d.mode == useSaved && files.iconButton(box{btn.x + 296, btn.y + 2, 37, 35}, tag+"/delete", "Remove "+m.Name+" from my instruments", trashIcon, true) {
 			d.mode, d.saved, d.message = removeSaved, m, ""
 			return
 		}
@@ -232,7 +237,6 @@ func (v *View) finishShelf(r fileResult, gtx layout.Context) {
 		delete(v.alerts, "Instruments")
 	}
 	if r.err != nil {
-		v.closePending = false
 		text := storage.Display(r.err.Error())
 		if r.reloaded {
 			v.shelfIssue = text

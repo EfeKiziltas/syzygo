@@ -35,6 +35,12 @@ func (c canvas) beginControls() canvas {
 		return c
 	}
 	c.discardDialogKeys()
+	// A failed export can be waiting behind the instrument editor.
+	// Keep the pattern covered until the retry is answered too.
+	if c.modalOpen() {
+		c.gtx = c.gtx.Disabled()
+		return c
+	}
 	if c.nav.pointer {
 		c.nav.back = focusSite{}
 	}
@@ -67,13 +73,16 @@ func (c canvas) cancelModal() bool {
 		// question was on screen. Still track Q until its release.
 		c.takeClose(c.gtx)
 		c.confirmClose = false
-	case c.busy && !c.waitingForSave():
-		return false
 	case c.chooser != nil:
+		if c.busy && c.working == shelfChange {
+			return false
+		}
 		if !c.bound(c.chooser).cancelled(closeChoiceID, cancelChoiceID) {
 			return false
 		}
 		c.chooser = nil
+	case c.busy && !c.waitingForSave():
+		return false
 	case c.dialog != nil && (!c.dialog.native || c.dialog.formats):
 		if !c.bound(c.dialog).cancelled(cancelFileID) {
 			return false
