@@ -71,8 +71,8 @@ jobs:
 
   trial:
     name: Package the universal Mac trial
-    # Reserve the Intel runner for checking the installed x86_64 app.
-    runs-on: macos-15
+    # Either host builds both slices. On a retry use the other queue.
+    runs-on: ${{ github.run_attempt == '1' && 'macos-15-intel' || 'macos-15' }}
     timeout-minutes: 20
     steps:
       - *checkout

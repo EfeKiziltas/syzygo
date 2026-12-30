@@ -369,9 +369,12 @@ scripts/verify-macos.sh "dist/Syzygo-$(cat VERSION)-$(git rev-parse --short=8 HE
 ```
 
 The [workflow](../.github/workflows/check.yml) has read-only repository
-permissions. On main or a manual run, an Apple silicon Mac running
-macOS 15 makes a universal ZIP and attaches it before the Mac tests
-start. Wait for both Mac test jobs to pass. Each checks the host CPU,
+permissions. On main or a manual run, a Mac running macOS 15 makes a
+universal ZIP and attaches it before the Mac tests start. Packaging
+uses Intel on the first attempt. If that queue times out, **Re-run
+failed jobs** requests an Apple silicon host for the same build.
+
+Wait for both Mac test jobs to pass. Each checks the host CPU,
 downloads that same ZIP to a fresh runner and tests the installed app
 before building from source. The
 [runner images](https://github.com/actions/runner-images#available-images)
