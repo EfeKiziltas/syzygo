@@ -140,12 +140,16 @@ selected and then visits **Mute** on the way back to the third step.
 In each case check for `X.g.x..`, the caret after the ghost and just
 the original `x` selected after Undo.
 
-The test clicks the tempo and immediately enters `127`. It repeats
-with an accessibility press on the focused number. Check for 127 BPM,
+The test clicks the tempo and immediately enters `127`. It then types
+a ghost over the seven selected steps, undoes it, presses the tempo
+through accessibility and enters `127`, all in one AppKit callback.
+It repeats the press with the number already focused. Check for 127 BPM,
 the original seven steps and the selected `100` after Undo. In the
 tempo field, replacing `100` with `20` through accessibility and typing
 a zero must give `200`. Undo twice to get `20` and then the original
-selected `100`.
+selected `100`. Then type `9`, select the third step through the
+reader and immediately type `g`. Leaving tempo incomplete must keep
+100 BPM. Undo should restore the selected `x`.
 
 AppKit also pastes and replaces text containing a null character. The
 field must keep both sides of it, report its position and keep playing

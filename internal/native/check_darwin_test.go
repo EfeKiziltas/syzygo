@@ -702,8 +702,15 @@ func TestAppKitWindow(t *testing.T) {
 		}
 		return false
 	}
-	for _, action := range []string{"click and type tempo", "press and type tempo"} {
-		if action == "press and type tempo" {
+	for _, action := range []string{"click and type tempo", "finish notation and type tempo", "press and type tempo"} {
+		switch action {
+		case "finish notation and type tempo":
+			// A ghost and Undo belong to the notation. Only the
+			// digits after the reader press should reach tempo.
+			d.perform("click notation margin")
+			d.perform("select all by key")
+			d.perform("all steps selected")
+		case "press and type tempo":
 			// Leave the text field, then press the number through
 			// accessibility and type before the next redraw.
 			d.check("set focus", "Track 1 mute")
@@ -725,6 +732,15 @@ func TestAppKitWindow(t *testing.T) {
 	d.wait("undo just the zero", func() bool { return s.Editor.Pattern().BPM == 20 })
 	d.check("undo typed tempo", "20")
 	d.wait("undo the reader's tempo", selectedTempo)
+	d.check("type after reader selection", "from tempo")
+	d.wait("leave incomplete tempo and type a ghost", func() bool {
+		p := s.Editor.Pattern()
+		return p.BPM == 100 && p.Tracks[0].Notation() == "X.g.x.."
+	})
+	d.perform("notation caret")
+	d.check("field history", "Undo")
+	d.wait("undo the ghost after leaving tempo", clean)
+	d.check("selected notation", "x")
 	d.perform("type notation")
 	d.wait("notation error", func() bool {
 		row := s.Editor.Pattern().Tracks[0]

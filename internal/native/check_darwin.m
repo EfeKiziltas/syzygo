@@ -368,7 +368,8 @@ const char *syzygoCheck(uintptr_t view, const char *step, const char *expected, 
             });
             return NULL;
         }
-        BOOL pressTempo = [action isEqualToString:@"press and type tempo"];
+        BOOL finishLine = [action isEqualToString:@"finish notation and type tempo"];
+        BOOL pressTempo = finishLine || [action isEqualToString:@"press and type tempo"];
         if (pressTempo || [action isEqualToString:@"click and type tempo"] ||
             [action isEqualToString:@"lab type length"] ||
             [action isEqualToString:@"lab type name"]) {
@@ -383,9 +384,13 @@ const char *syzygoCheck(uintptr_t view, const char *step, const char *expected, 
             }
             id<NSAccessibility> target = control(content,label);
             BOOL press = pressTempo || strcmp(expected,"press") == 0;
-            if (pressTempo && (!target.isAccessibilityFocused ||
-                ![target.accessibilityRole isEqual:NSAccessibilitySliderRole]))
-                return "missing focused tempo button";
+            if (finishLine && (!notation.isAccessibilityFocused ||
+                ![notation.accessibilitySelectedText isEqual:@"X.x.x.."]))
+                return "missing selected steps before changing tempo";
+            if (pressTempo && ![target.accessibilityRole isEqual:NSAccessibilitySliderRole])
+                return "missing tempo button";
+            if (pressTempo && !finishLine && !target.isAccessibilityFocused)
+                return "expected focus on tempo";
             if (press && ![target isAccessibilitySelectorAllowed:@selector(accessibilityPerformPress)])
                 return "cannot press this field";
             NSRect frame = target.accessibilityFrame;
@@ -393,6 +398,10 @@ const char *syzygoCheck(uintptr_t view, const char *step, const char *expected, 
                 return "missing button or text input";
             NSPoint point = [window convertPointFromScreen:NSMakePoint(NSMidX(frame),NSMidY(frame))];
             dispatch_async(dispatch_get_main_queue(), ^{
+                if (finishLine) {
+                    sendPress(content,@"g",5,0);
+                    sendPress(content,@"z",6,NSEventModifierFlagCommand);
+                }
                 if (press) [target accessibilityPerformPress];
                 else clickPoint(content,point);
                 if (!text) {
@@ -619,6 +628,7 @@ const char *syzygoCheck(uintptr_t view, const char *step, const char *expected, 
         if ([action isEqualToString:@"type after reader selection"]) {
             notation = control(content,@"Track 1 notation");
             BOOL viaMute = strcmp(expected, "via mute") == 0;
+            BOOL fromTempo = strcmp(expected, "from tempo") == 0;
             BOOL thenOpen = strcmp(expected, "then Open") == 0;
             NSMenuItem *open = thenOpen ? find(bar,@"Open…") : nil;
             if (thenOpen && !open.enabled) return "Open unavailable during the edit";
@@ -634,6 +644,7 @@ const char *syzygoCheck(uintptr_t view, const char *step, const char *expected, 
             // keyboard before the desktop has seen the new selection.
             dispatch_async(dispatch_get_main_queue(), ^{
                 if (viaMute) [mute setAccessibilityFocused:YES];
+                if (fromTempo) sendPress(content,@"9",25,0);
                 [notation setAccessibilitySelectedTextRange:NSMakeRange(2,1)];
                 sendPress(content,@"g",5,0);
                 if (thenOpen) {
