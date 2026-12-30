@@ -86,6 +86,11 @@ func (c canvas) at(b box, draw func(layout.Context)) {
 
 // text draws a single line and returns its laid-out width in pixels.
 func (c canvas) text(b box, s string, size int, weight font.Weight, col ink, align layout.Direction) int {
+	return c.lines(b, s, size, weight, col, align, 1)
+}
+
+// lines centres up to limit lines vertically within the given box.
+func (c canvas) lines(b box, s string, size int, weight font.Weight, col ink, align layout.Direction, limit int) int {
 	if b.w <= 0 || b.h <= 0 || s == "" {
 		return 0
 	}
@@ -94,10 +99,10 @@ func (c canvas) text(b box, s string, size int, weight font.Weight, col ink, ali
 		label := material.Label(c.theme, unit.Sp(size), s)
 		label.Font.Weight = weight
 		label.Color = c.resolve(col)
-		label.MaxLines = 1
+		label.MaxLines = limit
 		align.Layout(gtx, func(ctx layout.Context) layout.Dimensions {
-			// W and E retain the parent's minimum height. Measure a single
-			// line at its natural height before centring it beside an icon.
+			// W and E retain the parent's minimum height. Measure the
+			// text at its natural height before centring it.
 			ctx.Constraints.Min.Y = 0
 			dims := label.Layout(ctx)
 			width = dims.Size.X

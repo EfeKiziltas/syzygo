@@ -10,7 +10,9 @@ import (
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/op/clip"
+	"gioui.org/op/paint"
 	"gioui.org/unit"
+	"gioui.org/widget"
 	"gioui.org/widget/material"
 )
 
@@ -94,19 +96,27 @@ func (c canvas) drawTooltip(top int, heights []int) {
 	})
 }
 
-func (c canvas) underlined(b box, s string) {
+// underlined reports whether Gio drew the entire line in the link.
+func (c canvas) underlined(b box, s string) bool {
+	var fits bool
 	c.at(b, func(gtx layout.Context) {
-		label := material.Label(c.theme, unit.Sp(12), s)
-		label.Color = c.resolve(grey)
-		label.MaxLines = 1
+		colour := c.resolve(grey)
+		recording := op.Record(gtx.Ops)
+		paint.ColorOp{Color: colour}.Add(gtx.Ops)
+		textColour := recording.Stop()
 		layout.W.Layout(gtx, func(ctx layout.Context) layout.Dimensions {
 			ctx.Constraints.Min.Y = 0
-			d := label.Layout(ctx)
-			y := max(1, c.dp(d.Size.Y-d.Baseline)+2)
-			c.line(0, y, c.dp(d.Size.X), y, grey)
+			label := widget.Label{MaxLines: 1}
+			face := font.Font{Typeface: c.theme.Face}
+			d, info := label.LayoutDetailed(ctx, c.theme.Shaper, face, unit.Sp(12), s, textColour)
+			fits = info.Truncated == 0
+			y := d.Size.Y - d.Baseline + c.px(2)
+			line := image.Rect(0, y, d.Size.X, y+max(1, c.px(1)))
+			paint.FillShape(ctx.Ops, colour, clip.Rect(line).Op())
 			return d
 		})
 	})
+	return fits
 }
 
 func (c canvas) trackHover(b box, h *hoverArea) {

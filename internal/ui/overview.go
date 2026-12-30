@@ -112,7 +112,10 @@ func (c canvas) overview(rows int, plot *cyclePlot) int {
 	}
 	c.page = min(max(0, c.page), count-1)
 	c.line(203, 16, 203, 37, edge)
-	c.readLabel("cycleLength", box{222, 8, 95, 37}, score.Cycle.Label("beat"), 15, foreground)
+	length := box{222, 8, 95, 37}
+	text := score.Cycle.Label("beat")
+	c.lines(length, text, 15, font.Normal, foreground, layout.W, 2)
+	c.expose("cycleLength", length, AccessItem{Role: "text", Label: text})
 	c.line(319, 16, 319, 37, edge)
 	for i := range 3 {
 		c.dot(341+i*7, 26, 2, grey)
@@ -276,7 +279,13 @@ func (c canvas) conflict(y int) int {
 		label := fmt.Sprintf("%d of %d", s.Conflict+1, n)
 		c.iconButton(box{c.width - 184, y + 5, 28, 26}, "prevConflict", "Previous conflict", leftIcon, true)
 		area := box{c.width - 150, y + 5, 84, 26}
-		c.centreLabel(area, label, 13, foreground)
+		size := 13
+		if n >= 10_000 {
+			area.x -= 4
+			area.w += 8
+			size = 12
+		}
+		c.centreLabel(area, label, size, foreground)
 		if c.access != nil {
 			c.expose("conflictIndex", area, AccessItem{Role: "text", Label: "Conflict " + label})
 		}

@@ -314,19 +314,7 @@ func (c canvas) beats(b box) {
 		c.dot(b.x+b.w-7-(count-1-i)*11, b.y+11, 4, col)
 	}
 	title, detail := c.session.Realignment()
-	link := box{b.x, b.y + 23, b.w, 21}
-	if len([]rune(title))*6 > b.w {
-		if beats, bars, ok := strings.Cut(title, " · "); ok {
-			link.y -= 2
-			link.h = 32
-			c.underlined(box{link.x, link.y, link.w, 16}, beats)
-			c.underlined(box{link.x, link.y + 16, link.w, 16}, bars)
-		} else {
-			c.underlined(link, title)
-		}
-	} else {
-		c.underlined(link, title)
-	}
+	link := c.cycleLink(box{b.x, b.y + 23, b.w, 21}, title)
 	if clicked, _ := c.hit(link, "cycle", "Show the overview · "+detail, true); clicked {
 		c.folded = false
 		c.focusOverview = !c.controls["cycle"].pointerClick(c.gtx.Now)
@@ -334,6 +322,24 @@ func (c canvas) beats(b box) {
 		c.gtx.Execute(op.InvalidateCmd{})
 	}
 	c.hint(link, "cycle", "Show the overview · "+detail)
+}
+
+// Keep the text and its semantic bounds inside the link. At small
+// display scales a fraction can tip the last word onto another line.
+func (c canvas) cycleLink(link box, title string) box {
+	recording := op.Record(c.gtx.Ops)
+	fits := c.underlined(link, title)
+	single := recording.Stop()
+	beats, bars, both := strings.Cut(title, " · ")
+	if fits || !both {
+		single.Add(c.gtx.Ops)
+		return link
+	}
+	link.y -= 2
+	link.h = 32
+	c.underlined(box{link.x, link.y, link.w, 16}, beats)
+	c.underlined(box{link.x, link.y + 16, link.w, 16}, bars)
+	return link
 }
 
 const (
