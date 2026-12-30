@@ -174,10 +174,13 @@ the new caret. That belongs to the insertion. Keep Save and Undo with
 the preceding selection even when the reader stays in one field.
 A Tab after a change of field moves from the new one.
 Keep Save and Undo in order when leaving a button, including when
-Open follows them. Save writes the edits so far. If Undo follows
-a reader press, wait for the control to act and check that it still
-has focus. Closing a panel retires its controls and any Undo waiting
-for one of them. Record a reader's change of focus straight away.
+Open follows them. Save writes the edits so far. A fader can receive
+Undo and the next arrow before Gio releases the old text field. Use
+the pattern history once the new control has accepted the action.
+For a button still waiting to act, check it still has focus before
+delivering Undo. A later click takes the following keys with it.
+If its target disappears, retire the click and its keys together.
+Record a reader's change of focus straight away.
 A sheet can open before the next navigation pass. It blocks later
 edits to the pattern and returns focus to that control on Cancel.
 

@@ -589,6 +589,22 @@ wrote 79% for both the fader and the number. The window showed 78%.
 With tempo focused, the file held 99 BPM and the window showed 98.
 In all three trials the next Undo cleared the edited mark. The virtual
 output was silent and reported underruns. These were file checks only.
+In [the Mac run at `2c78c81`](https://github.com/EfeKiziltas/syzygo/actions/runs/52713945178)
+AppKit also saved 79% between two arrow presses and left the editor
+at 78% on both Apple silicon and Intel.
+
+At `2c78c81` a reader could move from notation to a fader faster
+than Gio moved keyboard focus. Undo could swallow the next arrow.
+It could also miss a mouse click after a reader press. In 53 of 104
+sequences the result differed from letting each action finish.
+The [focus tests](../internal/ui/nudge_test.go) check the saved
+stroke and level, the next Undo and what happens if a track
+disappears before the queued click reaches it.
+At `d543896` all 104 sequences matched, as did two sets of 760
+trials with different gaps between actions. In 32 more trials
+using Mac key bindings on Linux, select the tempo, decrease the
+volume through accessibility and follow with Undo, Up and Save.
+Each file held 81% volume and 100 BPM. Undo returned volume to 80%.
 
 At `4298e2b`, a pad, Save and immediate typing could reach the editor
 out of order. In a private Linux window, three of eight trials saved
