@@ -138,9 +138,14 @@ After Undo, AppKit selects the third step and types `g` in the same
 turn. It starts with focus on a button, repeats with all seven steps
 selected and then visits **Mute** on the way back to the third step.
 In each case check for `X.g.x..`, the caret after the ghost and just
-the original `x` selected after Undo. In the tempo field, replacing
-`100` with `20` through accessibility and typing a zero must give
-`200`. Undo twice to get `20` and then the original selected `100`.
+the original `x` selected after Undo.
+
+The test clicks the tempo and immediately enters `127`. It repeats
+with an accessibility press on the focused number. Check for 127 BPM,
+the original seven steps and the selected `100` after Undo. In the
+tempo field, replacing `100` with `20` through accessibility and typing
+a zero must give `200`. Undo twice to get `20` and then the original
+selected `100`.
 
 AppKit also pastes and replaces text containing a null character. The
 field must keep both sides of it, report its position and keep playing
@@ -199,11 +204,16 @@ the edits one by one, checks the file and saves the restored starter.
 
 It clicks the end of the unfocused part, types `g`, invokes Open and types `x`.
 After Cancel it should read `X.x.x..g` with the caret at the end.
-It undoes the ghost note. With all seven steps selected, it then
-types `g`, invokes a File menu item and types `x`
-before the next redraw. It cancels Open, Save As and each of the three
-export sheets. The first update after each cancellation must focus
-**Track 1 notation**. Only the ghost note should remain, with the caret
+It undoes the ghost note. It repeats the edit and Open command with
+an accessibility selection of the third step. This time Cancel should
+leave `X.g.x..` with the caret just after the ghost. Undo should
+select the original third step.
+
+With all seven steps selected, it then types `g`, invokes a File menu
+item and types `x` before the next redraw. It cancels Open, Save As
+and each of the three export sheets. The first update after each
+cancellation must focus **Track 1 notation**. Only the ghost note
+should remain, with the caret
 after it. Undo should restore the selected seven steps. The test then saves
 a ghost and immediately after Undo saves the original part. It reopens
 both versions from disk and checks the selection. Finally it types

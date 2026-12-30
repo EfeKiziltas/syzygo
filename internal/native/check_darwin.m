@@ -368,7 +368,8 @@ const char *syzygoCheck(uintptr_t view, const char *step, const char *expected, 
             });
             return NULL;
         }
-        if ([action isEqualToString:@"click and type tempo"] ||
+        BOOL pressTempo = [action isEqualToString:@"press and type tempo"];
+        if (pressTempo || [action isEqualToString:@"click and type tempo"] ||
             [action isEqualToString:@"lab type length"] ||
             [action isEqualToString:@"lab type name"]) {
             NSString *label = @"Master tempo";
@@ -380,12 +381,17 @@ const char *syzygoCheck(uintptr_t view, const char *step, const char *expected, 
                 label = @"Sound Lab rename sound Bright";
                 text = nil;
             }
-            NSRect frame = control(content,label).accessibilityFrame;
+            id<NSAccessibility> target = control(content,label);
+            if (pressTempo && (!target.isAccessibilityFocused ||
+                ![target.accessibilityRole isEqual:NSAccessibilitySliderRole]))
+                return "missing focused tempo button";
+            NSRect frame = target.accessibilityFrame;
             if (NSIsEmptyRect(frame) || ![content respondsToSelector:@selector(insertText:replacementRange:)])
                 return "missing button or text input";
             NSPoint point = [window convertPointFromScreen:NSMakePoint(NSMidX(frame),NSMidY(frame))];
             dispatch_async(dispatch_get_main_queue(), ^{
-                clickPoint(content,point);
+                if (pressTempo) [target accessibilityPerformPress];
+                else clickPoint(content,point);
                 if (!text) {
                     sendPress(content,@"r",15,0);
                     return;
@@ -494,12 +500,13 @@ const char *syzygoCheck(uintptr_t view, const char *step, const char *expected, 
             });
             return NULL;
         }
-        if ([action isEqualToString:@"notation after Cancel"] || [action isEqualToString:@"notation after Save"]) {
+        BOOL afterStroke = [action isEqualToString:@"selected step after Cancel"];
+        if (afterStroke || [action isEqualToString:@"notation after Cancel"] || [action isEqualToString:@"notation after Save"]) {
             if (window.attachedSheet || !window.keyWindow) return "wait";
             notation = control(content,@"Track 1 notation");
             NSString *notes = [NSString stringWithUTF8String:expected];
             if (!notation.isAccessibilityFocused || ![notation.accessibilityValue isEqual:notes] ||
-                !NSEqualRanges(notation.accessibilitySelectedTextRange,NSMakeRange(notes.length,0)))
+                !NSEqualRanges(notation.accessibilitySelectedTextRange,NSMakeRange(afterStroke ? 3 : notes.length,0)))
                 return "lost the last stroke or its caret after the file command";
             return NULL;
         }
@@ -609,7 +616,10 @@ const char *syzygoCheck(uintptr_t view, const char *step, const char *expected, 
         if ([action isEqualToString:@"type after reader selection"]) {
             notation = control(content,@"Track 1 notation");
             BOOL viaMute = strcmp(expected, "via mute") == 0;
-            BOOL all = viaMute || strcmp(expected, "all steps") == 0;
+            BOOL thenOpen = strcmp(expected, "then Open") == 0;
+            NSMenuItem *open = thenOpen ? find(bar,@"Open…") : nil;
+            if (thenOpen && !open.enabled) return "Open unavailable during the edit";
+            BOOL all = viaMute || thenOpen || strcmp(expected, "all steps") == 0;
             id<NSAccessibility> mute = viaMute ? control(content,@"Track 1 mute") : nil;
             if (viaMute && (!mute.isAccessibilityEnabled || mute.isAccessibilityFocused))
                 return "missing mute control before the reader edit";
@@ -623,6 +633,10 @@ const char *syzygoCheck(uintptr_t view, const char *step, const char *expected, 
                 if (viaMute) [mute setAccessibilityFocused:YES];
                 [notation setAccessibilitySelectedTextRange:NSMakeRange(2,1)];
                 sendPress(content,@"g",5,0);
+                if (thenOpen) {
+                    invoke(open);
+                    sendPress(content,@"x",7,0);
+                }
             });
             return NULL;
         }

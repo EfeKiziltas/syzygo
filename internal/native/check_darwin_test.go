@@ -443,6 +443,15 @@ func TestAppKitFileInput(t *testing.T) {
 	d.wait("undo the click and edit", func() bool { return !s.Dirty() })
 	d.perform("select all by key")
 	d.perform("all steps selected")
+	d.check("type after reader selection", "then Open")
+	checkDestination(t, dir, "open", d.check("sheet open", dir))
+	d.cancelSheet("Track 1 notation")
+	d.check("selected step after Cancel", "X.g.x..")
+	d.check("field history", "Undo")
+	d.wait("undo the selected stroke", func() bool { return !s.Dirty() })
+	d.check("selected notation", "x")
+	d.perform("select all by key")
+	d.perform("all steps selected")
 	for _, step := range []struct{ title, sheet string }{
 		{"Open…", "open"}, {"Save As…", "json"}, {"Export MIDI…", "mid"},
 		{"Export WAV…", "wav"}, {"Export Overview…", "svg"},
@@ -683,11 +692,6 @@ func TestAppKitWindow(t *testing.T) {
 	clickAndType()
 	d.perform("select all by key")
 	d.perform("all steps selected")
-	d.perform("click and type tempo")
-	d.wait("tempo after leaving notation", func() bool {
-		p := s.Editor.Pattern()
-		return p.BPM == 127 && p.Tracks[0].Notation() == "X.x.x.."
-	})
 	selectedTempo := func() bool {
 		for _, item := range v.AccessItems() {
 			if item.Focused && item.Role == "editor" && item.Label == "Master tempo" {
@@ -696,8 +700,23 @@ func TestAppKitWindow(t *testing.T) {
 		}
 		return false
 	}
-	d.check("undo typed tempo", "127")
-	d.wait("restore selected tempo", selectedTempo)
+	for _, action := range []string{"click and type tempo", "press and type tempo"} {
+		if action == "press and type tempo" {
+			// Leave the text field, then press the number through
+			// accessibility and type before the next redraw.
+			d.check("set focus", "Track 1 mute")
+			d.check("focus", "Track 1 mute")
+			d.check("set focus", "Master tempo")
+			d.check("focus", "Master tempo")
+		}
+		d.perform(action)
+		d.wait(action, func() bool {
+			p := s.Editor.Pattern()
+			return p.BPM == 127 && p.Tracks[0].Notation() == "X.x.x.."
+		})
+		d.check("undo typed tempo", "127")
+		d.wait("restore selected tempo", selectedTempo)
+	}
 	d.perform("type after reader tempo")
 	d.wait("add a zero to the reader's tempo", func() bool { return s.Editor.Pattern().BPM == 200 })
 	d.check("undo typed tempo", "200")
