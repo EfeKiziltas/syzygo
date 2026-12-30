@@ -216,10 +216,12 @@ available for playback.
 
 An [editable number](internal/ui/input.go) starts as a button. Reserve
 text on press and open the editor on a click. A drag can still change
-the number without opening an editor. Keep the last frame's numeric
-bindings with their Tab stops until any earlier arrow keys have reached
-the original controls. Return and Space share that input order. On
-activation, let the new field take the next digit before the old
+the number without opening an editor. Keep each control's identity
+with its Tab stop. Read arrows, Save and Undo in input order. Look
+up the value again after Undo, including the instrument and sound ID
+for a knob. Save can capture a value partway through a held arrow
+without breaking its single Undo step. Return and Space share that
+input order. On activation, let the field take the next digit before the old
 button can consume it. A second Return submits the value.
 
 Two clicks can open separate fields between redraws. Keep each

@@ -569,6 +569,27 @@ saving and releasing beyond the fader wrote 90%, left the editor at
 100% and returned to 80% with one Undo. The gaps either side of Save
 were 1, 8, 25 and 200 ms, with and without a pause during the drag.
 
+At `e87eeb4`, pressing Down, Save and Down on the 80% fader could
+write 78% and leave no edited mark. The [arrow tests](../internal/ui/nudge_test.go)
+also caught a knob using its old value after Undo and a click that
+could outrun a reader press. All seven cases failed on that revision.
+With the commands read in order they passed, including a held key
+that returns from 78% to 80% in one Undo.
+
+For `56fb379` two sets of 601 Gio comparisons mixed the arrows,
+End, Undo, Redo, Save, reader adjustments, Mute and clicks. Compare
+the volume and mute state on disk and in the editor, the edited mark
+and whether Undo and Redo are available. Both sets agreed with the
+result after letting each action finish. The first grouped actions
+between redraws. The second allowed a single frame between groups,
+even while a file operation could still be pending.
+
+In the private Linux window, sending the three keys 1 ms apart
+wrote 79% for both the fader and the number. The window showed 78%.
+With tempo focused, the file held 99 BPM and the window showed 98.
+In all three trials the next Undo cleared the edited mark. The virtual
+output was silent and reported underruns. These were file checks only.
+
 At `4298e2b`, a pad, Save and immediate typing could reach the editor
 out of order. In a private Linux window, three of eight trials saved
 the original part and one missed the typed ghost. After stopping each
