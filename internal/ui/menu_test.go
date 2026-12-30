@@ -67,7 +67,7 @@ func TestMenuQuestion(t *testing.T) {
 	prev := w.Menu().Version
 	w.menu("quit")
 	m := w.Menu()
-	if !m.Locked || m.New || m.Undo || m.Redo || m.Playback || m.Files || m.Text {
+	if !m.Locked || m.New || m.Undo || m.Redo || m.Playback || m.Files || m.Save || m.Text {
 		t.Fatal(m)
 	}
 	w.menu("undo", "play", "open", "new")

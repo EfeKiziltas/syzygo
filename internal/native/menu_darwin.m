@@ -152,7 +152,8 @@ static NSMenuItem *item(NSMenu *menu, NSString *title, SEL action, NSString *key
     if ([key isEqual:@"z"]) {
         if (!self.state.text && (self.lab || self.state.locked || !self.view.window.keyWindow)) return NO;
         code = 6;
-    } else if (self.lab || !self.state.files || !self.view.window.keyWindow) return NO;
+    } else if (self.lab || !self.view.window.keyWindow) return NO;
+    else if ([command.name isEqual:@"save"] ? !self.state.save : !self.state.files) return NO;
     else if ([key isEqual:@"o"]) code = 31;
     else if ([key isEqual:@"s"]) code = 1;
     else if ([key isEqual:@"e"]) code = 14;
@@ -181,7 +182,7 @@ static NSMenuItem *item(NSMenu *menu, NSString *title, SEL action, NSString *key
     if (self != owner || !sender.enabled) return;
     SyzygoCommand *command = sender.representedObject;
     if ([self sendShortcut:command]) return;
-    if (!self.state.locked)
+    if (!self.state.locked || (self.state.save && [command.name isEqual:@"save"]))
         syzygoMenuCommand(self.state.version, (char *)command.name.UTF8String, NULL, 0);
 }
 
@@ -316,8 +317,9 @@ void syzygoUpdateMenu(SyzygoMenu state) {
     @autoreleasepool {
         owner.state = state;
         for (NSMenuItem *entry in owner.standard) entry.enabled = !state.locked;
-        for (NSString *key in @[@"open", @"save", @"saveAs", @"midi", @"wav", @"svg"])
+        for (NSString *key in @[@"open", @"saveAs", @"midi", @"wav", @"svg"])
             owner.items[key].enabled = state.files;
+        owner.items[@"save"].enabled = state.save;
         owner.items[@"undo"].enabled = state.undo;
         owner.items[@"redo"].enabled = state.redo;
         owner.items[@"new"].enabled = state.create;

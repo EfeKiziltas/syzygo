@@ -100,11 +100,12 @@ type fieldUpdate struct {
 	changed, submitted, edited bool
 }
 
-// Dialog fields only update their text. A pattern field can also
-// commit a playable change and save it before the next keystroke.
+// A pattern field can commit a playable change and save it before
+// the next keystroke. An instrument field only commits on request.
 type fieldActions struct {
 	commit func(*fieldValue)
 	save   func(bool)
+	choice *choiceInput
 }
 
 func (u *fieldUpdate) read(ctx layout.Context, record bool, actions fieldActions) {
@@ -132,7 +133,7 @@ func (u *fieldUpdate) read(ctx layout.Context, record bool, actions fieldActions
 	}
 }
 
-func (c canvas) dialogField(e *widget.Editor, h *textHistory, opening *bool) (bool, bool) {
+func (c canvas) dialogField(e *widget.Editor, h *textHistory, opening *bool, actions fieldActions) (bool, bool) {
 	focus := sameField
 	if *opening {
 		if len(h.first) == 0 {
@@ -141,7 +142,7 @@ func (c canvas) dialogField(e *widget.Editor, h *textHistory, opening *bool) (bo
 		*opening = !c.focusField(e)
 		focus = enteringField
 	}
-	return c.readKeys(c.gtx, e, h, focus, fieldActions{})
+	return c.readKeys(c.gtx, e, h, focus, actions)
 }
 
 func (v *View) readKeys(gtx layout.Context, e *widget.Editor, h *textHistory, focus fieldFocus, actions fieldActions) (bool, bool) {
@@ -165,7 +166,7 @@ func (v *View) readKeys(gtx layout.Context, e *widget.Editor, h *textHistory, fo
 		h.breakTyping()
 	}
 	u.afterReader(gtx, k, actions)
-	click := k.collect(gtx, focus, actions.save != nil)
+	click := k.collect(gtx, focus, actions)
 	if (click >= 0 || focus&pressedField != 0) && focus&leavingField != 0 {
 		v.finishFieldClick(gtx, e)
 	}
@@ -195,7 +196,7 @@ func (v *View) readKeys(gtx layout.Context, e *widget.Editor, h *textHistory, fo
 
 var namedSave event.Filter = key.Filter{Name: "S", Required: key.ModShortcut}
 
-func (k *textKeys) collect(gtx layout.Context, focus fieldFocus, save bool) int {
+func (k *textKeys) collect(gtx layout.Context, focus fieldFocus, actions fieldActions) int {
 	// The clipboard needs a filter only. Registering a hit area here
 	// would cover the window and interfere with dragging a track.
 	filters := k.filters
@@ -204,7 +205,10 @@ func (k *textKeys) collect(gtx layout.Context, focus fieldFocus, save bool) int 
 	if focus&fromButton != 0 {
 		filters = append(filters, key.FocusFilter{Target: fieldButton{}})
 	}
-	if save {
+	if actions.choice != nil {
+		filters = append(filters, namedSave, escapeKey)
+	}
+	if actions.save != nil {
 		filters = append(filters, namedSave)
 		// When focus ends on a tap, its markers and subsequent
 		// commands belong together in finishTaps.
@@ -225,7 +229,7 @@ func (k *textKeys) collect(gtx layout.Context, focus fieldFocus, save bool) int 
 		if p, ok := ev.(pointer.Event); ok {
 			if p.Kind == pointer.Press && p.Buttons.Contain(pointer.ButtonPrimary) && focus&pressedField == 0 && click < 0 {
 				click = len(k.batch)
-			} else if p.Kind == pointer.Press && save {
+			} else if p.Kind == pointer.Press && actions.save != nil {
 				k.batch = append(k.batch, ev)
 			}
 			continue
@@ -268,6 +272,9 @@ func (u *fieldUpdate) apply(gtx layout.Context, k *textKeys, batch []event.Event
 	command, shifted := opening || u.desktop != selection(e), false
 	adjust := 0
 	for i, ev := range batch {
+		if actions.choice != nil && actions.choice.take(ev) {
+			continue
+		}
 		switch msg := ev.(type) {
 		case pointer.Event:
 			// A press marks a later click for Save. The actual
@@ -287,6 +294,8 @@ func (u *fieldUpdate) apply(gtx layout.Context, k *textKeys, batch []event.Event
 				// A file job can start whilst a reader edit waits.
 				if actions.save != nil {
 					actions.save(beforeClickOrExit || moreInput(batch[i+1:]))
+				} else if actions.choice != nil {
+					actions.choice.save(e.Text())
 				}
 				continue
 			case "Z":

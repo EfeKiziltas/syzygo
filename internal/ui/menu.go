@@ -14,9 +14,9 @@ import (
 // MenuState is a copy of the last frame's menu availability. A native
 // menu never reads the document from the AppKit thread.
 type MenuState struct {
-	SoundLab                                                bool
-	Version                                                 uint64
-	Locked, Files, Undo, Redo, New, Playback, Playing, Text bool
+	SoundLab                                                      bool
+	Version                                                       uint64
+	Locked, Files, Save, Undo, Redo, New, Playback, Playing, Text bool
 }
 
 type MenuAction struct {
@@ -32,9 +32,10 @@ func (v *View) Menu() MenuState {
 	}
 	editor := v.session.Editor
 	locked := v.modalOpen() || v.CloseApproved
+	files := !locked && !v.busy
 	text := !(v.dialog != nil && v.dialog.action == openFile && v.session.Dirty()) && v.typing && !v.confirmClose && v.session.Offer == nil && v.details == nil
 	return MenuState{
-		Version: v.menuVersion, Locked: locked, Files: !locked && !v.busy,
+		Version: v.menuVersion, Locked: locked, Files: files, Save: files || v.canSaveEdit(),
 		Undo: text || !locked && editor.CanUndo(), Redo: text || !locked && editor.CanRedo(),
 		New:      !locked && len(editor.Pattern().Tracks) < document.MaxTracks,
 		Playback: !locked && (v.ready || v.outputError != nil), Playing: v.session.WantPlay, Text: text,
@@ -85,7 +86,10 @@ func (v *View) QueueMenu(action MenuAction) {
 		v.WindowClose()
 		return
 	}
-	if !v.currentMenu(action) || v.windowClose || v.modalOpen() || v.CloseApproved {
+	if !v.currentMenu(action) || v.windowClose || v.CloseApproved {
+		return
+	}
+	if v.modalOpen() && !(action.Name == "save" && v.canSaveEdit()) {
 		return
 	}
 	v.queueCommand(action)
@@ -138,6 +142,9 @@ func (c canvas) applyMenu(n int) {
 
 func (c canvas) command(a MenuAction) {
 	if c.modalOpen() || c.CloseApproved {
+		if a.Name == "save" && c.canSaveEdit() {
+			c.chooser.save = true
+		}
 		return
 	}
 	// A file command can wait behind a reader edit. The filename

@@ -37,7 +37,7 @@ func (v *View) labMenu() MenuState {
 	locked := v.modalOpen() || v.CloseApproved
 	free := !locked && !v.busy
 	text := v.typing && !v.confirmClose && v.details == nil
-	return MenuState{SoundLab: true, Version: v.menuVersion, Locked: locked, Files: free, New: free,
+	return MenuState{SoundLab: true, Version: v.menuVersion, Locked: locked, Files: free, Save: free, New: free,
 		Undo: text || free && v.session.Editor.CanUndo(), Redo: text || free && v.session.Editor.CanRedo(),
 		Playback: !locked && v.ready && (!v.busy || v.lab.audio.Playing()), Playing: v.lab.audio.Playing(), Text: text}
 }

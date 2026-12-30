@@ -355,6 +355,7 @@ func (a *accessState) dispatch(c canvas) {
 		if t.item.Role == "button" && takesTyping && cmd.typing.cancelled() {
 			// Escape arrived before the dialog opened. Leave focus on
 			// its button without covering the editor.
+			c.retireMenu()
 			cmd.Action, cmd.typing = "focus", nil
 		}
 		if !t.deliver(c, cmd) {

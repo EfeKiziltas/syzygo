@@ -189,7 +189,7 @@ func (c canvas) fileDialog(height int) {
 		col = warning
 	}
 	c.readLabel("file.detail", box{x, y + 41, 540, 27}, detail, 14, col)
-	_, submitted := c.dialogField(&d.path, &d.history, &d.focus)
+	_, submitted := c.dialogField(&d.path, &d.history, &d.focus, fieldActions{})
 	submit := submitted && !warn && d.replace == nil
 	// SetText also emits ChangeEvent when restoring a failed path. Preserve
 	// its explanation until the user actually changes that path.

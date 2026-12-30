@@ -362,6 +362,14 @@ func (v *View) Layout(gtx layout.Context) layout.Dimensions {
 // Finish local input, including a press and release between frames,
 // before Undo, Save or Quit.
 func (c canvas) finishCommands(gtx layout.Context, initial document.Pattern) bool {
+	// A reader press can open the edit or press Apply. In either
+	// case Save beside that press belongs to this edit, before the
+	// change of dialog retires its menu.
+	if a := c.access; c.canSaveEdit() && a != nil && a.committing && len(a.pending) > 0 {
+		if cmd := a.pending[0]; cmd.menu.Name == "save" {
+			a.dispatchMenu(c, 0, cmd)
+		}
+	}
 	if !c.modalOpen() {
 		if c.access != nil {
 			// The controls above have now consumed the reader's last press.

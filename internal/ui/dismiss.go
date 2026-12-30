@@ -80,6 +80,11 @@ func (c canvas) cancelModal() bool {
 		if !c.bound(c.chooser).cancelled(closeChoiceID, cancelChoiceID) {
 			return false
 		}
+		// A menu Save queued for this edit cannot follow Cancel
+		// back to the pattern in the same frame.
+		if c.canSaveEdit() {
+			c.retireMenu()
+		}
 		c.chooser = nil
 	case c.busy && !c.waitingForSave():
 		return false
@@ -101,6 +106,11 @@ func (c canvas) cancelled(ids ...string) bool {
 		if c.takeClick(c.controls[id]) {
 			return true
 		}
+	}
+	if c.canSaveEdit() {
+		// Read Escape alongside Save. It can cancel the edit or
+		// just the request for a filename that followed it.
+		return false
 	}
 	for {
 		ev, ok := c.gtx.Event(key.Filter{Name: key.NameEscape})

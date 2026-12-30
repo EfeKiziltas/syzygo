@@ -7,7 +7,7 @@
 
 typedef struct {
     uint64_t version;
-    int locked, files, undo, redo, create, playback, playing, text;
+    int locked, files, save, undo, redo, create, playback, playing, text;
 } SyzygoMenu;
 
 void syzygoInstall(uintptr_t view, const char *version, int lab);

@@ -49,10 +49,23 @@ type chooser struct {
 	field       widget.Editor
 	history     textHistory
 	focus       bool
+	save        bool
 	page        int
 	scroll      float32
 	saved       *instrument.Made
 	offered     *instrument.Made
+}
+
+func (d *chooser) instrumentEdit() bool {
+	return d != nil && (d.mode == setKnob || d.mode == renameSound || d.mode == renameInstrument)
+}
+
+// Only an edit to this pattern can finish with Save. A shelf question,
+// a Sound Lab draft and a failed write waiting behind the edit each
+// have their own destination and confirmation.
+func (v *View) canSaveEdit() bool {
+	return v.chooser.instrumentEdit() && v.lab == nil && !v.busy && !v.CloseApproved &&
+		v.dialog == nil && !v.confirmClose && v.session.Offer == nil && v.details == nil
 }
 
 func (c canvas) newChoice(mode choiceMode, t document.Track) *chooser {
@@ -286,9 +299,9 @@ func (c canvas) choiceField(b box, d *chooser) {
 	}
 	apply := false
 	if showField {
-		changed, submitted := c.dialogField(&d.field, &d.history, &d.focus)
-		if changed {
-			d.message = ""
+		submitted := c.readChoice(d)
+		if c.chooser != d {
+			return
 		}
 		if submitted {
 			apply = d.mode != saveToShelf || c.shelf.Named(strings.TrimSpace(d.field.Text())) == nil
@@ -329,7 +342,11 @@ func (c canvas) commitField(d *chooser) {
 		c.changeShelf(d)
 		return
 	}
-	raw := strings.TrimSpace(d.field.Text())
+	c.choiceResult(d, c.editInstrument(d, d.field.Text()))
+}
+
+func (c canvas) editInstrument(d *chooser, text string) error {
+	raw := strings.TrimSpace(text)
 	err := c.session.Editor.EditInstrument(d.target, func(m *instrument.Made, s *instrument.Preset) error {
 		switch d.mode {
 		case renameInstrument:
@@ -363,7 +380,7 @@ func (c canvas) commitField(d *chooser) {
 	if err == nil && d.mode == setKnob {
 		c.hearChange(d.row)
 	}
-	c.choiceResult(d, err)
+	return err
 }
 
 func (c canvas) inUse(name string, except uint64) bool {

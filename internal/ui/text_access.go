@@ -32,6 +32,13 @@ func (keys readerKeys) end() {
 
 func (keys readerKeys) cancelled() bool {
 	for _, batch := range keys {
+		for _, e := range batch.events {
+			// A name or knob followed by Save can open a second
+			// dialog. Let that edit decide what Escape cancels.
+			if k, ok := e.(key.Event); ok && k.Name == "S" && k.State == key.Press {
+				return false
+			}
+		}
 		if batch.escape {
 			return true
 		}
@@ -85,6 +92,17 @@ func (v *View) keepReaderKeys(gtx layout.Context) {
 	for i := range a.pending {
 		cmd := &a.pending[i]
 		if cmd.menu.Name != "" {
+			// A pending button can open a name or knob. Let its field
+			// read the first digits before Save starts a filename.
+			if cmd.menu.Name == "save" {
+				id := a.ids[v.nav.readerPress]
+				if last != nil {
+					id = last.ID
+				}
+				if item := a.item(id); item != nil && item.Role == "button" && item.OpensField {
+					break
+				}
+			}
 			if v.asksPath(cmd.menu.Name) {
 				v.collectReader(gtx, nil, &cmd.typing)
 				return
@@ -163,7 +181,8 @@ func (v *View) asksPath(name string) bool {
 	case "open", "saveAs", "midi", "svg", "wav":
 		return true
 	case "save":
-		return v.session.Path == ""
+		// A name or knob must be accepted before asking for a path.
+		return v.session.Path == "" && !v.canSaveEdit()
 	}
 	return false
 }
@@ -176,6 +195,8 @@ func (v *View) readerFilters(tag event.Tag) []event.Filter {
 func (v *View) withReaderFiles(filters []event.Filter) []event.Filter {
 	if v.lab == nil && !v.busy && !v.modalOpen() {
 		filters = append(filters, saveKey, openKey, exportKey, overviewKey)
+	} else if v.canSaveEdit() {
+		filters = append(filters, namedSave)
 	}
 	return filters
 }
@@ -322,7 +343,7 @@ func (v *View) collectReader(gtx layout.Context, cmd *accessEvent, dest *readerK
 	case !takesTyping:
 		// A press on Mute can leave focus in the notation until the
 		// next layout. Keep the old field from taking a later shortcut.
-		if v.lab != nil || v.modalOpen() {
+		if v.lab != nil || v.modalOpen() && !v.canSaveEdit() {
 			return ""
 		}
 		filters = v.withReaderFiles([]event.Filter{undoKey})
@@ -352,7 +373,15 @@ func (v *View) collectReader(gtx layout.Context, cmd *accessEvent, dest *readerK
 		}
 		if k, ok := e.(key.Event); ok {
 			name := fileCommand(k)
+			if b.escape && name == "save" {
+				continue
+			}
 			if dialog && (name != "" || k.Name == "N") {
+				// A reader press can open an instrument field. Keep
+				// Save with the first digits for that field to check.
+				if item != nil && name == "save" && v.lab == nil && !v.busy {
+					b.add(e)
+				}
 				continue
 			}
 			if v.asksPath(name) && v.filePress(gtx, k) {
@@ -394,6 +423,12 @@ func (b *readerBatch) add(e event.Event) {
 func (u *fieldUpdate) afterReader(gtx layout.Context, k *textKeys, actions fieldActions) {
 	a := u.access
 	if a == nil {
+		// A portable filename can follow an instrument edit even
+		// when there is no native accessibility tree.
+		for _, b := range u.history.first {
+			u.apply(gtx, k, b.events, actions, true)
+		}
+		u.history.first = nil
 		return
 	}
 	batches := u.history.first
@@ -427,7 +462,11 @@ func (u *fieldUpdate) afterReader(gtx layout.Context, k *textKeys, actions field
 		}
 		u.apply(gtx, k, b.events, actions, true)
 		a.unmarked = active
-		u.submitted = u.submitted || b.escape
+		if actions.choice != nil {
+			actions.choice.escape = actions.choice.escape || b.escape
+		} else {
+			u.submitted = u.submitted || b.escape
+		}
 		a.tabs += b.tabs
 	}
 	u.desktop, u.entering = TextRange{}, true

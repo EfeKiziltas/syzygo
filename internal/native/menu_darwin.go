@@ -93,7 +93,7 @@ func flag(ok bool) C.int {
 }
 
 func update(m ui.MenuState) {
-	C.syzygoUpdateMenu(C.SyzygoMenu{version: C.uint64_t(m.Version), locked: flag(m.Locked), files: flag(m.Files),
+	C.syzygoUpdateMenu(C.SyzygoMenu{version: C.uint64_t(m.Version), locked: flag(m.Locked), files: flag(m.Files), save: flag(m.Save),
 		undo: flag(m.Undo), redo: flag(m.Redo), create: flag(m.New), playback: flag(m.Playback), playing: flag(m.Playing), text: flag(m.Text)})
 }
 
