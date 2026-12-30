@@ -137,7 +137,10 @@ func (v *View) finishFirstNumber(gtx layout.Context, r *rowState, first pointer.
 	// Retire the matching press too. A drag edits the number itself
 	// and must not open the text field on release.
 	gtx.Event(presses(&w.secondary))
-	n := v.nav.adjustments[site.adjustment-1]
+	n := v.nav.adjustments[site.adjustment-1].bind(canvas{View: v, gtx: gtx})
+	if n.set == nil {
+		return false
+	}
 	n.value = v.trackDrag(gtx, &w.drag, n, 0)
 	gtx.Execute(key.FocusCmd{Tag: target})
 	if v.released != &w.drag {
@@ -369,7 +372,7 @@ func (c canvas) amount(b box, id, name string, style numberStyle, source setting
 		}
 	}
 	if c.gtx.Enabled() {
-		c.nav.adjustable(n)
+		c.nav.adjustable(adjustment{setting: source})
 	}
 	if t := c.exposeNumber(&w.Clickable, b, name, n, 1, style.unit(), "Press to type a value"); t != nil {
 		t.item.CanPress, t.item.OpensField = true, true

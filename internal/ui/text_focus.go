@@ -289,7 +289,9 @@ func (c canvas) controlKey(site *focusSite, button *widget.Clickable, k key.Even
 		}
 	default:
 		if i := site.adjustment; i > 0 {
-			c.nudgeKey(site.tag, &c.nav.adjustments[i-1], k)
+			if n := c.nav.adjustments[i-1].bind(c); n.set != nil {
+				c.nudgeKey(site.tag, &n, k)
+			}
 		}
 	}
 	return ""

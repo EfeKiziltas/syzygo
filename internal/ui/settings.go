@@ -27,6 +27,34 @@ type setting struct {
 	band  int
 }
 
+// Keep only the identity of a control between frames. Undo can change
+// the value or remove the instrument before the next arrow or drag.
+type adjustment struct {
+	setting
+	sound     uint64
+	knob, key string
+}
+
+func (a adjustment) bind(c canvas) integer {
+	if a.knob == "" {
+		return a.setting.bind(c.View)
+	}
+	p := c.session.Editor.Pattern()
+	i := p.Index(a.track)
+	if i < 0 {
+		return integer{}
+	}
+	t := p.Tracks[i]
+	if t.Made != nil && t.Sound.ID == a.sound && t.Recording() == "" {
+		for _, k := range t.Sound.Controls() {
+			if k.ID == a.knob {
+				return c.knobNumber(t, k, a.key)
+			}
+		}
+	}
+	return integer{}
+}
+
 // A tap can follow typing or Undo before the next redraw. Read the
 // current value then. An empty binding retires a control whose track,
 // independent tempo or tuplet has gone away.

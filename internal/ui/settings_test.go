@@ -3,9 +3,50 @@ package ui
 import (
 	"testing"
 
+	"gioui.org/layout"
+
 	"github.com/EfeKiziltas/syzygo/internal/document"
 	"github.com/EfeKiziltas/syzygo/internal/music"
 )
+
+func TestKnobAfterTrackChange(t *testing.T) {
+	w := savedRide(t)
+	c := canvas{View: w.View, gtx: layout.Context{Source: w.router.Source(), Now: w.now}}
+	e := w.session.Editor
+	var stick adjustment
+	for _, a := range w.nav.adjustments {
+		if a.track == 1 && a.knob == "stick" {
+			stick = a
+		}
+	}
+	if stick.sound == 0 {
+		t.Fatal("missing Stick slider")
+	}
+	e.Move(1, 2)
+	stick.bind(c).set(42)
+	if e.Pattern().Tracks[2].Sound.Knobs.Stick != 0.42 {
+		t.Fatal("slider did not follow the ride")
+	}
+	e.Undo()
+	if stick.bind(c).value != 96 {
+		t.Fatal("did not read the restored value")
+	}
+	if err := e.Make(1, nil); err != nil {
+		t.Fatal(err)
+	}
+	if stick.bind(c).set != nil {
+		t.Fatal("old slider reached an independent copy")
+	}
+	e.Undo()
+	e.EditTrack(1, func(row *document.Track) { row.File = "ride.wav" })
+	if stick.bind(c).set != nil {
+		t.Fatal("slider stayed active behind a recording")
+	}
+	e.Remove(1)
+	if stick.bind(c).set != nil {
+		t.Fatal("slider survived removal of its track")
+	}
+}
 
 func TestSettingAfterTrackChange(t *testing.T) {
 	w := window(t, 1000, 736)

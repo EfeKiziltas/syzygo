@@ -257,7 +257,6 @@ func (c canvas) stepper(b box, labels stepperLabels, style numberStyle, source s
 }
 
 type slider struct {
-	source           setting
 	drag             dragHandle
 	tag              struct{ id byte }
 	span             int
@@ -284,14 +283,14 @@ func (c canvas) fader(b, field box, labels faderLabels, source setting, tint ink
 	}
 	slider, amount := labels.slider, labels.amount
 	n = c.readAmount(amount.id, n, false)
-	n.value = c.adjust(b, slider.id, slider.name, n, tint, style.unit(), "", 1)
-	c.sliders[slider.id].source = source
+	n.value = c.adjust(b, slider, adjustment{setting: source}, n, tint, style.unit(), "", 1)
 	c.amount(field, amount.id, amount.name, style, source, n)
 }
 
 // Read the release position, even when the OS combined the last motion
 // and release in the same event. Keep the press and all moves in one edit.
-func (c canvas) adjust(b box, id, name string, n integer, tint ink, unit, help string, scale float64) int {
+func (c canvas) adjust(b box, label controlLabel, source adjustment, n integer, tint ink, unit, help string, scale float64) int {
+	id, name := label.id, label.name
 	s := c.sliders[id]
 	if s == nil || s.enabled != c.gtx.Enabled() {
 		s = &slider{enabled: c.gtx.Enabled()}
@@ -315,7 +314,7 @@ func (c canvas) adjust(b box, id, name string, n integer, tint ink, unit, help s
 	}
 	n.value = c.nudge(&s.tag, n)
 	if c.gtx.Enabled() {
-		c.nav.adjustable(n)
+		c.nav.adjustable(source)
 	}
 	c.exposeNumber(&s.tag, b, name, n, scale, unit, help)
 	value, low, high := n.value, n.low, n.high

@@ -229,10 +229,7 @@ func (v *View) finishTap(gtx layout.Context, press pointer.Event) {
 		if press.Kind == pointer.Release {
 			return
 		}
-		n := v.nav.adjustments[target.adjustment-1]
-		if s.source.field != 0 {
-			n = s.source.bind(v)
-		}
+		n := v.nav.adjustments[target.adjustment-1].bind(canvas{View: v, gtx: gtx})
 		if n.set != nil {
 			v.trackDrag(gtx, &s.drag, n, s.span)
 		}

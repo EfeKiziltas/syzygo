@@ -31,7 +31,7 @@ type navigation struct {
 	listTop                  int
 	rowY                     [document.MaxTracks + 3]int
 	sites                    []focusSite
-	adjustments              []integer
+	adjustments              []adjustment
 	viewport                 image.Point
 	scale                    float32
 	last, back               focusSite
@@ -243,8 +243,8 @@ func (c canvas) register(tag event.Tag, id string, b box, selected bool) {
 
 // Keep the displayed bindings alongside their Tab stops until the
 // next frame can deliver the final arrow key before a click.
-func (n *navigation) adjustable(value integer) {
-	n.adjustments = append(n.adjustments, value)
+func (n *navigation) adjustable(source adjustment) {
+	n.adjustments = append(n.adjustments, source)
 	n.sites[len(n.sites)-1].adjustment = len(n.adjustments)
 }
 

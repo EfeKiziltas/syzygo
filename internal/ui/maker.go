@@ -239,7 +239,7 @@ func strokeName(s *instrument.Preset) string {
 // A displayed percentage is the musical share multiplied by 100. Seconds
 // get hundredths on the slider, pitch whole hertz. Typed values keep their
 // precision in the document.
-func (c canvas) knob(b box, t document.Track, k instrument.Knob, id, name string, tint ink) {
+func (c canvas) knobNumber(t document.Track, k instrument.Knob, key string) integer {
 	target := c.session.Editor.Target(t)
 	scale := 1.0
 	if k.Unit != "Hz" {
@@ -247,26 +247,30 @@ func (c canvas) knob(b box, t document.Track, k instrument.Knob, id, name string
 	}
 	value := k.Value(t.Sound.Design)
 	toInt := func(v float64) int { return int(math.Round(v * scale)) }
+	return integer{toInt(value), toInt(k.Min), toInt(k.Max), func(n int) {
+		if c.editResult(c.session.Editor.EditInstrument(target, func(_ *instrument.Made, s *instrument.Preset) error { return s.Set(k.ID, float64(n)/scale) })) {
+			c.queueKnob(t, key)
+		}
+	}}
+}
+
+func (c canvas) knob(b box, t document.Track, k instrument.Knob, id, name string, tint ink) {
 	key := fmt.Sprintf("%s%d/%s", id, t.Sound.ID, k.ID)
 	label := name + t.Sound.Name + " " + k.Label
 	c.label(box{b.x, b.y, b.w - 99, 24}, k.Label, 13, grey)
 	button := box{b.x + b.w - 94, b.y, 94, 23}
-	text := knobValue(k, value)
+	text := knobValue(k, k.Value(t.Sound.Design))
 	if pressed, _ := c.opensField().hit(button, key+"/value", label+" "+text+" "+k.Unit, true); pressed {
 		c.editKnob(t, k, text)
 	}
 	c.text(button, text+" "+k.Unit, 13, font.Medium, tint, layout.E)
 	c.hint(button, key+"/value", k.Help+" · Click to type")
-	binding := integer{toInt(value), toInt(k.Min), toInt(k.Max), func(n int) {
-		if c.editResult(c.session.Editor.EditInstrument(target, func(_ *instrument.Made, s *instrument.Preset) error { return s.Set(k.ID, float64(n)/scale) })) {
-			c.queueKnob(t, key)
-		}
-	}}
 	stepScale := 1.0
 	if k.Unit == "s" {
-		stepScale = scale
+		stepScale = 100
 	}
-	c.adjust(box{b.x, b.y + 23, b.w, 24}, key, label, binding, tint, k.Unit, k.Help, stepScale)
+	source := adjustment{setting: setting{track: t.ID}, sound: t.Sound.ID, knob: k.ID, key: key}
+	c.adjust(box{b.x, b.y + 23, b.w, 24}, controlLabel{key, label}, source, c.knobNumber(t, k, key), tint, k.Unit, k.Help, stepScale)
 }
 
 func knobValue(k instrument.Knob, value float64) string {
