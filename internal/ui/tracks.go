@@ -10,6 +10,7 @@ import (
 	"gioui.org/widget"
 
 	"github.com/EfeKiziltas/syzygo/internal/document"
+	"github.com/EfeKiziltas/syzygo/internal/instrument"
 	"github.com/EfeKiziltas/syzygo/internal/music"
 )
 
@@ -58,8 +59,8 @@ type rowState struct {
 // Keep only the current wording and the inputs that determine it.
 // The sound name, EQ indicator and volume can change independently.
 type rowLabels struct {
-	id, name string
-	position int
+	id, name        string
+	position, total int
 
 	cell music.Cell
 	pads []padLabel
@@ -68,18 +69,27 @@ type rowLabels struct {
 	bpm                        int
 	spacing, ownTempo, repeats string
 
-	soundID                    string
-	rate                       controlLabel
-	grip, mute, solo, settings controlLabel
-	length                     stepperLabels
-	volume                     faderLabels
-	positionName, eqSettings   string
+	preset                                  *instrument.Preset
+	instrument, file, sound, soundTitle     string
+	soundID                                 string
+	rate                                    controlLabel
+	grip, mute, solo, settings              controlLabel
+	length                                  stepperLabels
+	volume                                  faderLabels
+	positionName, positionValue, eqSettings string
 }
 
 func (l *rowLabels) update(position int, t document.Track) {
 	moved := l.position != position
 	if moved {
 		l.moveTo(position)
+	}
+	// Published presets are immutable. Recheck the instrument name
+	// and recording too, since either can change without a new preset.
+	if moved || t.Sound != l.preset || t.Name() != l.instrument || t.File != l.file {
+		l.preset, l.instrument, l.file = t.Sound, t.Name(), t.File
+		l.sound = soundLabel(t)
+		l.soundTitle = l.name + l.instrument + " · " + l.sound + " · " + techniqueLabel(t)
 	}
 	if moved || l.grid != t.Grid || l.bpm != t.OwnBPM || len(l.cell) != len(t.Cell) {
 		l.setTiming(t.Grid, t.OwnBPM, len(t.Cell))
@@ -91,6 +101,7 @@ func (l *rowLabels) update(position int, t document.Track) {
 
 func (l *rowLabels) moveTo(position int) {
 	l.position = position
+	l.total = 0
 	l.name = fmt.Sprintf("Track %d ", position)
 	label := func(key, title string) controlLabel { return controlLabel{l.id + key, l.name + title} }
 	l.soundID, l.rate.id = l.id+"sound", l.id+"rate"
@@ -165,18 +176,18 @@ func (c canvas) track(g geometry, p document.Pattern, i int) int {
 	}
 	labelW := g.pattern - labelX - 5
 	info := box{art.x, mid - 28, g.pattern - art.x - 7, 56}
-	label := soundLabel(t)
+	label := labels.sound
 	sound := labels.soundID
-	selectSound, _ := c.target(info, sound, name+t.Name()+" · "+label+" · "+techniqueLabel(t), true, semantic.Button, c.inspector == t.ID)
+	selectSound, _ := c.target(info, sound, labels.soundTitle, true, semantic.Button, c.inspector == t.ID)
 	size := min(19, max(15, c.width/70))
-	c.text(box{labelX, mid - 25, labelW, 27}, t.Name(), size, font.Bold, foreground, layout.W)
-	arrowX := labelX + min(labelW-16, len(t.Name())*(size/2+1)+7)
+	c.text(box{labelX, mid - 25, labelW, 27}, labels.instrument, size, font.Bold, foreground, layout.W)
+	arrowX := labelX + min(labelW-16, len(labels.instrument)*(size/2+1)+7)
 	if labelW > 88 {
 		c.icon(box{arrowX, mid - 24, 17, 26}, downIcon, 18, foreground)
 	}
 	c.label(box{labelX, mid + 1, labelW, 23}, label, min(14, max(11, c.width/85)), grey)
 	if c.controls[sound].Hovered() {
-		c.hint(info, sound, t.Name()+" · "+label)
+		c.hint(info, sound, labels.instrument+" · "+label)
 	}
 
 	step := -1

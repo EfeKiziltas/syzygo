@@ -326,6 +326,42 @@ func (c canvas) numberField(b box, name string, edit *numberEdit) {
 	c.editBox(b, &edit.field, name, help, !edit.valid)
 }
 
+// Keep only the wording now on screen. The editable control can
+// change name when its track moves even if its value is unchanged.
+type amountText struct {
+	name                   string
+	style                  numberStyle
+	value                  int
+	label, reading, action string
+}
+
+func (w *control) describeAmount(name string, style numberStyle, value int) *amountText {
+	var a *amountText
+	if w != nil {
+		a = w.amount
+	}
+	if a == nil {
+		a = new(amountText)
+	} else if a.name == name && a.value == value && a.style == style {
+		return a
+	}
+	text := strconv.Itoa(value)
+	*a = amountText{name: name, style: style, value: value, label: text, reading: text}
+	if unit := style.unit(); unit != "" {
+		a.reading += " " + unit
+	}
+	words := a.reading
+	switch style {
+	case percent:
+		a.label += "%"
+		words = text + " percent"
+	case decibels:
+		a.label = fmt.Sprintf("%+d dB", value)
+	}
+	a.action = name + " " + words + " · Type or use arrow keys"
+	return a
+}
+
 func (c canvas) amount(b box, id, name string, style numberStyle, source setting, n integer) {
 	if edit := c.number; edit != nil && edit.id == id {
 		edit.seen = true
@@ -337,26 +373,10 @@ func (c canvas) amount(b box, id, name string, style numberStyle, source setting
 		c.numberField(b, name, edit)
 		return
 	}
-	value := strconv.Itoa(n.value)
-	label, suffix := value, ""
-	size := 14
-	align := layout.Center
-	switch style {
-	case tempo:
-		size = 27
-		suffix = " BPM"
-	case percent:
-		label += "%"
-		suffix = " percent"
-		align = layout.E
-	case decibels:
-		label = fmt.Sprintf("%+d dB", n.value)
-		suffix = " dB"
-		size = 12
-	}
-	desc := name + " " + value + suffix + " · Type or use arrow keys"
-	pressed, _ := c.opensField().hit(b, id, desc, true)
+	text := c.controls[id].describeAmount(name, style, n.value)
+	pressed, _ := c.opensField().hit(b, id, text.action, true)
 	w := c.controls[id]
+	w.amount = text
 	c.hideButton(&w.Clickable)
 	if (style == plain || style == spacing || style == tempo) && c.scrub(b, w) {
 		pressed = false
@@ -378,12 +398,21 @@ func (c canvas) amount(b box, id, name string, style numberStyle, source setting
 	if c.gtx.Enabled() {
 		c.nav.adjustable(adjustment{setting: source})
 	}
-	if t := c.exposeNumber(&w.Clickable, b, name, n, 1, style.unit(), "Press to type a value"); t != nil {
+	if text.value != n.value {
+		text = w.describeAmount(name, style, n.value)
+		w.amount = text
+	}
+	if t := c.exposeNumber(&w.Clickable, b, name, n, 1, text.reading, "Press to type a value"); t != nil {
 		t.item.CanPress, t.item.OpensField = true, true
 	}
-	weight := font.Medium
-	if style == tempo {
-		weight = font.Bold
+	weight, size, align := font.Medium, 14, layout.Center
+	switch style {
+	case tempo:
+		weight, size = font.Bold, 27
+	case percent:
+		align = layout.E
+	case decibels:
+		size = 12
 	}
 	if w.Hovered() {
 		c.fill(b.inset(1), 4, alpha(foreground, 15))
@@ -393,7 +422,7 @@ func (c canvas) amount(b box, id, name string, style numberStyle, source setting
 		}
 		c.hint(b, id, tip)
 	}
-	c.text(b, label, size, weight, foreground, align)
+	c.text(b, text.label, size, weight, foreground, align)
 }
 
 func newNumber(id string, n integer) *numberEdit {

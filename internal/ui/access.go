@@ -238,20 +238,11 @@ func (c canvas) hideButton(tag event.Tag) {
 	}
 }
 
-func (c canvas) exposeNumber(tag event.Tag, b box, name string, n integer, scale float64, unit, help string) *accessTarget {
+func (c canvas) exposeNumber(tag event.Tag, b box, name string, n integer, scale float64, text, help string) *accessTarget {
 	if c.access == nil {
 		return nil
 	}
 	value := float64(n.value) / scale
-	var text string
-	if scale == 1 {
-		text = strconv.Itoa(n.value)
-	} else {
-		text = strconv.FormatFloat(value, 'f', -1, 64)
-	}
-	if unit != "" {
-		text += " " + unit
-	}
 	item := AccessItem{Role: "slider", Label: name, Hint: help, Value: text, Number: value, Min: float64(n.low) / scale, Max: float64(n.high) / scale}
 	t := c.expose(tag, b, item)
 	if t != nil {

@@ -85,7 +85,11 @@ func (c canvas) grip(g geometry, id document.ID, i int, labels *rowLabels) {
 					v.moveTrack(id, position-1, true)
 				}
 			}}
-			c.exposeNumber(tag, b, labels.positionName, n, 1, fmt.Sprintf("of %d", count), "Decrease to move up. Increase to move down.")
+			if labels.total != count {
+				labels.total = count
+				labels.positionValue = fmt.Sprintf("%d of %d", i+1, count)
+			}
+			c.exposeNumber(tag, b, labels.positionName, n, 1, labels.positionValue, "Decrease to move up. Increase to move down.")
 		}
 	}
 	if !c.gtx.Focused(tag) {

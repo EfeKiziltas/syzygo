@@ -1,9 +1,9 @@
 package ui
 
 import (
-	"fmt"
 	"image"
 	"math"
+	"strconv"
 	"time"
 
 	"gioui.org/io/event"
@@ -18,6 +18,7 @@ import (
 )
 
 type control struct {
+	amount *amountText
 	widget.Clickable
 	trackAction      trackAction
 	step             stepButton
@@ -256,14 +257,47 @@ func (c canvas) stepper(b box, labels stepperLabels, style numberStyle, source s
 	}
 }
 
+// The slider moves in whole steps. The labels use the unit shown
+// next to it, including hundredths of a second for sound length.
+type sliderReading struct {
+	name, unit       string
+	scale            float64
+	value, low, high int
+}
+
 type slider struct {
-	drag             dragHandle
-	tag              struct{ id byte }
-	span             int
-	visible, enabled bool
+	last                      sliderReading
+	title, rangeHint, reading string
+	drag                      dragHandle
+	tag                       struct{ id byte }
+	span                      int
+	visible, enabled          bool
 }
 
 func (s *slider) Dragging() bool { return s.drag.down }
+
+func (s *slider) describe(name string, n integer, unit string, scale float64) {
+	key := sliderReading{name, unit, scale, n.value, n.low, n.high}
+	if s.last == key {
+		return
+	}
+	format := func(value int) string {
+		if scale == 1 {
+			return strconv.Itoa(value)
+		}
+		return strconv.FormatFloat(float64(value)/scale, 'f', -1, 64)
+	}
+	suffix := ""
+	if unit != "" {
+		suffix = " " + unit
+	}
+	s.reading = format(n.value) + suffix
+	s.title = name + " " + s.reading
+	if s.last.low != n.low || s.last.high != n.high || s.last.unit != unit || s.last.scale != scale {
+		s.rangeHint = "Adjust from " + format(n.low) + " to " + format(n.high) + suffix + " with the arrow keys"
+	}
+	s.last = key
+}
 
 type faderLabels struct {
 	slider, amount controlLabel
@@ -316,14 +350,15 @@ func (c canvas) adjust(b box, label controlLabel, source adjustment, n integer, 
 	if c.gtx.Enabled() {
 		c.nav.adjustable(source)
 	}
-	c.exposeNumber(&s.tag, b, name, n, scale, unit, help)
+	s.describe(name, n, unit, scale)
+	c.exposeNumber(&s.tag, b, name, n, scale, s.reading, help)
 	value, low, high := n.value, n.low, n.high
 	c.at(box{left, b.y, span, b.h}, func(gtx layout.Context) {
 		s.span = gtx.Constraints.Min.X
 		margin := c.px(6)
 		defer clip.Rect(image.Rect(-margin, 0, s.span+margin, gtx.Constraints.Min.Y)).Push(gtx.Ops).Pop()
-		semantic.LabelOp(fmt.Sprintf("%s %d", name, value)).Add(gtx.Ops)
-		semantic.DescriptionOp(fmt.Sprintf("Adjust from %d to %d with the arrow keys", low, high)).Add(gtx.Ops)
+		semantic.LabelOp(s.title).Add(gtx.Ops)
+		semantic.DescriptionOp(s.rangeHint).Add(gtx.Ops)
 		event.Op(gtx.Ops, &s.tag)
 		c.watchPress(gtx.Ops)
 		event.Op(gtx.Ops, &s.drag)
