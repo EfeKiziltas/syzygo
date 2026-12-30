@@ -427,6 +427,11 @@ rows being drawn. Use the last visible positions to find the control,
 then require the control's own pointer event. A pad changes on release,
 a right click clears it on press and a fader changes as it moves.
 Read Save alongside those events, keeping a drag in one Undo step.
+If the [fader](internal/ui/drag.go) has to wait for an earlier reader
+edit, keep its press, the last movement on either side of Save and
+its release or cancellation. Use the width at the time of the press.
+Check the fader is still present before applying the drag. A held
+gesture reads up to its release before the next reader action.
 Resolve [numbers](internal/ui/settings.go) against the current pattern
 by track ID after typing or Undo. A removed track has no binding.
 

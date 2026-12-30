@@ -692,6 +692,23 @@ invoke Open, click Mute and request another decrease. Vary the
 redraws and open by mouse, keyboard or reader. After Cancel the
 ride stayed unmuted at 79%. Undo restored 80%.
 
+At `9c678a4` six of eight [fader tests](../internal/ui/reader_slide_test.go)
+failed. Lowering volume through accessibility, saving and clicking
+the middle of the fader could write 49%. With the drag in order,
+the file held 79%, the editor showed 50% and Undo returned to 79%.
+All eight tests passed, including removal of a track with a waiting
+click and Undo.
+
+In 28 sequences, compare the file, the live track and each Undo
+with the result of letting every edit finish. Nineteen differed
+before the change. All matched afterwards. Another 512 trials
+varied when the screen redrew during the gesture. Save at 90%
+followed by release at 100% kept 90% in the file and 100% in the
+editor. Undo still reversed the whole drag. With Mac key bindings
+on Linux, 800 more timings matched. In 384 trials at three widths
+and two display scales, a press at the left end, Command-S and
+release at the right gave 0% on disk and 100% in the editor.
+
 At `4298e2b`, a pad, Save and immediate typing could reach the editor
 out of order. In a private Linux window, three of eight trials saved
 the original part and one missed the typed ghost. After stopping each
