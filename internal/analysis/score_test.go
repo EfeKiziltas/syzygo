@@ -78,7 +78,7 @@ func TestFractionalMeetingsAndHats(t *testing.T) {
 		t.Fatal(s.Meetings)
 	}
 	p.Tracks[1].OwnBPM = p.BPM
-	if s = Build(p); s.Hidden == "" || s.Lanes != nil || s.Cycle != music.Beats(1, 1) {
+	if s = Build(p); s.Hidden == "" || s.Lanes != nil || s.Cycle != music.Beats(1, 1) || s.CycleLabel != "1 beat" {
 		t.Fatal("independent at same tempo")
 	}
 }
@@ -89,7 +89,7 @@ func TestBounds(t *testing.T) {
 	p.Tracks[0].Grid = music.Grid{Steps: 1, Beats: 16, Tuplet: true}
 	p.Tracks[1].Cell = music.Cell(strings.Repeat(".", 25))
 	p.Tracks[1].Grid = music.Grid{Steps: 1, Beats: 5, Tuplet: true}
-	if s := Build(p); s.Hidden != "" || s.Cycle.Num != 2000 {
+	if s := Build(p); s.Hidden != "" || s.Cycle.Num != 2000 || s.CycleLabel != "2000 beats" {
 		t.Fatal(s.Cycle, s.Hidden)
 	}
 	p.Tracks[0].Grid.Beats = 17

@@ -44,6 +44,7 @@ type Score struct {
 	Meetings                    []Meeting
 	LimbMeetings                int
 	Conflicts                   []Conflict
+	CycleLabel                  string
 	MeetingLabel, ConflictLabel string
 }
 
@@ -82,7 +83,7 @@ func samePart(a, b document.Track) bool {
 
 func Build(p document.Pattern) Score {
 	cycle, ok := p.Cycle()
-	s := Score{Cycle: cycle}
+	s := Score{Cycle: cycle, CycleLabel: cycle.Label("beat")}
 	if len(p.Tracks) == 0 {
 		s.Hidden = "Add a track to see the overview."
 		return s

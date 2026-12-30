@@ -35,7 +35,7 @@ func SVG(out io.Writer, p document.Pattern, title string) error {
 	if title == "" {
 		title = "Untitled"
 	}
-	subtitle := fmt.Sprintf("%d bpm, realigns every %s", p.BPM, score.Cycle.Label("beat"))
+	subtitle := fmt.Sprintf("%d bpm, realigns every %s", p.BPM, score.CycleLabel)
 	legend := ""
 	if len(score.Conflicts) > 0 {
 		legend += " · Diamonds mark limb conflicts"

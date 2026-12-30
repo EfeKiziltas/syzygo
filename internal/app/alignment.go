@@ -63,7 +63,7 @@ func (s *Session) Realignment() (string, string) {
 		return a.title, a.detail
 	}
 	a.cycle, a.bar, a.afterPlay = cycle, n, s.afterPlay
-	beats := cycle.Label("beat")
+	beats := s.Score.CycleLabel
 	if s.afterPlay {
 		a.title = "After next Play"
 		a.detail = "Tempo changed while playing. Realigns every " + beats + " after the next Play."

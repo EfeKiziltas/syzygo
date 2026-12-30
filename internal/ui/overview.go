@@ -113,9 +113,8 @@ func (c canvas) overview(rows int, plot *cyclePlot) int {
 	c.page = min(max(0, c.page), count-1)
 	c.line(203, 16, 203, 37, edge)
 	length := box{222, 8, 95, 37}
-	text := score.Cycle.Label("beat")
-	c.lines(length, text, 15, font.Normal, foreground, layout.W, 2)
-	c.expose("cycleLength", length, AccessItem{Role: "text", Label: text})
+	c.lines(length, score.CycleLabel, 15, font.Normal, foreground, layout.W, 2)
+	c.expose("cycleLength", length, AccessItem{Role: "text", Label: score.CycleLabel})
 	c.line(319, 16, 319, 37, edge)
 	for i := range 3 {
 		c.dot(341+i*7, 26, 2, grey)
