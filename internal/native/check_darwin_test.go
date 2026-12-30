@@ -748,8 +748,8 @@ func TestAppKitWindow(t *testing.T) {
 	d.wait("undo ghost note", clean)
 
 	d.check("press", "Track 1 settings")
-	for _, start := range []string{"button", "all steps"} {
-		if start == "all steps" {
+	for _, start := range []string{"button", "all steps", "via mute"} {
+		if start != "button" {
 			d.perform("click notation margin")
 			d.perform("select all by key")
 			d.perform("all steps selected")

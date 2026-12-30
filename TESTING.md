@@ -133,6 +133,15 @@ the caret and selects the ghost note.
 AppKit then requests a change immediately after closing the settings.
 On reopening, the field should still show `X.g.x..`, even after another
 edit through the old field.
+
+After Undo, AppKit selects the third step and types `g` in the same
+turn. It starts with focus on a button, repeats with all seven steps
+selected and then visits **Mute** on the way back to the third step.
+In each case check for `X.g.x..`, the caret after the ghost and just
+the original `x` selected after Undo. In the tempo field, replacing
+`100` with `20` through accessibility and typing a zero must give
+`200`. Undo twice to get `20` and then the original selected `100`.
+
 AppKit also pastes and replaces text containing a null character. The
 field must keep both sides of it, report its position and keep playing
 the original steps. Deleting the null character restores the seven steps.

@@ -608,7 +608,11 @@ const char *syzygoCheck(uintptr_t view, const char *step, const char *expected, 
         }
         if ([action isEqualToString:@"type after reader selection"]) {
             notation = control(content,@"Track 1 notation");
-            BOOL all = strcmp(expected, "all steps") == 0;
+            BOOL viaMute = strcmp(expected, "via mute") == 0;
+            BOOL all = viaMute || strcmp(expected, "all steps") == 0;
+            id<NSAccessibility> mute = viaMute ? control(content,@"Track 1 mute") : nil;
+            if (viaMute && (!mute.isAccessibilityEnabled || mute.isAccessibilityFocused))
+                return "missing mute control before the reader edit";
             if (![notation.accessibilityValue isEqual:@"X.x.x.."] ||
                 notation.isAccessibilityFocused != all ||
                 (all && ![notation.accessibilitySelectedText isEqual:@"X.x.x.."]))
@@ -616,6 +620,7 @@ const char *syzygoCheck(uintptr_t view, const char *step, const char *expected, 
             // Select one stroke through accessibility and type on the
             // keyboard before the desktop has seen the new selection.
             dispatch_async(dispatch_get_main_queue(), ^{
+                if (viaMute) [mute setAccessibilityFocused:YES];
                 [notation setAccessibilitySelectedTextRange:NSMakeRange(2,1)];
                 sendPress(content,@"g",5,0);
             });
