@@ -1284,6 +1284,22 @@ and overflowing spans and invalid rates before the first byte.
 
 ## Count-in and playheads
 
+The [reference wording tests](https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/document/src/model/wording_tests.rs)
+count from one in each bar of the lead-in, then continuously through
+the groove. With 256 frames queued at 48 kHz, a Gio comparison checked
+two bars of count-in followed by 42 beats for each bar length from
+1 to 16. At `09d92aa` the label disagreed 800 times in 944 readings.
+It counted down during the lead-in and restarted at each bar whilst
+playing. The [updated display](../internal/ui/transport.go) passed all
+944 readings. In the compact [rendering check](../internal/ui/frame_test.go)
+each of the 16 dots lights in turn. On **Beat 17** the first lights again.
+Earlier Mac results below used the previous numbering.
+
+The [fraction tests](../internal/music/music_test.go) cover singular
+units below one. For a single eighth note in 4/4 the overview reads
+**½ beat** and the link also shows **⅛ bar**. The [SVG test](../internal/export/svg_test.go)
+checks both the printed subtitle and the description.
+
 At 139 BPM and 48 kHz, step two falls at frame 5,179.856 and rounds to
 5,180. [Switch Own BPM off](../internal/audio/mixer_test.go) at that frame
 and only the track already on the master clock sounds. Switching it on
@@ -1302,8 +1318,8 @@ actual number of ticks played during the count.
 The [position tests](../internal/player/output_test.go) compare each
 displayed position with the renderer one buffer earlier, across 499
 buffer sizes at each of six rates with a separate track at 217 BPM.
-The [accessible readout](../internal/ui/access_test.go) keeps “Count-in 1”
-until the first hit reaches the output. A [bar change](../internal/audio/click_test.go)
+The [accessible readout](../internal/ui/access_test.go) keeps “Count-in 4”
+in 4/4 until the first hit reaches the output. A [bar change](../internal/audio/click_test.go)
 from four beats to three accents the last three-beat bar before the
 groove, preserving the original four-beat count.
 
@@ -2355,6 +2371,13 @@ window sizes, two themes and three scales moved focus to the overview
 without stopping playback. The sequence included undoing the tempo
 and reading the starter and conflict summaries. The [Mac test](../internal/native/check_darwin_test.go)
 exercises the native controls separately.
+
+On [Intel at `ed6931a`](https://github.com/EfeKiziltas/syzygo/actions/runs/52757535211/job/163298199470)
+the accessibility client followed both limb warnings, receiving all
+16 expected notifications over the session. AppKit read the summary
+with 52 meetings, first without conflicts and then with nine. This
+was a test from source. It did not use an installed trial or check
+the spoken words.
 
 The [Intel client at `83dfd0a`](https://github.com/EfeKiziltas/syzygo/actions/runs/52548433782/job/162584772999)
 pressed **Track 1 step 1** four times. It checked the current stroke,

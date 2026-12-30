@@ -57,6 +57,8 @@ The tuplet sets the spacing. The cell sets the repeat length. With five steps
 over four beats, a four-step cell repeats after 3⅕ beats. Adding a fifth step
 makes it repeat after four beats without changing the spacing.
 
+Use the singular for one beat or bar and for a fraction of one.
+One eighth note at 4/4 lasts ½ beat or ⅛ bar.
 The realignment readout and export length can still use a calculable cycle when
 the overview is unavailable. A live tempo change can invalidate the original
 alignment of independent clocks until the next Play. Muting does not shorten
@@ -69,7 +71,10 @@ BPM, a stroke on the old clock can fall just before this point and round
 onto the same frame. Leave that stroke behind.
 
 During a [count-in](https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/audio/src/sequencer.rs),
-count backwards from the first beat of the groove. Changing the bar length
+place the accents by counting backwards from the first beat of the groove.
+The [display](https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/document/src/model/wording.rs)
+counts forward from one in each bar of the count-in. From the first
+stroke, number the beats continuously from one. Changing the bar length
 can move the accents. Keep the original number of beats until the next
 Play. Switching the metronome off starts the tracks immediately. Use the
 [output delay](https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/document/src/model/position.rs)

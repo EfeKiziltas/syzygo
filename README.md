@@ -128,6 +128,11 @@ Click the underlined beat and bar counts to open the overview.
 When they are too long to fit, click **Cycle details** to see
 the exact numbers, even if the chart is unavailable.
 
+Turn on **Metronome** for a count-in. In 3/4 with two bars selected,
+the counter shows 1, 2, 3 twice before the tracks start. During the
+groove, the beat number keeps increasing and the dots show your place
+in the bar.
+
 Use **Tab** to move through a track's steps in order, even when they
 wrap onto another line. **Shift-Tab** goes back. In the MIDI note
 chooser, Tab follows note numbers and the arrow keys move across or

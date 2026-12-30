@@ -356,8 +356,8 @@ SYZYGO_TEST_AUDIO=1 go test -tags appkitcheck -count=1 -timeout=3m -v -run '^Tes
 
 The editor plays the same kick, pedal hi-hat and ride bell as
 [the trial](docs/macos.md#check-playback-and-output-delay) for about
-ten seconds. The parts meet again after 15 beats, on **Beat 4**.
-Look for **Beat 1** after 16 beats, then Stop and `Signal:true`.
+ten seconds. The parts meet again after 15 beats, on **Beat 16**.
+Look for **Beat 17** after 16 beats, then Stop and `Signal:true`.
 The test checks every redraw for the next beat. Skipping a beat or
 reporting the wrong one fails the check. Each of the 16 readings
 checks the track positions and compares the live buffer's peak with
