@@ -9,7 +9,10 @@ Use the [trial notes](#trial-notes) to record any checks you try.
 ## Download and verify
 
 1. Sign in to GitHub and open [Check Syzygo on main](https://github.com/EfeKiziltas/syzygo/actions/workflows/check.yml?query=branch%3Amain).
-   Choose a successful run with **Mac checks** passing on both Macs.
+   Choose a successful run with **Package the universal Mac trial**.
+   To make a new trial with write access, choose **Run workflow** on
+   `main`. Tick **Test the trial on both Apple silicon and Intel Macs**
+   if you also want the two native test jobs.
    Check the commit and the repository owner, `EfeKiziltas/syzygo`.
 2. In **Artifacts**, download **Syzygo-macOS-trial**. Unzip that outer
    download to find `Syzygo-0.1.0-macOS-universal.zip` and the matching
@@ -377,15 +380,17 @@ scripts/verify-macos.sh "dist/Syzygo-$(cat VERSION)-$(git rev-parse --short=8 HE
 ```
 
 The [workflow](../.github/workflows/check.yml) has read-only repository
-permissions. On main or a manual run, a Mac running macOS 15 makes a
-universal ZIP and attaches it before the Mac tests start. Packaging
-uses Intel on the first attempt. If that queue times out, **Re-run
-failed jobs** requests an Apple silicon host for the same build.
+permissions. Pushes to `main` and pull requests run on Ubuntu only.
+Starting a run manually also builds the universal ZIP on a single Mac
+in parallel with the Linux checks. Packaging uses macOS 15 on Intel
+on the first attempt. If that queue times out, **Re-run failed jobs**
+requests an Apple silicon host for the same build.
 
-Wait for both Mac test jobs to pass. Each checks the host CPU,
-downloads that same ZIP to a fresh runner and tests the installed app
-before building from source. The
+The ZIP is available as soon as packaging succeeds. For changes to
+AppKit, VoiceOver or Core Audio, select the extra Mac tests. Each job
+checks the host CPU, downloads the same ZIP to a fresh runner and
+tests the installed app before building from source. The
 [runner images](https://github.com/actions/runner-images#available-images)
 for those tests use macOS 26 on Apple silicon and macOS 15 on Intel. The app still
-targets macOS 13. Pull requests test packaging without uploading a build.
+targets macOS 13. A packaging check alone does not test either editor window.
 Publication and Developer ID signing are separate decisions.

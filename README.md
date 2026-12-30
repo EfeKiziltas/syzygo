@@ -26,7 +26,10 @@ by the [screenshot test](internal/ui/screenshots_test.go). See also the
 
 See the [trial download and installation guide](docs/macos.md) for
 the universal app, checksum, launch warnings and audio troubleshooting.
-Trials are attached to tested GitHub Actions runs.
+Pushes and pull requests run the Linux checks. To make a trial, open
+[Check Syzygo](https://github.com/EfeKiziltas/syzygo/actions/workflows/check.yml)
+and choose **Run workflow** on `main`. Leave the extra Mac tests unticked
+for a quick build.
 
 ## Run from source
 

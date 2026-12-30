@@ -26,6 +26,11 @@ the intended revision. No Go installation is needed for these steps.
 
 ## Go checks
 
+The [workflow](.github/workflows/check.yml) uses Ubuntu for pushes to
+`main` and for pull requests. A [manual run](docs/macos.md#download-and-verify)
+also packages the universal Mac trial. Select **Test the trial on both
+Apple silicon and Intel Macs** to include the native jobs described below.
+
 Run from the repository root after installing the
 [build prerequisites](README.md#run-from-source). The usual tests use temporary
 files and simulated inputs and require no window or audio hardware.
@@ -643,9 +648,10 @@ count. Keep race detection, coverage and profiling out of timing runs.
   `TestDenseEdits` compares the live samples and exported WAV with Syzygy
   at both tempo settings without waiting for the clock.
 - Main-branch and manual [checks](.github/workflows/check.yml) include
-  three busy-buffer runs and both paced runs on Linux and each Mac host.
+  three busy-buffer runs and both paced runs on Linux. The optional Mac
+  jobs repeat these measurements on each host.
   The loaded run makes 667 edits, allocates in the background and exports
-  four WAVs. Inspect the metrics in the **Measure 16 tracks** step. The
+  four WAVs. Inspect **Measure first playback preparation and 16-track delivery**. The
   tests check the audio against the reference even when the host runs late.
 - Count file reads, sample builds and redraws on first use, idle, drag,
   repeated replacement and refused delivery. Change each cache input alone.
