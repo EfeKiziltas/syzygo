@@ -2039,6 +2039,14 @@ One draw took 464 ms. The longest background query took 77 ms. Both
 standalone checks matched the mix with no late playing callbacks. The
 first launch reported a clock jump before Play.
 
+On [Apple silicon at the same revision](https://github.com/EfeKiziltas/syzygo/actions/runs/52769007313/job/163340478143),
+the count-in also showed two bars and Beat 1. The three-part run
+matched all 16 peaks at 48 kHz. The underrun count rose from zero at
+Play to two after Stop. Of 1,812 playing callbacks, one arrived late
+and another missed the first sample on the way into Go. Both standalone
+checks matched 144,000 frames. There was one jump before Play on the
+first launch. Neither launch recorded a late playing callback.
+
 In [build 155](https://github.com/EfeKiziltas/syzygo/actions/runs/52765391556)
 both Mac editors passed the four live edits and matched the reference
 levels at 16 beats. During the three-part run the Apple silicon editor
@@ -2407,6 +2415,29 @@ It found the existing `Beat 7.json` when given `Beat 7`, kept `.MIDI`
 in capitals and ignored a provisional name. The tests cancelled the
 system sheets, then verified the file workers and the separate MIDI
 replacement question in Syzygo.
+
+### Changing the path in Syzygo
+
+At `aa2520a`, changing the filename through accessibility and clicking
+**Export** before the next redraw wrote `Ride.mid` instead of
+`étoile.mid` in a temporary folder. In six of 84 replacement trials a
+click on **Replace** overwrote the earlier file. Escape could also
+submit an export after a path edit. These failures were in Syzygo’s
+own field, which can appear after a name conflict on a Mac.
+
+The [file input tests](../internal/ui/file_taps_test.go) check the
+files on disk. A renamed destination needs a fresh click on **Save**
+or **Export**. A click between two edits uses the name at the click.
+Changing format keeps the edited name and changes the extension.
+Escape cancels the dialog.
+
+A separate Linux run exercised 270 cases with each set of keyboard
+shortcuts, including a simulation of Command on the Mac. All 84
+replacement trials kept the earlier file intact. The other cases
+covered format changes and export (24), the order of clicks and edits
+(64), an unfocused field (16), questions after a simulated sheet
+reply (60) and Escape (22). The [interactive check](macos.md#check-file-choices)
+still requires the actual Mac file picker.
 
 ## Appearance and small windows
 

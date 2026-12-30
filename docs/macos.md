@@ -107,7 +107,10 @@ replacing the MIDI file and whether cancelling preserved your work.
 If Syzygo cannot match the final name to the file it saw before macOS
 asked, it may ask again. Check the path before clicking **Replace**.
 If the file changed during the decision, Syzygo asks you to try again.
-Choose a new name to keep both versions.
+To keep both versions, enter a different path in Syzygo’s question.
+The button should change from **Replace** to **Save** or **Export**.
+Check the name, then press the new button. Escape should cancel without
+writing either file.
 
 ## Check VoiceOver
 

@@ -303,6 +303,11 @@ edits while the system question is open and after the answer is queued.
 The [Gio tests](internal/ui/menu_test.go) change the destination while
 **Replace** is visible. A stale press must leave the new bytes intact.
 Check that a fresh decision can still replace the file.
+The [file input tests](internal/ui/file_taps_test.go) also change the
+path through accessibility just before a mouse click. A click between
+two edits should export under the first name. Escape should leave no
+export. After a rename, a click on the previous **Replace** button
+must leave both paths alone. A fresh **Save** should write the copy.
 
 The [Sound Lab test](internal/native/lab_darwin_test.go) clicks the
 sound name and types `r` immediately. It clicks the **Length** value
