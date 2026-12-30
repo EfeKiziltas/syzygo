@@ -2100,6 +2100,16 @@ Mute, select the third and type `g`. Save must write `X.g.x..` and
 leave a following `x` for the next save. Undo returns to the saved
 line and then to the original seven steps with the third selected.
 
+At `5f41c83`, with all seven steps selected, pressing tempo through
+accessibility and typing `127` immediately could put the digits in
+the part. In 112 of 224 Gio trials the result differed from waiting
+for the tempo field. The [field tests](../internal/ui/text_access_test.go)
+also put a ghost and Undo before the press, or type `g`, Save, `x`
+and then change tempo. In the latter case the file should contain
+`g` at 100 BPM and the editor should show `gx` at 127 BPM. In the
+other direction the tests leave an incomplete tempo, select one
+stroke, type a ghost and check Tab and Escape.
+
 At `0f9e78d`, selecting that step, typing `g`, pressing Open and
 typing `kit4` together could leave `X.gkit4.x..` in the part.
 The [file tests](../internal/ui/files_test.go) now check for

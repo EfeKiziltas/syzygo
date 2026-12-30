@@ -1,6 +1,7 @@
 //go:build darwin && cgo && !ios
 
 #import <AppKit/AppKit.h>
+#include <string.h>
 #import "access_darwin.h"
 #import "_cgo_export.h"
 
@@ -13,6 +14,8 @@
 @property (nonatomic) BOOL chosen, focused, adjustable, editable, readOnly, pressable;
 @property (nonatomic, strong) id reading;
 @end
+
+static __weak SyzygoControl *focused;
 
 @implementation SyzygoControl
 - (BOOL)isAccessibilityElement { return self.host != nil; }
@@ -39,11 +42,22 @@
 }
 - (NSRect)accessibilityFrame { return [self screenRect:self.pixels]; }
 
+// A reader action and typing reach the window on different queues.
+// End composition on the old field through Gio's text input client
+// so its last keystrokes stay ahead of the change of focus.
+- (uint64_t)previousField {
+    if (focused == self || !focused.editable || ![self.host respondsToSelector:@selector(unmarkText)])
+        return 0;
+    return focused.serial;
+}
+
 - (BOOL)send:(char *)action value:(NSString *)value {
     if (!self.isAccessibilityEnabled || self.readOnly) return NO;
     NSData *data = [value dataUsingEncoding:NSUTF8StringEncoding];
     if (value && !data) return NO;
-    syzygoAccessAction(self.serial, action, (void *)data.bytes, data.length);
+    uint64_t previous = (self.editable || strcmp(action,"press") == 0) ? self.previousField : 0;
+    syzygoAccessAction(self.serial, action, (void *)data.bytes, data.length, previous);
+    if (previous) [(id<NSTextInputClient>)self.host unmarkText];
     return YES;
 }
 - (void)setAccessibilityFocused:(BOOL)focused {
@@ -140,9 +154,11 @@ static NSRect textRect(SyzygoTextBox box) {
     NSData *before = [self.reading dataUsingEncoding:NSUTF8StringEncoding];
     NSData *replacement = [value dataUsingEncoding:NSUTF8StringEncoding];
     if (!before || (value && !replacement)) return;
+    uint64_t previous = self.previousField;
     syzygoAccessSelection(self.serial, (void *)before.bytes, before.length,
                           range.location, NSMaxRange(range),
-                          (void *)replacement.bytes, replacement.length, value != nil);
+                          (void *)replacement.bytes, replacement.length, value != nil, previous);
+    if (previous) [(id<NSTextInputClient>)self.host unmarkText];
 }
 - (void)setAccessibilitySelectedTextRange:(NSRange)range {
     self.requested = NSMakeRange(NSNotFound, 0);
@@ -166,7 +182,6 @@ static NSRect textRect(SyzygoTextBox box) {
 @end
 
 static __weak NSView *host;
-static __weak SyzygoControl *focused;
 static NSDictionary<NSNumber *, SyzygoControl *> *active;
 
 // Gio keeps its view as the first responder. Report the specific keyboard

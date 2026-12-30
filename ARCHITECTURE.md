@@ -163,6 +163,13 @@ change first, then use the same keyboard handling and Undo history as
 for direct typing. Drop the keys if the field has disappeared. Leave
 the last digits of a different focused field with their original owner.
 
+When the reader moves from one field to another, [AppKit](internal/native/access_darwin.m)
+ends text composition on the old field. Its identity and Gio's end of
+composition together separate the two runs of typing. An ordinary
+insertion also clears composition between the edit and the new caret.
+That belongs to the insertion. Keep Save and Undo before the switch
+with the old field. A Tab after the switch moves from the new one.
+
 A reader press on an editable number can precede its first digit by
 less than a frame. Keep the digits with the press until that button
 opens its field and the field takes keyboard focus. A Tab, Return or

@@ -86,6 +86,104 @@ func TestTypeAfterReaderSelection(t *testing.T) {
 	}
 }
 
+func TestTypeAcrossReaderPress(t *testing.T) {
+	for _, action := range []string{"press", "Undo then press", "Save then press"} {
+		t.Run(action, func(t *testing.T) {
+			w := window(t, 1000, 736)
+			w.saveStarter(t)
+			w.EnableAccess(true)
+			w.activate(t, "1/sound")
+			line := w.accessItem(t, "editor", "Track 1 notation")
+			w.assisted(line.ID, "focus", "")
+			w.shortcut("A", key.ModShortcut)
+			tempo := w.accessItem(t, "slider", "Master tempo")
+			r := w.router.EditorState().Selection.Range
+			// Gio ends composition inside each AppKit insertion, then
+			// sends the updated selection. Neither changes fields.
+			end := key.CompositionEvent{Start: -1, End: -1}
+			insert := func(text string) {
+				at := min(r.Start, r.End) + len(text)
+				w.router.Queue(key.EditEvent{Range: r, Text: text}, end,
+					key.SelectionEvent{Start: at, End: at})
+				r = key.Range{Start: at, End: at}
+			}
+			want, saved := line.Value, line.Value
+			switch action {
+			case "Undo then press":
+				insert("g")
+				w.queueShortcut("Z", key.ModShortcut)
+			case "Save then press":
+				insert("g")
+				w.queueShortcut("S", key.ModShortcut)
+				insert("x")
+				want, saved = "gx", "g"
+			}
+			// No intermediate redraw. The reader explicitly ends
+			// composition before the first digit arrives.
+			w.QueueAccess(AccessAction{ID: tempo.ID, Action: "press", FromField: line.ID})
+			w.router.Queue(end)
+			insert("127")
+			for range 4 {
+				w.frame()
+			}
+			w.finishFile(t)
+			s := w.session
+			disk, err := storage.Load(s.Path, s.Kit)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := disk.Tracks[0].Notation(); got != saved || disk.BPM != 100 {
+				t.Fatalf("saved %q at %d, want %q at 100", got, disk.BPM, saved)
+			}
+			p := s.Editor.Pattern()
+			if got := p.Tracks[0].Notation(); got != want || p.BPM != 127 || !s.Dirty() {
+				t.Fatalf("editing %q at %d, want %q at 127", got, p.BPM, want)
+			}
+			w.shortcut("Z", key.ModShortcut)
+			p = s.Editor.Pattern()
+			if p.BPM != 100 || p.Tracks[0].Notation() != want || s.Dirty() != (want != saved) {
+				t.Fatal("Undo changed more than the tempo")
+			}
+		})
+	}
+}
+
+func TestLeaveNotationAfterReaderSelection(t *testing.T) {
+	for _, k := range []key.Name{key.NameTab, key.NameEscape} {
+		t.Run(string(k), func(t *testing.T) {
+			w := window(t, 1000, 736)
+			w.EnableAccess(true)
+			w.activate(t, "1/sound")
+			w.assisted(w.accessItem(t, "slider", "Master tempo").ID, "press", "")
+			tempo := w.accessItem(t, "editor", "Master tempo")
+			line := w.accessItem(t, "editor", "Track 1 notation")
+			w.insertRune('9')
+			w.QueueAccess(AccessAction{
+				ID: line.ID, FromField: tempo.ID, Action: "select", Before: line.Value,
+				Selection: TextRange{2, 3},
+			})
+			w.router.Queue(key.CompositionEvent{Start: -1, End: -1},
+				key.EditEvent{Range: key.Range{Start: 1, End: 1}, Text: "g"},
+				key.SelectionEvent{Start: 2, End: 2})
+			w.queueShortcut(k, 0)
+			for range 5 {
+				w.frame()
+			}
+			if got := w.accessItem(t, "editor", "Track 1 notation"); got.Focused || got.Value != "X.g.x.." {
+				t.Fatal("expected to leave the line after editing the selected step", got)
+			}
+			if w.number != nil || w.session.Editor.Pattern().BPM != 100 {
+				t.Fatal("an incomplete tempo change should leave the original speed")
+			}
+			if k == key.NameTab {
+				w.wantFocus(t, "1/limbEither hand")
+			} else if !w.router.Source().Focused(idleInput{}) {
+				t.Fatal("Escape did not leave the field")
+			}
+		})
+	}
+}
+
 func TestTypeAfterReaderReplacement(t *testing.T) {
 	w := window(t, 820, 480)
 	w.EnableAccess(true)

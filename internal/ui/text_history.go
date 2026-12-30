@@ -105,7 +105,7 @@ func (h *textHistory) record(e *widget.Editor, changed bool, typed time.Time) {
 func (h *textHistory) step(e *widget.Editor, access *accessState, delta int) {
 	// A reader can send a selection and replacement before the next
 	// frame. Keep Undo behind those edits and tied to the same field.
-	if access != nil && len(access.pending) > 0 && access.ids[e] != 0 {
+	if access.beforeKeys(e) && access.ids[e] != 0 {
 		access.pending = append(access.pending, accessEvent{
 			AccessAction: AccessAction{ID: access.ids[e]},
 			moveText:     func() bool { return h.move(e, delta) },

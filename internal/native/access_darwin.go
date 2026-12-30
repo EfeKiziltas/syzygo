@@ -80,15 +80,15 @@ func fieldText(data unsafe.Pointer, length C.size_t) string {
 }
 
 //export syzygoAccessAction
-func syzygoAccessAction(serial C.uint64_t, action *C.char, value unsafe.Pointer, length C.size_t) {
+func syzygoAccessAction(serial C.uint64_t, action *C.char, value unsafe.Pointer, length C.size_t, previous C.uint64_t) {
 	deliver(message{access: ui.AccessAction{
-		ID: uint64(serial), Action: C.GoString(action), Value: fieldText(value, length),
+		ID: uint64(serial), FromField: uint64(previous), Action: C.GoString(action), Value: fieldText(value, length),
 	}})
 }
 
 //export syzygoAccessSelection
 func syzygoAccessSelection(serial C.uint64_t, before unsafe.Pointer, length, start, end C.size_t,
-	replacement unsafe.Pointer, size C.size_t, replace C.int) {
+	replacement unsafe.Pointer, size C.size_t, replace C.int, previous C.uint64_t) {
 	text := fieldText(before, length)
 	from, ok := runeOffset(text, int(start))
 	to, valid := runeOffset(text, int(end))
@@ -96,7 +96,7 @@ func syzygoAccessSelection(serial C.uint64_t, before unsafe.Pointer, length, sta
 		return
 	}
 	action := ui.AccessAction{
-		ID: uint64(serial), Action: "select", Before: text,
+		ID: uint64(serial), FromField: uint64(previous), Action: "select", Before: text,
 		Selection: ui.TextRange{Start: from, End: to},
 	}
 	// Empty replacement data deletes the selection.

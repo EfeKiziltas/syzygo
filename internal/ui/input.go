@@ -171,7 +171,7 @@ func (v *View) readNotation(gtx layout.Context, r *rowState, notation fieldFocus
 			notation |= leavingField
 		}
 	}
-	v.readPatternKeys(gtx, &r.notation, &r.history, notation, func(entry *fieldValue) {
+	done := v.readPatternKeys(gtx, &r.notation, &r.history, notation, func(entry *fieldValue) {
 		if value := entry.draft(); value != r.last {
 			v.beginEdit(&r.notation, gtx.Now)
 			r.last = value
@@ -179,19 +179,25 @@ func (v *View) readNotation(gtx layout.Context, r *rowState, notation fieldFocus
 			gtx.Execute(op.InvalidateCmd{})
 		}
 	})
+	if done && gtx.Focused(&r.notation) {
+		v.releaseFocus(gtx)
+	}
 }
 
 // Save on a named pattern leaves the field open. If the drummer keeps
 // typing, take the snapshot before that next edit. A trailing Save still
 // waits for other controls, such as a pad tapped during this frame.
 func (v *View) readPatternKeys(gtx layout.Context, e *widget.Editor, h *textHistory, focus fieldFocus, commit func(*fieldValue)) bool {
+	if v.access != nil && v.access.leaving == e {
+		focus |= leavingField
+	}
 	var save func(bool)
 	if v.lab == nil && !v.busy && v.session.Path != "" {
 		queued := len(v.menuEvents) != 0
 		save = func(more bool) {
 			// A reader press opening this field has already landed.
 			// Only earlier actions still in the queue take precedence.
-			if more && !queued && (v.access == nil || len(v.access.pending) == 0) {
+			if more && !queued && !v.access.beforeKeys(e) {
 				v.save()
 				return
 			}

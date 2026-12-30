@@ -98,6 +98,9 @@ func (v *View) keepReaderKeys(gtx layout.Context) {
 	if last == nil {
 		return
 	}
+	if last.FromField != 0 {
+		v.finishReaderField(gtx, last.FromField)
+	}
 	if name := v.collectReader(gtx, item, &last.typing); name != "" {
 		file := accessEvent{menu: MenuAction{Version: v.menuVersion, Name: name}}
 		v.collectReader(gtx, nil, &file.typing)
@@ -120,6 +123,48 @@ func (v *View) asksPath(name string) bool {
 	return false
 }
 
+// Pressing a different control ends text composition through AppKit.
+// Put all keys up to that point in the old editor's normal input batch.
+// Only the matching editor can hand later typing to the new field.
+func (v *View) finishReaderField(gtx layout.Context, id uint64) {
+	k := v.textInput
+	if k == nil || !gtx.Focused(k.field) || v.access.ids[k.field] != id {
+		return
+	}
+	filters := []event.Filter{key.FocusFilter{Target: k.field}}
+	filters = append(filters, editCommands...)
+	if v.session.Path != "" && v.lab == nil && !v.busy {
+		filters = append(filters, namedSave)
+	}
+	editing := false
+	for {
+		e, ok := gtx.Event(filters...)
+		if !ok {
+			return
+		}
+		k.batch = append(k.batch, e)
+		switch msg := e.(type) {
+		case key.EditEvent:
+			editing = true
+		case key.SelectionEvent:
+			editing = false
+		case key.CompositionEvent:
+			// Gio also clears composition inside a normal insertion,
+			// between the edit and the new selection.
+			if !editing && msg.Start < 0 {
+				v.access.leaving = k.field
+				return
+			}
+		}
+	}
+}
+
+// Save and Undo before the end of composition still belong to the
+// previous field, ahead of the reader request that took focus away.
+func (a *accessState) beforeKeys(e *widget.Editor) bool {
+	return a != nil && a.leaving != e && len(a.pending) > 0
+}
+
 // A nil item denotes the filename. AppKit handles its own keyboard
 // input, so consume stray keys from Gio while a sheet is opening.
 func (v *View) collectReader(gtx layout.Context, item *AccessItem, dest *readerKeys) string {
@@ -127,8 +172,11 @@ func (v *View) collectReader(gtx layout.Context, item *AccessItem, dest *readerK
 	var b readerBatch
 	filters := []event.Filter{key.FocusFilter{Target: tag}}
 	if item != nil {
-		// Leave a different focused field its own last digits.
-		if _, ok := tag.(*widget.Editor); tag == nil || ok && v.access.ids[tag] != item.ID {
+		if tag == nil {
+			return ""
+		}
+		// Until the old field has finished, its last digits stay there.
+		if field, ok := tag.(*widget.Editor); ok && field != v.access.leaving && v.access.ids[field] != item.ID {
 			return ""
 		}
 	}
@@ -142,7 +190,9 @@ func (v *View) collectReader(gtx layout.Context, item *AccessItem, dest *readerK
 		if v.lab == nil && !v.busy && !v.modalOpen() {
 			filters = append(filters, saveKey, openKey, exportKey, overviewKey)
 		}
-		if item.Role == "slider" {
+		// Tab and Escape after a change of editor follow the new
+		// field. An earlier Escape can still close track settings.
+		if item.Role == "slider" || v.access.leaving != nil {
 			filters = append(filters, leavingKeys...)
 		}
 	}

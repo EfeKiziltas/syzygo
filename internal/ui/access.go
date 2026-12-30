@@ -41,6 +41,9 @@ type TextRange struct{ Start, End int }
 type AccessAction struct {
 	ID            uint64
 	Action, Value string
+	// FromField identifies the editor where AppKit ended composition
+	// when the reader moved to a different control.
+	FromField uint64
 	// A selection or replacement applies only to the text the reader saw.
 	Before    string
 	Selection TextRange
@@ -81,6 +84,7 @@ type accessState struct {
 	items, previous   []AccessItem
 	pending           []accessEvent
 	text              readerInput
+	leaving           *widget.Editor
 	resetFocus        bool
 	tabs              int
 	ready, committing bool
@@ -253,6 +257,7 @@ func (c canvas) finishAccess(top int, heights []int, refresh bool) {
 	defer a.reset()
 	// Any keys not taken by the original field have now expired.
 	a.text = readerInput{}
+	a.leaving = nil
 	a.resetFocus = false
 	a.tabs = 0
 	// Keep the last published layer for comparison even if the native
