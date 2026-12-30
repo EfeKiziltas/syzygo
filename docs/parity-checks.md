@@ -419,6 +419,24 @@ notation fixture shows the unknown symbol and all four allowed choices
 below the editor with the key above it. [Bounds checks](../internal/ui/detail_test.go)
 cover this placement at 820 × 480 and 1000 × 736.
 
+At `77acdbb` the arrow for choosing a sound could land on the last W
+of `WWW`. With `Çıngırak` the gap could reach 41 points. The
+[track heading check](../internal/ui/labels_test.go) compares each
+heading with the same text drawn without the arrow. All 12 cases at
+three scales failed with the old spacing. At `da6f3f9` all passed.
+Another 810 comparisons used 27 names, six widths and five scales.
+The gap measured 5–10 points. In 2,080 Gio clicks near the right
+edge, the intended settings opened and closed each time.
+
+The hover hint could also cut off a wide name. Two 14-letter names
+needed 309 pixels in a 237-pixel hint. In the compact window Gio
+reported the bounds of **Track 1 settings** to 16 pixels beyond
+the right edge. The [hint checks](../internal/ui/labels_test.go)
+measure the full label, check the window edges and wrap a long WAV
+filename. Across 150 hovers at three widths and five scales the
+labels fitted. In 1,440 placements the hints stayed inside the
+window and clear of the control they described.
+
 [Input tests](../internal/ui/input_test.go) simulate a final digit arriving
 with a pointer click on Save, a slider release arriving with a programmatic
 Save, and a final character on Play and Quit. They reopen the saved file
@@ -691,6 +709,9 @@ In 768 more trials with Mac shortcuts on Linux, decrease volume,
 invoke Open, click Mute and request another decrease. Vary the
 redraws and open by mouse, keyboard or reader. After Cancel the
 ride stayed unmuted at 79%. Undo restored 80%.
+On [both Macs at `9c678a4`](https://github.com/EfeKiziltas/syzygo/actions/runs/52736741256)
+the AppKit check repeated the late click and adjustment after Open.
+Both Macs kept only the change before Open.
 
 At `9c678a4` six of eight [fader tests](../internal/ui/reader_slide_test.go)
 failed. Lowering volume through accessibility, saving and clicking
@@ -708,6 +729,11 @@ editor. Undo still reversed the whole drag. With Mac key bindings
 on Linux, 800 more timings matched. In 384 trials at three widths
 and two display scales, a press at the left end, Command-S and
 release at the right gave 0% on disk and 100% in the editor.
+At `a0dceee` [Apple silicon](https://github.com/EfeKiziltas/syzygo/actions/runs/52740380831/job/163239767059)
+and [Intel](https://github.com/EfeKiziltas/syzygo/actions/runs/52740380831/job/163239767261)
+both reopened the 0% file after the release at 100%. The first Undo
+restored the earlier reader adjustment to 79%, the second the original
+80%. These tests ran from source after the packaging job was cancelled.
 
 At `4298e2b`, a pad, Save and immediate typing could reach the editor
 out of order. In a private Linux window, three of eight trials saved
@@ -1819,6 +1845,21 @@ the first renders took 162 and 110 µs. The clock still jumped once
 per launch, before Play in one run and during playback in the other.
 
 ### The live beat in the Mac window
+
+The [silent live edit check](../internal/native/playback_darwin_test.go)
+raises the master tempo to 101 BPM, replaces the first ride accent
+with a ghost, undoes the ghost, then undoes the tempo. Check the
+playing plan as well as the notation. The clock must keep advancing,
+the ride must stay with the master and the signal must stay silent.
+The [Mac test instructions](../TESTING.md#check-appkit-on-a-mac)
+explain how to run it with Core Audio.
+
+In a separate Linux simulation, use 64, 256 and 512 frames per buffer
+at 8, 44.1, 48, 88.2, 96 and 192 kHz. Let the preparation worker
+finish before advancing through the first beat. Play twice per
+configuration. All 144 edits reached the mixer and the display,
+first with keyboard Undo and again with Mac key bindings and menu
+Undo. These checks simulated the device and used Gio's event router.
 
 The [Intel run at `218be9c`](https://github.com/EfeKiziltas/syzygo/actions/runs/52554625403/job/162609668042)
 reported 50 underruns by 4.316 beats. The next reading was at 6.396,
