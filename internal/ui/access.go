@@ -484,7 +484,7 @@ func (t *accessTarget) deliver(c canvas, cmd accessEvent, site focusSite) bool {
 	// the reader returns to the field in this frame.
 	a := c.access
 	a.resetFocus = a.resetFocus || !focused
-	if t.item.Role == "editor" || len(cmd.typing) > 0 && t.item.takesTyping(cmd.Action) {
+	if t.item.takesTyping(cmd.Action) {
 		a.text = readerInput{id: cmd.ID, batches: cmd.typing, stale: stale}
 	}
 	return true

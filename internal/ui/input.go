@@ -84,10 +84,26 @@ func (v *View) readInputs(gtx layout.Context) {
 		v.trackDrag(gtx, d.tag, d.integer, d.span)
 	}
 	r := v.rows[v.inspector]
-	if v.readTaps(gtx, r) {
-		return
+	previous := v.nav.focused(gtx)
+	var first pointer.Event
+	var changed bool
+	readTaps := v.canReadTaps()
+	if readTaps {
+		down := v.saveNotice.down
+		changed, first = v.nextChange(gtx, previous, true)
+		if first.Kind != 0 && v.startTap(gtx, down, first) && v.readTaps(gtx, r) {
+			return
+		}
 	}
-	number, notation, click := v.fieldTransfer(gtx, r)
+	var number, notation fieldFocus
+	var click pointer.Event
+	if changed || v.nav.file.Name != "" {
+		number, notation = v.leaveField(gtx, previous, r)
+	} else {
+		// Only look for shortcuts when the first pass stopped at
+		// a pointer event or left input for the reader.
+		number, notation, click = v.fieldTransfer(gtx, r, !readTaps || first.Kind != 0)
+	}
 	if v.number != nil {
 		v.number.seen = false
 		v.readNumber(gtx, number)
@@ -97,9 +113,12 @@ func (v *View) readInputs(gtx layout.Context) {
 	}
 	if notation&enteringField != 0 && v.saveNotice.down.Kind == pointer.Press && v.tapAfterField(gtx) {
 		v.releaseFocus(gtx)
-		v.readNotation(gtx, r, notation|leavingField|toTap)
+		v.readNotation(gtx, r, notation|leavingField|keysOnly)
 		v.finishTaps(gtx)
 		return
+	}
+	if v.nav.file.Name != "" && notation&enteringField != 0 {
+		notation |= leavingField
 	}
 	v.readNotation(gtx, r, notation)
 }
@@ -112,23 +131,9 @@ func (v *View) finishFirstNumber(gtx layout.Context, r *rowState, first pointer.
 	if site.tag == nil {
 		return false
 	}
-	next := fieldClick(gtx, r)
-	var target event.Tag
-	focus := enteringField | leavingField | fromButton
-	switch next.Kind {
-	case pointer.Press:
-		target = &r.notation
-	case pointer.Release:
-		target = v.nav.numberAt(next).tag
-		if target == nil || target == site.tag {
-			return false
-		}
-	default:
-		if !v.tapAfterField(gtx) {
-			return false
-		}
-		target = idleInput{}
-		focus |= toTap
+	target, focus := v.afterNumber(gtx, r, site)
+	if target == nil {
+		return false
 	}
 	w := v.controls[site.id]
 	if w == nil || &w.Clickable != site.tag || !w.Clicked(gtx) {
@@ -146,12 +151,12 @@ func (v *View) finishFirstNumber(gtx layout.Context, r *rowState, first pointer.
 	if v.released != &w.drag {
 		v.endEdit()
 		v.number = newNumber(site.id, n)
-		v.readNumber(gtx, focus)
+		v.readNumber(gtx, enteringField|leavingField|fromButton|focus)
 	}
-	if focus&toTap != 0 {
+	if focus&keysOnly != 0 {
 		v.finishTaps(gtx)
 	}
-	return next.Kind == pointer.Press
+	return r != nil && target == &r.notation
 }
 
 func (v *View) readNotation(gtx layout.Context, r *rowState, notation fieldFocus) {
@@ -166,7 +171,7 @@ func (v *View) readNotation(gtx layout.Context, r *rowState, notation fieldFocus
 		return
 	}
 	r.syncNotation(p.Tracks[i].Notation(), true)
-	if notation&enteringField != 0 {
+	if notation&enteringField != 0 && v.nav.file.Name == "" {
 		if fieldClick(gtx, r).Kind == pointer.Release {
 			gtx.Execute(key.FocusCmd{Tag: fieldButton{}})
 			notation |= leavingField
@@ -193,6 +198,11 @@ func (v *View) readNotation(gtx layout.Context, r *rowState, notation fieldFocus
 func (v *View) readPatternKeys(gtx layout.Context, e *widget.Editor, h *textHistory, focus fieldFocus, commit func(*fieldValue)) bool {
 	if v.access != nil && v.access.unmarked == e {
 		focus |= leavingField
+	}
+	// Even a mouse leaving the old field can advance Gio past the
+	// first letter of a filename. Finish the keys in the old field.
+	if v.nav.file.Name != "" {
+		focus |= keysOnly
 	}
 	var save func(bool)
 	if v.lab == nil && !v.busy && v.session.Path != "" {

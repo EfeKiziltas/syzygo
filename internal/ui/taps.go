@@ -79,6 +79,9 @@ type tapTarget struct {
 
 func (v *View) tapAt(p pointer.Event) tapTarget {
 	site := v.nav.at(p)
+	if site.id == "play" {
+		return tapTarget{command: site.id}
+	}
 	if s := v.sliders[site.id]; s != nil && &s.tag == site.tag && site.adjustment > 0 {
 		return tapTarget{slider: s, adjustment: site.adjustment}
 	}
@@ -111,17 +114,14 @@ func (v *View) buttonTap(site focusSite) tapTarget {
 // same field. Close the first edit at the press. Return true when a
 // number has already reopened, so the caller leaves its typing alone.
 func (v *View) readTaps(gtx layout.Context, r *rowState) bool {
-	if !v.startTap(gtx) {
-		return false
-	}
 	previous := v.number
 	if v.textFocused(gtx) {
 		number := previous != nil && gtx.Focused(&previous.field)
 		v.releaseFocus(gtx)
 		if number {
-			v.readNumber(gtx, leavingField|toTap)
+			v.readNumber(gtx, leavingField|keysOnly)
 		} else {
-			v.readNotation(gtx, r, leavingField|toTap)
+			v.readNotation(gtx, r, leavingField|keysOnly)
 		}
 	}
 	field := v.finishTaps(gtx)
@@ -143,19 +143,11 @@ func (v *View) canReadTaps() bool {
 
 // The notice follows each press and release independently of Save.
 // Use it to stop typing at the first tap, including after a caret move.
-func (v *View) startTap(gtx layout.Context) bool {
-	if !v.canReadTaps() {
-		return false
-	}
-	down := v.saveNotice.down
-	p := v.saveNotice.next(gtx)
+func (v *View) startTap(gtx layout.Context, down, p pointer.Event) bool {
 	// A button held across frames can be released over empty space.
 	// Keep any following Save ahead of a fresh click on that button.
 	if p.Kind == pointer.Release && down.Kind == pointer.Press && v.tapAt(down).button != nil {
 		return true
-	}
-	if p.Kind == 0 {
-		return false
 	}
 	if field, ok := v.nav.at(p).tag.(*widget.Editor); ok && gtx.Focused(field) {
 		return v.tapAfterField(gtx)
@@ -167,19 +159,27 @@ func (v *View) tapAfterField(gtx layout.Context) bool {
 	if !v.canReadTaps() {
 		return false
 	}
-	p := v.saveNotice.next(gtx)
-	if p.Kind == pointer.Release {
-		p = v.saveNotice.next(gtx)
+	if v.saveNotice.down.Kind == pointer.Press {
+		v.saveNotice.next(gtx)
+	}
+	changed, p := v.nextChange(gtx, v.nav.focused(gtx), true)
+	if changed {
+		return false
 	}
 	if p.Kind != pointer.Press || v.tapAt(p) == (tapTarget{}) {
 		return false
 	}
-	// The field keeps its real click. Retire only the markers for
-	// that click, leaving subsequent taps and commands in order.
+	retireFieldTap(gtx)
+	return true
+}
+
+// The field keeps its real click. Retire only the markers for
+// that click, leaving subsequent taps and commands in order.
+func retireFieldTap(gtx layout.Context) {
 	for {
 		ev, ok := gtx.Event(tapEvents)
 		if !ok || ev.(pointer.Event).Kind == pointer.Release {
-			return true
+			return
 		}
 	}
 }
@@ -212,17 +212,16 @@ func (v *View) tapRelease(down, up pointer.Event) (focusSite, pointer.Event) {
 // press or command, leaving the trailing click for its usual widget.
 // Stop at the next field and return its editor if already on screen.
 func (v *View) finishTaps(gtx layout.Context) *widget.Editor {
-	var save event.Filter
-	if v.session.Path != "" && !v.busy {
-		save = namedSave
-	}
 	var press, pending pointer.Event
 	c := canvas{View: v, gtx: gtx}
 	previous := v.nav.focused(gtx)
-	filters := [3 + len(adjustmentKeys)]event.Filter{
-		tapEvents, save, undoKey,
+	filters := [6 + len(adjustmentKeys)]event.Filter{
+		tapEvents, undoKey, saveKey, openKey, exportKey, overviewKey,
 	}
-	n := 3
+	n := 2
+	if !v.busy {
+		n = 6
+	}
 	if previous.adjustment > 0 {
 		n += copy(filters[n:], adjustmentKeys[:])
 	}
@@ -236,7 +235,7 @@ func (v *View) finishTaps(gtx layout.Context) *widget.Editor {
 				c.editKey(previous, k)
 				continue
 			}
-			if k.State != key.Press {
+			if !v.filePress(gtx, k) {
 				continue
 			}
 		}
@@ -246,6 +245,10 @@ func (v *View) finishTaps(gtx layout.Context) *widget.Editor {
 		}
 		switch p := ev.(type) {
 		case key.Event:
+			if v.asksPath(fileCommand(p)) {
+				v.deferFileKey(gtx, previous, p)
+				return nil
+			}
 			if p.Name == "S" {
 				v.save()
 			} else {
@@ -256,8 +259,12 @@ func (v *View) finishTaps(gtx layout.Context) *widget.Editor {
 			case pointer.Press:
 				previous = focusSite{}
 				site := v.nav.at(p)
-				if e, ok := site.tag.(*widget.Editor); ok || site.opensField {
+				if e, ok := site.tag.(*widget.Editor); ok {
 					return e
+				}
+				if site.opensField {
+					v.fileClick(gtx, p)
+					return nil
 				}
 				press = p
 				if p.Buttons.Contain(pointer.ButtonSecondary) || v.tapAt(p).slider != nil {
@@ -275,6 +282,10 @@ func (v *View) finishTaps(gtx layout.Context) *widget.Editor {
 
 func (v *View) finishTap(gtx layout.Context, press pointer.Event) {
 	target := v.tapAt(press)
+	if target.command == "play" {
+		canvas{View: v, gtx: gtx}.playClick()
+		return
+	}
 	if s := target.slider; s != nil {
 		n := v.nav.adjustments[target.adjustment-1].bind(canvas{View: v, gtx: gtx})
 		if n.set != nil {
@@ -328,5 +339,62 @@ func (target tapTarget) apply(c canvas, secondary bool) {
 	} else if !secondary {
 		n := w.step.source.bind(c.View)
 		n.add(w.step.delta)
+	}
+}
+
+// Recognise the release on the original file button. The first
+// complete click owns the sheet, regardless of toolbar layout.
+func (v *View) fileClick(gtx layout.Context, p pointer.Event) bool {
+	site := v.nav.at(p)
+	if !site.opensField || !v.asksPath(site.id) || !v.canReadTaps() {
+		return false
+	}
+	var down pointer.Event
+	if p.Kind == pointer.Press {
+		down = p
+	}
+	for {
+		ev, ok := gtx.Event(tapEvents)
+		if !ok {
+			return false
+		}
+		next := ev.(pointer.Event)
+		if next.Kind == pointer.Press {
+			down = next
+			continue
+		}
+		hit, click := v.tapRelease(down, next)
+		down = pointer.Event{}
+		if click.Kind == 0 || hit.tag != site.tag {
+			continue
+		}
+		if !v.controls[site.id].Clicked(gtx) {
+			return false
+		}
+		v.menuEvents = append(v.menuEvents, MenuAction{Name: site.id, Version: v.menuVersion, pointer: true})
+		return true
+	}
+}
+
+// A reader edit can delay the sheet for another frame. Retire
+// clicks on controls the sheet is about to cover. Keep Stop live.
+func (v *View) coveredTap(gtx layout.Context, down *pointer.Event, p pointer.Event) {
+	if p.Kind == pointer.Press {
+		*down = p
+		site := v.nav.at(p)
+		if s := v.sliders[site.id]; s != nil && &s.tag == site.tag {
+			gtx.Event(presses(&s.drag))
+		} else if w := v.enabledButton(site); w != nil && !(site.id == "play" && v.session.WantPlay) {
+			gtx.Event(presses(&w.secondary))
+			if site.adjustment != 0 {
+				gtx.Event(presses(&w.drag))
+			}
+		}
+		return
+	}
+	site, click := v.tapRelease(*down, p)
+	*down = pointer.Event{}
+	if click.Kind != 0 && !(site.id == "play" && v.session.WantPlay) {
+		v.controls[site.id].Clicked(gtx)
 	}
 }

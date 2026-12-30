@@ -41,6 +41,7 @@ type navigation struct {
 	space, enter             buttonKey
 	readerPress              *widget.Clickable
 	file                     key.Event
+	queuedFile               bool // The key has already queued the request.
 	block                    struct{ marker byte }
 }
 

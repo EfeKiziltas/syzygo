@@ -112,14 +112,25 @@ func firstPointer(gtx layout.Context, filters ...event.Filter) pointer.Event {
 
 // Separate earlier input from the new field. A held press already
 // ends the previous edit even if the click has yet to complete.
-func (v *View) fieldTransfer(gtx layout.Context, r *rowState) (number, notation fieldFocus, click pointer.Event) {
+func (v *View) fieldTransfer(gtx layout.Context, r *rowState, readKeys bool) (number, notation fieldFocus, click pointer.Event) {
 	click = fieldClick(gtx, r)
 	previous := v.nav.focused(gtx)
 	if click.Kind != 0 || firstPointer(gtx, presses(fieldButton{})).Kind == pointer.Press {
 		gtx.Execute(key.FocusCmd{Tag: fieldButton{}})
-	} else if !v.nextField(gtx, previous) {
+	} else if !readKeys || !v.nextField(gtx, previous) {
 		return sameField, sameField, click
 	}
+	number, notation = v.leaveField(gtx, previous, r)
+	if click.Kind == pointer.Press {
+		gtx.Execute(key.FocusCmd{Tag: &r.notation})
+		notation = enteringField | pressedField
+	} else if click.Kind == pointer.Release {
+		v.fileClick(gtx, click)
+	}
+	return number, notation, click
+}
+
+func (v *View) leaveField(gtx layout.Context, previous focusSite, r *rowState) (number, notation fieldFocus) {
 	switch {
 	case v.number != nil && previous.tag == &v.number.field:
 		number = leavingField
@@ -128,11 +139,7 @@ func (v *View) fieldTransfer(gtx layout.Context, r *rowState) (number, notation 
 	case previous.tag != nil:
 		v.leaveControl(gtx, previous)
 	}
-	if click.Kind == pointer.Press {
-		gtx.Execute(key.FocusCmd{Tag: &r.notation})
-		notation = enteringField | pressedField
-	}
-	return number, notation, click
+	return number, notation
 }
 
 // Finish the field's focus events before Gio processes the click.
@@ -144,27 +151,35 @@ func (v *View) finishFieldClick(gtx layout.Context, e *widget.Editor) {
 		// them before Gio can defer them past a quick cancellation.
 		c := canvas{View: v, gtx: gtx}
 		c.shortcuts(v.nav.file, v.session.Editor.Pattern())
+		v.nav.queuedFile = true
 		v.nav.file = key.Event{}
 		c.discardDialogKeys()
 	}
 	gtx.Event(key.FocusFilter{Target: e})
 }
 
+func (v *View) nextField(gtx layout.Context, previous focusSite) bool {
+	changed, _ := v.nextChange(gtx, previous, false)
+	return changed
+}
+
 // Find the first change of field. Return can open a number, then
 // Save As can start a filename, all before the next redraw. Stop at
 // each change so the previous control only sees its own keystrokes.
-func (v *View) nextField(gtx layout.Context, previous focusSite) bool {
+// A file shortcut can precede the first press. Read the marker
+// in the same pass or the filename can reach the old editor.
+func (v *View) nextChange(gtx layout.Context, previous focusSite, watchTaps bool) (bool, pointer.Event) {
 	files := v.lab == nil && !v.busy && v.nav.file.Name == ""
 	adjusting := previous.adjustment > 0 && v.canReadTaps()
 	button, _ := previous.tag.(*widget.Clickable)
 	activate := previous.opensField && button != nil
 	if activate {
 		if button == v.nav.readerPress {
-			return false
+			return false, pointer.Event{}
 		}
 		v.nav.keepPress(button)
-	} else if !files && !adjusting {
-		return false
+	} else if !files && !adjusting && !watchTaps {
+		return false, pointer.Event{}
 	}
 	save := saveKey
 	if v.session.Path != "" && !adjusting {
@@ -172,11 +187,15 @@ func (v *View) nextField(gtx layout.Context, previous focusSite) bool {
 		save.Required, save.Optional = key.ModShortcut|key.ModShift, 0
 	}
 	// Keep the filters on the stack, including while a fader is focused.
-	var filters [4 + 2 + 1 + len(adjustmentKeys)]event.Filter
+	var filters [4 + 2 + 2 + len(adjustmentKeys)]event.Filter
 	n := 0
 	if files {
 		filters[0], filters[1], filters[2], filters[3] = save, openKey, exportKey, overviewKey
 		n = 4
+	}
+	if watchTaps {
+		filters[n] = v.saveNotice.filter()
+		n++
 	}
 	if activate {
 		filters[n] = withRelease(button, key.NameReturn)
@@ -192,7 +211,13 @@ func (v *View) nextField(gtx layout.Context, previous focusSite) bool {
 	for {
 		ev, ok := gtx.Event(filters[:n]...)
 		if !ok {
-			return false
+			return false, pointer.Event{}
+		}
+		if p, ok := ev.(pointer.Event); ok {
+			if v.saveNotice.track(p) {
+				return false, p
+			}
+			continue
 		}
 		k := ev.(key.Event)
 		if adjusting && c.editKey(previous, k) {
@@ -200,21 +225,32 @@ func (v *View) nextField(gtx layout.Context, previous focusSite) bool {
 		}
 		if k.Name == key.NameReturn || k.Name == key.NameSpace {
 			if v.nav.activate(k, button) {
+				// Return and Space have pressed the button. Put the file
+				// request ahead of any later click in the same frame.
+				if v.asksPath(previous.id) && v.canReadTaps() && button.Clicked(gtx) {
+					v.menuEvents = append(v.menuEvents, MenuAction{Name: previous.id, Version: v.menuVersion})
+					v.nav.last = previous
+					v.nav.queuedFile = true
+				}
 				gtx.Execute(key.FocusCmd{Tag: fieldButton{}})
-				return true
+				return true, pointer.Event{}
 			}
 			continue
 		}
 		if v.filePress(gtx, k) {
-			k.State = key.Press
-			v.nav.file = k
-			if previous.tag != nil && previous.tag != (idleInput{}) {
-				v.nav.last = previous
-			}
-			gtx.Execute(key.FocusCmd{Tag: fileInput{}})
-			return true
+			v.deferFileKey(gtx, previous, k)
+			return true, pointer.Event{}
 		}
 	}
+}
+
+func (v *View) deferFileKey(gtx layout.Context, previous focusSite, k key.Event) {
+	k.State = key.Press
+	v.nav.file = k
+	if previous.tag != nil && previous.tag != (idleInput{}) {
+		v.nav.last = previous
+	}
+	gtx.Execute(key.FocusCmd{Tag: fileInput{}})
 }
 
 // AppKit sends both halves together. Its text interpreter can consume
@@ -302,4 +338,37 @@ func (c canvas) controlKey(site *focusSite, button *widget.Clickable, k key.Even
 		}
 	}
 	return ""
+}
+
+// A second field, a file command and a tap can all end a number
+// before it has appeared. Stop reading at the first one.
+func (v *View) afterNumber(gtx layout.Context, r *rowState, site focusSite) (event.Tag, fieldFocus) {
+	if v.canReadTaps() && v.saveNotice.down.Kind == pointer.Press {
+		v.saveNotice.next(gtx) // release of this number
+		changed, tap := v.nextChange(gtx, focusSite{}, true)
+		if changed {
+			v.nav.last = site
+			return fileInput{}, 0
+		}
+		if tap.Kind != pointer.Press {
+			return nil, 0
+		}
+		if v.tapAt(tap) != (tapTarget{}) {
+			retireFieldTap(gtx)
+			return idleInput{}, keysOnly
+		}
+	}
+	next := fieldClick(gtx, r)
+	switch next.Kind {
+	case pointer.Press:
+		return &r.notation, 0
+	case pointer.Release:
+		if v.fileClick(gtx, next) {
+			return fileInput{}, 0
+		}
+		if tag := v.nav.numberAt(next).tag; tag != site.tag {
+			return tag, 0
+		}
+	}
+	return nil, 0
 }

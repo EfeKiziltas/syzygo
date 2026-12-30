@@ -85,7 +85,7 @@ const (
 	leavingField  fieldFocus = 1 << 1
 	pressedField  fieldFocus = 1 << 2
 	fromButton    fieldFocus = 1 << 3
-	toTap         fieldFocus = 1 << 4
+	keysOnly      fieldFocus = 1 << 4 // leave later pointer input for its own control
 )
 
 // One field can receive several groups of edits between two redraws.
@@ -183,7 +183,7 @@ func (v *View) readKeys(gtx layout.Context, e *widget.Editor, h *textHistory, fo
 	}
 	// Apply the click before keys that depend on its selection. When
 	// leaving for a tap, keep any later click for the return to this field.
-	if focus&toTap == 0 || click >= 0 || focus&pressedField != 0 {
+	if focus&keysOnly == 0 || click >= 0 || focus&pressedField != 0 {
 		u.read(gtx, len(batch) == 0, actions)
 	}
 	if len(batch) > 0 {
@@ -210,9 +210,9 @@ func (k *textKeys) collect(gtx layout.Context, focus fieldFocus, actions fieldAc
 	}
 	if actions.save != nil {
 		filters = append(filters, namedSave)
-		// When focus ends on a tap, its markers and subsequent
-		// commands belong together in finishTaps.
-		if focus&toTap == 0 {
+		// After a tap or file request, keep later pointer events
+		// with the new control.
+		if focus&keysOnly == 0 {
 			filters = append(filters, presses(savePress{}))
 		}
 	}

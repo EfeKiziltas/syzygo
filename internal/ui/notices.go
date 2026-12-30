@@ -135,21 +135,28 @@ type saveNotice struct {
 	visible bool
 }
 
+func (s *saveNotice) filter() pointer.Filter {
+	return pointer.Filter{Target: s, Kinds: pointer.Press | pointer.Release}
+}
+
+func (s *saveNotice) track(p pointer.Event) bool {
+	s.down = pointer.Event{}
+	if p.Kind == pointer.Press {
+		s.down = p
+	}
+	return p.Kind == pointer.Press || p.Kind == pointer.Release
+}
+
 func (s *saveNotice) next(gtx layout.Context) pointer.Event {
 	if !gtx.Enabled() {
 		s.down = pointer.Event{}
 	}
 	for {
-		ev, ok := gtx.Event(pointer.Filter{Target: s, Kinds: pointer.Press | pointer.Release})
+		ev, ok := gtx.Event(s.filter())
 		if !ok {
 			return pointer.Event{}
 		}
-		p := ev.(pointer.Event)
-		s.down = pointer.Event{}
-		if p.Kind == pointer.Press {
-			s.down = p
-		}
-		if p.Kind == pointer.Press || p.Kind == pointer.Release {
+		if p := ev.(pointer.Event); s.track(p) {
 			return p
 		}
 	}

@@ -224,7 +224,8 @@ func (v *View) Layout(gtx layout.Context) layout.Dimensions {
 		v.readInputs(gtx)
 	}
 	c = c.beginControls()
-	c.playInput()
+	commands := c.gtx
+	c.gtx = c.patternInput()
 	c.fill(box{0, 0, c.width + 1, c.dp(size.Y) + 1}, 0, background)
 
 	y := c.header()
@@ -282,6 +283,7 @@ func (v *View) Layout(gtx layout.Context) layout.Dimensions {
 	c.completeHeights(p, g, heights[:])
 	c.scrollbar(y, heights[:len(p.Tracks)+3], "Tracks and overview")
 
+	c.gtx = commands
 	refresh := c.finishCommands(gtx, before)
 	// Choosing a sound, applying a name or loading a recording can
 	// change a clean pattern. Let those dialogs finish before Quit.
@@ -379,6 +381,7 @@ func (c canvas) finishCommands(gtx layout.Context, initial document.Pattern) boo
 		c.shortcuts(c.nav.file, initial)
 	}
 	c.nav.file = key.Event{}
+	c.nav.queuedFile = false
 	if n := len(c.menuEvents); n != 0 || c.order.drop || c.order.keyMove != 0 {
 		before := c.session.Editor.Pattern()
 		c.finishMove(gtx)
@@ -425,7 +428,7 @@ func (c canvas) shortcuts(file key.Event, before document.Pattern) {
 		until.Target = fileInput{}
 	}
 	var tap pointer.Filter
-	if c.lab == nil {
+	if c.lab == nil && file.Name == "" && !c.fileCommandReady() {
 		tap = tapEvents
 	}
 	for {

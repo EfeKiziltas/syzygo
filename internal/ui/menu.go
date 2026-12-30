@@ -107,12 +107,42 @@ func (v *View) queueCommand(action MenuAction) {
 	v.access.pending = append(v.access.pending, accessEvent{menu: action})
 }
 
-func (c canvas) playInput() {
+// A file command can arrive in the same frame as more presses on
+// the old window. Stop remains available. Leave earlier reader edits
+// enabled until the file command reaches the front of their queue.
+func (c canvas) patternInput() layout.Context {
+	ready := c.fileCommandReady()
+	if !ready && (c.nav.file.Name == "" || c.access.busy()) {
+		c.playInput()
+		return c.gtx
+	}
+	if c.session.WantPlay {
+		c.playClick()
+	}
+	if ready {
+		c.applyMenu(1)
+	}
+	return c.gtx.Disabled()
+}
+
+func (c canvas) fileCommandReady() bool {
+	if len(c.menuEvents) == 0 {
+		return false
+	}
+	first := c.menuEvents[0]
+	return first.pointer || c.nav.queuedFile && c.asksPath(first.Name)
+}
+
+func (c canvas) playClick() {
 	// Read the button from the previous frame before opening a file
 	// sheet. This also paints a fresh Stop target on the Play frame.
 	if c.bound(c.session.WantPlay).takeClick(c.controls["play"]) {
 		c.command(MenuAction{Name: "play"})
 	}
+}
+
+func (c canvas) playInput() {
+	c.playClick()
 	// With no keyboard focus we can read free Space now. Keep the
 	// shortcuts in order and give focused controls first refusal.
 	if !c.modalOpen() && keysFree(c.gtx) {

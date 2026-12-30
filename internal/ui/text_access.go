@@ -323,6 +323,7 @@ func (v *View) collectReader(gtx layout.Context, cmd *accessEvent) MenuAction {
 	switch {
 	case dialog:
 		filters = append([]event.Filter{key.FocusFilter{Target: tag}}, dialogKeys...)
+		filters = append(filters, tapEvents)
 	case !takesTyping:
 		// A press on Mute can leave focus in the notation until the
 		// next layout. Keep the old field from taking a later shortcut.
@@ -358,10 +359,11 @@ func (v *View) collectReader(gtx layout.Context, cmd *accessEvent) MenuAction {
 		if !ok {
 			break
 		}
-		if item == nil && v.nativePanels && cmd.menu.Name != "export" {
-			continue
-		}
 		if p, ok := e.(pointer.Event); ok {
+			if dialog {
+				v.coveredTap(gtx, &down, p)
+				continue
+			}
 			id, action := v.readerTap(gtx, &down, p)
 			if action.Name != "" {
 				file = action
@@ -370,6 +372,9 @@ func (v *View) collectReader(gtx layout.Context, cmd *accessEvent) MenuAction {
 			if id != 0 {
 				cmd.typing.tapped(&b, id)
 			}
+			continue
+		}
+		if item == nil && v.nativePanels && cmd.menu.Name != "export" {
 			continue
 		}
 		if k, ok := e.(key.Event); ok {
