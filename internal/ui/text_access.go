@@ -207,6 +207,11 @@ func (v *View) finishReaderField(gtx layout.Context, prior *accessEvent, first *
 	}
 	batch := readerBatch{selection: a.desktop, focused: active && prior != nil && prior.ID == id}
 	filters := append(v.readerFilters(site.tag), v.readerExitKeys()...)
+	// A paste already delivered before the reader pressed Export
+	// belongs to this filename. Read the reply in the current frame.
+	if active && dest == nil && v.hasPathField() {
+		filters = append(filters, k.pasteFilter())
+	}
 	c := canvas{View: v, gtx: gtx}
 	var button *widget.Clickable
 	var down pointer.Event

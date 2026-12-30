@@ -65,6 +65,10 @@ func (v *View) readerExitKeys() []event.Filter {
 	return leavingKeys
 }
 
+func (k *textKeys) pasteFilter() transfer.TargetFilter {
+	return transfer.TargetFilter{Target: k.clipboard, Type: "application/text"}
+}
+
 func newTextKeys(e *widget.Editor) *textKeys {
 	// Clipboard replies go to this edit alone. Gio can retain the tag
 	// until the reply arrives, so keep it independent of the editor.
@@ -72,7 +76,7 @@ func newTextKeys(e *widget.Editor) *textKeys {
 	k.filters = []event.Filter{
 		key.FocusFilter{Target: e},
 		presses(fieldPress{e}),
-		transfer.TargetFilter{Target: k.clipboard, Type: "application/text"},
+		k.pasteFilter(),
 	}
 	k.filters = append(k.filters, editCommands...)
 
@@ -115,6 +119,7 @@ type fieldActions struct {
 	commit func(*fieldValue)
 	save   func(bool)
 	choice *choiceInput
+	path   *pathInput
 }
 
 func (u *fieldUpdate) read(ctx layout.Context, record bool, actions fieldActions) {
@@ -228,12 +233,22 @@ func (k *textKeys) collect(gtx layout.Context, focus fieldFocus, actions fieldAc
 	if focus&leavingField != 0 {
 		filters = append(filters, leavingKeys...)
 	}
+	if actions.path != nil {
+		for _, w := range actions.path.buttons {
+			if w != nil {
+				filters = append(filters, fileRelease(w))
+			}
+		}
+	}
 	click := -1
 	entered := focus&enteringField == 0
 	for {
 		ev, ok := gtx.Event(filters...)
 		if !ok {
 			return click
+		}
+		if path := actions.path; path != nil && path.afterPress(gtx, ev) {
+			continue
 		}
 		if p, ok := ev.(pointer.Event); ok {
 			if p.Kind == pointer.Press && p.Buttons.Contain(pointer.ButtonPrimary) && focus&pressedField == 0 && click < 0 {
@@ -281,6 +296,9 @@ func (u *fieldUpdate) apply(gtx layout.Context, k *textKeys, batch []event.Event
 	command, shifted := opening || u.desktop != selection(e), false
 	adjust := 0
 	for i, ev := range batch {
+		if actions.path != nil && actions.path.enter && u.submitted {
+			break
+		}
 		if actions.choice != nil && actions.choice.take(ev) {
 			continue
 		}
@@ -376,6 +394,11 @@ func (u *fieldUpdate) apply(gtx layout.Context, k *textKeys, batch []event.Event
 			continue
 		}
 		k.router.Queue(ev)
+		// Let Gio recognise Return, keypad Enter or a submitted line
+		// before a later edit changes the destination.
+		if actions.path != nil && actions.path.enter {
+			u.read(in, false, actions)
+		}
 	}
 	u.read(in, true, actions)
 	k.finish(gtx)

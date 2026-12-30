@@ -1,6 +1,8 @@
 package ui
 
 import (
+	"bytes"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -9,7 +11,84 @@ import (
 	"gioui.org/f32"
 	"gioui.org/io/key"
 	"gioui.org/io/pointer"
+	"gioui.org/io/transfer"
 )
+
+func TestFilenameAtSubmit(t *testing.T) {
+	for _, via := range []string{"mouse", "Return", "keypad Enter", "reader", "paste then reader"} {
+		t.Run(via, func(t *testing.T) {
+			w := window(t, 820, 480)
+			w.EnableAccess(true)
+			w.saveStarter(t)
+			dir := filepath.Dir(w.session.Path)
+			first, later := filepath.Join(dir, "First.mid"), filepath.Join(dir, "Later.mid")
+			w.ask(midiFile)
+			w.frame()
+			w.frame()
+			w.shortcut("A", key.ModShortcut)
+			if via == "paste then reader" {
+				w.shortcut("V", key.ModShortcut)
+				if !w.router.ClipboardRequested() {
+					t.Fatal("missing paste request")
+				}
+				w.router.Queue(transfer.DataEvent{Type: "application/text", Open: func() io.ReadCloser {
+					return io.NopCloser(strings.NewReader(first))
+				}})
+			} else {
+				w.typeBeforeRedraw()(first)
+			}
+			button := w.accessItem(t, "button", "Export")
+			switch via {
+			case "Return":
+				w.queueShortcut(key.NameReturn, 0)
+			case "keypad Enter":
+				w.queueShortcut(key.NameEnter, 0)
+			case "mouse":
+				pt := button.Bounds.Min.Add(button.Bounds.Max).Div(2)
+				w.queueClick(pt.X, pt.Y, pointer.ButtonPrimary, 0)
+			default:
+				w.readerText(AccessAction{ID: button.ID, Action: "press"})
+			}
+			// More text can reach the same field before the next layout.
+			w.queueShortcut("A", key.ModShortcut)
+			w.typeBeforeRedraw()(later)
+			for range 6 {
+				w.frame()
+			}
+			w.finishFile(t)
+			if b, err := os.ReadFile(first); err != nil || !bytes.HasPrefix(b, []byte("MThd")) {
+				t.Fatal("missing MIDI at the submitted path", err)
+			}
+			if _, err := os.Lstat(later); !os.IsNotExist(err) {
+				t.Fatal("export followed later typing", err)
+			}
+		})
+	}
+}
+
+func TestRejectedFilenameKeepsUndo(t *testing.T) {
+	w := window(t, 820, 480)
+	w.saveStarter(t)
+	w.ask(midiFile)
+	w.frame()
+	w.frame()
+	original := w.dialog.path.Text()
+	w.shortcut("A", key.ModShortcut)
+	name := filepath.Join(filepath.Dir(w.session.Path), "Wrong.wav")
+	enter := w.typeBeforeRedraw()
+	enter(name)
+	w.queueShortcut(key.NameReturn, 0)
+	enter(".mid")
+	w.frame()
+	w.frame()
+	if w.dialog == nil || w.dialog.message == "" || w.dialog.path.Text() != name {
+		t.Fatal("expected to correct the submitted name")
+	}
+	w.shortcut("Z", key.ModShortcut)
+	if w.dialog == nil || w.dialog.path.Text() != original {
+		t.Fatal("Undo did not restore the proposed filename")
+	}
+}
 
 func TestPathBeforeFormat(t *testing.T) {
 	w := window(t, 820, 480)

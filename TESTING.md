@@ -313,6 +313,10 @@ path through accessibility just before a mouse click. A click between
 two edits should export under the first name. Escape should leave no
 export. After a rename, a click on the previous **Replace** button
 must leave both paths alone. A fresh **Save** should write the copy.
+Try entering two names with **Export**, Return or keypad Enter between
+them. Only the first name should appear on disk. A paste delivered
+before an accessibility press should reach the file. An invalid
+extension should stay visible for correction and Undo.
 
 The [Sound Lab test](internal/native/lab_darwin_test.go) clicks the
 sound name and types `r` immediately. It clicks the **Length** value

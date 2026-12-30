@@ -2439,6 +2439,16 @@ covered format changes and export (24), the order of clicks and edits
 reply (60) and Escape (22). The [interactive check](macos.md#check-file-choices)
 still requires the actual Mac file picker.
 
+At `f0d72ee`, keystrokes after **Export** could still change the name
+before the next redraw. In 22 of 35 Gio trials the result differed
+from the filename at submission. The [path field](../internal/ui/file_input.go)
+now stops at a confirmed click or submission. All 35 trials passed
+with Linux and simulated Mac shortcuts. The same runs checked 88
+cases including invalid extensions, cancelled drags and keypad Enter,
+then 24 sequences of renaming, cancelling and deliberately replacing a
+file. The [regression tests](../internal/ui/file_taps_test.go) read
+back the MIDI header and check Undo after rejecting the wrong extension.
+
 ## Appearance and small windows
 
 At `3b2b84e` the [window tests](../internal/ui/viewport_test.go) measure
