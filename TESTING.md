@@ -75,9 +75,17 @@ go test -run 'TestBurstBeforeFirstReport|TestIrregularOutput' ./internal/player
 go test -run 'TestPlayRetry|TestStopBeforeRetry|TestSupersededArrangement' ./internal/app
 go test -run 'TestSameDisplayedCommandOnlyOnce|TestIdlePlaybackAndDialogTiming' ./internal/ui
 go test -run '^TestAccessUpdatesDuringPlayback$' ./internal/ui
+GOMAXPROCS=1 go test -run '^$' -bench '^BenchmarkPrepareStarter$' -benchmem -count=5 ./internal/app
 go test -run '^$' -bench '^BenchmarkDelivery$' -benchmem -count=5 ./internal/app
 GOMAXPROCS=2 go test -run '^$' -bench '^BenchmarkEditorFrame$' -benchmem -benchtime=1400x -count=5 ./internal/ui
 ```
+
+The [starter benchmark](internal/app/output_test.go) prepares four
+parts from an empty sound cache at each reference rate. Compare the
+same rate across builds on the same host. The result excludes opening
+the device, window events and the time until a listener hears a beat.
+The [delivery benchmark](internal/app/delivery_test.go) covers edits,
+retries and reuse with a recording already selected.
 
 The [editor benchmark](internal/ui/frame_test.go) uses the Gio input
 router, the accessibility tree and the same playback report for each
@@ -325,6 +333,14 @@ output, `Editor callbacks` shows how many buffers were already late
 when the callback started and how many missed the first sample during
 rendering. The queue fallback has no direct callback measurements.
 A Mac without a default output skips this check.
+
+`Editor frames` divides the time from Play to Stop between event
+waits and commands, Gio layout, frame submission, native updates and
+the test's output checks. Compare each duration with its count of
+new underruns. The count shows when the window observed the jump.
+It cannot establish which operation caused it. These tests check the
+device on every frame while following the beat. The installed app
+uses a [background check](internal/device/monitor.go) every 125 ms.
 
 **The next check makes sound.** Lower the output volume first and
 leave `SYZYGO_TEST_SILENCE` unset. The hosted Mac jobs run this check

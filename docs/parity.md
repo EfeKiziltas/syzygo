@@ -253,7 +253,7 @@ Syzygo belongs beside the individual check.
 - [x] **SYN-06** Where contacts vary, cycle through three attacks per track and strength. Only the first 20 ms vary, joining a shared tail smoothly. Listen uses the first variant. [Attacks and gains](../internal/audio/contacts_test.go) · [Tail joins](../internal/synth/check_test.go)
 - [x] **SYN-07** A track move, tempo change or preview does not scramble scheduled attack rotation. Buffer splits inside contact and fade regions preserve the output. [Attacks and gains](../internal/audio/contacts_test.go) · [Tail joins](../internal/synth/check_test.go)
 - [x] **SYN-08** Validate shipped sounds at all [six reference rates](../TESTING.md#comparing-reference-results). Catch non-finite, too quiet, too loud, uneven, cut-off, late and dull results. [Quality and deliberate faults](../internal/synth/check_test.go) · [Results](parity-checks.md#six-output-rates)
-- [x] **SYN-09** Reuse prepared designs at the same rate across repeated edits and shared tracks. Retain needed alternatives, release abandoned ones and bound memory after many replacements. [Rendered design reuse and release](../internal/app/design_test.go)
+- [x] **SYN-09** Reuse prepared designs at the same rate across repeated edits and shared tracks. Retain needed alternatives, release abandoned ones and bound memory after many replacements. [Rendered design reuse and release](../internal/app/design_test.go) · [Preparing the first groove](parity-checks.md#preparing-the-first-groove)
 
 ## WAV input
 

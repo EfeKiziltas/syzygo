@@ -1019,6 +1019,43 @@ before each little-endian float32 sequence, with count zero for each
 missing alternative. Set `SYZYGO_REFERENCE_CONTACTS` to the file path
 and run `go test -count=1 -v -run TestRustContacts ./internal/synth`.
 
+### Preparing the first groove
+
+The [starter benchmark](../internal/app/output_test.go) prepares
+the four sounds from an empty cache. In a Linux CPU profile at
+`65dc18b` across rates from 8 to 192 kHz, advancing the
+[ringing modes](../internal/synth/ring.go) accounted for 40% of CPU
+samples and [normalising the layers](../internal/synth/sound.go) for
+23%. Indexing the coordinates avoids a copy on every sample. Comparing
+the magnitudes in their unsigned representation needs one comparison
+per sample when finding a peak.
+
+On Linux amd64 with Go 1.27.5, run both versions on the same core
+with `GOMAXPROCS=1`. Vary their order in 11 pairs per rate. Each
+run prepared four starters at 44.1 or 48 kHz, one at 192 kHz.
+These are median elapsed times per starter, in milliseconds.
+
+| Rate | At `65dc18b` | At `3251afa` | Faster in |
+| --- | ---: | ---: | ---: |
+| 44.1 kHz | 257.5 | 204.1 | 7 of 11 |
+| 48 kHz | 219.3 | 184.5 | 6 of 11 |
+| 192 kHz | 1,015.0 | 851.0 | 8 of 11 |
+
+Both versions used 80 allocations per starter. Other tests shared the
+host. At 48 kHz the new times ranged from 109 to 422 ms. This measures
+preparing sounds, separate from the delay at the output.
+
+After both changes, all 76,768,380 samples matched the Rust capture
+above. A separate comparison with `65dc18b` included all kit sounds,
+the three metronomes and 45 custom designs per rate. Use the six
+reference rates and 8,000, 16,000, 22,050, 32,000, 47,999 and
+50,000 Hz. The lengths and float32 bits matched for 176,118,027
+samples, including the contacts. Under Linux ARM64 emulation the
+8 and 48 kHz runs matched for all 12,014,320 samples. The
+[boundary checks](../internal/synth/sound_test.go) failed in isolated
+copies when the sign mask was omitted or either threshold for fading
+partials was moved past equality.
+
 ## Kit and groove comparison
 
 On Linux amd64, Syzygo at `0df6779` generated 114 patterns. A temporary
@@ -1860,6 +1897,15 @@ finish before advancing through the first beat. Play twice per
 configuration. All 144 edits reached the mixer and the display,
 first with keyboard Undo and again with Mac key bindings and menu
 Undo. These checks simulated the device and used Gio's event router.
+After the synthesis change, all 528 edits passed in two plays at
+each of 11 rates and six buffer sizes, including 127 and 441 frames.
+
+The [frame timings](../internal/native/playback_darwin_test.go) at
+`ae6d63a` separate the test's Core Audio queries from Gio layout,
+frame submission, native updates and time between frames. In a
+Linux simulation the five counters accounted for all 20,480
+injected underruns across 10,240 intervals and ignored jumps before
+and after the measurement.
 
 The [Intel run at `218be9c`](https://github.com/EfeKiziltas/syzygo/actions/runs/52554625403/job/162609668042)
 reported 50 underruns by 4.316 beats. The next reading was at 6.396,
