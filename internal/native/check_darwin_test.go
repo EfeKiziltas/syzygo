@@ -61,14 +61,14 @@ func inAppKit(t *testing.T) bool {
 type macWindow struct {
 	t *testing.T
 	*Window
-	ops       op.Ops
-	handle    uintptr
-	look      appearance
-	title     string
-	destroyed bool
-	liveClock bool
-	frames    playbackFrames
-	sheet     func(*message)
+	ops        op.Ops
+	handle     uintptr
+	look       appearance
+	title      string
+	destroyed  bool
+	outputLost <-chan error
+	frames     playbackFrames
+	sheet      func(*message)
 }
 
 func showWindow(t *testing.T, w *gio.Window, v *ui.View, kit instrument.Kit) *macWindow {
@@ -102,6 +102,11 @@ func (d *macWindow) event() bool {
 		}
 		d.destroyed = true
 	case gio.FrameEvent:
+		select {
+		case err := <-d.outputLost:
+			d.t.Fatal(err)
+		default:
+		}
 		timing := &d.frames
 		timing.end(&timing.between)
 		gtx := gio.NewContext(&d.ops, e)
@@ -122,7 +127,7 @@ func (d *macWindow) event() bool {
 		d.editor.Layout(gtx)
 		// During the clock check the editor must schedule its own
 		// frames as the output advances.
-		if !d.editor.CloseApproved && !(d.liveClock && d.editor.Menu().Playing) {
+		if !d.editor.CloseApproved && !(d.outputLost != nil && d.editor.Menu().Playing) {
 			gtx.Execute(op.InvalidateCmd{At: gtx.Now.Add(35 * time.Millisecond)})
 		}
 		timing.end(&timing.layout)

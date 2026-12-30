@@ -30,7 +30,7 @@ type playbackFrames struct {
 	last      time.Time
 	underruns uint64
 
-	between, layout, draw, native, device frameCost
+	between, layout, draw, native frameCost
 }
 
 type frameCost struct {
@@ -50,6 +50,49 @@ func (m *playbackFrames) end(stage *frameCost) {
 	stage.Longest = max(stage.Longest, elapsed)
 	stage.Underruns += count - m.underruns
 	m.last, m.underruns = now, count
+}
+
+// Only the monitor worker updates these. Read them after it exits.
+type outputChecks struct {
+	device.Stream
+	calls   int
+	longest time.Duration
+}
+
+func (c *outputChecks) Err() error {
+	started := time.Now()
+	err := c.Stream.Err()
+	c.calls++
+	c.longest = max(c.longest, time.Since(started))
+	return err
+}
+
+// Use the editor's device checks, including detection of a stalled clock.
+// Querying Core Audio synchronously on every frame can delay the redraw
+// whose timing we want to measure. A loss should fail this test immediately.
+func (d *macWindow) watchOutput(output device.Stream, p *player.Player) {
+	checks := &outputChecks{Stream: output}
+	stop := d.t.Context().Done()
+	lost := make(chan error, 1)
+	d.outputLost = lost
+	go func() {
+		defer close(lost)
+		if err := device.Watch(checks, p, stop, nil); err != nil {
+			lost <- err
+			d.window.Invalidate()
+		}
+	}()
+	// The test cancels its context before cleanup. Join the worker
+	// before closing the stream, even if the window has already closed.
+	d.t.Cleanup(func() {
+		for err := range lost {
+			d.t.Error(err)
+		}
+		d.t.Logf("Background output checks %d, longest %s", checks.calls, checks.longest)
+		if checks.calls == 0 {
+			d.t.Error("no background output checks")
+		}
+	})
 }
 
 // Follow the default output in the rendered editor. Keep the starter
@@ -108,7 +151,7 @@ func checkEditorPlayback(t *testing.T, audible bool) {
 	v.Connect(p, false)
 	d := showWindow(t, w, v, kit)
 	w.Option(gio.CustomRenderer(false), size)
-	d.liveClock = true
+	d.watchOutput(output, p)
 	d.check("press", "Play")
 	// AppKit has queued the command. The first draw and device startup
 	// can already have cost several periods before the editor sees Play.
@@ -121,10 +164,6 @@ func checkEditorPlayback(t *testing.T, audible bool) {
 		// Check every frame. On a slow display an entire beat can
 		// pass during the usual wait for an input to take effect.
 		d.waitFrames(label, 1, func() bool {
-			if err := output.Err(); err != nil {
-				t.Fatal(err)
-			}
-			m.end(&m.device)
 			state := v.DisplayedPlayback()
 			pos := state.Position.Beat
 			if !state.Playing || pos < float64(elapsed) {
@@ -151,13 +190,8 @@ func checkEditorPlayback(t *testing.T, audible bool) {
 					t.Fatalf("missing accent on track %d", i+1)
 				}
 			}
-			var result string
-			w.Run(func() { result, _ = checkWindow(d.handle, "live beat", label) })
-			if result != "" {
-				t.Fatalf("%s at %.3f beats: %s", label, pos, result)
-			}
+			d.readBeat(label, state)
 			reports = append(reports, state)
-			t.Logf("AppKit %s at %.3f beats, output %+v", label, pos, state.Timing)
 			return true
 		})
 	}
@@ -176,9 +210,9 @@ func checkEditorPlayback(t *testing.T, audible bool) {
 	t.Logf("Core Audio in the editor: %+v", stats)
 	info := output.Info()
 	t.Logf("%s in the editor: %d underruns at Play, %d after Stop", info.Backend, before, m.underruns)
-	t.Logf("Editor frames between %+v, layout %+v, draw %+v, native %+v, device check %+v",
-		m.between, m.layout, m.draw, m.native, m.device)
-	jumps := m.between.Underruns + m.layout.Underruns + m.draw.Underruns + m.native.Underruns + m.device.Underruns
+	t.Logf("Editor frames between %+v, layout %+v, draw %+v, native %+v",
+		m.between, m.layout, m.draw, m.native)
+	jumps := m.between.Underruns + m.layout.Underruns + m.draw.Underruns + m.native.Underruns
 	if jumps != m.underruns-before {
 		t.Fatal("frame counts do not account for all reported underruns")
 	}
@@ -198,8 +232,69 @@ func checkEditorPlayback(t *testing.T, audible bool) {
 		checkBeatLevels(t, pattern, reports)
 	} else {
 		d.editDuringPlayback(s)
+		d.countIn(s)
 	}
 	d.close()
+}
+
+// Check the accessibility value from this draw before taking another frame.
+func (d *macWindow) readBeat(label string, state player.State) {
+	d.t.Helper()
+	var result string
+	d.window.Run(func() { result, _ = checkWindow(d.handle, "live beat", label) })
+	if result != "" {
+		d.t.Fatalf("%s at %.3f beats: %s", label, state.Position.Beat, result)
+	}
+	d.t.Logf("AppKit %s at %.3f beats, output %+v", label, state.Position.Beat, state.Timing)
+}
+
+// Follow two bars of three through the real output delay. The master
+// stays at zero, including during the metronome clicks.
+func (d *macWindow) countIn(s *app.Session) {
+	d.t.Helper()
+	if s.Editor.Pattern().Master.Volume != 0 {
+		d.t.Fatal("expected a silent master")
+	}
+	d.check("press", "Metronome")
+	d.check("press", "Decrease beats per bar")
+	d.check("press", "Count-in length · 1 bar")
+	d.check("press", "Play")
+	for i, label := range []string{
+		"Count-in 1", "Count-in 2", "Count-in 3",
+		"Count-in 1", "Count-in 2", "Count-in 3", "Beat 1",
+	} {
+		d.waitFrames(label, 1, func() bool {
+			frame := d.editor.DisplayedPlayback()
+			pos := frame.Position
+			if !frame.Playing || pos.CountLeft > 6-i {
+				return false
+			}
+			if pos.CountLeft != 6-i || pos.CountLeft == 0 && pos.Beat >= 1 {
+				d.t.Fatalf("missed %s at count position %d: %+v", label, i+1, pos)
+			}
+			click := frame.Plan.Click
+			if !click.On || click.BeatsPerBar != 3 || click.CountBars != 2 || click.Gain <= 0 {
+				d.t.Fatalf("expected two bars of three at %s", label)
+			}
+			want := 0.0
+			if pos.CountLeft == 0 {
+				want = pos.Beat
+			}
+			for j := range frame.Plan.Parts {
+				if pos.Lanes[j] != want {
+					d.t.Fatalf("track %d moved out of time during %s: %+v", j+1, label, pos)
+				}
+			}
+			d.readBeat(label, frame)
+			return true
+		})
+	}
+	d.check("press", "Stop")
+	d.wait("stop after two bars", func() bool { return !s.WantPlay && !s.Player.State().Playing })
+	d.perform("stopped beat")
+	if s.Player.Measurements().Signal || s.Dirty() {
+		d.t.Fatal("count-in produced a signal or changed the pattern")
+	}
 }
 
 // Keep the first run's timing and Stop focus check separate. Play the
