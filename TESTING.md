@@ -37,9 +37,14 @@ files and simulated inputs and require no window or audio hardware.
 | `go mod tidy -diff` | No missing or surplus requirements or checksums, including test dependencies |
 | `go vet ./...` | No unexplained diagnostics |
 | `go test ./...` | Portable tests pass without user files or an audio device |
-| `go test -race ./...` | Exercise concurrent paths on a supported host |
+| `go test -race -timeout=15m ./...` | Exercise concurrent paths on a supported host |
 | `go test -coverprofile=coverage.out ./...` | Review uncovered behaviours with `go tool cover -func=coverage.out` |
 | `staticcheck ./...` and `govulncheck ./...` | Review findings using pinned tool versions once the tools are installed |
+
+The race detector slows both synthesis and layout. The UI tests can
+take [more than ten minutes on a shared Intel Mac](https://github.com/EfeKiziltas/syzygo/actions/runs/52696680826/job/163086410276).
+The timeout applies to a whole package. It does not change individual
+checks for late buffers or unresponsive controls.
 
 Use `go test -bench=. -benchmem -count=5` in the affected package. Use
 `go test -fuzz=FuzzName -fuzztime=30s` there with one actual target name.

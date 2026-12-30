@@ -53,7 +53,7 @@ jobs:
         run: |
           go build -mod=readonly ./cmd/...
           go test -mod=readonly -count=1 ./...
-          go test -mod=readonly -race -short -count=1 ./...
+          go test -mod=readonly -race -short -count=1 -timeout=15m ./...
       - name: Render both Gio windows and compare pads, borders and instruments
         env:
           EGL_PLATFORM: surfaceless
@@ -102,7 +102,7 @@ jobs:
           - os: macos-15-intel
             cpu: x86_64
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 25
+    timeout-minutes: 30
     env:
       TRIAL: ${{ needs.trial.result == 'success' && github.event_name != 'pull_request' }}
     steps:
