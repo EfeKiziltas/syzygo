@@ -249,6 +249,18 @@ dialog should receive them. An immediate Return can apply the text.
 An immediate Escape should leave focus on the button. A second press
 behind the new dialog must leave its text and target alone.
 
+When quitting, finish [instrument edits](internal/ui/close.go) and
+Load WAV before checking for unsaved work. A valid final name or knob
+value counts even without Return. Keep an invalid field open so the
+drummer can correct or cancel it. A rounded knob label must never replace
+the precise value just because the field opened.
+
+The [file worker](internal/ui/files.go) takes a snapshot. Whilst it writes,
+keep local instrument choices available and reserve library changes for
+when the worker is free. On failure cancel any pending Quit, including a
+request from the same frame. Keep an active instrument edit in front of
+the retry dialog until the drummer finishes or cancels that edit.
+
 For a [file shortcut](internal/ui/text_focus.go), use the same change
 of focus to separate a final stroke from the first filename character.
 A field can open and close within one frame. Stop at each change so

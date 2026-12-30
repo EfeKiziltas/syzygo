@@ -426,6 +426,28 @@ use real Gio input events and a fake clock to reach both ends of a
 16-track pattern. These checks cover Gio's input router and semantic tree.
 VoiceOver and native menu delivery require separate tests on macOS.
 
+At `47f4576`, Quit could close a clean file without asking about a new
+instrument name or the last digit of a knob. In 120 simulated Gio trials,
+71 missed either the new length or the save question. These trials opened
+the length field by pointer, keyboard or reader, typed `1.234` before the
+first redraw and requested Quit or window close after zero, one or two
+frames. Each ran with and without Return. At `8a0e366` all 120 kept the
+length and asked about saving. Another 40 trials included a preset, MIDI
+note, WAV file or unchanged length displayed with less precision. All 40
+preserved the expected choice and close decision, up from 12.
+
+The [close tests](../internal/ui/close_test.go) reopen the saved file,
+check invalid input and Cancel, and deliver an export failure in the
+same frame as Quit. The window stays open on failure. If a name was
+being edited it remains available, followed by the retry at the
+original path. Library changes wait until the worker is free.
+
+In three separate Linux windows at `7be710b`, we typed a new instrument
+name, a new sound name or a length of `1.73867` seconds, then pressed
+Quit without Return. Each window asked about saving. After Save, the
+JSON contained the exact input. The personal sound name also cleared
+the flag for following preset names. No other settings changed.
+
 At `91c3c22`, typing `12` for the starter ride could leave just the
 initial accent and eleven rests. Undo in the length field restored
 the number but could lose the other strokes. Across three parts,
