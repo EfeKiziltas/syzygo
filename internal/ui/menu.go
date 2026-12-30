@@ -200,23 +200,7 @@ func (c canvas) command(a MenuAction) {
 		if c.textFocused(c.gtx) {
 			return
 		}
-		c.endEdit()
-		editor := c.session.Editor
-		before := editor.Pattern()
-		if a.Name == "undo" {
-			editor.Undo()
-		} else {
-			editor.Redo()
-		}
-		// A restored track may now be far outside the viewport. Bring
-		// it back before the list retires the currently focused control.
-		site := c.nav.last
-		if i := site.row - 1; c.reveal == 0 && i >= 0 && i < len(before.Tracks) && c.gtx.Focused(site.tag) {
-			id := before.Tracks[i].ID
-			if editor.Pattern().Index(id) != i {
-				c.reveal = id
-			}
-		}
+		c.patternHistory(a.Name)
 	case "new":
 		if len(c.session.Editor.Pattern().Tracks) >= document.MaxTracks {
 			return
@@ -241,6 +225,28 @@ func (c canvas) command(a MenuAction) {
 		c.dialog.history.first = path
 	}
 	c.gtx.Execute(op.InvalidateCmd{})
+}
+
+// A menu command and a key delivered to a control share the same
+// pattern history. The caller has already resolved any text focus.
+func (c canvas) patternHistory(name string) {
+	c.endEdit()
+	editor := c.session.Editor
+	before := editor.Pattern()
+	if name == "undo" {
+		editor.Undo()
+	} else {
+		editor.Redo()
+	}
+	// A restored track may now be far outside the viewport. Bring
+	// it back before the list retires the currently focused control.
+	site := c.nav.last
+	if i := site.row - 1; c.reveal == 0 && i >= 0 && i < len(before.Tracks) && c.gtx.Focused(site.tag) {
+		id := before.Tracks[i].ID
+		if editor.Pattern().Index(id) != i {
+			c.reveal = id
+		}
+	}
 }
 
 func (v *View) textFocused(gtx layout.Context) bool {

@@ -120,7 +120,7 @@ func (v *View) keepReaderKeys(gtx layout.Context) {
 				return
 			}
 		}
-		if cmd.ID != 0 && (cmd.EndsText || a.item(cmd.ID).takesTyping(cmd.Action)) {
+		if cmd.ID != 0 && (cmd.EndsText || cmd.pointer || a.item(cmd.ID).takesTyping(cmd.Action)) {
 			last = cmd
 		}
 	}
@@ -136,7 +136,7 @@ func (v *View) keepReaderKeys(gtx layout.Context) {
 // preceding control. Undo and Redo must stay with that control.
 func (cmd accessEvent) afterControl(c canvas, site focusSite) []accessEvent {
 	var next []accessEvent
-	for _, b := range cmd.typing {
+	for i, b := range cmd.typing {
 		for _, e := range b.events {
 			k, ok := e.(key.Event)
 			if !ok {
@@ -161,7 +161,14 @@ func (cmd accessEvent) afterControl(c canvas, site focusSite) []accessEvent {
 			next = append(next, action)
 		}
 		if b.tap != 0 {
-			next = append(next, accessEvent{AccessAction: AccessAction{ID: b.tap, Action: "press"}, pointer: true})
+			// The click releases the reader's focus. Run any later
+			// shortcuts only if this click still reaches its target.
+			return append(next, accessEvent{
+				AccessAction: AccessAction{ID: b.tap, Action: "press"},
+				pointer:      true,
+				afterText:    true,
+				typing:       cmd.typing[i+1:],
+			})
 		}
 	}
 	return next

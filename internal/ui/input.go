@@ -449,13 +449,14 @@ func isNudge(name key.Name) bool {
 func (c canvas) editKey(site focusSite, k key.Event) bool {
 	switch k.Name {
 	case "Z":
-		// Gio can defer a reader's focus change. Leave Undo behind
-		// the press until the old editor has lost focus.
-		if c.lab != nil || c.modalOpen() || len(c.menuEvents) != 0 || c.textFocused(c.gtx) {
+		if c.lab != nil || c.modalOpen() || c.CloseApproved || len(c.menuEvents) != 0 {
 			return false
 		}
 		if k.State == key.Press {
-			c.command(MenuAction{Name: historyCommand(k)})
+			// A reader can move to a fader before Gio releases the
+			// old editor. Undo and the next arrow belong to the fader.
+			c.patternHistory(historyCommand(k))
+			c.gtx.Execute(op.InvalidateCmd{})
 		}
 	case "S":
 		if k.Modifiers != key.ModShortcut || c.lab != nil || c.modalOpen() || len(c.menuEvents) != 0 || c.session.Path == "" {
