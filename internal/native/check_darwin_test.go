@@ -450,6 +450,8 @@ func TestAppKitFileInput(t *testing.T) {
 	d.check("field history", "Undo")
 	d.wait("undo the selected stroke", func() bool { return !s.Dirty() })
 	d.check("selected notation", "x")
+	// The next keyboard check starts with a caret after the last rest.
+	d.perform("click notation margin")
 	d.perform("select all by key")
 	d.perform("all steps selected")
 	for _, step := range []struct{ title, sheet string }{
