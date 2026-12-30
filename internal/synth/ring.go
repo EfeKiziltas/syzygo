@@ -20,8 +20,10 @@ func (p *partials) tune(tones []mode, pitch, rate float64) {
 
 func (p *partials) next() float32 {
 	var sum float32
-	for i, x := range p.x {
-		y := p.y[i]
+	// Index both arrays in place. Ranging over the values copies eight
+	// coordinates for every sample of every group.
+	for i := range p.x {
+		x, y := p.x[i], p.y[i]
 		// Round each product before rotating. Fusing these operations on
 		// ARM64 would change the phase over thousands of samples.
 		p.x[i] = float32(x*p.cos[i]) - float32(y*p.sin[i])
@@ -33,9 +35,8 @@ func (p *partials) next() float32 {
 
 func (p *partials) quiet() bool {
 	done := true
-	for i, x := range p.x {
-		y := p.y[i]
-		v := max(x, -x, y, -y)
+	for i := range p.x {
+		v := math.Float32frombits(max(magnitudeBits(p.x[i]), magnitudeBits(p.y[i])))
 		if v >= 1e-5 {
 			done = false
 		}

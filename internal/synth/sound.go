@@ -111,11 +111,16 @@ func mixPart(out, part []float32, level float64) {
 	}
 }
 
+// Clearing the sign bit puts IEEE 754 magnitudes in unsigned order.
+// Compare them directly and convert just the peak back to a sample.
+func magnitudeBits(x float32) uint32 { return math.Float32bits(x) & 0x7fff_ffff }
+
 func normalise(v []float32, peak float32) {
-	var loud float32
+	var largest uint32
 	for _, x := range v {
-		loud = max(loud, x, -x)
+		largest = max(largest, magnitudeBits(x))
 	}
+	loud := math.Float32frombits(largest)
 	if loud == 0 {
 		return
 	}

@@ -52,6 +52,32 @@ func TestClick(t *testing.T) {
 	}
 }
 
+func TestNormalisePeak(t *testing.T) {
+	silence := math.Float32frombits(1 << 31)
+	for _, sign := range []float32{-1, 1} {
+		samples := []float32{silence, -sign * 2, sign * 4, sign}
+		normalise(samples, .5)
+		if !slices.Equal(samples, []float32{0, -sign * .25, sign * .5, sign * .125}) ||
+			math.Float32bits(samples[0]) != math.Float32bits(silence) {
+			t.Fatal("wrong peak or sign", samples)
+		}
+	}
+}
+
+func TestQuietPartials(t *testing.T) {
+	// A negative coordinate exactly at either boundary still counts.
+	var p partials
+	p.x[1], p.y[2] = -1e-5, -1e-30
+	p.x[4], p.y[4] = -1e-31, 1e-31
+	if p.quiet() || p.y[2] != -1e-30 || p.x[4] != 0 || p.y[4] != 0 {
+		t.Fatal("lost a ringing partial or retained a tiny one", p)
+	}
+	p.x[1] = -1e-6
+	if !p.quiet() {
+		t.Fatal("continued after the last partial faded", p)
+	}
+}
+
 func BenchmarkRide(b *testing.B) {
 	k, err := instrument.Load()
 	if err != nil {
