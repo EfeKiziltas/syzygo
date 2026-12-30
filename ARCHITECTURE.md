@@ -178,7 +178,11 @@ Open follows them. Save writes the edits so far. A fader can receive
 Undo and the next arrow before Gio releases the old text field. Use
 the pattern history once the new control has accepted the action.
 For a button still waiting to act, check it still has focus before
-delivering Undo. A later click takes the following keys with it.
+delivering Undo. Keep a completed toolbar click on its side of
+the reader action. For example, clicking Save before lowering the
+volume writes the original level and leaves the new one unsaved.
+The toolbar's Undo and Redo use pattern history even if Gio still
+shows a field in focus. A click takes the following keys with it.
 If its target disappears, retire the click and its keys together.
 Record a reader's change of focus straight away.
 A sheet can open before the next navigation pass. It blocks later

@@ -537,6 +537,9 @@ two completed clicks. All four layouts gave the expected file and
 live pattern, and Undo returned to the saved pattern. With Mac key
 bindings on Linux, 32 timings of a reader adjustment and Save whilst
 holding Mute saved the unmuted ride at 79% and muted it on release.
+At [`1263582`](https://github.com/EfeKiziltas/syzygo/actions/runs/52720754866)
+both Mac hosts repeated that check in AppKit. Undoing just the
+release left the editor matching the saved file.
 
 In a private Linux window, increase the tempo to 101 BPM. Then try
 the cancelled press with 1, 4 and 8 ms key delays and a fourth trial
@@ -633,6 +636,19 @@ Each file held 81% volume and 100 BPM. Undo returned volume to 80%.
 At [`1a1bccd`](https://github.com/EfeKiziltas/syzygo/actions/runs/52717832808)
 the same actions in AppKit gave both results on Apple silicon and
 Intel. The editor kept focus on volume after Save.
+
+At `1263582`, a toolbar click could overtake a reader adjustment.
+Five of the six [toolbar tests](../internal/ui/reader_taps_test.go)
+failed. At `42c9b35` all six passed. Another 124 sequences mixed
+toolbar and keyboard commands with reader adjustments, Mute and
+Undo from four starting points. Of these, 106 had differed from
+letting each action finish. All 124 now matched, as did 500 trials
+with longer pauses and 500 with single redraws between groups.
+
+With Mac key bindings on Linux, put a click on Save between a reader
+decrement and a click on Mute. Then reverse the two edits. The files
+held 79% unmuted and 80% muted respectively. In all 64 trials the
+editor showed 79% muted and Undo returned to the file.
 
 At `4298e2b`, a pad, Save and immediate typing could reach the editor
 out of order. In a private Linux window, three of eight trials saved
