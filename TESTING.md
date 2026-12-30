@@ -183,7 +183,12 @@ a window close together. It reads the temporary pattern back after the
 window has closed and checks for 101 BPM.
 
 `TestAppKitFileInput` uses a fresh temporary pattern. It clicks the
-end of the unfocused part, types `g`, invokes Open and types `x`.
+second ride pad, invokes Save and clicks the first pad. The file should
+contain `Xxx.x..` and the editor should show `gxx.x..`. A second pair
+of taps with Undo between them should leave `gXx.x..`. The test undoes
+the edits one by one, checks the file and saves the restored starter.
+
+It clicks the end of the unfocused part, types `g`, invokes Open and types `x`.
 After Cancel it should read `X.x.x..g` with the caret at the end.
 It undoes the ghost note. With all seven steps selected, it then
 types `g`, invokes a File menu item and types `x`

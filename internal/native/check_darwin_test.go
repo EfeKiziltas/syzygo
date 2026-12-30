@@ -396,6 +396,31 @@ func (d *macWindow) cancelSheet(focus string) {
 	d.t.Log("First focus after Cancel", focus)
 }
 
+// The first pair runs against drawing order. The second pair should
+// undo only its own first tap. Read back the saved pattern before
+// restoring the starter for the file and text checks.
+func (d *macWindow) tapOrder(s *app.Session, path string) {
+	d.t.Helper()
+	notes := func() string { return s.Editor.Pattern().Tracks[0].Notation() }
+	d.check("between pads", "Save")
+	d.wait("Save between taps", func() bool {
+		return d.editor.Menu().Files && s.Dirty() && notes() == "gxx.x.." &&
+			s.SavePoint().Tracks[0].Notation() == "Xxx.x.."
+	})
+	d.check("between pads", "Undo")
+	d.wait("Undo between taps", func() bool { return notes() == "gXx.x.." })
+	for _, want := range []string{"gxx.x..", "Xxx.x.."} {
+		d.perform("undo")
+		d.wait("restore "+want, func() bool { return notes() == want })
+	}
+	checkExport(d.t, s, path)
+	d.perform("undo")
+	d.wait("restore the first rest", func() bool { return notes() == "X.x.x.." })
+	d.perform("save")
+	d.wait("save the starter", func() bool { return d.editor.Menu().Files && !s.Dirty() })
+	checkExport(d.t, s, path)
+}
+
 // The g belongs to the selected part. The x arrives after the menu
 // command, before AppKit can display the sheet. Cancel every sheet.
 func TestAppKitFileInput(t *testing.T) {
@@ -406,6 +431,7 @@ func TestAppKitFileInput(t *testing.T) {
 	dir := filepath.Dir(s.Path)
 	d.perform("window")
 	path := d.file(s, dir, "saveAs", "json")
+	d.tapOrder(s, path)
 	d.check("press", "Track 1 settings")
 	// The click, the ghost and Open may all arrive while the
 	// menu still describes the previous, unfocused part.

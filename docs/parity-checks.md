@@ -500,6 +500,32 @@ missing volume label at 589 of 1,348,860 sampled positions across
 72 layouts. No previously labelled position lost or changed its label.
 This tests Gio's hit detection. Spoken feedback needs VoiceOver.
 
+At `b547a3e`, saving between two quick taps could include both or
+neither. In 43 of 132 trials the result differed from tapping with
+redraws between actions. The [tap tests](../internal/ui/taps_test.go)
+check the file, the live pattern and two separate Undo steps. The
+[number tests](../internal/ui/settings_test.go) follow a fader and EQ
+band when the ride moves and check that removing the track retires both.
+
+After the change all 1,820 comparisons of completed taps and
+288 comparisons during gestures agreed. These included Save via
+the toolbar or keyboard, Undo, repeated taps and scrolled controls
+at four scales. With Mac key bindings on Linux, sending Undo via the
+menu queue gave 39 differences in 84 trials. Passing it to Gio as
+a keystroke gave none. The [AppKit test](../internal/native/check_darwin_test.go)
+also invokes Save and Undo between clicks in a native window.
+
+In the private Linux window, seven of twelve keyboard Save trials
+originally failed. All twelve now pass, as do the same twelve with
+the toolbar button. Try both pad orders with the tempo field open or
+closed and gaps of 1, 8 and 25 ms. Each trial reopens the file and
+checks that the second tap is still unsaved.
+
+In eight more trials the ride started at 80% volume. Dragging to 90%,
+saving and releasing beyond the fader wrote 90%, left the editor at
+100% and returned to 80% with one Undo. The gaps either side of Save
+were 1, 8, 25 and 200 ms, with and without a pause during the drag.
+
 On Linux under Xvfb a click to the right of the ride notation left the
 field unfocused. Gio had reduced its input area to the width of the text.
 The [click test](../internal/ui/text_test.go) checks occupied and empty

@@ -290,12 +290,12 @@ Use temporary files for real encoding, replacement and locking behaviour.
 Keep platform code small enough to test the rest without a Mac.
 
 The native adapter queues appearance changes, menu actions and file sheet
-answers for the window goroutine. When a text field is active,
-[AppKit](internal/native/menu_darwin.m) sends Undo and Redo to Gio as
-keystrokes. The active pattern window uses the same route for File
-commands, including on the first click into a field. A menu update can
-lag behind that click. Keep the command between the last stroke and the
-typing that follows. The menu definition supplies the binding even if
+answers for the window goroutine. In the active pattern window,
+[AppKit](internal/native/menu_darwin.m) sends Undo, Redo and File commands
+to Gio as keystrokes. A menu update can lag behind a click. Keep the
+command between the taps or keystrokes on either side of it. Sound Lab
+also uses this route for Undo and Redo in a text field.
+The menu definition supplies the binding even if
 macOS displays a different shortcut. AppKit sends the press and release
 together. For Command–Option–E, the adapter also calls the standard
 `noop:` selector. Gio v0.10.3 delivers the pending key once through
@@ -314,6 +314,14 @@ the new button. Finish local edits and track moves before taking a
 snapshot, undoing or deciding whether to close. When a command restores
 a different pattern, measure its controls again before processing the
 next reader adjustment.
+
+[Taps](internal/ui/taps.go) can arrive in a different order from the
+rows being drawn. Use the last visible positions to find the control,
+then require the control's own pointer event. A pad changes on release,
+a right click clears it on press and a fader changes as it moves.
+Read Save alongside those events, keeping a drag in one Undo step.
+Resolve [numbers](internal/ui/settings.go) against the current pattern
+by track ID after typing or Undo. A removed track has no binding.
 
 [Cancel](internal/ui/dismiss.go) reads the visible dialog's controls
 before drawing either window. Discard its remaining keys and restore the

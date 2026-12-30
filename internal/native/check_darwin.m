@@ -138,11 +138,14 @@ static id<NSAccessibility> control(NSView *view, NSString *prefix) {
 }
 
 static const char *undoByKey(NSWindow *window, NSMenu *bar) {
+    if (!find(bar,@"Undo").enabled) return "Command-Z unavailable";
     NSEvent *event = [NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint
         modifierFlags:NSEventModifierFlagCommand timestamp:NSProcessInfo.processInfo.systemUptime
         windowNumber:window.windowNumber context:nil characters:@"z" charactersIgnoringModifiers:@"z"
         isARepeat:NO keyCode:6];
-    return [bar performKeyEquivalent:event] ? NULL : "Command-Z did not reach the menu";
+    // Let the window return to Gio before keyDown: delivers the command.
+    dispatch_async(dispatch_get_main_queue(), ^{ [bar performKeyEquivalent:event]; });
+    return NULL;
 }
 
 static void sendKey(NSView *content, NSString *key, unsigned short code, NSEventModifierFlags mods,
@@ -309,6 +312,22 @@ const char *syzygoCheck(uintptr_t view, const char *step, const char *expected, 
             if (NSApp.accessibilityApplicationFocusedUIElement != oldTempo)
                 return "application focus did not follow slider";
             return undoByKey(window,bar);
+        }
+        if ([action isEqualToString:@"between pads"]) {
+            NSRect first = control(content,@"Track 1 step 1:").accessibilityFrame;
+            NSRect second = control(content,@"Track 1 step 2:").accessibilityFrame;
+            NSMenuItem *entry = find(bar,[NSString stringWithUTF8String:expected]);
+            if (NSIsEmptyRect(first) || NSIsEmptyRect(second) || !entry.enabled)
+                return "missing pads or command";
+            NSPoint a = [window convertPointFromScreen:NSMakePoint(NSMidX(first),NSMidY(first))];
+            NSPoint b = [window convertPointFromScreen:NSMakePoint(NSMidX(second),NSMidY(second))];
+            BOOL save = [entry.title isEqual:@"Save"];
+            dispatch_async(dispatch_get_main_queue(), ^{
+                clickPoint(content,save ? b : a);
+                invoke(entry);
+                clickPoint(content,save ? a : b);
+            });
+            return NULL;
         }
         BOOL openAfterClick = [action isEqualToString:@"click type and open"];
         BOOL typeGhost = openAfterClick || [action isEqualToString:@"click and type ghost"];
@@ -784,11 +803,11 @@ const char *syzygoCheck(uintptr_t view, const char *step, const char *expected, 
             @"play":@"Play", @"stop":@"Stop", @"undo":@"Undo", @"redo":@"Redo",
             @"quit":@"Quit Syzygo", @"lab quit":@"Quit Sound Lab", @"save":@"Save"};
         NSMenuItem *entry = find(bar,items[action]);
-        // A File command enters Gio through keyDown:. Run it after
+        // These commands enter Gio through keyDown:. Run them after
         // the window thread has returned to the event loop.
-        if ([@[@"open",@"save",@"saveAs",@"midi",@"wav",@"svg"] containsObject:action] &&
+        if ([@[@"open",@"save",@"saveAs",@"midi",@"wav",@"svg",@"undo",@"redo"] containsObject:action] &&
             [content.accessibilityLabel isEqual:@"Syzygo"]) {
-            if (!entry.enabled) return "file command unavailable";
+            if (!entry.enabled) return "command unavailable";
             dispatch_async(dispatch_get_main_queue(), ^{ invoke(entry); });
             return NULL;
         }

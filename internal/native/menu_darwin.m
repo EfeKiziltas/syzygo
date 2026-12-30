@@ -143,14 +143,14 @@ static NSMenuItem *item(NSMenu *menu, NSString *title, SEL action, NSString *key
     [NSWorkspace.sharedWorkspace openURL:url];
 }
 
-// A click can open a field before the next menu update. Keep File
-// commands between the keystrokes on either side of them even when
-// the previous frame still showed a button with focus.
+// The menu can still describe the previous control. Keep Undo, Redo
+// and File commands in the same queue as the taps and typing on
+// either side of them in the active pattern window.
 - (BOOL)sendShortcut:(SyzygoCommand *)command {
     NSString *key = command.key;
     unsigned short code;
     if ([key isEqual:@"z"]) {
-        if (!self.state.text) return NO;
+        if (!self.state.text && (self.lab || self.state.locked || !self.view.window.keyWindow)) return NO;
         code = 6;
     } else if (self.lab || !self.state.files || !self.view.window.keyWindow) return NO;
     else if ([key isEqual:@"o"]) code = 31;
