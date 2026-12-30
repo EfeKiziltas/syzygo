@@ -67,6 +67,7 @@ type macWindow struct {
 	title     string
 	destroyed bool
 	liveClock bool
+	frames    playbackFrames
 	sheet     func(*message)
 }
 
@@ -101,6 +102,8 @@ func (d *macWindow) event() bool {
 		}
 		d.destroyed = true
 	case gio.FrameEvent:
+		timing := &d.frames
+		timing.end(&timing.between)
 		gtx := gio.NewContext(&d.ops, e)
 		items := d.take()
 		for i, m := range items {
@@ -122,12 +125,15 @@ func (d *macWindow) event() bool {
 		if !d.editor.CloseApproved && !(d.liveClock && d.editor.Menu().Playing) {
 			gtx.Execute(op.InvalidateCmd{At: gtx.Now.Add(35 * time.Millisecond)})
 		}
+		timing.end(&timing.layout)
 		e.Frame(&d.ops)
+		timing.end(&timing.draw)
 		if title := d.editor.Title(); title != d.title {
 			d.title = title
 			d.window.Option(gio.Title(title))
 		}
 		d.AfterFrame()
+		timing.end(&timing.native)
 		return true
 	}
 	return false

@@ -8,6 +8,7 @@ import (
 	"math"
 	"os"
 	"testing"
+	"time"
 
 	gio "gioui.org/app"
 
@@ -20,6 +21,36 @@ import (
 	"github.com/EfeKiziltas/syzygo/internal/player"
 	"github.com/EfeKiziltas/syzygo/internal/ui"
 )
+
+// Sample the output counter on the window thread only. Each change
+// locates the interval in which the device reported a jump. Time between
+// frames includes waiting for events and the test's AppKit commands.
+type playbackFrames struct {
+	player    *player.Player
+	last      time.Time
+	underruns uint64
+
+	between, layout, draw, native, device frameCost
+}
+
+type frameCost struct {
+	Calls          int
+	Total, Longest time.Duration
+	Underruns      uint64
+}
+
+func (m *playbackFrames) end(stage *frameCost) {
+	if m.player == nil {
+		return
+	}
+	now, count := time.Now(), m.player.Timing().Underruns
+	elapsed := now.Sub(m.last)
+	stage.Calls++
+	stage.Total += elapsed
+	stage.Longest = max(stage.Longest, elapsed)
+	stage.Underruns += count - m.underruns
+	m.last, m.underruns = now, count
+}
 
 // Follow the default output in the rendered editor. Keep the starter
 // rhythms for the playheads, but silence both the parts and the master.
@@ -82,6 +113,8 @@ func checkEditorPlayback(t *testing.T, audible bool) {
 	// AppKit has queued the command. The first draw and device startup
 	// can already have cost several periods before the editor sees Play.
 	before := p.Timing().Underruns
+	d.frames = playbackFrames{player: p, last: time.Now(), underruns: before}
+	m := &d.frames
 	var reports []player.State
 	for elapsed := 1; elapsed <= beats; elapsed++ {
 		label := fmt.Sprintf("Beat %d", elapsed%s.BarLength()+1)
@@ -91,6 +124,7 @@ func checkEditorPlayback(t *testing.T, audible bool) {
 			if err := output.Err(); err != nil {
 				t.Fatal(err)
 			}
+			m.end(&m.device)
 			state := v.DisplayedPlayback()
 			pos := state.Position.Beat
 			if !state.Playing || pos < float64(elapsed) {
@@ -133,13 +167,21 @@ func checkEditorPlayback(t *testing.T, audible bool) {
 		return !v.Menu().Playing && !state.Requested && !state.Playing
 	})
 	d.perform("stopped beat")
+	m.end(&m.between)
+	m.player = nil
 	if err := output.Err(); err != nil {
 		t.Fatal(err)
 	}
 	stats := p.Measurements()
 	t.Logf("Core Audio in the editor: %+v", stats)
 	info := output.Info()
-	t.Logf("%s in the editor: %d underruns at Play, %d after Stop", info.Backend, before, p.Timing().Underruns)
+	t.Logf("%s in the editor: %d underruns at Play, %d after Stop", info.Backend, before, m.underruns)
+	t.Logf("Editor frames between %+v, layout %+v, draw %+v, native %+v, device check %+v",
+		m.between, m.layout, m.draw, m.native, m.device)
+	jumps := m.between.Underruns + m.layout.Underruns + m.draw.Underruns + m.native.Underruns + m.device.Underruns
+	if jumps != m.underruns-before {
+		t.Fatal("frame counts do not account for all reported underruns")
+	}
 	t.Logf("Editor callbacks %+v, clock changes %+v", info.Callbacks, info.ClockJumps)
 	if info.Callbacks.Buffers != 0 && info.Callbacks.Buffers != stats.Buffers {
 		t.Fatal("callback count differs from the number of playing buffers")
