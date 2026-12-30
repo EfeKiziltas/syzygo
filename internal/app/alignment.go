@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"github.com/EfeKiziltas/syzygo/internal/document"
+	"github.com/EfeKiziltas/syzygo/internal/music"
 )
 
 // A live tempo change can leave independent clocks out of phase. A pure
@@ -38,6 +39,15 @@ func (s *Session) BarLength() int {
 	return 4
 }
 
+// The playhead moves each frame. The cycle summary only changes
+// with the cycle itself, the bar length or the next-Play warning.
+type alignmentText struct {
+	cycle         music.Beat
+	bar           int
+	afterPlay     bool
+	title, detail string
+}
+
 // Realignment gives the short link and its complete accessible wording.
 func (s *Session) Realignment() (string, string) {
 	if len(s.Editor.Pattern().Tracks) == 0 {
@@ -47,11 +57,20 @@ func (s *Session) Realignment() (string, string) {
 	if cycle.Den == 0 {
 		return "Cycle too long", "The cycle is too large to calculate exactly"
 	}
+	n := s.BarLength()
+	a := &s.alignment
+	if a.cycle == cycle && a.bar == n && a.afterPlay == s.afterPlay {
+		return a.title, a.detail
+	}
+	a.cycle, a.bar, a.afterPlay = cycle, n, s.afterPlay
 	beats := cycle.Label("beat")
 	if s.afterPlay {
-		return "After next Play", "Tempo changed while playing. Realigns every " + beats + " after the next Play."
+		a.title = "After next Play"
+		a.detail = "Tempo changed while playing. Realigns every " + beats + " after the next Play."
+	} else {
+		bars := cycle.Bars(n).Label("bar")
+		a.title = beats + " · " + bars
+		a.detail = fmt.Sprintf("Realigns every %s (%s of %d/4)", beats, bars, n)
 	}
-	n := s.BarLength()
-	bars := cycle.Bars(n).Label("bar")
-	return beats + " · " + bars, fmt.Sprintf("Realigns every %s (%s of %d/4)", beats, bars, n)
+	return a.title, a.detail
 }

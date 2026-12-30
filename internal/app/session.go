@@ -36,6 +36,7 @@ type Session struct {
 	previews              previews
 	detached, resumed     bool
 	afterPlay             bool
+	alignment             alignmentText
 	retryPlay             time.Time
 }
 

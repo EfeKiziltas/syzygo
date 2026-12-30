@@ -13,6 +13,19 @@ func TestRealignment(t *testing.T) {
 	if !strings.Contains(text, "10½ bars of 4/4") || !strings.Contains(short, "42 beats") {
 		t.Fatal(short, text)
 	}
+	if n := testing.AllocsPerRun(1000, func() { s.Realignment() }); n != 0 {
+		t.Fatal("reformatted the same cycle", n)
+	}
+	s.Editor.EditTrack(1, func(row *document.Track) { row.SetCell("X...") })
+	s.RefreshScore()
+	if title, detail := s.Realignment(); title != "6 beats · 1½ bars" || !strings.Contains(detail, "1½ bars of 4/4") {
+		t.Fatal(title, detail)
+	}
+	s.Editor.Undo()
+	s.RefreshScore()
+	if title, detail := s.Realignment(); title != short || detail != text {
+		t.Fatal("Undo left a stale summary", title, detail)
+	}
 	s.Practice.Enabled = true
 	s.Practice.BeatsPerBar = 3
 	if _, text = s.Realignment(); !strings.Contains(text, "14 bars of 3/4") {
