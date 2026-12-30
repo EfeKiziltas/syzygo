@@ -213,6 +213,8 @@ func (c canvas) exposeButton(w *control, id, name string, b box, role semantic.C
 	switch id {
 	case "limbNotice":
 		item.Hint = limbHint
+	case "overview":
+		item.Hint = c.session.Score.Summary
 	case "cycle":
 		item.Role = "link"
 		item.Hint = "Show the overview"

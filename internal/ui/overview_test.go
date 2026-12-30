@@ -146,7 +146,7 @@ func TestLimbNotice(t *testing.T) {
 	if w.tip.text != b.Hint {
 		t.Fatal(w.tip.text)
 	}
-	w.focusButton(t, "open")
+	w.focusButton(t, "play")
 	w.shortcut(key.NameTab, key.ModShift)
 	w.wantFocus(t, "limbNotice")
 	w.shortcut(key.NameSpace, 0)
@@ -208,6 +208,36 @@ func TestConflictDetailsAndKeys(t *testing.T) {
 	w.activate(t, "cycle")
 	if w.folded {
 		t.Fatal("cycle link did not open overview")
+	}
+}
+
+func TestOverviewSummary(t *testing.T) {
+	w := window(t, 1200, 820)
+	defer w.Stop()
+	w.EnableAccess(true)
+	check := func(want string) {
+		t.Helper()
+		w.frame()
+		w.frame()
+		w.hoverLabel(t, "Cycle overview")
+		button := w.accessItem(t, "button", "Cycle overview")
+		if button.Hint != want || w.tip.text != want {
+			t.Fatalf("overview help %q, hover %q, want %q", button.Hint, w.tip.text, want)
+		}
+	}
+	const starter = "42 beats, 4 tracks, 52 limb meetings, no limb conflicts."
+	check(starter)
+	w.activate(t, "overview")
+	s := w.session
+	s.Editor.EditTrack(2, func(row *document.Track) { row.Select(s.Kit[instrument.HiHat][2]) })
+	check("42 beats, 4 tracks, 52 limb meetings, 9 limb conflicts.")
+	s.Editor.EditTrack(1, func(row *document.Track) { row.OwnBPM = 103 })
+	check("")
+	s.Editor.Undo()
+	s.Editor.Undo()
+	check(starter)
+	if !w.folded {
+		t.Fatal("reading the summary opened the chart")
 	}
 }
 

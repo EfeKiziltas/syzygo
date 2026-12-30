@@ -46,6 +46,7 @@ type Score struct {
 	Conflicts                   []Conflict
 	CycleLabel, LimbNotice      string
 	MeetingLabel, ConflictLabel string
+	Summary                     string // description of the complete chart
 }
 
 // SameScore compares just the inputs to Build and Advice. Gain, EQ, mute,
@@ -199,13 +200,16 @@ func Build(p document.Pattern) Score {
 		}
 	}
 	s.MeetingLabel = labelCount(s.LimbMeetings, "limb meeting")
+	conflicts := "no limb conflicts"
 	if n := len(s.Conflicts); n > 0 {
 		s.ConflictLabel = labelCount(n, "conflict")
 		s.LimbNotice = labelCount(n, "limb conflict")
+		conflicts = s.LimbNotice
 	} else {
 		s.ConflictLabel = "No conflicts"
 		s.LimbNotice = ""
 	}
+	s.Summary = s.CycleLabel + ", " + labelCount(len(p.Tracks), "track") + ", " + s.MeetingLabel + ", " + conflicts + "."
 	return s
 }
 

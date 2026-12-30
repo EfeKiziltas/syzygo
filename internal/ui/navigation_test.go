@@ -232,7 +232,7 @@ func TestTabTraversal(t *testing.T) {
 				}
 			}
 		}
-		for _, id := range []string{"open", "save", "cycle", "play", "metro", "master.gain", "scroll", "1/length/value", "1/step0", "6/grip", "8/step3", "8/solo", "add", "overview", "nextPage"} {
+		for _, id := range []string{"open", "save", "limbNotice", "cycle", "play", "metro", "master.gain", "scroll", "1/length/value", "1/step0", "6/grip", "8/step3", "8/solo", "add", "overview", "nextPage"} {
 			if !seen[id] {
 				t.Fatal("unreachable by Tab", size, id, w.nav.last.id, len(seen))
 			}

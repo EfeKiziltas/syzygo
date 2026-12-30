@@ -97,9 +97,9 @@ func (c canvas) header() int {
 		title += "  •"
 	}
 	heading := box{w/2 - 145, 0, 290, h}
-	if text := c.session.Score.LimbNotice; text != "" {
+	limbs := c.session.Score.LimbNotice
+	if limbs != "" {
 		heading.h = 24
-		c.limbNotice(box{w/2 - 84, 24, 168, 21}, text)
 	}
 	c.text(heading, title, 17, font.Bold, foreground, layout.Center)
 	editor := c.session.Editor
@@ -136,6 +136,11 @@ func (c canvas) header() int {
 	c.icon(box{w - 43, 9, 22, 30}, downIcon, 18, foreground)
 	if click {
 		c.chooseExport()
+	}
+	// Keep Open first in the Tab order. A warning adds one stop
+	// between the file buttons and Play.
+	if limbs != "" {
+		c.limbNotice(box{w/2 - 84, 24, 168, 21}, limbs)
 	}
 	c.line(0, h-1, w, h, edge)
 	return h

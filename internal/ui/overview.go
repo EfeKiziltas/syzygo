@@ -77,6 +77,9 @@ func (c canvas) overview(rows int, plot *cyclePlot) int {
 	if clicked, _ := c.hit(b, "overview", heading, true); clicked {
 		c.folded = !c.folded
 	}
+	if score.Summary != "" {
+		c.hint(b, "overview", score.Summary)
+	}
 	if c.focusOverview && c.gtx.Enabled() {
 		c.gtx.Execute(key.FocusCmd{Tag: &c.controls["overview"].Clickable})
 		c.focusOverview = false
