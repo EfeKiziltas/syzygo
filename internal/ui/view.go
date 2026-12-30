@@ -66,7 +66,7 @@ type View struct {
 	masterEQ, folded, focused, typing bool
 	page                              int
 	mark                              hoverArea
-	markText                          string
+	tip                               hoverTip
 	focusOverview                     bool
 	follow                            bool
 	peak                              float32
@@ -189,6 +189,7 @@ func (v *View) Layout(gtx layout.Context) layout.Dimensions {
 		return layout.Dimensions{Size: gtx.Constraints.Max}
 	}
 	gtx = fitWindow(gtx)
+	v.tip = hoverTip{}
 	v.keepReaderKeys(gtx)
 	v.artwork.begin()
 	v.playPressed = false
@@ -211,7 +212,6 @@ func (v *View) Layout(gtx layout.Context) layout.Dimensions {
 	before := v.session.Editor.Pattern()
 	size := gtx.Constraints.Max
 	v.focused, v.typing = false, false
-	v.markText = ""
 	v.state = v.session.Player.AudibleState()
 	v.updatePeak(gtx.Now)
 	c := canvas{View: v, gtx: gtx, filesReady: !v.busy, width: max(MinWidth, int(gtx.Metric.PxToDp(size.X)))}
@@ -270,9 +270,11 @@ func (v *View) Layout(gtx layout.Context) layout.Dimensions {
 	})
 	cursorVisible := false
 	if plot.y != 0 {
-		offset := rowTop(v.list.Position, heights[:], len(p.Tracks)+2)
+		overview := c
+		overview.slot = len(p.Tracks) + 2
+		offset := rowTop(v.list.Position, heights[:], overview.slot)
 		v.mark.scrollTo(c.px(y) + offset)
-		cursorVisible = c.drawPlot(plot, p, offset, h)
+		cursorVisible = overview.drawPlot(plot, p, offset, h)
 	}
 	pos.Pop()
 	c.reorderTracks(p, g, heights[:], c.px(y), size.Y)
@@ -306,6 +308,7 @@ func (v *View) Layout(gtx layout.Context) layout.Dimensions {
 		}
 		modal.bound(v.dialog).fileDialog(c.dp(size.Y))
 	}
+	c.drawTooltip(c.px(y), heights[:])
 	v.navigate(gtx, c.px(y), heights[:len(p.Tracks)+3], beforeScroll)
 	if v.access != nil {
 		canvas{View: v, gtx: gtx, width: c.width}.finishAccess(c.px(y), heights[:], refresh)

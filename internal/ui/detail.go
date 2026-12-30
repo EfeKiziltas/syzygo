@@ -29,6 +29,52 @@ func (h *hoverArea) scrollTo(origin int) {
 	h.origin = origin
 }
 
+// A shortcut can open a dialog after a row has requested a hint.
+// Wait for the active layer and the row's final position before drawing.
+type hoverTip struct {
+	target, bounds box
+	text           string
+	surface        ink
+	row            int
+	modal          bool
+}
+
+func (c canvas) tooltip(target, bounds box, text string, surface ink) {
+	c.tip = hoverTip{target: target, bounds: bounds, text: text, surface: surface, row: c.slot, modal: c.nav.modal}
+}
+
+func (c canvas) drawTooltip(top int, heights []int) {
+	t := &c.tip
+	if t.text == "" {
+		return
+	}
+	if t.modal != c.modalOpen() {
+		*t = hoverTip{}
+		return
+	}
+	y, bottom := 0, c.gtx.Constraints.Max.Y
+	if t.row > 0 {
+		y = top + rowTop(c.list.Position, heights, t.row)
+		r := c.rect(t.target)
+		if y+r.Max.Y <= top || y+r.Min.Y >= bottom {
+			*t = hoverTip{}
+			return
+		}
+	}
+	// Allow for the centred label's bounds as well as its background.
+	const gap = 8
+	b := t.bounds
+	if y+c.px(b.y+b.h+gap) > bottom {
+		b.y = t.target.y - b.h - gap
+	} else if y+c.px(b.y) < 0 {
+		b.y = t.target.y + t.target.h + gap
+	}
+	defer op.Offset(image.Pt(0, y)).Push(c.gtx.Ops).Pop()
+	c.fill(b, 5, t.surface)
+	c.stroke(b, 5, edge)
+	c.centreLabel(b, t.text, 12, foreground)
+}
+
 func (c canvas) underlined(b box, s string) {
 	c.at(b, func(gtx layout.Context) {
 		label := material.Label(c.theme, unit.Sp(12), s)
@@ -70,14 +116,9 @@ func (c canvas) marker(pad box, label string) {
 	if h := &c.mark; !c.gtx.Enabled() || !h.inside || !h.pos.In(rect) {
 		return
 	}
-	c.markText = label
 	w := min(c.width-20, 28+len([]rune(label))*8)
 	bg := box{max(10, min(pad.centre()-w/2, c.width-w-10)), pad.y - 42, w, 30}
-	macro := op.Record(c.gtx.Ops)
-	c.fill(bg, 5, button)
-	c.stroke(bg, 5, edge)
-	c.centreLabel(bg, label, 12, foreground)
-	op.Defer(c.gtx.Ops, macro.Stop())
+	c.tooltip(target, bg, label, button)
 }
 
 // paragraph allows the full explanation to wrap. It returns the occupied

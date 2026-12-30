@@ -1938,6 +1938,16 @@ focus and a visible accessibility element. In the 27 screenshot
 scenes the order of the 1,828 visible buttons, links, fields and
 adjustable controls matched the reader's order, excluding scrollbars.
 
+At `908b81c` a pad hint could cover Export until the next redraw. The
+[window now draws hints](../internal/ui/detail.go) once it knows which
+controls are still visible. The first Export frame matched pixel for
+pixel with and without a preceding hint at 820 × 480 and 1200 × 820 in
+both themes. In 224 trials at seven sizes from 620 × 364 to 2360 × 1550,
+all hints stayed inside the window and clear of the pad. In 39 cases
+they appeared above it. The [input checks](../internal/ui/detail_test.go)
+also open a file dialog over notation help, cancel and check the help
+again. The Sound Lab chooser keeps its own MIDI hints.
+
 The [colour checks](../internal/ui/theme_test.go) measure a contrast ratio
 of at least 4.5 to 1 for the tested text and selected instrument colours.
 The same pad keeps focus when the theme changes during playback. The

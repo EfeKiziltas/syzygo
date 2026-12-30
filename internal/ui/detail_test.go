@@ -9,6 +9,7 @@ import (
 
 	"gioui.org/f32"
 	"gioui.org/io/input"
+	"gioui.org/io/key"
 	"gioui.org/io/pointer"
 	"gioui.org/io/semantic"
 
@@ -115,6 +116,66 @@ func (w *testWindow) showInvalid(t *testing.T) {
 	w.session.Editor.EditTrack(1, func(row *document.Track) { row.Type("x?x") })
 	w.activate(t, "1/sound")
 	w.hoverLabel(t, "Track 1 notation")
+}
+
+// A pad and its hint start with the same words. Only the button
+// describes the next press.
+func (w *testWindow) hintBounds(label string) image.Rectangle {
+	for _, item := range w.router.AppendSemantics(nil) {
+		if item.Desc.Label == label {
+			return item.Desc.Bounds
+		}
+	}
+	return image.Rectangle{}
+}
+
+func TestHintsAtDialogBoundary(t *testing.T) {
+	for _, size := range []image.Point{image.Pt(820, 480), image.Pt(1200, 820)} {
+		w := window(t, size.X, size.Y)
+		check := func(target, hint string, shortcut key.Name) {
+			t.Helper()
+			if w.hintBounds(hint).Empty() {
+				t.Fatal("missing hint", target)
+			}
+			w.queueShortcut(shortcut, key.ModShortcut)
+			w.frame()
+			if w.dialog == nil || !w.hintBounds(hint).Empty() {
+				t.Fatal("hint over first dialog frame", target)
+			}
+			w.shortcut(key.NameEscape, 0)
+			w.hoverLabel(t, target)
+			if w.hintBounds(hint).Empty() {
+				t.Fatal("missing hint after Cancel", target)
+			}
+		}
+		w.hoverLabel(t, "Track 2 step 4:")
+		check("Track 2 step 4:", "Track 2 step 4: rest", "E")
+		// With a bad draft, the error replaces the permanent key.
+		w.showInvalid(t)
+		check("Track 1 notation", music.NotationKey, "O")
+	}
+}
+
+func TestHintAboveLastPad(t *testing.T) {
+	for _, size := range []image.Point{image.Pt(620, 364), image.Pt(820, 480)} {
+		w := window(t, size.X, size.Y)
+		w.activate(t, "metro")
+		const step = "Track 4 step 1:"
+		pad := w.findLabel(t, step).Bounds
+		w.hoverLabel(t, step)
+		tip := w.hintBounds(step + " accent")
+		if tip.Empty() || !tip.In(image.Rectangle{Max: w.size}) || tip.Max.Y > pad.Min.Y {
+			t.Fatalf("tip %v should fit above pad %v", tip, pad)
+		}
+	}
+}
+
+func TestPresetHintInSoundLab(t *testing.T) {
+	w := labWindow(t)
+	w.activate(t, "lab/preset")
+	w.activate(t, "choice/ride")
+	w.hoverLabel(t, "Ride Bow · Bright")
+	w.findLabel(t, "MIDI 51 · ")
 }
 
 func TestNotationHelpAndRepeat(t *testing.T) {

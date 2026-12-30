@@ -161,15 +161,7 @@ func (c canvas) hint(b box, id, message string) {
 	width := min(c.width-20, 20+len([]rune(message))*7)
 	x := max(8, min(b.centre()-width/2, c.width-width-8))
 	bg := box{x, b.y + b.h + 6, width, 28}
-	c.tooltip(bg, message)
-}
-
-func (c canvas) tooltip(bg box, message string) {
-	macro := op.Record(c.gtx.Ops)
-	c.fill(bg, 5, tipSurface)
-	c.stroke(bg, 5, edge)
-	c.centreLabel(bg, message, 12, foreground)
-	op.Defer(c.gtx.Ops, macro.Stop())
+	c.tooltip(b, bg, message, tipSurface)
 }
 
 func (c canvas) iconButton(b box, id, name string, icon *widget.Icon, enabled bool) bool {

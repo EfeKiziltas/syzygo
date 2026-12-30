@@ -111,8 +111,8 @@ func TestConflictDetailsAndKeys(t *testing.T) {
 	w.router.Queue(pointer.Event{Source: pointer.Mouse, Kind: pointer.Move, Position: f32.Pt(274, 773)})
 	w.frame()
 	w.frame()
-	if !strings.Contains(w.markText, "Track 1 step 5 (Ride · Bow)") || !strings.Contains(s.Advice.Steps, "Track 1 step 5 (Ride · Bow)") {
-		t.Fatal("mismatched hover", w.markText, s.Advice.Steps)
+	if !strings.Contains(w.tip.text, "Track 1 step 5 (Ride · Bow)") || !strings.Contains(s.Advice.Steps, "Track 1 step 5 (Ride · Bow)") {
+		t.Fatal("mismatched hover", w.tip.text, s.Advice.Steps)
 	}
 	w.activate(t, "overview")
 	if !w.folded {
@@ -183,8 +183,8 @@ func TestConflictHintFollowsScroll(t *testing.T) {
 	} {
 		w.router.Queue(pointer.Event{Source: pointer.Mouse, Kind: step.kind, Position: point, Scroll: f32.Pt(0, step.dy)})
 		w.frame()
-		if w.markText != step.want {
-			t.Fatalf("read %q at the pointer, want %q", w.markText, step.want)
+		if w.tip.text != step.want {
+			t.Fatalf("read %q at the pointer, want %q", w.tip.text, step.want)
 		}
 	}
 }

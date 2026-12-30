@@ -142,6 +142,7 @@ func (v *View) layoutLab(gtx layout.Context) layout.Dimensions {
 	case v.chooser != nil:
 		c.bound(v.chooser).choiceDialog(c.dp(size.Y))
 	}
+	c.drawTooltip(c.px(y), heights[:])
 	v.navigate(gtx, c.px(y), heights[:], beforeScroll)
 	c.finishAccess(c.px(y), heights[:], refresh)
 	v.finishScroll(heights[1:])
