@@ -545,6 +545,40 @@ func TestFileFieldOnOpeningFrame(t *testing.T) {
 	}
 }
 
+func TestReaderPathBeforeOpen(t *testing.T) {
+	for _, when := range []string{"cancel immediately", "cancel after typing"} {
+		t.Run(when, func(t *testing.T) {
+			w := window(t, 1000, 736)
+			w.EnableAccess(true)
+			w.saveStarter(t)
+			w.focusButton(t, "play")
+			button := w.accessItem(t, "button", "Open pattern")
+			w.QueueAccess(AccessAction{ID: button.ID, Action: "press"})
+			w.router.Queue(key.EditEvent{Text: "Drum"}, key.SelectionEvent{Start: 4, End: 4})
+			if when == "cancel immediately" {
+				w.queueShortcut(key.NameEscape, 0)
+			}
+			for range 3 {
+				w.frame()
+				if when == "cancel immediately" && w.dialog != nil {
+					t.Fatal("opened an already cancelled dialog")
+				}
+			}
+			if when == "cancel after typing" {
+				path := w.accessItem(t, "editor", "File path")
+				if !path.Focused || path.Value != filepath.Join(filepath.Dir(w.session.Path), "Drum") {
+					t.Fatal("lost the first letters", path)
+				}
+				w.shortcut(key.NameEscape, 0)
+			}
+			w.wantFocus(t, "open")
+			if w.dialog != nil || w.busy || w.session.WantPlay || w.session.Dirty() {
+				t.Fatal("Cancel must leave the session unchanged")
+			}
+		})
+	}
+}
+
 func TestTypeAcrossOpen(t *testing.T) {
 	for _, via := range []string{"click", "shortcut", "reader", "native request"} {
 		t.Run(via, func(t *testing.T) {

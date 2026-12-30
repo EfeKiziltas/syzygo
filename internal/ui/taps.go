@@ -120,7 +120,7 @@ func (v *View) readTaps(gtx layout.Context, r *rowState) bool {
 	// have changed its value or removed its owner.
 	if n := previous.source.bind(v); n.set != nil {
 		gtx.Execute(key.FocusCmd{Tag: fieldButton{}})
-		canvas{View: v, gtx: gtx}.openNumber(previous.id, previous.source, n)
+		canvas{View: v, gtx: gtx}.openNumber(previous.id, previous.source, n, nil)
 	}
 	return true
 }

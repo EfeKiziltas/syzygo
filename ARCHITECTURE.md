@@ -220,9 +220,11 @@ The [instrument editor](internal/ui/maker.go) and Sound Lab use the
 same handover when a button opens a name or knob field. Keep focus
 until the new field can take it. A press from a screen reader is
 delivered at the end of one layout and applied during the next one.
-Keep the button identity across that boundary so an immediate Return
-can apply the text. A second press behind the new dialog must leave
-its text and target alone.
+Typing can arrive even before that first layout. Keep the keys with
+the press and use the button recorded for Cancel to check which
+dialog should receive them. An immediate Return can apply the text.
+An immediate Escape should leave focus on the button. A second press
+behind the new dialog must leave its text and target alone.
 
 For a [file shortcut](internal/ui/text_focus.go), use the same change
 of focus to separate a final stroke from the first filename character.

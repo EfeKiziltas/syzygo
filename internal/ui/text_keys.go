@@ -135,6 +135,9 @@ func (u *fieldUpdate) read(ctx layout.Context, record bool, actions fieldActions
 func (c canvas) dialogField(e *widget.Editor, h *textHistory, opening *bool) (bool, bool) {
 	focus := sameField
 	if *opening {
+		if len(h.first) == 0 {
+			h.first = c.access.keysForPress(c.nav.back.tag)
+		}
 		*opening = !c.focusField(e)
 		focus = enteringField
 	}

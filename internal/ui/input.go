@@ -349,7 +349,7 @@ func (c canvas) amount(b box, id, name string, style numberStyle, source setting
 		pressed = false
 	}
 	if pressed {
-		edit := c.openNumber(id, source, n)
+		edit := c.openNumber(id, source, n, c.access.keysForPress(&w.Clickable))
 		if c.number == edit {
 			// The field replaces this Tab stop until the edit is finished.
 			c.nav.sites = c.nav.sites[:len(c.nav.sites)-1]
@@ -399,15 +399,12 @@ func newNumber(id string, n integer) *numberEdit {
 	return edit
 }
 
-func (c canvas) openNumber(id string, source setting, n integer) *numberEdit {
+func (c canvas) openNumber(id string, source setting, n integer, first readerKeys) *numberEdit {
 	edit := newNumber(id, n)
 	edit.source = source
+	edit.history.first = first
 	e := &edit.field
 	c.number = edit
-	// Only the pressed number can claim its first digits.
-	if a := c.access; a != nil && a.text.id != 0 && a.ids[&c.controls[id].Clickable] == a.text.id {
-		edit.history.first = a.text.batches
-	}
 	edit.delayed = !c.focusField(e)
 	if !edit.delayed {
 		focus := enteringField | fromButton

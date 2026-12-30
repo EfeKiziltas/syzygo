@@ -643,6 +643,16 @@ and supplied instruments unchanged. The [Sound Lab tests](../internal/ui/lab_tes
 also deliver a reader press, then a name and Return together. Undo
 should restore the original sound name and clear the save indicator.
 
+At `3d8a28e`, typing before delivery of the reader press could still
+leave the old sound name or knob value selected. In the two windows
+51 of 55 early edits or commands differed from waiting for the field.
+With the [keys held for the initiating button](../internal/ui/text_access.go),
+336 combinations of buttons, focus changes and commands agreed.
+Another 384 split the name or duration at different redraws and
+checked the resulting field, Undo or Return. The [file field tests](../internal/ui/files_test.go)
+also cover typing immediately after pressing Open and cancelling
+before the filename appears.
+
 Pressing a button through the reader can open a dialog before keyboard
 focus has caught up. In 54 of 60 Gio trials, closing the dialog returned
 to the previous control or left nothing focused. With the initiating

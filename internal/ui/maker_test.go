@@ -25,7 +25,7 @@ func (w *testWindow) inputChoice(t *testing.T, raw string) {
 }
 
 func TestFirstInstrumentEdit(t *testing.T) {
-	for _, control := range []string{"length", "instrument", "sound", "copy"} {
+	for _, control := range []string{"length", "instrument", "sound", "copy", "reader"} {
 		t.Run(control, func(t *testing.T) {
 			w := window(t, 1200, 1180)
 			w.EnableAccess(true)
@@ -54,6 +54,11 @@ func TestFirstInstrumentEdit(t *testing.T) {
 				original = "Bright"
 			case "copy":
 				b = w.accessItem(t, "button", "Track 1 save to my instruments")
+			case "reader":
+				w.focusButton(t, "play")
+				length := w.accessItem(t, "button", "Track 1 Bright Length ")
+				w.QueueAccess(AccessAction{ID: length.ID, Action: "press"})
+				original, value = "3.31", "1.25"
 			}
 			if b.ID != 0 {
 				mid := b.Bounds.Min.Add(b.Bounds.Max).Div(2)

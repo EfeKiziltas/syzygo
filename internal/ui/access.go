@@ -333,6 +333,11 @@ func (a *accessState) dispatch(c canvas) {
 			if t.item.ID != cmd.ID || t.item.Role == "text" || cmd.Action == "press" && !t.item.CanPress {
 				continue
 			}
+			if t.item.Role == "button" && cmd.typing.cancelled() {
+				// Escape arrived before the dialog opened. Leave
+				// focus on its button without covering the editor.
+				cmd.Action, cmd.typing = "focus", nil
+			}
 			focused := c.gtx.Focused(t.tag)
 			if cmd.moveText != nil {
 				if !focused || !cmd.moveText() && len(cmd.typing) == 0 {

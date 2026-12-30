@@ -34,14 +34,37 @@ type readerInput struct {
 	batches readerKeys
 }
 
-// This is the last published field. A press on an editable number
-// opens the text field in place of its slider on the next layout.
-func (a *accessState) editor(id uint64, press bool) *AccessItem {
+func (a *accessState) item(id uint64) *AccessItem {
 	for i := range a.items {
-		item := &a.items[i]
-		if item.ID == id && (item.Role == "editor" || press && item.Role == "slider" && item.CanPress) {
-			return item
+		if a.items[i].ID == id {
+			return &a.items[i]
 		}
+	}
+	return nil
+}
+
+// The last published field can still be a button or slider. Use the
+// same targets that open a field on Return or a click.
+func (v *View) readerField(cmd *accessEvent) *AccessItem {
+	item := v.access.item(cmd.ID)
+	if item == nil || item.Role == "editor" {
+		return item
+	}
+	if cmd.Action == "press" && item.CanPress {
+		for _, site := range v.nav.sites {
+			if site.opensField && v.access.ids[site.tag] == cmd.ID {
+				return item
+			}
+		}
+	}
+	return nil
+}
+
+// A dialog remembers its initiating button for Cancel. Match that
+// same button before handing any early typing to the new field.
+func (a *accessState) keysForPress(tag event.Tag) readerKeys {
+	if a != nil && a.text.id != 0 && a.ids[tag] == a.text.id {
+		return a.text.batches
 	}
 	return nil
 }
@@ -68,7 +91,7 @@ func (v *View) keepReaderKeys(gtx layout.Context) {
 			}
 			break
 		}
-		if field := a.editor(cmd.ID, cmd.Action == "press"); field != nil {
+		if field := v.readerField(cmd); field != nil {
 			last, item = cmd, field
 		}
 	}
@@ -103,13 +126,16 @@ func (v *View) collectReader(gtx layout.Context, item *AccessItem, dest *readerK
 	tag := v.nav.focused(gtx).tag
 	var b readerBatch
 	filters := []event.Filter{key.FocusFilter{Target: tag}}
-	if item == nil {
-		filters = append(filters, dialogKeys...)
-	} else {
+	if item != nil {
 		// Leave a different focused field its own last digits.
 		if _, ok := tag.(*widget.Editor); tag == nil || ok && v.access.ids[tag] != item.ID {
 			return ""
 		}
+	}
+	dialog := item == nil || item.Role == "button"
+	if dialog {
+		filters = append(filters, dialogKeys...)
+	} else {
 		b.selection = item.Selection
 		b.focused = item.Role == "editor" && item.Focused && !v.access.resetFocus
 		filters = append(filters, editCommands...)
@@ -131,7 +157,7 @@ func (v *View) collectReader(gtx layout.Context, item *AccessItem, dest *readerK
 		}
 		if k, ok := e.(key.Event); ok {
 			name := fileCommand(k)
-			if item == nil && (name != "" || k.Name == "N") {
+			if dialog && (name != "" || k.Name == "N") {
 				continue
 			}
 			if v.asksPath(name) && v.filePress(gtx, k) {
@@ -180,8 +206,8 @@ func (u *fieldUpdate) afterReader(gtx layout.Context, k *textKeys, actions field
 		if a.text.id == 0 || a.ids[u.field] != a.text.id {
 			return
 		}
-		prior = a.editor(a.text.id, false)
-		if prior == nil {
+		prior = a.item(a.text.id)
+		if prior == nil || prior.Role != "editor" {
 			return
 		}
 		batches = a.text.batches
