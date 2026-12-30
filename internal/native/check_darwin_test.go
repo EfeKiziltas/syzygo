@@ -506,8 +506,8 @@ func TestAppKitFileInput(t *testing.T) {
 	d.perform("open between fader changes")
 	checkDestination(t, dir, "open", d.check("sheet open", dir))
 	d.cancelSheet("")
-	if volume := s.Editor.Pattern().Tracks[0].Volume; volume != 79 {
-		t.Fatal("wanted only the change before Open, got", volume)
+	if ride := s.Editor.Pattern().Tracks[0]; ride.Volume != 79 || ride.Muted {
+		t.Fatalf("wanted only the change before Open, got %d%%, muted %v", ride.Volume, ride.Muted)
 	}
 	d.perform("undo")
 	d.wait("restore the volume after Cancel", func() bool { return !s.Dirty() })

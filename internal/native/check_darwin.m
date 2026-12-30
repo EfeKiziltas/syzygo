@@ -521,13 +521,16 @@ const char *syzygoCheck(uintptr_t view, const char *step, const char *expected, 
         if ([action isEqualToString:@"open between fader changes"]) {
             id<NSAccessibility> slider = control(content,@"Track 1 volume");
             NSRect button = control(content,@"Open pattern").accessibilityFrame;
-            if (NSIsEmptyRect(button) || ![slider.accessibilityValue isEqual:@80] ||
+            NSRect mute = control(content,@"Track 1 mute").accessibilityFrame;
+            if (NSIsEmptyRect(button) || NSIsEmptyRect(mute) || ![slider.accessibilityValue isEqual:@80] ||
                 ![slider isAccessibilitySelectorAllowed:@selector(accessibilityPerformDecrement)])
-                return "expected Open and an 80% fader";
+                return "expected Open, Mute and an 80% fader";
             NSPoint point = [window convertPointFromScreen:NSMakePoint(NSMidX(button),NSMidY(button))];
+            NSPoint late = [window convertPointFromScreen:NSMakePoint(NSMidX(mute),NSMidY(mute))];
             dispatch_async(dispatch_get_main_queue(), ^{
                 [slider accessibilityPerformDecrement];
                 clickPoint(content,point);
+                clickPoint(content,late);
                 [slider accessibilityPerformDecrement];
             });
             return NULL;

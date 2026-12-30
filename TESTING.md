@@ -232,9 +232,10 @@ them. Decrease the fader first, then repeat with Mute first. Expect
 the editor should show 79% muted. Compare the file again after Undo.
 
 Decrease volume through accessibility, click Open and immediately
-ask to decrease it again. The file sheet should block that second
-change. Cancel should leave volume at 79% and keyboard focus clear.
-Undo once and compare with the saved starter.
+click Mute and ask to decrease volume again. The file sheet should
+block both later edits. After Cancel the ride should play at 79%
+and keyboard focus should be clear. Undo once and compare with the
+saved starter.
 
 It clicks the end of the unfocused part, types `g`, invokes Open and types `x`.
 After Cancel it should read `X.x.x..g` with the caret at the end.
