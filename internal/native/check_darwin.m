@@ -518,6 +518,23 @@ const char *syzygoCheck(uintptr_t view, const char *step, const char *expected, 
             });
             return NULL;
         }
+        if ([action isEqualToString:@"save during volume drag"]) {
+            id<NSAccessibility> slider = control(content,@"Track 1 volume");
+            NSRect frame = slider.accessibilityFrame;
+            NSMenuItem *save = find(bar,@"Save");
+            if (NSIsEmptyRect(frame) || !save.enabled || ![slider.accessibilityValue isEqual:@80] ||
+                ![slider isAccessibilitySelectorAllowed:@selector(accessibilityPerformDecrement)])
+                return "expected Save and an 80% fader";
+            NSPoint left = [window convertPointFromScreen:NSMakePoint(NSMinX(frame)+3,NSMidY(frame))];
+            NSPoint right = [window convertPointFromScreen:NSMakePoint(NSMaxX(frame)-3,NSMidY(frame))];
+            dispatch_async(dispatch_get_main_queue(), ^{
+                [slider accessibilityPerformDecrement];
+                sendMouse(content,left,YES);
+                invoke(save);
+                sendMouse(content,right,NO);
+            });
+            return NULL;
+        }
         if ([action isEqualToString:@"open between fader changes"]) {
             id<NSAccessibility> slider = control(content,@"Track 1 volume");
             NSRect button = control(content,@"Open pattern").accessibilityFrame;

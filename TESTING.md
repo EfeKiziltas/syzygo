@@ -231,6 +231,11 @@ them. Decrease the fader first, then repeat with Mute first. Expect
 79% unmuted in the first file and 80% muted in the second. Both times
 the editor should show 79% muted. Compare the file again after Undo.
 
+Decrease volume once through accessibility, press the left end of
+the fader, invoke Save and release at the right end. Expect 0% on
+disk and 100% in the editor. Undo the whole drag to get 79%, then
+undo the reader adjustment to get 80%.
+
 Decrease volume through accessibility, click Open and immediately
 click Mute and ask to decrease volume again. The file sheet should
 block both later edits. After Cancel the ride should play at 79%

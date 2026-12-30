@@ -490,6 +490,28 @@ func (d *macWindow) muteSaves(s *app.Session, path string) {
 	}
 }
 
+// Save at the left end of the fader, then release at the right.
+// The drag is one edit after the reader's decrease.
+func (d *macWindow) volumeDrag(s *app.Session, path string) {
+	d.t.Helper()
+	d.perform("save during volume drag")
+	d.wait("save at 0% and release at 100%", func() bool {
+		return d.editor.Menu().Files && s.Dirty() && s.SavePoint().Tracks[0].Volume == 0 &&
+			s.Editor.Pattern().Tracks[0].Volume == 100
+	})
+	disk, err := storage.Load(path, s.Kit)
+	if err != nil || !disk.Equal(s.SavePoint()) {
+		d.t.Fatal("file missed the position during the drag", err)
+	}
+	d.perform("undo")
+	d.wait("undo the whole drag", func() bool { return s.Editor.Pattern().Tracks[0].Volume == 79 })
+	d.perform("undo")
+	d.wait("restore the original volume", func() bool { return s.Editor.Pattern().Tracks[0].Volume == 80 })
+	d.perform("save")
+	d.wait("save the original volume", func() bool { return d.editor.Menu().Files && !s.Dirty() })
+	checkExport(d.t, s, path)
+}
+
 // The g belongs to the selected part. The x arrives after the menu
 // command, before AppKit can display the sheet. Cancel every sheet.
 func TestAppKitFileInput(t *testing.T) {
@@ -503,6 +525,7 @@ func TestAppKitFileInput(t *testing.T) {
 	d.tapOrder(s, path)
 	d.volumeKeys(s, path)
 	d.muteSaves(s, path)
+	d.volumeDrag(s, path)
 	d.perform("open between fader changes")
 	checkDestination(t, dir, "open", d.check("sheet open", dir))
 	d.cancelSheet("")
