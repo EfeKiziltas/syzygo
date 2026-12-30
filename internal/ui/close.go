@@ -17,6 +17,9 @@ func (v *View) RequestClose() bool {
 		return false
 	}
 	if v.busy {
+		if v.waitingForSave() {
+			v.dialog = nil
+		}
 		v.closePending = true
 		return false
 	}

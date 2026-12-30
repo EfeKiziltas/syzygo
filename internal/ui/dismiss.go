@@ -67,7 +67,7 @@ func (c canvas) cancelModal() bool {
 		// question was on screen. Still track Q until its release.
 		c.takeClose(c.gtx)
 		c.confirmClose = false
-	case c.busy:
+	case c.busy && !c.waitingForSave():
 		return false
 	case c.chooser != nil:
 		if !c.bound(c.chooser).cancelled(closeChoiceID, cancelChoiceID) {

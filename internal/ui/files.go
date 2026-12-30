@@ -63,9 +63,27 @@ type fileResult struct {
 }
 
 func (v *View) ask(a fileAction) {
-	if v.busy || v.dialog != nil || v.CloseApproved {
-		return
+	if !v.busy && v.dialog == nil && !v.CloseApproved {
+		v.startDialog(a)
 	}
+}
+
+// A dialog present during Save belongs to a later file command. Save
+// itself releases its dialog as soon as the worker takes the snapshot.
+func (v *View) waitingForSave() bool {
+	return v.busy && v.working == saveFile && v.dialog != nil
+}
+
+// A named Save and a file shortcut can arrive in one frame. Reserve
+// the focus and filename for that shortcut. TakePanel and submit
+// both wait for the write to finish.
+func (c canvas) menuFile(a fileAction) {
+	if !c.busy || c.filesReady && c.working == saveFile && !c.windowClose && !c.closePending {
+		c.startDialog(a)
+	}
+}
+
+func (v *View) startDialog(a fileAction) {
 	home, _ := os.UserHomeDir()
 	dir, stem := home, "pattern"
 	if a == svgFile {
@@ -161,6 +179,10 @@ func (c canvas) fileDialog(height int) {
 			warn = true
 		}
 	}
+	waiting := c.waitingForSave()
+	if waiting {
+		detail = "Waiting for Save to finish…"
+	}
 	c.text(box{x, y, 300, 40}, title, 20, font.Bold, foreground, layout.W)
 	col := grey
 	if warn {
@@ -188,8 +210,11 @@ func (c canvas) fileDialog(height int) {
 	if d.replace != nil {
 		okLabel = "Replace"
 	}
-	saveFirst := d.action == openFile && warn && c.chip(box{x, y + 154, 155, 34}, "file.saveFirst", "Save and open", "Save before opening", false, mint)
+	saveFirst := !waiting && d.action == openFile && warn && c.chip(box{x, y + 154, 155, 34}, "file.saveFirst", "Save and open", "Save before opening", false, mint)
 	c.chip(box{x + 271, y + 154, 104, 34}, cancelFileID, "Cancel", "Cancel", false, mint)
+	if waiting {
+		return
+	}
 	// A pending Replace belongs to this destination and format. A new
 	// name needs a fresh Save or Export, even inside the same dialog.
 	accept := c.bound(struct {

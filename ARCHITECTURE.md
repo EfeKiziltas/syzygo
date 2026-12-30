@@ -255,6 +255,12 @@ before opening the sheet. Retire later requests for the covered controls
 even if a change of output or Quit then cancels Open. If Escape cancels
 the portable dialog before it opens, leave the editor's controls available.
 
+If Save and Open reach the keyboard handler together, reserve the
+filename and the control to return to on Cancel. Allow typing and Cancel
+in the portable dialog while Save finishes. Wait for success before
+showing the native sheet or allowing a second file operation. A new
+command received while the file menu is disabled stays disabled.
+
 Ordinary Save on a named pattern leaves keyboard input with the
 editor. In a number or a part, finish typing up to
 that Save before applying a later edit or Undo. The file worker keeps

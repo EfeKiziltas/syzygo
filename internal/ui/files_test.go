@@ -1181,13 +1181,115 @@ func TestFileShortcutOrder(t *testing.T) {
 	w.shortcut("O", key.ModShortcut)
 	w.finishFile(t)
 	p, err := storage.Load(w.session.Path, w.session.Kit)
-	if err != nil || p.BPM != 127 || w.session.Dirty() {
+	if err != nil || p.BPM != 127 || w.session.Dirty() || w.dialog == nil || w.dialog.action != openFile {
 		t.Fatal("Open took precedence over Save", p.BPM, err)
 	}
+	w.shortcut(key.NameEscape, 0)
 	w.queueShortcut("S", key.ModShortcut|key.ModShift)
 	w.router.Queue(key.EditEvent{Text: "Drum"})
 	w.shortcut(key.NameEscape, 0)
 	if w.dialog != nil || w.busy || w.session.Dirty() {
 		t.Fatal("Escape did not reach Save As")
+	}
+}
+
+func TestFileShortcutWhileSaveStarts(t *testing.T) {
+	for _, trial := range []string{"path", "native", "escape", "quit", "changed on disk"} {
+		t.Run(trial, func(t *testing.T) {
+			w := window(t, 1000, 736)
+			w.saveStarter(t)
+			w.EnableAccess(true)
+			native := trial == "native" || trial == "changed on disk"
+			w.NativePanels(native)
+			s := w.session
+			if trial == "changed on disk" {
+				if err := os.WriteFile(s.Path, []byte("outside change"), 0600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			w.activate(t, "1/sound")
+			field := func() AccessItem { return w.accessItem(t, "editor", "Track 1 notation") }
+			w.assisted(field().ID, "focus", "")
+			w.shortcut("A", key.ModShortcut)
+			typeText := w.typeBeforeRedraw()
+			typeText("g")
+			w.queueShortcut("S", key.ModShortcut)
+			w.queueShortcut("O", key.ModShortcut)
+			typeText("Kit")
+			w.frame()
+			result := w.holdSave(t)
+			w.frame()
+			if _, ok := w.TakePanel(); ok || w.dialog == nil || w.dialog.action != openFile {
+				t.Fatal("expected Open to wait for Save")
+			}
+			if !native {
+				if got := w.accessItem(t, "editor", "File path"); !got.Focused || got.Value != filepath.Join(filepath.Dir(s.Path), "Kit") {
+					t.Fatal("filename whilst saving", got)
+				}
+				w.typeBeforeRedraw()("2")
+				w.frame()
+				if got := w.dialog.path.Text(); got != filepath.Join(filepath.Dir(s.Path), "Kit2") {
+					t.Fatal("lost typing whilst waiting for Save", got)
+				}
+				for _, item := range w.AccessItems() {
+					if item.CanPress && (item.Label == "Discard and open" || item.Label == "Save before opening" || item.Label == "Open") {
+						t.Fatal("offered a second operation whilst saving", item.Label)
+					}
+				}
+			}
+			switch trial {
+			case "escape":
+				w.shortcut(key.NameEscape, 0)
+			case "quit":
+				w.WindowClose()
+				w.frame()
+			}
+			w.jobs <- result
+			w.frame()
+			panel, ok := w.TakePanel()
+			switch trial {
+			case "native":
+				if !ok || !panel.Open || panel.Folder != filepath.Dir(s.Path) {
+					t.Fatal("missing Open after Save", panel)
+				}
+				w.AnswerPanel(panel.ID, "", nil)
+				w.frame()
+			case "path":
+				w.shortcut(key.NameEscape, 0)
+			case "changed on disk":
+				if ok || w.dialog == nil || w.dialog.action != saveFile || !strings.Contains(w.dialog.message, "changed") {
+					t.Fatal("Open hid the Save failure")
+				}
+				if b, err := os.ReadFile(s.Path); err != nil || string(b) != "outside change" || !s.Dirty() {
+					t.Fatal("lost the outside change or the unsaved edit", err)
+				}
+				return
+			}
+			if w.CloseApproved != (trial == "quit") || w.dialog != nil || w.busy || s.Dirty() || s.SavePoint().Tracks[0].Notation() != "g" {
+				t.Fatal("Save and Open lost the ghost or left the dialog open")
+			}
+			if trial != "quit" {
+				if got := field(); !got.Focused || got.Value != "g" || got.Selection != (TextRange{1, 1}) {
+					t.Fatal("lost the caret after Cancel", got)
+				}
+			}
+		})
+	}
+}
+
+func TestFileShortcutAfterSaveStarted(t *testing.T) {
+	w := window(t, 1000, 736)
+	w.saveStarter(t)
+	w.queueShortcut("S", key.ModShortcut)
+	w.frame()
+	result := w.holdSave(t)
+	// This shortcut arrived in a later frame, with Open disabled.
+	w.shortcut("O", key.ModShortcut)
+	w.jobs <- result
+	for range 3 {
+		w.frame()
+	}
+	if w.busy || w.dialog != nil || !w.Menu().Files {
+		t.Fatal("replayed a shortcut from a disabled menu")
 	}
 }

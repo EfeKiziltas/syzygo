@@ -592,6 +592,15 @@ steps on disk. The file tests delay the response from Save, then reopen
 the pattern from disk. They check Undo on either side of Save, a change
 of audio output and a request to quit with unsaved changes.
 
+At `bf024ec`, Save followed by Open in one frame could still write
+the pattern but miss Open when there was no later reader request.
+In 27 of 162 Gio trials the sheet did not appear. After the change,
+all 162 matched the slower edits, including focus after Cancel. The
+[keyboard checks](../internal/ui/files_test.go) type `Kit` just after
+Open and add `2` while the write result is held back. They check
+that only the filename changes, a failed Save takes priority and
+Open stays disabled for new requests during a write.
+
 On Linux under Xvfb, typing within 1 to 8 ms of a click on Open at
 `acefd3e` put the letter before the folder in five of six trials.
 With the ride notation selected the letter could replace the part

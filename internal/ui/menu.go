@@ -176,17 +176,17 @@ func (c canvas) command(a MenuAction) {
 	}
 	switch a.Name {
 	case "open":
-		c.ask(openFile)
+		c.menuFile(openFile)
 	case "save":
 		c.save()
 	case "saveAs":
-		c.ask(saveFile)
+		c.menuFile(saveFile)
 	case "midi":
-		c.ask(midiFile)
+		c.menuFile(midiFile)
 	case "wav":
-		c.ask(wavFile)
+		c.menuFile(wavFile)
 	case "svg":
-		c.ask(svgFile)
+		c.menuFile(svgFile)
 	case "undo", "redo":
 		// Text editors consume the shortcut through Gio, including when
 		// AppKit forwards a menu selection with the text field focused.

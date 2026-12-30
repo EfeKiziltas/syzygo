@@ -214,7 +214,7 @@ func (v *View) Layout(gtx layout.Context) layout.Dimensions {
 	v.markText = ""
 	v.state = v.session.Player.AudibleState()
 	v.updatePeak(gtx.Now)
-	c := canvas{View: v, gtx: gtx, width: max(MinWidth, int(gtx.Metric.PxToDp(size.X)))}
+	c := canvas{View: v, gtx: gtx, filesReady: !v.busy, width: max(MinWidth, int(gtx.Metric.PxToDp(size.X)))}
 	if v.modalOpen() {
 		if v.drag != nil {
 			v.endEdit()
@@ -301,7 +301,7 @@ func (v *View) Layout(gtx layout.Context) layout.Dimensions {
 		modal.bound(v.chooser).choiceDialog(c.dp(size.Y))
 	} else if v.dialog != nil {
 		modal := c
-		if !v.busy {
+		if !v.busy || v.waitingForSave() {
 			modal.gtx = gtx
 		}
 		modal.bound(v.dialog).fileDialog(c.dp(size.Y))

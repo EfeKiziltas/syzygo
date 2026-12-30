@@ -33,6 +33,7 @@ type canvas struct {
 	binding    any
 	panel      accessPanel
 	textButton bool
+	filesReady bool // file commands were available before this frame's edits
 }
 
 func (c canvas) px(n int) int { return c.gtx.Dp(unit.Dp(n)) }
