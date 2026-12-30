@@ -96,7 +96,12 @@ func (c canvas) header() int {
 	if c.session.Dirty() {
 		title += "  •"
 	}
-	c.text(box{w/2 - 145, 0, 290, h}, title, 17, font.Bold, foreground, layout.Center)
+	heading := box{w/2 - 145, 0, 290, h}
+	if text := c.session.Score.LimbNotice; text != "" {
+		heading.h = 24
+		c.limbNotice(box{w/2 - 84, 24, 168, 21}, text)
+	}
+	c.text(heading, title, 17, font.Bold, foreground, layout.Center)
 	editor := c.session.Editor
 	x := w - 260
 	if w < 930 {
@@ -134,6 +139,19 @@ func (c canvas) header() int {
 	}
 	c.line(0, h-1, w, h, edge)
 	return h
+}
+
+const limbHint = "Show the limb check in the overview"
+
+func (c canvas) limbNotice(b box, text string) {
+	if clicked, _ := c.hit(b, "limbNotice", text, true); clicked {
+		c.showOverview("limbNotice")
+	}
+	c.fill(b, 5, conflictSurface)
+	c.icon(box{b.x + 4, b.y, 18, b.h}, symbols[caution], 13, warning)
+	c.centreLabel(box{b.x + 22, b.y, b.w - 44, b.h}, text, 13, warning)
+	c.icon(box{b.x + b.w - 22, b.y, 18, b.h}, downIcon, 16, warning)
+	c.hint(b, "limbNotice", limbHint)
 }
 
 func (c canvas) transport(y int) int {
@@ -316,12 +334,16 @@ func (c canvas) beats(b box) {
 	title, detail := c.session.Realignment()
 	link := c.cycleLink(box{b.x, b.y + 23, b.w, 21}, title)
 	if clicked, _ := c.hit(link, "cycle", "Show the overview · "+detail, true); clicked {
-		c.folded = false
-		c.focusOverview = !c.controls["cycle"].pointerClick(c.gtx.Now)
-		c.list.ScrollTo(len(c.session.Editor.Pattern().Tracks) + 2)
-		c.gtx.Execute(op.InvalidateCmd{})
+		c.showOverview("cycle")
 	}
 	c.hint(link, "cycle", "Show the overview · "+detail)
+}
+
+func (c canvas) showOverview(id string) {
+	c.folded = false
+	c.focusOverview = !c.controls[id].pointerClick(c.gtx.Now)
+	c.list.ScrollTo(len(c.session.Editor.Pattern().Tracks) + 2)
+	c.gtx.Execute(op.InvalidateCmd{})
 }
 
 // Keep the text and its semantic bounds inside the link. At small

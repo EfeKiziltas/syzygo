@@ -102,6 +102,63 @@ func TestExportOverview(t *testing.T) {
 	}
 }
 
+func TestLimbNotice(t *testing.T) {
+	w := window(t, 820, 480)
+	defer w.Stop()
+	w.EnableAccess(true)
+	s := w.session
+	clearNotice := func() {
+		t.Helper()
+		w.frame()
+		w.frame()
+		if w.controls["limbNotice"] != nil {
+			t.Fatal("unexpected limb warning")
+		}
+	}
+	clearNotice()
+	w.folded = true
+	s.Editor.EditTrack(2, func(row *document.Track) {
+		row.Select(s.Kit[instrument.HiHat][2])
+		row.Muted = true
+	})
+	w.frame()
+	w.frame()
+	b := w.accessItem(t, "button", "9 limb conflicts")
+	if b.Hint != "Show the limb check in the overview" || !b.CanPress {
+		t.Fatal(b)
+	}
+	w.assisted(b.ID, "press", "")
+	w.wantFocus(t, "overview")
+	w.accessItem(t, "text", "Beat 2 · Tracks 1, 2, 3 need more than two hands")
+	w.shortcut("Z", key.ModShortcut)
+	clearNotice()
+	w.folded = true
+	w.list.ScrollTo(0)
+	w.assisted(b.ID, "press", "")
+	if !w.folded {
+		t.Fatal("cleared warning still active")
+	}
+
+	s.Editor.EditTrack(1, func(row *document.Track) { row.OwnBPM = 103 })
+	w.frame()
+	w.frame()
+	w.hoverLabel(t, "Limbs not checked")
+	if w.tip.text != b.Hint {
+		t.Fatal(w.tip.text)
+	}
+	w.focusButton(t, "open")
+	w.shortcut(key.NameTab, key.ModShift)
+	w.wantFocus(t, "limbNotice")
+	w.shortcut(key.NameSpace, 0)
+	if w.folded || s.WantPlay || !w.accessItem(t, "button", "Cycle overview · A track has its own tempo").Focused {
+		t.Fatal("Space should reveal the reason without playing")
+	}
+	w.shortcut("Z", key.ModShortcut)
+	clearNotice()
+	s.Editor.Change(func(p *document.Pattern) { p.Tracks = nil })
+	clearNotice()
+}
+
 func TestConflictDetailsAndKeys(t *testing.T) {
 	w := window(t, 1440, 900)
 	s := w.session

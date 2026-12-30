@@ -21,6 +21,9 @@ func setup(t *testing.T) (document.Pattern, instrument.Kit) {
 func TestStarter(t *testing.T) {
 	p, k := setup(t)
 	s := Build(p)
+	if s.LimbNotice != "" {
+		t.Fatal(s.LimbNotice)
+	}
 	if s.Cycle != music.Beats(42, 1) || s.LimbMeetings != 52 || len(s.Conflicts) != 0 || len(s.Lanes[2]) != 168 {
 		t.Fatalf("%v %d %d", s.Cycle, s.LimbMeetings, len(s.Conflicts))
 	}
@@ -28,7 +31,7 @@ func TestStarter(t *testing.T) {
 	p.Tracks[1].Muted = true
 	s = Build(p)
 	times := []uint64{1, 7, 11, 15, 21, 25, 29, 35, 39}
-	if s.LimbMeetings != 52 || len(s.Conflicts) != len(times) {
+	if s.LimbMeetings != 52 || len(s.Conflicts) != len(times) || s.LimbNotice != "9 limb conflicts" {
 		t.Fatal(s.Conflicts)
 	}
 	for i, at := range times {
@@ -114,7 +117,7 @@ func TestStepLimit(t *testing.T) {
 		len(s.Lanes[0])+len(s.Lanes[1])+len(s.Lanes[2]) != 20000 {
 		t.Fatal("declined a cycle at the limit", s.Cycle, s.Hidden)
 	}
-	if s := Build(p); s.Hidden == "" || s.Lanes != nil || s.Cycle != music.Beats(800, 1) {
+	if s := Build(p); s.Hidden == "" || s.Lanes != nil || s.Cycle != music.Beats(800, 1) || s.LimbNotice != "Limbs not checked" {
 		t.Fatal("constructed an oversized score")
 	}
 }
@@ -136,7 +139,8 @@ func TestFreshSpareHands(t *testing.T) {
 	}
 	p.Tracks[0].Pin = instrument.LeftHand
 	s = Build(p)
-	if len(s.Conflicts) != 1 || s.LimbMeetings != 1 || s.Conflicts[0].At != music.Beats(1, 3) || s.Conflicts[0].Tracks != 5 {
+	if len(s.Conflicts) != 1 || s.LimbNotice != "1 limb conflict" || s.LimbMeetings != 1 ||
+		s.Conflicts[0].At != music.Beats(1, 3) || s.Conflicts[0].Tracks != 5 {
 		t.Fatal(s.Conflicts, s.LimbMeetings)
 	}
 	advice := s.Advice(p, k, 0)

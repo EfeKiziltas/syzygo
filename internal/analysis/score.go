@@ -44,7 +44,7 @@ type Score struct {
 	Meetings                    []Meeting
 	LimbMeetings                int
 	Conflicts                   []Conflict
-	CycleLabel                  string
+	CycleLabel, LimbNotice      string
 	MeetingLabel, ConflictLabel string
 }
 
@@ -88,6 +88,8 @@ func Build(p document.Pattern) Score {
 		s.Hidden = "Add a track to see the overview."
 		return s
 	}
+	// Only a complete overview can rule out a double booking.
+	s.LimbNotice = "Limbs not checked"
 	for _, t := range p.Tracks {
 		if t.OwnBPM != 0 {
 			s.Hidden = "A track has its own tempo. Follow the master on every track to see the overview."
@@ -197,9 +199,12 @@ func Build(p document.Pattern) Score {
 		}
 	}
 	s.MeetingLabel = labelCount(s.LimbMeetings, "limb meeting")
-	s.ConflictLabel = labelCount(len(s.Conflicts), "conflict")
-	if len(s.Conflicts) == 0 {
+	if n := len(s.Conflicts); n > 0 {
+		s.ConflictLabel = labelCount(n, "conflict")
+		s.LimbNotice = labelCount(n, "limb conflict")
+	} else {
 		s.ConflictLabel = "No conflicts"
+		s.LimbNotice = ""
 	}
 	return s
 }

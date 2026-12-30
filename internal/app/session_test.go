@@ -146,6 +146,7 @@ func TestUnselectedPedalAdvice(t *testing.T) {
 		s.RefreshScore()
 		s.SelectConflict(s.Conflict)
 		if s.Advice.Steps == "" || s.Advice.Suggestion == "" || s.Advice.Text != reading ||
+			s.Score.CycleLabel != "42 beats" || s.Score.LimbNotice != "9 limb conflicts" ||
 			s.Score.MeetingLabel != "52 limb meetings" || s.Score.ConflictLabel != "9 conflicts" {
 			panic("missing cached wording")
 		}
