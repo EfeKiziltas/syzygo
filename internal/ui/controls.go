@@ -213,22 +213,39 @@ func (c canvas) selectable(b box, id, label, name string, on bool, tint ink, rol
 	return click
 }
 
-func (c canvas) stepper(b box, id, name string, style numberStyle, source setting) {
+// Keep the input target together with the name read aloud.
+type controlLabel struct {
+	id, name string
+}
+
+type stepperLabels struct {
+	amount, minus, plus controlLabel
+}
+
+func stepperText(id, name string) stepperLabels {
+	return stepperLabels{
+		amount: controlLabel{id + "/value", name},
+		minus:  controlLabel{id + "/minus", "Decrease " + name},
+		plus:   controlLabel{id + "/plus", "Increase " + name},
+	}
+}
+
+func (c canvas) stepper(b box, labels stepperLabels, style numberStyle, source setting) {
 	n := source.bind(c.View)
 	if n.set == nil {
 		return
 	}
-	amount, decrease, increase := id+"/value", id+"/minus", id+"/plus"
-	n = c.stepValue(amount, decrease, increase, n)
+	amount, decrease, increase := labels.amount, labels.minus, labels.plus
+	n = c.stepValue(amount.id, decrease.id, increase.id, n)
 	value, low, high := n.value, n.low, n.high
 	side := min(b.h, (b.w-28)/2)
 	c.gradient(b, 5, button, buttonBase)
 	c.stroke(b, 5, edge)
 	left, right := box{b.x, b.y, side, b.h}, box{b.x + b.w - side, b.y, side, b.h}
-	c.hit(left, decrease, "Decrease "+name, value > low)
-	c.amount(box{b.x + side, b.y, b.w - 2*side, b.h}, amount, name, style, source, n)
-	c.hit(right, increase, "Increase "+name, value < high)
-	c.bindSteps(decrease, increase, source)
+	c.hit(left, decrease.id, decrease.name, value > low)
+	c.amount(box{b.x + side, b.y, b.w - 2*side, b.h}, amount.id, amount.name, style, source, n)
+	c.hit(right, increase.id, increase.name, value < high)
+	c.bindSteps(decrease.id, increase.id, source)
 	for _, x := range []int{left.x + side, right.x} {
 		c.line(x, b.y+2, x, b.y+b.h-2, border)
 	}
@@ -242,8 +259,8 @@ func (c canvas) stepper(b box, id, name string, style numberStyle, source settin
 	c.icon(left, minusIcon, 16, minus)
 	c.icon(right, addIcon, 16, plus)
 	if style == spacing {
-		c.hint(left, decrease, spacingTip)
-		c.hint(right, increase, spacingTip)
+		c.hint(left, decrease.id, spacingTip)
+		c.hint(right, increase.id, spacingTip)
 	}
 }
 
@@ -257,16 +274,27 @@ type slider struct {
 
 func (s *slider) Dragging() bool { return s.drag.down }
 
-func (c canvas) fader(b, field box, id, name string, source setting, tint ink, style numberStyle) {
+type faderLabels struct {
+	slider, amount controlLabel
+}
+
+func faderText(id, name string) faderLabels {
+	return faderLabels{
+		slider: controlLabel{id, name},
+		amount: controlLabel{id + "/value", "Edit " + name},
+	}
+}
+
+func (c canvas) fader(b, field box, labels faderLabels, source setting, tint ink, style numberStyle) {
 	n := source.bind(c.View)
 	if n.set == nil {
 		return
 	}
-	value := id + "/value"
-	n = c.readAmount(value, n, false)
-	n.value = c.adjust(b, id, name, n, tint, style.unit(), "", 1)
-	c.sliders[id].source = source
-	c.amount(field, value, "Edit "+name, style, source, n)
+	slider, amount := labels.slider, labels.amount
+	n = c.readAmount(amount.id, n, false)
+	n.value = c.adjust(b, slider.id, slider.name, n, tint, style.unit(), "", 1)
+	c.sliders[slider.id].source = source
+	c.amount(field, amount.id, amount.name, style, source, n)
 }
 
 // Read the release position, even when the OS combined the last motion

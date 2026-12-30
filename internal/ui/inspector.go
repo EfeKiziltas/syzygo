@@ -159,14 +159,14 @@ func (c canvas) inspect(y int, t document.Track, w *rowState, id, name string) i
 	}
 	c.selectable(box{476, yy, 105, 28}, id+"own", "Own tempo", name+"own tempo", t.OwnBPM != 0, tint, semantic.CheckBox)
 	if t.OwnBPM != 0 {
-		c.stepper(box{590, yy, 110, 28}, id+"bpm", name+"tempo in BPM", plain, setting{field: trackTempo, track: t.ID})
+		c.stepper(box{590, yy, 110, 28}, stepperText(id+"bpm", name+"tempo in BPM"), plain, setting{field: trackTempo, track: t.ID})
 		c.label(box{711, yy, 45, 28}, "BPM", 13, grey)
 	}
 	yy += 38
 	if t.Grid.Tuplet {
-		c.stepper(box{116, yy, 96, 28}, id+"tsteps", name+"tuplet steps", spacing, setting{field: tupletSteps, track: t.ID})
+		c.stepper(box{116, yy, 96, 28}, stepperText(id+"tsteps", name+"tuplet steps"), spacing, setting{field: tupletSteps, track: t.ID})
 		c.label(box{224, yy, 83, 28}, "steps over", 13, grey)
-		c.stepper(box{308, yy, 96, 28}, id+"tbeats", name+"tuplet beats", spacing, setting{field: tupletBeats, track: t.ID})
+		c.stepper(box{308, yy, 96, 28}, stepperText(id+"tbeats", name+"tuplet beats"), spacing, setting{field: tupletBeats, track: t.ID})
 		c.label(box{414, yy, 366, 28}, "beats   ·   Spacing only. Set the repeat length above.", 13, grey)
 		yy += 40
 	}
@@ -343,7 +343,7 @@ func (c canvas) equalizer(y int, id document.ID) int {
 		key := fmt.Sprintf("%d.eq%d", id, i)
 		binding := setting{field: equalisation, track: id, band: i}
 		c.fader(box{x + 36, y + 7, width - 102, 30}, box{x + width - 59, y + 7, 55, 30},
-			key, label+" "+band, binding, tint, decibels)
+			faderText(key, label+" "+band), binding, tint, decibels)
 	}
 	c.chip(box{c.width - 95, y + 8, 64, 28}, reset, "Reset", label+" flat EQ", false, mint)
 	return 48

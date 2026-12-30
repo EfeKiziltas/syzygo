@@ -234,10 +234,11 @@ func TestPadLabelsAfterShorteningAndMoving(t *testing.T) {
 	w.EnableAccess(true)
 	w.frame()
 	labels := &w.rows[1].labels
+	track := w.session.Editor.Pattern().Tracks[0]
 	if n := testing.AllocsPerRun(1000, func() {
-		labels.update(1, "X.x.x..")
+		labels.update(1, track)
 	}); n != 0 {
-		t.Fatal("rebuilt the same pad labels", n)
+		t.Fatal("rebuilt the same track labels", n)
 	}
 	step := w.accessItem(t, "button", "Track 1 step 1: accent · Change to ghost")
 	w.assisted(step.ID, "press", "")
@@ -259,5 +260,59 @@ func TestPadLabelsAfterShorteningAndMoving(t *testing.T) {
 	w.assisted(step.ID, "press", "")
 	if p := e.Pattern(); p.Tracks[1].Cell != "..x.x.." || p.Tracks[0].ID == 1 {
 		t.Fatal("step changed the wrong track")
+	}
+}
+
+func TestControlLabelsAfterMovingAndUndo(t *testing.T) {
+	w := window(t, 1000, 736)
+	w.EnableAccess(true)
+	e := w.session.Editor
+	w.frame()
+
+	controls := func(part string) []uint64 {
+		t.Helper()
+		return []uint64{
+			w.accessItem(t, "button", part+"settings").ID,
+			w.accessItem(t, "button", part+"step duration").ID,
+			w.accessItem(t, "checkbox", part+"mute").ID,
+			w.accessItem(t, "checkbox", part+"solo").ID,
+			w.accessItem(t, "slider", part+"volume").ID,
+			w.accessItem(t, "slider", "Edit "+part+"volume").ID,
+			w.accessItem(t, "slider", part+"length").ID,
+			w.accessItem(t, "button", "Increase "+part+"length").ID,
+			w.accessItem(t, "button", "Decrease "+part+"length").ID,
+		}
+	}
+	original := controls("Track 1 ")
+	rate := w.accessItem(t, "button", "Track 1 step duration").Label
+	e.EditTrack(1, func(row *document.Track) {
+		row.OwnBPM = 97
+		row.Grid = music.DefaultTuplet
+		row.EQ[0] = 4
+	})
+	w.frame()
+	w.assisted(w.accessItem(t, "slider", "Track 1 position").ID, "increment", "")
+	if !slices.Equal(original, controls("Track 2 ")) {
+		t.Fatal("the controls did not move with the track")
+	}
+	w.accessItem(t, "button", "Track 2 settings · EQ active")
+	w.accessItem(t, "button", "Track 2 step duration 5:4 · Own tempo 97 BPM")
+	w.assisted(w.accessItem(t, "button", "Increase Track 2 length").ID, "press", "")
+	labels := &w.rows[1].labels
+	if row := e.Pattern().Tracks[1]; row.ID != 1 || len(row.Cell) != 8 || labels.repeats != "Repeats after 8 steps" {
+		t.Fatal("wrong repeat length", row, labels.repeats)
+	}
+	for range 3 { // Undo the extra step, move and timing change.
+		if !e.Undo() {
+			t.Fatal("missing undo")
+		}
+		w.frame()
+	}
+	if !slices.Equal(original, controls("Track 1 ")) || labels.repeats != "" || labels.ownTempo != "" {
+		t.Fatal("did not restore the original controls")
+	}
+	if w.accessItem(t, "button", "Track 1 settings").Label != "Track 1 settings" ||
+		w.accessItem(t, "button", "Track 1 step duration").Label != rate {
+		t.Fatal("settings or rate still describe the previous edit")
 	}
 }

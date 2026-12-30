@@ -55,12 +55,68 @@ type rowState struct {
 }
 
 // Targets follow a track ID. Spoken positions follow its current row.
-// Keep just the last wording for each step, including the hover hint.
+// Keep only the current wording and the inputs that determine it.
+// The sound name, EQ indicator and volume can change independently.
 type rowLabels struct {
 	id, name string
 	position int
-	cell     music.Cell
-	pads     []padLabel
+
+	cell music.Cell
+	pads []padLabel
+
+	grid                       music.Grid
+	bpm                        int
+	spacing, ownTempo, repeats string
+
+	soundID                    string
+	rate                       controlLabel
+	grip, mute, solo, settings controlLabel
+	length                     stepperLabels
+	volume                     faderLabels
+	positionName, eqSettings   string
+}
+
+func (l *rowLabels) update(position int, t document.Track) {
+	moved := l.position != position
+	if moved {
+		l.moveTo(position)
+	}
+	if moved || l.grid != t.Grid || l.bpm != t.OwnBPM || len(l.cell) != len(t.Cell) {
+		l.setTiming(t.Grid, t.OwnBPM, len(t.Cell))
+	}
+	if moved || l.cell != t.Cell {
+		l.setSteps(t.Cell)
+	}
+}
+
+func (l *rowLabels) moveTo(position int) {
+	l.position = position
+	l.name = fmt.Sprintf("Track %d ", position)
+	label := func(key, title string) controlLabel { return controlLabel{l.id + key, l.name + title} }
+	l.soundID, l.rate.id = l.id+"sound", l.id+"rate"
+	l.grip = label("grip", "move · Drag or use the up and down arrow keys")
+	l.positionName = l.name + "position"
+	l.mute = label("mute", "mute")
+	l.solo = label("solo", "solo")
+	l.volume = faderText(l.id+"volume", l.name+"volume")
+	l.length = stepperText(l.id+"length", l.name+"length")
+	l.settings = label("edit", "settings")
+	l.eqSettings = l.settings.name + " · EQ active"
+	clear(l.pads)
+}
+
+func (l *rowLabels) setTiming(grid music.Grid, bpm, steps int) {
+	l.grid, l.bpm = grid, bpm
+	l.spacing = grid.String()
+	l.rate.name = l.name + "step duration " + l.spacing
+	l.ownTempo, l.repeats = "", ""
+	if bpm != 0 {
+		l.ownTempo = fmt.Sprintf("%d BPM", bpm)
+		l.rate.name += " · Own tempo " + l.ownTempo
+	}
+	if grid.Tuplet {
+		l.repeats = "Repeats after " + countLabel(steps, "step")
+	}
 }
 
 type padLabel struct {
@@ -68,16 +124,8 @@ type padLabel struct {
 	target, title, action string
 }
 
-func (l *rowLabels) update(position int, cell music.Cell) {
-	if l.position == position && l.cell == cell {
-		return
-	}
+func (l *rowLabels) setSteps(cell music.Cell) {
 	l.cell = cell
-	if l.position != position {
-		l.position = position
-		l.name = fmt.Sprintf("Track %d ", position)
-		clear(l.pads)
-	}
 	if extra := len(cell) - len(l.pads); extra > 0 {
 		l.pads = append(l.pads, make([]padLabel, extra)...)
 	}
@@ -98,15 +146,16 @@ func (l *rowLabels) update(position int, cell music.Cell) {
 func (c canvas) track(g geometry, p document.Pattern, i int) int {
 	t := p.Tracks[i]
 	w := c.row(t.ID)
-	w.labels.update(i+1, t.Cell)
-	id, name := w.labels.id, w.labels.name
+	labels := &w.labels
+	labels.update(i+1, t)
+	id, name := labels.id, labels.name
 	pads, h := g.pads(t, p.BPM)
 	mid := g.row / 2
 	tint := trackTint(t)
 	if !p.Audible(i) {
 		tint = alpha(tint, 110)
 	}
-	c.grip(g, t.ID, i, id, name)
+	c.grip(g, t.ID, i, labels)
 	artWidth := min(88, g.pattern*32/100)
 	art := box{g.left + 17, mid - 29, artWidth, 58}
 	c.instrument(art, t.Sound.Family, trackTint(t))
@@ -117,7 +166,7 @@ func (c canvas) track(g geometry, p document.Pattern, i int) int {
 	labelW := g.pattern - labelX - 5
 	info := box{art.x, mid - 28, g.pattern - art.x - 7, 56}
 	label := soundLabel(t)
-	sound := id + "sound"
+	sound := labels.soundID
 	selectSound, _ := c.target(info, sound, name+t.Name()+" · "+label+" · "+techniqueLabel(t), true, semantic.Button, c.inspector == t.ID)
 	size := min(19, max(15, c.width/70))
 	c.text(box{labelX, mid - 25, labelW, 27}, t.Name(), size, font.Bold, foreground, layout.W)
@@ -142,39 +191,32 @@ func (c canvas) track(g geometry, p document.Pattern, i int) int {
 	}
 	w.art.prepare(c, pads, t.Cell, tint)
 	for j := range len(t.Cell) {
-		c.pad(pads.at(j), t.ID, j, w.labels.pads[j], w.art.faces[j], j == step)
+		c.pad(pads.at(j), t.ID, j, labels.pads[j], w.art.faces[j], j == step)
 	}
 
 	lenBox := box{g.length, mid - 15, g.rate - g.length - 14, 30}
-	if t.Grid.Tuplet {
-		c.centreLabel(box{g.length - 3, mid - 34, g.mix - g.length, 18}, "Repeats after "+countLabel(len(t.Cell), "step"), 11, grey)
+	if labels.repeats != "" {
+		c.centreLabel(box{g.length - 3, mid - 34, g.mix - g.length, 18}, labels.repeats, 11, grey)
 	}
-	c.stepper(lenBox, id+"length", name+"length", plain, setting{field: trackLength, track: t.ID})
+	c.stepper(lenBox, labels.length, plain, setting{field: trackLength, track: t.ID})
 	rateBox := box{g.rate, mid - 15, g.mix - g.rate - 14, 30}
-	grid := t.Grid.String()
-	duration := name + "step duration " + grid
-	own := ""
-	if t.OwnBPM != 0 {
-		own = fmt.Sprintf("%d BPM", t.OwnBPM)
-		duration += " · Own tempo " + own
-	}
-	rate, _ := c.hit(rateBox, id+"rate", duration, true)
+	rate, _ := c.hit(rateBox, labels.rate.id, labels.rate.name, true)
 	c.fill(rateBox, 5, buttonBase)
 	c.stroke(rateBox, 5, edge)
-	c.centreLabel(box{rateBox.x + 1, rateBox.y, rateBox.w - 14, 30}, grid, 13, foreground)
+	c.centreLabel(box{rateBox.x + 1, rateBox.y, rateBox.w - 14, 30}, labels.spacing, 13, foreground)
 	c.icon(box{rateBox.x + rateBox.w - 17, rateBox.y, 16, 30}, downIcon, 15, grey)
-	if own != "" {
-		c.centreLabel(box{rateBox.x, mid + 15, rateBox.w, 18}, own, 11, tint)
+	if labels.ownTempo != "" {
+		c.centreLabel(box{rateBox.x, mid + 15, rateBox.w, 18}, labels.ownTempo, 11, tint)
 	}
 
 	bw := min(30, max(25, c.width/39))
 	mute, solo := box{g.mix, mid - bw/2, bw, bw}, box{g.mix + bw + 7, mid - bw/2, bw, bw}
-	muteClick := c.selectable(mute, id+"mute", "M", name+"mute", t.Muted, warning, semantic.CheckBox)
-	c.trackButton(id+"mute", trackAction{id: t.ID, kind: tapMute}, muteClick, false)
-	soloClick := c.selectable(solo, id+"solo", "S", name+"solo", t.Solo, gold, semantic.CheckBox)
-	c.trackButton(id+"solo", trackAction{id: t.ID, kind: tapSolo}, soloClick, false)
-	c.hint(mute, id+"mute", "Mute this track")
-	c.hint(solo, id+"solo", "Solo: hear only the soloed tracks")
+	muteClick := c.selectable(mute, labels.mute.id, "M", labels.mute.name, t.Muted, warning, semantic.CheckBox)
+	c.trackButton(labels.mute.id, trackAction{id: t.ID, kind: tapMute}, muteClick, false)
+	soloClick := c.selectable(solo, labels.solo.id, "S", labels.solo.name, t.Solo, gold, semantic.CheckBox)
+	c.trackButton(labels.solo.id, trackAction{id: t.ID, kind: tapSolo}, soloClick, false)
+	c.hint(mute, labels.mute.id, "Mute this track")
+	c.hint(solo, labels.solo.id, "Solo: hear only the soloed tracks")
 	x := solo.x + bw + 12
 	volumeEnd := c.width - 92
 	if c.width < 1000 {
@@ -182,13 +224,13 @@ func (c canvas) track(g geometry, p document.Pattern, i int) int {
 	}
 	volume := setting{field: mixLevel, track: t.ID}
 	c.fader(box{x, mid - 15, volumeEnd - x, 30}, box{volumeEnd + 1, mid - 16, c.width - volumeEnd - 40, 32},
-		id+"volume", name+"volume", volume, tint, percent)
-	settings := "settings"
+		labels.volume, volume, tint, percent)
+	settings := labels.settings.name
 	if t.EQ != [3]int{} {
-		settings = "settings · EQ active"
+		settings = labels.eqSettings
 		c.centreLabel(box{c.width - 39, mid + 11, 34, 19}, "EQ", 11, tint)
 	}
-	more := c.iconButton(box{c.width - 36, mid - 16, 28, 32}, id+"edit", name+settings, moreIcon, true)
+	more := c.iconButton(box{c.width - 36, mid - 16, 28, 32}, labels.settings.id, settings, moreIcon, true)
 	if more || selectSound || rate {
 		if c.inspector == t.ID {
 			c.inspector = 0
@@ -198,11 +240,11 @@ func (c canvas) track(g geometry, p document.Pattern, i int) int {
 			c.reveal = t.ID
 			switch {
 			case more:
-				w.openedBy = id + "edit"
+				w.openedBy = labels.settings.id
 			case selectSound:
 				w.openedBy = sound
 			case rate:
-				w.openedBy = id + "rate"
+				w.openedBy = labels.rate.id
 			}
 		}
 		c.gtx.Execute(op.InvalidateCmd{})

@@ -50,11 +50,11 @@ func (r *reorder) suppressRepeat(gtx layout.Context) {
 	}
 }
 
-func (c canvas) grip(g geometry, id document.ID, i int, keyID, name string) {
+func (c canvas) grip(g geometry, id document.ID, i int, labels *rowLabels) {
 	b := box{g.left - 5, g.row/2 - 19, 19, 38}
-	target := keyID + "grip"
+	target := labels.grip.id
 	count := len(c.session.Editor.Pattern().Tracks)
-	c.hit(b, target, name+"move · Drag or use the up and down arrow keys", count > 1)
+	c.hit(b, target, labels.grip.name, count > 1)
 	r := &c.order
 	col := grey
 	if count < 2 {
@@ -85,7 +85,7 @@ func (c canvas) grip(g geometry, id document.ID, i int, keyID, name string) {
 					v.moveTrack(id, position-1, true)
 				}
 			}}
-			c.exposeNumber(tag, b, name+"position", n, 1, fmt.Sprintf("of %d", count), "Decrease to move up. Increase to move down.")
+			c.exposeNumber(tag, b, labels.positionName, n, 1, fmt.Sprintf("of %d", count), "Decrease to move up. Increase to move down.")
 		}
 	}
 	if !c.gtx.Focused(tag) {
