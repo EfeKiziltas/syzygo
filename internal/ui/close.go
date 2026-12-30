@@ -138,7 +138,7 @@ func (v *View) closeInput(gtx layout.Context) {
 		gtx.Execute(op.InvalidateCmd{})
 		return
 	}
-	if d := v.chooser; v.lab != nil && d != nil && (d.mode == setKnob || d.mode == renameSound || d.mode == renameInstrument) {
+	if d := v.chooser; d != nil && (d.mode == setKnob || d.mode == renameSound || d.mode == renameInstrument) {
 		canvas{View: v, gtx: gtx}.commitField(d)
 		if v.chooser != nil {
 			// Invalid text stays available to correct or cancel.

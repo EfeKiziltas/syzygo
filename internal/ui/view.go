@@ -281,7 +281,14 @@ func (v *View) Layout(gtx layout.Context) layout.Dimensions {
 	c.completeHeights(p, g, heights[:])
 	c.scrollbar(y, heights[:len(p.Tracks)+3], "Tracks and overview")
 
-	refresh := c.prepareDialog(gtx, before)
+	refresh := c.finishCommands(gtx, before)
+	// Choosing a sound, applying a name or loading a recording can
+	// change a clean pattern. Let those dialogs finish before Quit.
+	editDialog := v.chooser != nil || v.dialog != nil && v.dialog.action == loadSample
+	if !editDialog {
+		v.closeInput(gtx)
+	}
+	c.prepareDialog(gtx)
 	if v.session.Offer != nil {
 		modal := c
 		modal.gtx = gtx
@@ -315,6 +322,9 @@ func (v *View) Layout(gtx layout.Context) layout.Dimensions {
 	}
 	v.finishScroll(heights[:len(p.Tracks)+3])
 	v.finishInputs(gtx)
+	if editDialog {
+		v.closeInput(gtx)
+	}
 	if v.CloseApproved {
 		v.session.Stop()
 		return layout.Dimensions{Size: size}
@@ -350,9 +360,8 @@ func (v *View) Layout(gtx layout.Context) layout.Dimensions {
 }
 
 // Finish local input, including a press and release between frames,
-// before Undo, Save or Quit. Register any new dialog immediately so
-// the next keystroke reaches its field.
-func (c canvas) prepareDialog(gtx layout.Context, initial document.Pattern) (refresh bool) {
+// before Undo, Save or Quit.
+func (c canvas) finishCommands(gtx layout.Context, initial document.Pattern) bool {
 	if !c.modalOpen() {
 		if c.access != nil {
 			// The controls above have now consumed the reader's last press.
@@ -365,17 +374,19 @@ func (c canvas) prepareDialog(gtx layout.Context, initial document.Pattern) (ref
 		before := c.session.Editor.Pattern()
 		c.finishMove(gtx)
 		c.applyMenu(n)
-		refresh = !c.session.Editor.Pattern().Equal(before)
+		return !c.session.Editor.Pattern().Equal(before)
 	}
-	if c.lab == nil {
-		c.closeInput(gtx)
-	}
+	return false
+}
+
+// Register any new dialog immediately so the next keystroke reaches its field.
+func (c canvas) prepareDialog(gtx layout.Context) {
 	if !c.nav.modal && c.modalOpen() {
 		if c.cancelModal() {
 			if !c.nav.pointer {
 				c.nav.restore = c.nav.last
 			}
-			return refresh
+			return
 		}
 		// A sheet can close before the next layout. Retire presses
 		// on the covered controls as soon as the sheet opens.
@@ -387,7 +398,6 @@ func (c canvas) prepareDialog(gtx layout.Context, initial document.Pattern) (ref
 		c.access.reset()
 		c.shield(gtx)
 	}
-	return refresh
 }
 
 var (

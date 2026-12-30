@@ -133,7 +133,8 @@ func (v *View) layoutLab(gtx layout.Context) layout.Dimensions {
 	pos.Pop()
 	c.scrollbar(y, heights[1:], "Sound controls")
 	c.gtx = gtx
-	refresh := c.prepareDialog(gtx, v.session.Editor.Pattern())
+	refresh := c.finishCommands(gtx, v.session.Editor.Pattern())
+	c.prepareDialog(gtx)
 	switch {
 	case v.details != nil:
 		c.readNotice(c.dp(size.Y))

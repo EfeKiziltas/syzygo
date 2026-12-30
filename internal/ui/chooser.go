@@ -342,6 +342,11 @@ func (c canvas) commitField(d *chooser) {
 				s.Name, s.Follow = raw, false
 			}
 		case setKnob:
+			// The button rounds long values for display. Opening a
+			// field and accepting it unchanged must keep the original.
+			if raw == knobValue(d.knob, d.knob.Value(s.Design)) {
+				return nil
+			}
 			n, err := strconv.ParseFloat(strings.TrimSpace(strings.TrimSuffix(raw, d.knob.Unit)), 64)
 			if err != nil {
 				return fmt.Errorf("enter a number in %s", d.knob.Unit)
