@@ -577,6 +577,21 @@ request for a native sheet keeps the original folder, Save still
 reaches disk before a second file command and Escape can cancel
 Save As immediately.
 
+At `b05a54f`, selecting step three through accessibility, typing `g`
+and opening a file sheet could still let a second reader request replace
+the whole part before the sheet appeared. In 54 of 81 Gio trials,
+Cancel left just `x` on screen. The [file input
+tests](../internal/ui/files_test.go) now check the ghost, the insertion
+point and Undo with and without a redraw before Open. All 81 trials
+agreed with waiting between actions. The [AppKit check](../internal/native/check_darwin.m)
+also sends a keystroke and a whole-line replacement just after Open.
+
+With all seven steps selected, typing a ghost, pressing Save then Open
+and sending a replacement before the next redraw could leave the seven
+steps on disk. The file tests delay the response from Save, then reopen
+the pattern from disk. They check Undo on either side of Save, a change
+of audio output and a request to quit with unsaved changes.
+
 On Linux under Xvfb, typing within 1 to 8 ms of a click on Open at
 `acefd3e` put the letter before the folder in five of six trials.
 With the ride notation selected the letter could replace the part

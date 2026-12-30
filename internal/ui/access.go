@@ -336,6 +336,13 @@ func (a *accessState) dispatch(c canvas) {
 			// The preceding change is now part of the document. Run
 			// the command during the next layout.
 			if c.asksPath(cmd.menu.Name) {
+				// This command was accepted while the menu was still
+				// enabled. An earlier Save can start in the meantime.
+				// Its worker will wake the window to resume the queue.
+				if c.busy && c.working == saveFile && !c.windowClose && c.currentMenu(cmd.menu) {
+					a.pending = slices.Delete(a.pending, 0, i)
+					return
+				}
 				a.text = readerInput{file: cmd.menu, batches: cmd.typing}
 			}
 			c.menuEvents = append(c.menuEvents, cmd.menu)

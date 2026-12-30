@@ -249,8 +249,11 @@ Gio may then deliver the rest of the input on the next frame. The
 portable path field accepts that typing, Escape and Undo. Retire
 keystrokes intended for a native sheet even if it closes before
 the next redraw. When a file command waits behind a reader edit, keep
-any filename keystrokes with the command. If Escape cancels the portable
-dialog before it opens, leave the editor's controls available throughout.
+any filename keystrokes with the command. An earlier Save can start
+after Open has already been accepted. Wait for the write to finish
+before opening the sheet. Retire later requests for the covered controls
+even if a change of output or Quit then cancels Open. If Escape cancels
+the portable dialog before it opens, leave the editor's controls available.
 
 Ordinary Save on a named pattern leaves keyboard input with the
 editor. In a number or a part, finish typing up to

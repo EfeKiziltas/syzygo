@@ -1,6 +1,8 @@
 package ui
 
 import (
+	"slices"
+
 	"gioui.org/io/event"
 	"gioui.org/io/key"
 	"gioui.org/layout"
@@ -12,13 +14,21 @@ import (
 type readerBatch struct {
 	selection TextRange
 	focused   bool
-	ended     bool // another reader action ended composition after these keys
+	ended     bool // another reader action or a file sheet followed these keys
 	events    []event.Event
 	tabs      int
 	escape    bool
 }
 
 type readerKeys []readerBatch
+
+// Earlier frames may have supplied Save or Undo even if this one
+// carried only the end of composition or a file shortcut.
+func (keys readerKeys) end() {
+	for i := range keys {
+		keys[i].ended = true
+	}
+}
 
 func (keys readerKeys) cancelled() bool {
 	for _, batch := range keys {
@@ -92,7 +102,12 @@ func (v *View) keepReaderKeys(gtx layout.Context) {
 		if field := v.readerField(cmd); field != nil {
 			if cmd.EndsText && !cmd.afterText {
 				// The same request can wait across several frames.
-				cmd.afterText = v.finishReaderField(gtx, last)
+				var file string
+				cmd.afterText, file = v.finishReaderField(gtx, last)
+				if file != "" {
+					v.readerFile(gtx, i, file)
+					return
+				}
 			}
 			last, item = cmd, field
 		}
@@ -102,10 +117,23 @@ func (v *View) keepReaderKeys(gtx layout.Context) {
 	}
 	after := last.afterText || a.unmarked != nil
 	if name := v.collectReader(gtx, item, &last.typing, after); name != "" {
-		file := accessEvent{menu: MenuAction{Version: v.menuVersion, Name: name}}
-		v.collectReader(gtx, nil, &file.typing, false)
-		a.pending = append(a.pending, file)
+		v.readerFile(gtx, len(a.pending), name)
 	}
+}
+
+// Put a file sheet after the preceding edits. Give it any typing
+// intended for the filename.
+func (v *View) readerFile(gtx layout.Context, at int, name string) {
+	file := accessEvent{menu: MenuAction{Version: v.menuVersion, Name: name}}
+	v.collectReader(gtx, nil, &file.typing, false)
+	a := v.access
+	// Later requests refer to controls the sheet is about to cover.
+	// An immediate Escape in the portable dialog leaves them in use.
+	end := len(a.pending)
+	if file.typing.cancelled() {
+		end = at
+	}
+	a.pending = slices.Replace(a.pending, at, end, file)
 }
 
 // A named Save leaves the field open. Other file commands start a
@@ -123,13 +151,23 @@ func (v *View) asksPath(name string) bool {
 	return false
 }
 
-// Keys before the first reader action go to the active editor. Between
+func (v *View) readerFilters(tag event.Tag) []event.Filter {
+	filters := []event.Filter{key.FocusFilter{Target: tag}}
+	filters = append(filters, editCommands...)
+	if v.lab == nil && !v.busy && !v.modalOpen() {
+		filters = append(filters, saveKey, openKey, exportKey, overviewKey)
+	}
+	return filters
+}
+
+// Keys before the first reader action go to the current control. Between
 // two actions, keep them with the field opened or selected by the first.
-func (v *View) finishReaderField(gtx layout.Context, prior *accessEvent) bool {
+// Stop at the next composition boundary or a file shortcut opening a sheet.
+func (v *View) finishReaderField(gtx layout.Context, prior *accessEvent) (ended bool, file string) {
 	a, k := v.access, v.textInput
 	site := v.nav.focused(gtx)
 	if site.tag == nil {
-		return false
+		return false, ""
 	}
 	// Keyboard focus can already have moved since the last AppKit
 	// publication. Read the input where Gio delivered it.
@@ -153,16 +191,7 @@ func (v *View) finishReaderField(gtx layout.Context, prior *accessEvent) bool {
 		}
 	}
 	batch := readerBatch{selection: a.desktop, focused: active && prior != nil && prior.ID == id}
-	filters := []event.Filter{key.FocusFilter{Target: site.tag}}
-	filters = append(filters, editCommands...)
-	filters = append(filters, leavingKeys...)
-	if v.lab == nil && !v.busy && !v.modalOpen() {
-		if dest == nil {
-			filters = append(filters, saveKey, openKey, exportKey, overviewKey)
-		} else if v.session.Path != "" {
-			filters = append(filters, namedSave)
-		}
-	}
+	filters := append(v.readerFilters(site.tag), leavingKeys...)
 	c := canvas{View: v, gtx: gtx}
 	var button *widget.Clickable
 	if !active && dest == nil {
@@ -175,11 +204,20 @@ read:
 		if !ok {
 			break
 		}
-		if msg, ok := e.(key.Event); ok && dest == nil && (!active || v.asksPath(fileCommand(msg))) {
-			if c.beforeReaderKey(&site, button, msg) {
-				return true
+		if msg, ok := e.(key.Event); ok {
+			name := fileCommand(msg)
+			if name != "" && !v.filePress(gtx, msg) {
+				continue
 			}
-			continue
+			if v.asksPath(name) {
+				file = name
+				batch.ended = true
+				break read
+			}
+			if dest == nil && !active {
+				c.beforeReaderKey(&site, button, msg, name)
+				continue
+			}
 		}
 		if dest == nil && active {
 			k.batch = append(k.batch, e)
@@ -194,9 +232,6 @@ read:
 			// Gio also clears composition inside a normal insertion,
 			// between the edit and the new selection.
 			if !editing && msg.Start < 0 {
-				if active {
-					a.unmarked = k.field
-				}
 				batch.ended = true
 				break read
 			}
@@ -205,48 +240,33 @@ read:
 			batch.add(e)
 		}
 	}
+	if batch.ended && active {
+		a.unmarked = k.field
+	}
 	if dest != nil {
 		if len(batch.events) > 0 {
 			*dest = append(*dest, batch)
 		}
-		// Earlier batches can include Save or Undo, even if the
-		// final frame carried only the end of composition.
 		if batch.ended {
-			for i := range *dest {
-				(*dest)[i].ended = true
-			}
+			dest.end()
 		}
 	}
-	return batch.ended
+	return batch.ended, file
 }
 
-// A command before the reader's first action runs in the current
-// layout. A file sheet takes the remaining keys and closes the old
-// layer to further edits. A named Save leaves the controls available.
-func (c canvas) beforeReaderKey(site *focusSite, button *widget.Clickable, k key.Event) (sheet bool) {
-	name := fileCommand(k)
-	switch {
-	case name != "":
-		if !c.filePress(c.gtx, k) {
-			return false
-		}
-	case k.Name == key.NameEscape:
+// A named Save or a key on a button still belongs to the layout
+// before the reader moved to a field.
+func (c canvas) beforeReaderKey(site *focusSite, button *widget.Clickable, k key.Event, name string) {
+	if k.Name == key.NameEscape {
 		c.shortcut(k)
-		return false
-	default:
+		return
+	}
+	if name == "" {
 		name = c.controlKey(site, button, k)
-		if name == "" {
-			return false
-		}
 	}
-	menu := MenuAction{Name: name, Version: c.menuVersion}
-	c.menuEvents = append(c.menuEvents, menu)
-	if !c.asksPath(name) {
-		return false
+	if name != "" {
+		c.menuEvents = append(c.menuEvents, MenuAction{Name: name, Version: c.menuVersion})
 	}
-	c.access.text = readerInput{file: menu}
-	c.collectReader(c.gtx, nil, &c.access.text.batches, false)
-	return true
 }
 
 // Save and Undo in the active field or with a selection already being
@@ -260,7 +280,7 @@ func (a *accessState) beforeKeys(e *widget.Editor) bool {
 func (v *View) collectReader(gtx layout.Context, item *AccessItem, dest *readerKeys, afterText bool) string {
 	tag := v.nav.focused(gtx).tag
 	var b readerBatch
-	filters := []event.Filter{key.FocusFilter{Target: tag}}
+	var filters []event.Filter
 	if item != nil {
 		if tag == nil {
 			return ""
@@ -272,7 +292,7 @@ func (v *View) collectReader(gtx layout.Context, item *AccessItem, dest *readerK
 	}
 	dialog := item == nil || item.Role == "button"
 	if dialog {
-		filters = append(filters, dialogKeys...)
+		filters = append([]event.Filter{key.FocusFilter{Target: tag}}, dialogKeys...)
 	} else {
 		b.selection = item.Selection
 		b.focused = item.Role == "editor" && item.Focused && !v.access.resetFocus
@@ -281,10 +301,7 @@ func (v *View) collectReader(gtx layout.Context, item *AccessItem, dest *readerK
 			// since AppKit last saw this field.
 			b.selection = v.access.desktop
 		}
-		filters = append(filters, editCommands...)
-		if v.lab == nil && !v.busy && !v.modalOpen() {
-			filters = append(filters, saveKey, openKey, exportKey, overviewKey)
-		}
+		filters = v.readerFilters(tag)
 		// Tab and Escape after a change of editor follow the new
 		// field. An earlier Escape can still close track settings.
 		if item.Role == "slider" || afterText {
@@ -314,6 +331,9 @@ func (v *View) collectReader(gtx layout.Context, item *AccessItem, dest *readerK
 	}
 	if len(b.events) != 0 || b.escape || b.tabs != 0 {
 		*dest = append(*dest, b)
+	}
+	if file != "" {
+		dest.end()
 	}
 	return file
 }

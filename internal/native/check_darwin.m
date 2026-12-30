@@ -700,6 +700,9 @@ const char *syzygoCheck(uintptr_t view, const char *step, const char *expected, 
                 if (thenOpen) {
                     invoke(open);
                     sendPress(content,@"x",7,0);
+                    // This field is still visible until the sheet opens.
+                    // Its late replacement must stay out of the part.
+                    [notation setAccessibilityValue:@"x"];
                 }
             });
             return NULL;

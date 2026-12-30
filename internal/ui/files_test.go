@@ -688,12 +688,16 @@ func TestOpenNumberThenSave(t *testing.T) {
 }
 
 func TestOpenAfterReaderSelection(t *testing.T) {
-	for _, via := range []string{"path", "native request", "overview release", "early Cancel"} {
+	for _, via := range []string{
+		"path", "native request", "overview release", "early Cancel",
+		"replacement during Open", "redraw before Open",
+	} {
 		t.Run(via, func(t *testing.T) {
 			w := window(t, 1000, 736)
 			w.saveStarter(t)
 			w.EnableAccess(true)
-			w.NativePanels(via == "native request" || via == "overview release")
+			late := via == "replacement during Open" || via == "redraw before Open"
+			w.NativePanels(via == "native request" || via == "overview release" || late)
 			w.activate(t, "1/sound")
 			field := func() AccessItem { return w.accessItem(t, "editor", "Track 1 notation") }
 			f := field()
@@ -702,8 +706,17 @@ func TestOpenAfterReaderSelection(t *testing.T) {
 				w.shortcut("A", key.ModShortcut)
 			}
 			span := TextRange{2, 3}
-			w.QueueAccess(AccessAction{ID: f.ID, Action: "select", Before: f.Value, Selection: span})
-			w.insertRune('g')
+			selectStep := AccessAction{ID: f.ID, Action: "select", Before: f.Value, Selection: span}
+			if late {
+				w.readerText(selectStep)
+				w.typeBeforeRedraw()("g")
+			} else {
+				w.QueueAccess(selectStep)
+				w.insertRune('g')
+			}
+			if via == "redraw before Open" {
+				w.frame()
+			}
 			if via == "overview release" {
 				// AppKit can consume the press in its text interpreter.
 				w.router.Queue(key.Event{Name: "E", Modifiers: key.ModShortcut | key.ModAlt, State: key.Release})
@@ -714,6 +727,11 @@ func TestOpenAfterReaderSelection(t *testing.T) {
 				key.SelectionEvent{Start: 5, End: 5})
 			if via == "early Cancel" {
 				w.queueShortcut(key.NameEscape, 0)
+			}
+			if late {
+				// The sheet is opening. Neither the filename nor a
+				// replacement from the old field can change this part.
+				w.readerText(AccessAction{ID: f.ID, Action: "set", Value: "x"})
 			}
 			for range 5 {
 				w.frame()
@@ -726,7 +744,7 @@ func TestOpenAfterReaderSelection(t *testing.T) {
 					t.Fatal("wrong overview sheet", p)
 				}
 				w.AnswerPanel(p.ID, "", nil)
-			case "native request":
+			case "native request", "replacement during Open", "redraw before Open":
 				p, ok := w.TakePanel()
 				if !ok || !p.Open || p.Folder != dir || p.Filename != "" {
 					t.Fatal("wrong sheet", p)
@@ -749,6 +767,102 @@ func TestOpenAfterReaderSelection(t *testing.T) {
 			w.shortcut("Z", key.ModShortcut)
 			if got := field(); got.Value != f.Value || got.Selection != span || w.session.Dirty() {
 				t.Fatal("Undo did not select the original x", got)
+			}
+		})
+	}
+}
+
+// Hold the completion for several redraws so even a fast local write
+// exercises the wait for Save. The caller returns it to w.jobs.
+func (w *testWindow) holdSave(t *testing.T) fileResult {
+	t.Helper()
+	if !w.busy || w.working != saveFile {
+		t.Fatal("expected a pending Save")
+	}
+	select {
+	case result := <-w.jobs:
+		return result
+	case <-time.After(5 * time.Second):
+		t.Fatal("Save never finished")
+		return fileResult{}
+	}
+}
+
+func TestSaveAndOpenWithReader(t *testing.T) {
+	for _, step := range []struct{ commands, interrupt, saved, live string }{
+		{"S", "", "g", "g"},
+		{"ZS", "", "X.x.x..", "X.x.x.."},
+		{"SZ", "", "g", "X.x.x.."},
+		{"SZ", "change output", "g", "X.x.x.."},
+		{"SZ", "quit", "g", "X.x.x.."},
+		{"SZ", "select first", "X.g.x..", "X.x.x.."},
+	} {
+		t.Run(strings.TrimSpace(step.commands+" "+step.interrupt), func(t *testing.T) {
+			w := window(t, 1000, 736)
+			w.saveStarter(t)
+			w.EnableAccess(true)
+			w.NativePanels(true)
+			w.activate(t, "1/sound")
+			line := w.accessItem(t, "editor", "Track 1 notation")
+			if step.interrupt == "select first" {
+				w.readerText(AccessAction{ID: line.ID, Action: "select", Before: line.Value, Selection: TextRange{2, 3}})
+			} else {
+				w.assisted(line.ID, "focus", "")
+				w.shortcut("A", key.ModShortcut)
+			}
+			w.typeBeforeRedraw()("g")
+			for _, name := range step.commands {
+				w.queueShortcut(key.Name(string(name)), key.ModShortcut)
+			}
+			w.queueShortcut("O", key.ModShortcut)
+			if step.interrupt == "select first" {
+				w.frame() // Deliver the reader selection.
+			} else {
+				w.readerText(AccessAction{ID: line.ID, Action: "set", Value: "x"})
+			}
+			w.frame()
+			result := w.holdSave(t)
+			switch step.interrupt {
+			case "change output":
+				w.Output(nil)
+			case "quit":
+				w.WindowClose()
+			}
+			for range 4 {
+				w.frame()
+			}
+			if w.dialog != nil || w.CloseApproved {
+				t.Fatal("Open or Quit overtook Save")
+			}
+			w.jobs <- result
+			for range 3 {
+				w.frame()
+			}
+			panel, ok := w.TakePanel()
+			if step.interrupt == "" || step.interrupt == "select first" {
+				if !ok || !panel.Open {
+					t.Fatal("missing Open after Save")
+				}
+				w.AnswerPanel(panel.ID, "", nil)
+				w.frame()
+				if step.interrupt == "select first" {
+					f := w.accessItem(t, "editor", "Track 1 notation")
+					if !f.Focused || f.Selection != (TextRange{2, 3}) {
+						t.Fatal("Undo and Cancel lost the selected stroke", f)
+					}
+				}
+			} else if ok || w.CloseApproved || w.confirmClose != (step.interrupt == "quit") {
+				t.Fatal("stale Open or lost the question about unsaved changes")
+			}
+			s := w.session
+			disk, err := storage.Load(s.Path, s.Kit)
+			if err != nil {
+				t.Fatal(err)
+			}
+			saved := disk.Tracks[0].Notation()
+			live := s.Editor.Pattern().Tracks[0].Notation()
+			if saved != step.saved || live != step.live || s.Dirty() != (live != saved) {
+				t.Fatalf("saved %q, editing %q, dirty %t", saved, live, s.Dirty())
 			}
 		})
 	}
