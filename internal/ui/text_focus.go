@@ -52,10 +52,21 @@ func (v *View) holdInput(gtx layout.Context) {
 	if gtx.Focused(nil) || gtx.Focused(fieldButton{}) || gtx.Focused(fileInput{}) {
 		v.releaseFocus(gtx)
 	}
-	// The idle input has no bounds or pointer actions.
+	// Both tags have zero area here. The last registration of a shared
+	// Gio tag sets the coordinate system for all its hits. Keep button
+	// positions relative to the window, even in a scrolled list.
 	defer clip.Rect(image.Rectangle{}).Push(gtx.Ops).Pop()
 	event.Op(gtx.Ops, idleInput{})
+	event.Op(gtx.Ops, fieldButton{})
 	gtx.Event(key.FocusFilter{Target: idleInput{}})
+}
+
+// A number button may also be draggable. Keep its temporary focus
+// until it can hand any typing to the new field.
+func (v *View) pointerFocus(gtx layout.Context) {
+	if !gtx.Focused(fieldButton{}) {
+		v.releaseFocus(gtx)
+	}
 }
 
 func (v *View) releaseFocus(gtx layout.Context) {
@@ -74,16 +85,38 @@ func presses(target event.Tag) pointer.Filter {
 	return pointer.Filter{Target: target, Kinds: pointer.Press}
 }
 
-// Buttons open their fields on release. Reserve input on press
-// so earlier keys stay with the control that had focus. The
-// same handover lets Undo reach the pattern before entering notation.
-func (v *View) fieldTransfer(gtx layout.Context, r *rowState) (number, notation fieldFocus) {
-	toNotes := r != nil && !gtx.Focused(&r.notation) && firstPress(gtx, presses(fieldPress{&r.notation}))
+// Notation takes focus on press. A button opens its field on
+// release. Read both markers together to preserve the click order.
+func fieldClick(gtx layout.Context, r *rowState) pointer.Event {
+	var line pointer.Filter
+	if r != nil && !gtx.Focused(&r.notation) {
+		line = presses(fieldPress{&r.notation})
+	}
+	return firstPointer(gtx, line, pointer.Filter{Target: fieldButton{}, Kinds: pointer.Release})
+}
+
+func firstPointer(gtx layout.Context, filters ...event.Filter) pointer.Event {
+	for {
+		ev, ok := gtx.Event(filters...)
+		if !ok {
+			return pointer.Event{}
+		}
+		e := ev.(pointer.Event)
+		if e.Kind == pointer.Release || e.Kind == pointer.Press && e.Buttons.Contain(pointer.ButtonPrimary) {
+			return e
+		}
+	}
+}
+
+// Separate earlier input from the new field. A held press already
+// ends the previous edit even if the click has yet to complete.
+func (v *View) fieldTransfer(gtx layout.Context, r *rowState) (number, notation fieldFocus, click pointer.Event) {
+	click = fieldClick(gtx, r)
 	previous := v.nav.focused(gtx)
-	if toNotes || firstPress(gtx, pointer.Filter{Target: fieldButton{}, Kinds: pointer.Press | pointer.Release}) {
+	if click.Kind != 0 || firstPointer(gtx, presses(fieldButton{})).Kind == pointer.Press {
 		gtx.Execute(key.FocusCmd{Tag: fieldButton{}})
 	} else if !v.nextField(gtx, previous) {
-		return sameField, sameField
+		return sameField, sameField, click
 	}
 	switch {
 	case v.number != nil && previous.tag == &v.number.field:
@@ -93,11 +126,11 @@ func (v *View) fieldTransfer(gtx layout.Context, r *rowState) (number, notation 
 	case previous.tag != nil:
 		v.leaveControl(gtx, previous)
 	}
-	if toNotes {
+	if click.Kind == pointer.Press {
 		gtx.Execute(key.FocusCmd{Tag: &r.notation})
 		notation = enteringField | pressedField
 	}
-	return number, notation
+	return number, notation, click
 }
 
 // Finish the field's focus events before Gio processes the click.
@@ -177,18 +210,6 @@ func (v *View) nextField(gtx layout.Context, previous focusSite) bool {
 	}
 }
 
-func firstPress(gtx layout.Context, filter pointer.Filter) bool {
-	for {
-		ev, ok := gtx.Event(filter)
-		if !ok {
-			return false
-		}
-		if p := ev.(pointer.Event); p.Kind == pointer.Release || p.Kind == pointer.Press && p.Buttons.Contain(pointer.ButtonPrimary) {
-			return true
-		}
-	}
-}
-
 // Key commands are untagged. Process the ones before the click
 // with their original control so a pending Paste or Return cannot
 // reach the field that is about to open.
@@ -235,7 +256,7 @@ func (v *View) leaveControl(gtx layout.Context, previous focusSite) {
 				}
 			default:
 				if i := previous.adjustment; i > 0 {
-					c.nudgeKey(previous.tag, &v.nav.adjustments[i-1], k)
+					c.nudgeKey(previous.tag, &v.nav.adjustments[i-1].integer, k)
 				}
 			}
 		}

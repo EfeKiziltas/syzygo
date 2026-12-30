@@ -112,7 +112,7 @@ func (c canvas) target(b box, id, name string, enabled bool, role semantic.Class
 		if e, ok := ev.(pointer.Event); ok && e.Kind == pointer.Press {
 			c.nav.pointer = true
 			// A mouse action ends a text edit and frees Space for transport.
-			c.releaseFocus(gtx)
+			c.pointerFocus(gtx)
 			// A press on a number may already have started its drag.
 			if c.edit.owner != &w.drag {
 				c.endEdit()

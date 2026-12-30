@@ -24,9 +24,14 @@ type focusSite struct {
 	adjustment           int
 }
 
+type adjustment struct {
+	integer
+	bounds image.Rectangle
+}
+
 type navigation struct {
 	sites                    []focusSite
-	adjustments              []integer
+	adjustments              []adjustment
 	viewport                 image.Point
 	scale                    float32
 	last, back               focusSite
@@ -239,7 +244,7 @@ func (c canvas) register(tag event.Tag, id string, b box, selected bool) {
 // Keep the displayed bindings alongside their Tab stops until the
 // next frame can deliver the final arrow key before a click.
 func (n *navigation) adjustable(value integer) {
-	n.adjustments = append(n.adjustments, value)
+	n.adjustments = append(n.adjustments, adjustment{integer: value})
 	n.sites[len(n.sites)-1].adjustment = len(n.adjustments)
 }
 
@@ -313,6 +318,7 @@ func (n *navigation) nearby(last focusSite) int {
 // and find the nearest column in an incomplete final row.
 func (v *View) navigate(gtx layout.Context, top int, heights []int, before layout.Position) {
 	v.holdInput(gtx)
+	v.recordNumbers(gtx, top, heights)
 	n := &v.nav
 	if n.modal && n.pointer {
 		n.back = focusSite{}
@@ -395,4 +401,36 @@ func (v *View) navigate(gtx layout.Context, top int, heights []int, before layou
 		v.revealFocus(gtx, top, heights, s)
 	}
 	n.last = s
+}
+
+// Two clicks can open two numbers between frames. Remember the
+// visible positions alongside their bindings so the first edit
+// can finish before layout, even if its row will be drawn last.
+func (v *View) recordNumbers(gtx layout.Context, top int, heights []int) {
+	if v.nav.modal || v.modalOpen() {
+		return
+	}
+	for _, site := range v.nav.sites {
+		if !site.opensField || site.adjustment == 0 {
+			continue
+		}
+		var b image.Rectangle
+		if site.row == 0 {
+			b = canvas{gtx: gtx}.rect(site.b)
+		} else {
+			b = v.focusRect(gtx, top, heights, site)
+			b.Min.Y = max(b.Min.Y, top)
+		}
+		v.nav.adjustments[site.adjustment-1].bounds = b
+	}
+}
+
+func (n *navigation) numberAt(click pointer.Event) focusSite {
+	p := image.Pt(int(click.Position.X), int(click.Position.Y))
+	for _, s := range n.sites {
+		if i := s.adjustment; i > 0 && p.In(n.adjustments[i-1].bounds) {
+			return s
+		}
+	}
+	return focusSite{}
 }

@@ -27,6 +27,23 @@ func (w *testWindow) findLabel(t *testing.T, prefix string) input.SemanticDesc {
 	return input.SemanticDesc{}
 }
 
+func TestLastNumberUnderPointer(t *testing.T) {
+	// A shared pointer tag must not cover the last number with
+	// an unlabelled target. Check the edge outside the digits.
+	const name = "Edit Track 4 volume"
+	w := window(t, 820, 736)
+	w.EnableAccess(true)
+	w.frame()
+	p := w.accessItem(t, "slider", name).Bounds.Min
+	id, ok := w.router.SemanticAt(f32.Pt(float32(p.X+1), float32(p.Y+1)))
+	for _, n := range w.router.AppendSemantics(nil) {
+		if ok && n.ID == id && strings.HasPrefix(n.Desc.Label, name) {
+			return
+		}
+	}
+	t.Fatalf("no %q target at %v", name, p)
+}
+
 func TestOutputLatencyInHeader(t *testing.T) {
 	for _, width := range []int{820, 930, 1000, 1200} {
 		w := window(t, width, 736)

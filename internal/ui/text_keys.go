@@ -84,6 +84,7 @@ const (
 	enteringField fieldFocus = 1 << 0
 	leavingField  fieldFocus = 1 << 1
 	pressedField  fieldFocus = 1 << 2
+	fromButton    fieldFocus = 1 << 3
 )
 
 // One field can receive several groups of edits between two redraws.
@@ -184,6 +185,11 @@ func (k *textKeys) collect(gtx layout.Context, focus fieldFocus, save bool) int 
 	// The clipboard needs a filter only. Registering a hit area here
 	// would cover the window and interfere with dragging a track.
 	filters := k.filters
+	// A second click can advance Gio past the digits intended for
+	// a number before its editor takes focus. Keep those digits.
+	if focus&fromButton != 0 {
+		filters = append(filters, key.FocusFilter{Target: fieldButton{}})
+	}
 	if save {
 		filters = append(filters, namedSave, presses(savePress{}))
 	}

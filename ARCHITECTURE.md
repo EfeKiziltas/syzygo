@@ -183,6 +183,13 @@ the original controls. Return and Space share that input order. On
 activation, let the new field take the next digit before the old
 button can consume it. A second Return submits the value.
 
+Two clicks can open separate fields between redraws. Keep each
+number's visible bounds with its binding until the next input pass.
+Use window coordinates even for a scrolled row. Check the original
+button received a click and finish its edit before moving to the
+second field, regardless of which row Gio draws first. A number
+that gains focus on the next frame still needs its initial selection.
+
 The [length edit](internal/document/editor.go) keeps the original steps
 and any unfinished notation until the gesture ends. Typing `12` can
 briefly show a one-step part. Extend the original part to twelve even

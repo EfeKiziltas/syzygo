@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"gioui.org/f32"
 	"gioui.org/io/key"
 	"gioui.org/io/pointer"
 	"gioui.org/layout"
@@ -853,6 +854,72 @@ func TestSaveErrorWhileHoldingPad(t *testing.T) {
 	w.shortcut(key.NameEscape, 0)
 	if b, err := os.ReadFile(s.Path); err != nil || !bytes.Equal(b, future) || s.Dirty() {
 		t.Fatal("late release changed the pattern or the newer file", err)
+	}
+}
+
+// Both edits and Save can arrive before a redraw. Only the first
+// field belongs on disk. Undo should still work in the second.
+func TestSaveBetweenFieldClicks(t *testing.T) {
+	const tempo, notes, volume = "Master tempo", "Track 1 notation", "Edit Track 1 volume"
+	for _, pair := range [][2]string{
+		{tempo, notes}, {notes, tempo}, {tempo, volume}, {volume, tempo}, {volume, notes}, {notes, volume},
+	} {
+		first, second := pair[0], pair[1]
+		t.Run(first+" then "+second, func(t *testing.T) {
+			w := window(t, 1000, 736)
+			s := w.session
+			s.Path = filepath.Join(t.TempDir(), "Ride.json")
+			if _, err := app.WriteFile(s.Path, s.Editor.Pattern(), s.Kit); err != nil {
+				t.Fatal(err)
+			}
+			w.EnableAccess(true)
+			w.activate(t, "1/sound")
+			w.focusButton(t, "1/mute")
+			position := w.router.EditorState().Selection.Range
+			change := func(name string, want *document.Pattern) {
+				t.Helper()
+				role, value := "slider", "97"
+				switch name {
+				case notes:
+					role, value = "editor", "g"
+					want.Tracks[0].Type("X.x.x..g")
+				case volume:
+					value = "65"
+					want.Tracks[0].Volume = 65
+				case tempo:
+					want.BPM = 97
+				}
+				b := w.accessItem(t, role, name).Bounds
+				// Include a click within a pixel of the bottom right corner.
+				pos := layout.FPt(b.Max).Sub(f32.Pt(.25, .25))
+				w.router.Queue(
+					pointer.Event{Source: pointer.Mouse, Kind: pointer.Move, Position: pos},
+					pointer.Event{Source: pointer.Mouse, Kind: pointer.Press, Position: pos, Buttons: pointer.ButtonPrimary},
+					pointer.Event{Source: pointer.Mouse, Kind: pointer.Release, Position: pos})
+				end := min(position.Start, position.End) + len(value)
+				w.router.Queue(key.EditEvent{Range: position, Text: value}, key.SelectionEvent{Start: end, End: end})
+				position = key.Range{Start: end, End: end}
+			}
+			want := s.Editor.Pattern().Clone()
+			change(first, &want)
+			w.queueShortcut("S", key.ModShortcut)
+			current := want.Clone()
+			change(second, &current)
+			w.frame()
+			w.frame()
+			w.finishFile(t)
+			saved, err := storage.Load(s.Path, s.Kit)
+			if err != nil || !saved.Equal(want) || !s.SavePoint().Equal(want) {
+				t.Error("lost the edit before Save", err)
+			}
+			if !s.Editor.Pattern().Equal(current) || !s.Dirty() || !w.accessItem(t, "editor", second).Focused {
+				t.Fatal("lost the second field")
+			}
+			w.shortcut("Z", key.ModShortcut)
+			if !s.Editor.Pattern().Equal(want) || s.Dirty() {
+				t.Fatal("Undo changed the first field")
+			}
+		})
 	}
 }
 

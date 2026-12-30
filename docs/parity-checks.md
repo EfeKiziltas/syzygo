@@ -476,6 +476,30 @@ the file and edited mark agreed in both orders, with and without the
 tempo field open. Wait for both the file and title to update before
 reading them.
 
+At `b885819`, clicking tempo, typing `97`, saving and immediately
+typing `g` in the ride could leave the saved tempo at 100. In the
+other direction, the tempo digits could land in the notation.
+The [field switch test](../internal/ui/files_test.go) checks the
+file, focus and Undo in both directions for tempo, ride volume
+and notation. In a separate Gio check, pairing each of 21 numbers
+with notation and 20 with master tempo gave the same result with
+and without redraws in all 164 trials. All 144 clicks at the centre
+or just inside the corner of scrolled and fixed fields passed at
+three widths and four display scales.
+
+In the private Linux window, nine of ten rapid switches between
+tempo and notation initially missed a value or left the wrong
+field focused. With the new input order all ten passed, as did
+ten switches between tempo and ride volume. Each trial checked
+the actual file, the edited mark and the selected field's contents.
+
+The [pointer label check](../internal/ui/detail_test.go) covers the
+edge of the last track's volume field. A shared input tag used to
+obscure its label there. Compared with `b885819`, Gio returned the
+missing volume label at 589 of 1,348,860 sampled positions across
+72 layouts. No previously labelled position lost or changed its label.
+This tests Gio's hit detection. Spoken feedback needs VoiceOver.
+
 On Linux under Xvfb a click to the right of the ride notation left the
 field unfocused. Gio had reduced its input area to the width of the text.
 The [click test](../internal/ui/text_test.go) checks occupied and empty

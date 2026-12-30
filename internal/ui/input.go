@@ -67,10 +67,10 @@ type integer struct {
 
 type numberEdit struct {
 	integer
-	id          string
-	field       widget.Editor
-	history     textHistory
-	valid, seen bool
+	id                   string
+	field                widget.Editor
+	history              textHistory
+	valid, seen, delayed bool
 }
 
 // Process the focused editors before button actions. A pointer press may
@@ -81,11 +81,57 @@ func (v *View) readInputs(gtx layout.Context) {
 		v.trackDrag(gtx, d.tag, d.integer, d.span)
 	}
 	r := v.rows[v.inspector]
-	number, notation := v.fieldTransfer(gtx, r)
+	number, notation, click := v.fieldTransfer(gtx, r)
 	if v.number != nil {
 		v.number.seen = false
 		v.readNumber(gtx, number)
 	}
+	if click.Kind == pointer.Release && gtx.Focused(fieldButton{}) && v.finishFirstNumber(gtx, r, click) {
+		notation = enteringField | pressedField
+	}
+	v.readNotation(gtx, r, notation)
+}
+
+// Finish an entire number edit that falls between two clicks.
+// Use the binding the drummer actually pressed. The second field
+// keeps its own click. Report whether it is the line of notation.
+func (v *View) finishFirstNumber(gtx layout.Context, r *rowState, first pointer.Event) bool {
+	site := v.nav.numberAt(first)
+	if site.tag == nil {
+		return false
+	}
+	next := fieldClick(gtx, r)
+	var target event.Tag
+	switch next.Kind {
+	case pointer.Press:
+		target = &r.notation
+	case pointer.Release:
+		target = v.nav.numberAt(next).tag
+		if target == nil || target == site.tag {
+			return false
+		}
+	default:
+		return false
+	}
+	w := v.controls[site.id]
+	if w == nil || &w.Clickable != site.tag || !w.Clicked(gtx) {
+		return false
+	}
+	// Retire the matching press too. A drag edits the number itself
+	// and must not open the text field on release.
+	gtx.Event(presses(&w.secondary))
+	n := v.nav.adjustments[site.adjustment-1].integer
+	n.value = v.trackDrag(gtx, &w.drag, n, 0)
+	gtx.Execute(key.FocusCmd{Tag: target})
+	if v.released != &w.drag {
+		v.endEdit()
+		v.number = newNumber(site.id, n)
+		v.readNumber(gtx, enteringField|leavingField|fromButton)
+	}
+	return next.Kind == pointer.Press
+}
+
+func (v *View) readNotation(gtx layout.Context, r *rowState, notation fieldFocus) {
 	if r == nil || (notation&leavingField == 0 && !gtx.Focused(&r.notation)) {
 		return
 	}
@@ -97,8 +143,13 @@ func (v *View) readInputs(gtx layout.Context) {
 		return
 	}
 	r.syncNotation(p.Tracks[i].Notation(), true)
-	if notation&enteringField != 0 && v.nextField(gtx, v.nav.focused(gtx)) {
-		notation |= leavingField
+	if notation&enteringField != 0 {
+		if fieldClick(gtx, r).Kind == pointer.Release {
+			gtx.Execute(key.FocusCmd{Tag: fieldButton{}})
+			notation |= leavingField
+		} else if v.nextField(gtx, v.nav.focused(gtx)) {
+			notation |= leavingField
+		}
 	}
 	v.readPatternKeys(gtx, &r.notation, &r.history, notation, func(entry *fieldValue) {
 		if value := entry.draft(); value != r.last {
@@ -133,6 +184,10 @@ func (v *View) readPatternKeys(gtx layout.Context, e *widget.Editor, h *textHist
 
 func (v *View) readNumber(gtx layout.Context, focus fieldFocus) {
 	n := v.number
+	if n.delayed {
+		focus |= enteringField
+		n.delayed = false
+	}
 	done := v.readPatternKeys(gtx, &n.field, &n.history, focus, func(entry *fieldValue) {
 		i, err := strconv.Atoi(entry.text)
 		n.valid = err == nil && i >= n.low && i <= n.high
@@ -306,7 +361,7 @@ func (c canvas) amount(b box, id, name string, style numberStyle, n integer) {
 	c.text(b, label, size, weight, foreground, align)
 }
 
-func (c canvas) openNumber(id string, n integer) *numberEdit {
+func newNumber(id string, n integer) *numberEdit {
 	value := strconv.Itoa(n.value)
 	edit := &numberEdit{integer: n, id: id, seen: true, valid: true}
 	e := &edit.field
@@ -319,11 +374,20 @@ func (c canvas) openNumber(id string, n integer) *numberEdit {
 	edit.history.open(e, value)
 	edit.history.current().number = n.value
 	e.SetCaret(0, len(value))
+	return edit
+}
+
+func (c canvas) openNumber(id string, n integer) *numberEdit {
+	edit := newNumber(id, n)
+	e := &edit.field
 	c.number = edit
-	if c.focusField(e) {
-		focus := enteringField
+	edit.delayed = !c.focusField(e)
+	if !edit.delayed {
+		focus := enteringField | fromButton
 		if c.nextField(c.gtx, focusSite{}) {
-			focus |= leavingField
+			// A file shortcut has already moved focus on again.
+			// Its text belongs to the filename alone.
+			focus = enteringField | leavingField
 		}
 		c.readNumber(c.gtx, focus)
 	}
@@ -405,7 +469,7 @@ func (v *View) trackDrag(gtx layout.Context, tag *gesture.Drag, n integer, span 
 			return n.value
 		}
 		if e.Kind == pointer.Press {
-			v.releaseFocus(gtx)
+			v.pointerFocus(gtx)
 			v.beginEdit(tag, time.Time{})
 			v.drag = &dragEdit{integer: n, tag: tag, span: span, initial: n.value, start: e.Position.X}
 		}
