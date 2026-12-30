@@ -437,6 +437,19 @@ filename. Across 150 hovers at three widths and five scales the
 labels fitted. In 1,440 placements the hints stayed inside the
 window and clear of the control they described.
 
+The [cycle label tests](../internal/ui/cycle_labels_test.go) reproduce
+three clipped readings at `d919deb`. At `eb15383` the compact overview
+shows **1223 13/19 beats** on two lines. At 90% scale each line of
+**1181¼ beats · 1181¼ bars** opens the same overview. Widening the
+window restores one line and keeps the link clear of Master volume.
+In an 800-beat pattern with 20,000 steps, **Previous conflict** on
+the first beat shows **10000 of 10000** on the last page. Right Arrow
+returns to the first conflict. The label stays between the buttons.
+An offscreen comparison checked 540 link layouts across both themes,
+15 scales, three widths and six titles. Each displayed line had a
+solid underline, including all 216 two-line links. The score, link
+and SVG now reuse [one beat count](../internal/analysis/score.go).
+
 [Input tests](../internal/ui/input_test.go) simulate a final digit arriving
 with a pointer click on Save, a slider release arriving with a programmatic
 Save, and a final character on Play and Quit. They reopen the saved file
@@ -1906,6 +1919,17 @@ frame submission, native updates and time between frames. In a
 Linux simulation the five counters accounted for all 20,480
 injected underruns across 10,240 intervals and ignored jumps before
 and after the measurement.
+
+At `d919deb` the hosted [Apple silicon](https://github.com/EfeKiziltas/syzygo/actions/runs/52750488652/job/163266648717)
+and [Intel](https://github.com/EfeKiziltas/syzygo/actions/runs/52750488652/job/163266648601)
+editors made the four live edits without restarting playback. In the
+three-part run both matched all 16 beat peaks. Apple silicon reported
+no clock jumps in the editor and one during the second standalone
+playback check. Intel reported 11 in the editor. The window observed
+four between frames, two during layout, four during drawing and one
+while checking the device. None of the 1,674 playing callbacks on
+Intel took longer than a buffer period. The frame counts tell us when
+the window saw each jump. They cannot establish its cause.
 
 The [Intel run at `218be9c`](https://github.com/EfeKiziltas/syzygo/actions/runs/52554625403/job/162609668042)
 reported 50 underruns by 4.316 beats. The next reading was at 6.396,
