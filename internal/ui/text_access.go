@@ -206,7 +206,7 @@ func (v *View) finishReaderField(gtx layout.Context, prior *accessEvent, first *
 		}
 	}
 	batch := readerBatch{selection: a.desktop, focused: active && prior != nil && prior.ID == id}
-	filters := append(v.readerFilters(site.tag), leavingKeys...)
+	filters := append(v.readerFilters(site.tag), v.readerExitKeys()...)
 	c := canvas{View: v, gtx: gtx}
 	var button *widget.Clickable
 	var down pointer.Event
@@ -310,7 +310,10 @@ func (v *View) collectReader(gtx layout.Context, cmd *accessEvent) MenuAction {
 	var afterText, takesTyping bool
 	if cmd.menu.Name == "" {
 		item = v.access.item(cmd.ID)
-		if tag == nil || item == nil {
+		// After a sheet closes the path may have no focus. Still keep
+		// a click that follows the reader's filename with that edit.
+		path := v.hasPathField() && item != nil && item.Role == "editor"
+		if item == nil || tag == nil && !path {
 			return MenuAction{}
 		}
 		afterText = cmd.afterText || v.access.unmarked != nil
@@ -351,7 +354,7 @@ func (v *View) collectReader(gtx layout.Context, cmd *accessEvent) MenuAction {
 		// Tab and Escape after a change of editor follow the new
 		// field. An earlier Escape can still close track settings.
 		if item.Role == "slider" || afterText {
-			filters = append(filters, leavingKeys...)
+			filters = append(filters, v.readerExitKeys()...)
 		}
 	}
 	var file MenuAction

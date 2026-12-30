@@ -9,9 +9,12 @@ import (
 	"unicode/utf8"
 
 	"gioui.org/font"
+	"gioui.org/io/event"
 	"gioui.org/io/key"
+	"gioui.org/io/pointer"
 	"gioui.org/layout"
 	"gioui.org/op"
+	"gioui.org/op/clip"
 	"gioui.org/widget"
 
 	"github.com/EfeKiziltas/syzygo/internal/app"
@@ -126,6 +129,22 @@ func newDialog(a fileAction, path string) *dialog {
 	return d
 }
 
+// A native sheet can leave a path field for a question or retry.
+func (v *View) hasPathField() bool {
+	d := v.dialog
+	return d != nil && !d.native && !d.formats
+}
+
+// A path request and a mouse click can arrive in either order. Observe
+// presses and releases in window coordinates without taking the click
+// away from its button, just as on the toolbar.
+func (c canvas) watchPath(b box) {
+	defer clip.Rect(c.rect(b)).Push(c.gtx.Ops).Pop()
+	defer pointer.PassOp{}.Push(c.gtx.Ops).Pop()
+	event.Op(c.gtx.Ops, savePress{})
+	c.gtx.Event(tapEvents)
+}
+
 func (c canvas) fileDialog(height int) {
 	d := c.dialog
 	c.protectDialog()
@@ -142,9 +161,14 @@ func (c canvas) fileDialog(height int) {
 	}
 	c.fill(box{0, 0, c.width + 1, height + 1}, 0, alpha(scrim, 184))
 	b := box{(c.width - 592) / 2, (height - 222) / 2, 592, 222}
+	if c.access != nil && c.gtx.Enabled() {
+		defer c.watchPath(b)
+	}
 	c.fill(b, 12, panel)
 	c.stroke(b, 12, edge)
 	x, y := b.x+24, b.y+12
+	// Read typing and paste before changing the extension.
+	_, submitted := c.dialogField(&d.path, &d.history, &d.focus, fieldActions{})
 	title, okLabel := "Export", "Export"
 	detail := fmt.Sprintf("%s beats of the current mix. Choose a destination.", c.session.Editor.Pattern().ExportSpan())
 	warn := false
@@ -201,7 +225,6 @@ func (c canvas) fileDialog(height int) {
 		col = warning
 	}
 	c.readLabel("file.detail", box{x, y + 41, 540, 27}, detail, 14, col)
-	_, submitted := c.dialogField(&d.path, &d.history, &d.focus, fieldActions{})
 	submit := submitted && !warn && d.replace == nil
 	// SetText also emits ChangeEvent when restoring a failed path. Preserve
 	// its explanation until the user actually changes that path.

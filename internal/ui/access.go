@@ -458,6 +458,15 @@ func (t *accessTarget) deliver(c canvas, cmd accessEvent, site focusSite) bool {
 			c.nav.last = site
 		}
 		c.buttonTap(site).apply(c, false)
+	case cmd.pointer && cmd.Action == "press" && c.hasPathField():
+		// A path edit may have retired Replace. Only the original
+		// button can receive this click on the next layout.
+		b, ok := t.tag.(*widget.Clickable)
+		if !ok {
+			return false
+		}
+		c.pointerFocus(c.gtx)
+		b.Click()
 	case cmd.pointer:
 		if cmd.slide == nil || !cmd.slide.apply(c, site) {
 			return false

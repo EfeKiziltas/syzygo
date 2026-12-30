@@ -1,6 +1,8 @@
 package ui
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -8,6 +10,119 @@ import (
 	"gioui.org/io/key"
 	"gioui.org/io/pointer"
 )
+
+func TestPathBeforeFormat(t *testing.T) {
+	w := window(t, 820, 480)
+	w.saveStarter(t)
+	w.ask(wavFile)
+	w.frame()
+	w.frame()
+	w.shortcut("A", key.ModShortcut)
+	dir := filepath.Dir(w.session.Path)
+	w.typeBeforeRedraw()(filepath.Join(dir, "New name.wav"))
+	w.tapLabel(t, "MIDI")
+	w.frame()
+	w.frame()
+	if w.dialog == nil {
+		t.Fatal("closed after changing format")
+	}
+	if w.dialog.action != midiFile || w.dialog.path.Text() != filepath.Join(dir, "New name.mid") {
+		t.Fatal("format changed before the final filename", w.dialog.path.Text())
+	}
+}
+
+func TestClickBetweenPathEdits(t *testing.T) {
+	w := window(t, 820, 480)
+	w.EnableAccess(true)
+	w.saveStarter(t)
+	w.ask(midiFile)
+	w.frame()
+	w.frame()
+	field := w.accessItem(t, "editor", "File path")
+	dir := filepath.Dir(w.session.Path)
+	set := func(name string) {
+		w.readerText(AccessAction{ID: field.ID, Action: "set", Value: filepath.Join(dir, name)})
+	}
+	set("First.mid")
+	b := w.accessItem(t, "button", "Export").Bounds
+	pos := b.Min.Add(b.Max).Div(2)
+	w.queueClick(pos.X, pos.Y, pointer.ButtonPrimary, 0)
+	set("Later.mid")
+	for range 8 {
+		w.frame()
+	}
+	w.finishFile(t)
+	files, err := filepath.Glob(filepath.Join(dir, "*.mid"))
+	if err != nil || len(files) != 1 || filepath.Base(files[0]) != "First.mid" {
+		t.Fatal("export used the wrong name", files, err)
+	}
+}
+
+func TestEscapeAfterReaderPath(t *testing.T) {
+	w := window(t, 820, 480)
+	w.EnableAccess(true)
+	w.saveStarter(t)
+	w.ask(midiFile)
+	w.frame()
+	w.frame()
+	path := filepath.Join(filepath.Dir(w.session.Path), "Cancel.mid")
+	field := w.accessItem(t, "editor", "File path")
+	w.readerText(AccessAction{ID: field.ID, Action: "set", Value: path})
+	w.queueShortcut(key.NameEscape, 0)
+	for range 6 {
+		w.frame()
+	}
+	w.finishFile(t)
+	if _, err := os.Stat(path); !os.IsNotExist(err) || w.dialog != nil {
+		t.Fatal("Escape should cancel the export", err)
+	}
+}
+
+func TestClickReplaceAfterReaderRename(t *testing.T) {
+	for _, focus := range []bool{false, true} {
+		w := window(t, 820, 480)
+		w.EnableAccess(true)
+		w.NativePanels(true)
+		dir := t.TempDir()
+		path := filepath.Join(dir, "Original.json")
+		copyPath := filepath.Join(dir, "Copy.json")
+		if err := os.WriteFile(path, []byte("original"), 0600); err != nil {
+			t.Fatal(err)
+		}
+		w.ask(saveFile)
+		panel, ok := w.TakePanel()
+		if !ok {
+			t.Fatal("missing Save sheet")
+		}
+		// A file has appeared without an OS replacement decision.
+		w.AnswerPanel(panel.ID, path, nil)
+		w.finishFile(t)
+		if !focus {
+			w.router.Source().Execute(key.FocusCmd{})
+			w.frame()
+		}
+		field := w.accessItem(t, "editor", "File path")
+		w.readerText(AccessAction{ID: field.ID, Action: "set", Value: copyPath})
+		w.tapLabel(t, "Replace")
+		for range 6 {
+			w.frame()
+		}
+		w.finishFile(t)
+		if old, err := os.ReadFile(path); err != nil || string(old) != "original" {
+			t.Fatal("replaced the old name", focus, err)
+		}
+		if _, err := os.Stat(copyPath); !os.IsNotExist(err) || w.dialog == nil || w.dialog.replace != nil || w.dialog.path.Text() != copyPath {
+			t.Fatal("old Replace authorised the new name", focus, err)
+		}
+		save := w.accessItem(t, "button", "Save").Bounds
+		pt := save.Min.Add(save.Max).Div(2)
+		w.click(pt.X, pt.Y, pointer.ButtonPrimary)
+		w.finishFile(t)
+		if w.session.Path != copyPath {
+			t.Fatal("fresh Save did not reach the copy", w.session.Path)
+		}
+	}
+}
 
 // Mute, Open and another click on the same Mute button can all
 // arrive before the first redraw. Only the first click may edit.

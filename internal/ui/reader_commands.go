@@ -109,7 +109,7 @@ func (v *View) readerTap(gtx layout.Context, down *pointer.Event, p pointer.Even
 	var file MenuAction
 	if site.opensField && v.asksPath(site.id) {
 		file = MenuAction{Name: site.id, pointer: true}
-	} else if v.buttonTap(site).button == nil {
+	} else if !v.hasPathField() && v.buttonTap(site).button == nil {
 		return MenuAction{}
 	}
 	w := v.controls[site.id]

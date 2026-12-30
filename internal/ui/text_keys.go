@@ -50,10 +50,19 @@ var editCommands = func() []event.Filter {
 
 // A change of focus supersedes earlier Tab and Escape presses.
 // Space in a text field arrives with a separate edit event.
-var leavingKeys = []event.Filter{
+var tabAndSpace = []event.Filter{
 	withRelease(nil, key.NameTab),
-	withRelease(nil, key.NameEscape),
 	withRelease(nil, key.NameSpace),
+}
+var leavingKeys = append(tabAndSpace, withRelease(nil, key.NameEscape))
+
+// Escape cancels a dialog before its field can submit. Only the
+// instrument editor needs to keep Escape in order with a named Save.
+func (v *View) readerExitKeys() []event.Filter {
+	if v.modalOpen() && !v.canSaveEdit() {
+		return tabAndSpace
+	}
+	return leavingKeys
 }
 
 func newTextKeys(e *widget.Editor) *textKeys {
