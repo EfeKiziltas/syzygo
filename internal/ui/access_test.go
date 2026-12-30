@@ -41,6 +41,49 @@ func (w *testWindow) assisted(id uint64, action, value string) {
 	}
 }
 
+// A reader can choose another control as soon as the focused Close
+// button disappears. Inspect the first update, before the next redraw.
+func TestReaderFocusOnClosingSettings(t *testing.T) {
+	for _, size := range []image.Point{image.Pt(820, 480), image.Pt(1000, 736)} {
+		for _, draft := range []string{"x?x", "X.g.x.."} {
+			t.Run(size.String()+"/"+draft, func(t *testing.T) {
+				w := window(t, size.X, size.Y)
+				w.EnableAccess(true)
+				w.frame()
+				settings := w.accessItem(t, "button", "Track 1 settings")
+				w.assisted(settings.ID, "focus", "")
+				w.shortcut(key.NameReturn, 0)
+				w.assisted(w.accessItem(t, "editor", "Track 1 notation").ID, "set", draft)
+				closeID := w.accessItem(t, "button", "Close track settings").ID
+				w.assisted(closeID, "focus", "")
+				w.TakeAccess()
+				w.queueShortcut(key.NameReturn, 0)
+				w.frame()
+				update, ok := w.TakeAccess()
+				if !ok || update.Partial || w.inspector != 0 {
+					t.Fatal("expected a new accessibility layer without the inspector")
+				}
+				var focused uint64
+				for _, item := range update.Items {
+					if item.ID == closeID {
+						t.Fatal("Close survived its inspector")
+					}
+					if item.Focused {
+						focused = item.ID
+					}
+				}
+				if focused != settings.ID {
+					t.Fatalf("first update focused %d, want settings %d", focused, settings.ID)
+				}
+				w.wantFocus(t, "1/edit")
+				if got := w.session.Editor.Pattern().Tracks[0].Notation(); got != draft {
+					t.Fatal("lost the last edit", got)
+				}
+			})
+		}
+	}
+}
+
 func TestAccessibleControls(t *testing.T) {
 	w := window(t, 820, 480)
 	w.EnableAccess(true)

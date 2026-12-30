@@ -295,17 +295,20 @@ void syzygoAccessItems(const SyzygoAccessItem *items, size_t count, const char *
         }
         // The same children retain their places and keyboard focus.
         if (partial) return;
+        BOOL focusChanged = focused != newFocus;
         for (NSNumber *key in active) {
             if (!next[key]) [active[key] retire];
         }
         active = next;
-        if (![host.accessibilityChildren isEqualToArray:children]) {
-            host.accessibilityChildren = children;
-            NSAccessibilityPostNotification(host, NSAccessibilityLayoutChangedNotification);
-        }
-        if (focused != newFocus) {
+        BOOL layoutChanged = ![host.accessibilityChildren isEqualToArray:children];
+        if (layoutChanged) host.accessibilityChildren = children;
+        // VoiceOver can query focus as soon as the layout changes.
+        // Point it at the opener before announcing the loss of Close.
+        if (focusChanged) {
             focused = newFocus;
             syzygoAccessFocus();
         }
+        if (layoutChanged)
+            NSAccessibilityPostNotification(host, NSAccessibilityLayoutChangedNotification);
     }
 }

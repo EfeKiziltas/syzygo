@@ -287,6 +287,10 @@ const char *syzygoCheck(uintptr_t view, const char *step, const char *expected, 
             pressKey(content,@" ",49,0);
             return NULL;
         }
+        if ([action isEqualToString:@"Return"]) {
+            pressKey(content,@"\r",36,0);
+            return NULL;
+        }
         if ([action isEqualToString:@"controls"]) {
             if (NSAccessibilityUnignoredAncestor(content) != content ||
                 ![content.accessibilityRole isEqual:NSAccessibilityGroupRole]) return "missing accessible group";

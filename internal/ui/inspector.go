@@ -45,16 +45,16 @@ var rateChoices = [...]struct {
 	{"Tuplet", music.DefaultTuplet},
 }
 
-// Changing the grid affects both the pads and the height of the inspector.
-// Retire the old tempo or tuplet fields before a queued adjustment can
-// write into the new rhythm.
-func (c canvas) readRate() {
+// Read changes that affect the track row before measuring or drawing it.
+func (c canvas) readInspector() {
 	track := c.inspector
 	row := c.rows[track]
 	if row == nil {
 		return
 	}
 	id, e := row.labels.id, c.session.Editor
+	// Retire the old tempo or tuplet fields before a queued adjustment
+	// can write into the new rhythm.
 	for _, choice := range rateChoices {
 		if c.takeClick(c.controls[id+choice.label]) {
 			e.EditTrack(track, func(t *document.Track) {
@@ -73,6 +73,18 @@ func (c canvas) readRate() {
 				t.OwnBPM = 0
 			}
 		})
+	}
+	// Once the opener has read its events, Gio defers focus until the
+	// next frame. That leaves VoiceOver to pick a different control when
+	// Close disappears. Restore the opener as the row registers it.
+	if c.takeClick(c.controls[id+"close"]) {
+		c.endTyping(row)
+		c.inspector = 0
+		if c.nav.pointer {
+			c.pointerFocus(c.gtx)
+		} else if opener := c.controls[row.openedBy]; opener != nil {
+			c.nav.restore = focusSite{tag: &opener.Clickable, id: row.openedBy}
+		}
 	}
 }
 
@@ -107,15 +119,7 @@ func (c canvas) inspect(y int, t document.Track, w *rowState, id, name string) i
 		// inspector meanwhile takes precedence.
 		return height
 	}
-	if c.iconButton(box{c.width - 57, y + 8, 32, 32}, id+"close", "Close track settings", closeIcon, true) {
-		c.endTyping(w)
-		c.inspector = 0
-		// The nearest control can be a volume field at narrow widths.
-		// Return to the opener by track identity, even after a move.
-		if opener := c.controls[w.openedBy]; opener != nil && !c.nav.pointer {
-			c.nav.restore = focusSite{tag: &opener.Clickable, id: w.openedBy}
-		}
-	}
+	c.iconButton(box{c.width - 57, y + 8, 32, 32}, id+"close", "Close track settings", closeIcon, true)
 
 	yy := y + 46
 	c.label(box{31, yy, 75, 29}, "Sound", 13, grey)

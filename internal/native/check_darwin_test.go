@@ -395,6 +395,29 @@ func (d *macWindow) cancelExport(dir string) {
 	d.t.Log("Replace and Escape preserved the original without a copy or export error")
 }
 
+// Inspect AppKit in the first frame without Close. Waiting for focus
+// to settle would miss a frame in which VoiceOver can leave the track.
+func (d *macWindow) closeSettingsByKey() {
+	d.t.Helper()
+	d.check("set focus", "Close track settings")
+	d.check("focus", "Close track settings")
+	d.perform("Return")
+	d.waitFrames("close settings", 1, func() bool {
+		for _, item := range d.editor.AccessItems() {
+			if item.Label == "Close track settings" {
+				return false
+			}
+		}
+		var result string
+		d.window.Run(func() { result, _ = checkWindow(d.handle, "focus", "Track 1 settings") })
+		if result != "" {
+			d.t.Fatal("Track 1 settings lacked focus on closing", result)
+		}
+		return true
+	})
+	d.t.Log("First focus after Return on Close was Track 1 settings")
+}
+
 // Use only files just written by this test. Cancel the real Open sheets,
 // then supply their replies to the window like the Save sheets above.
 func (d *macWindow) recording(s *app.Session, dir, pattern, wav string) {
@@ -1000,7 +1023,7 @@ func TestAppKitWindow(t *testing.T) {
 	})
 	issue := s.Editor.Pattern().Tracks[0].Error
 	d.check("notation error", issue)
-	d.check("press", "Close track settings")
+	d.closeSettingsByKey()
 	d.perform("retired notation")
 	d.checkClient("closed warning", "Track 1 notation · "+issue)
 	d.perform("undo")
@@ -1032,7 +1055,7 @@ func TestAppKitWindow(t *testing.T) {
 	d.check("reopened notation", "X.g.x..")
 	d.perform("retired notation")
 	d.check("reopened notation", "X.g.x..")
-	d.check("press", "Close track settings")
+	d.closeSettingsByKey()
 	d.perform("undo")
 	d.wait("undo ghost note", clean)
 

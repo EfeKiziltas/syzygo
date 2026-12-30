@@ -239,7 +239,7 @@ func (v *View) Layout(gtx layout.Context) layout.Dimensions {
 	}
 	y += c.status(y)
 
-	c.readRate()
+	c.readInspector()
 	v.session.RefreshScore()
 	p := v.session.Editor.Pattern()
 	g := c.geometry()
