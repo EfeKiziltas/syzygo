@@ -421,6 +421,27 @@ func (d *macWindow) tapOrder(s *app.Session, path string) {
 	checkExport(d.t, s, path)
 }
 
+// Send both arrow presses and the menu command on the same AppKit turn.
+// Undo the second change to compare the live pattern with the file.
+func (d *macWindow) volumeKeys(s *app.Session, path string) {
+	d.t.Helper()
+	d.check("set focus", "Track 1 volume")
+	d.check("focus", "Track 1 volume")
+	d.perform("save between volume keys")
+	d.wait("save at 79% and continue to 78%", func() bool {
+		return d.editor.Menu().Files && s.Dirty() && s.SavePoint().Tracks[0].Volume == 79 &&
+			s.Editor.Pattern().Tracks[0].Volume == 78
+	})
+	d.perform("undo")
+	d.wait("undo just the second arrow", func() bool { return !s.Dirty() })
+	checkExport(d.t, s, path)
+	d.perform("undo")
+	d.wait("restore the volume", func() bool { return s.Editor.Pattern().Tracks[0].Volume == 80 })
+	d.perform("save")
+	d.wait("save the original volume", func() bool { return d.editor.Menu().Files && !s.Dirty() })
+	checkExport(d.t, s, path)
+}
+
 // The g belongs to the selected part. The x arrives after the menu
 // command, before AppKit can display the sheet. Cancel every sheet.
 func TestAppKitFileInput(t *testing.T) {
@@ -432,6 +453,7 @@ func TestAppKitFileInput(t *testing.T) {
 	d.perform("window")
 	path := d.file(s, dir, "saveAs", "json")
 	d.tapOrder(s, path)
+	d.volumeKeys(s, path)
 	d.check("press", "Track 1 settings")
 	// The click, the ghost and Open may all arrive while the
 	// menu still describes the previous, unfocused part.

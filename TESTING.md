@@ -212,6 +212,11 @@ contain `Xxx.x..` and the editor should show `gxx.x..`. A second pair
 of taps with Undo between them should leave `gXx.x..`. The test undoes
 the edits one by one, checks the file and saves the restored starter.
 
+With the first volume fader focused, AppKit sends Down, Save and
+Down again in one turn. Check for 79% on disk and 78% in the editor.
+Undo once to clear the edited mark and compare the file with the
+pattern. Undo again to restore 80% and save the starter.
+
 It clicks the end of the unfocused part, types `g`, invokes Open and types `x`.
 After Cancel it should read `X.x.x..g` with the caret at the end.
 It undoes the ghost note. It repeats the edit and Open command with

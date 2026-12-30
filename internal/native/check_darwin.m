@@ -486,6 +486,18 @@ const char *syzygoCheck(uintptr_t view, const char *step, const char *expected, 
                 return "expected all seven steps to be selected";
             return NULL;
         }
+        if ([action isEqualToString:@"save between volume keys"]) {
+            id<NSAccessibility> slider = control(content,@"Track 1 volume");
+            NSMenuItem *save = find(bar,@"Save");
+            if (!slider.isAccessibilityFocused || !save.enabled)
+                return "expected Save and the first volume fader";
+            dispatch_async(dispatch_get_main_queue(), ^{
+                sendPress(content,@"\uF701",125,0);
+                invoke(save);
+                sendPress(content,@"\uF701",125,0);
+            });
+            return NULL;
+        }
         if ([action isEqualToString:@"save typed Stick"]) {
             NSMenuItem *save = find(bar,@"Save");
             id<NSAccessibility> field = control(content,@"Emphasise the stick landing");
