@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"gioui.org/font/gofont"
-	"gioui.org/gesture"
 	"gioui.org/io/key"
 	"gioui.org/io/pointer"
 	"gioui.org/layout"
@@ -63,7 +62,7 @@ type View struct {
 	textInput                         *textKeys
 	edit                              editGesture
 	drag                              *dragEdit
-	released                          *gesture.Drag
+	released                          *dragHandle
 	masterEQ, folded, focused, typing bool
 	page                              int
 	mark                              hoverArea
@@ -388,6 +387,7 @@ func (c canvas) prepareDialog(gtx layout.Context, initial document.Pattern) (ref
 }
 
 var (
+	undoKey     = key.Filter{Name: "Z", Required: key.ModShortcut, Optional: key.ModShift}
 	openKey     = key.Filter{Name: "O", Required: key.ModShortcut}
 	saveKey     = key.Filter{Name: "S", Required: key.ModShortcut, Optional: key.ModShift}
 	exportKey   = key.Filter{Name: "E", Required: key.ModShortcut, Optional: key.ModShift}
@@ -410,7 +410,7 @@ func (c canvas) shortcuts(file key.Event, before document.Pattern) {
 			until, tap,
 			withRelease(nil, key.NameSpace),
 			key.Filter{Name: key.NameEscape},
-			key.Filter{Name: "Z", Required: key.ModShortcut, Optional: key.ModShift},
+			undoKey,
 			key.Filter{Name: "N", Required: key.ModShortcut},
 			saveKey, openKey, exportKey, overviewKey,
 		)
@@ -441,6 +441,13 @@ func (c canvas) shortcuts(file key.Event, before document.Pattern) {
 	}
 }
 
+func historyCommand(k key.Event) string {
+	if k.Modifiers.Contain(key.ModShift) {
+		return "redo"
+	}
+	return "undo"
+}
+
 func (c canvas) shortcut(k key.Event) {
 	v := c.View
 	gtx := c.gtx
@@ -468,10 +475,7 @@ func (c canvas) shortcut(k key.Event) {
 		}
 	case "Z":
 		if !v.typing {
-			action = "undo"
-			if k.Modifiers.Contain(key.ModShift) {
-				action = "redo"
-			}
+			action = historyCommand(k)
 		}
 	case "O":
 		action = "open"

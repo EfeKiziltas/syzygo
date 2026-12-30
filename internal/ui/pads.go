@@ -98,18 +98,7 @@ func (c canvas) padFace(b box, s music.Step, col ink) {
 func (c canvas) pad(b box, id document.ID, i int, label padLabel, face op.CallOp, current bool) {
 	s, target := label.step, label.target
 	click, clear := c.target(b, target, label.action, true, semantic.Button, s != music.Rest)
-	if click || clear {
-		c.session.Editor.EditTrack(id, func(row *document.Track) {
-			if i >= len(row.Cell) {
-				return
-			}
-			next := row.Cell.At(i).Next()
-			if clear {
-				next = music.Rest
-			}
-			row.SetCell(row.Cell.Set(i, next))
-		})
-	}
+	c.trackButton(target, trackAction{id: id, kind: tapPad, step: i}, click, clear)
 	r := padRadius(b)
 	if current {
 		c.stroke(b.inset(-2), r+1, foreground)

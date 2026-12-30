@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"gioui.org/font"
-	"gioui.org/gesture"
 	"gioui.org/io/event"
 	"gioui.org/io/key"
 	"gioui.org/io/pointer"
@@ -54,7 +53,10 @@ func (v *View) endEdit() {
 	if v.edit.owner != nil {
 		v.session.Editor.End()
 		v.edit = editGesture{}
-		v.drag = nil
+		if v.drag != nil {
+			v.drag.tag.down = false
+			v.drag = nil
+		}
 	}
 }
 
@@ -82,6 +84,15 @@ func (v *View) readInputs(gtx layout.Context) {
 	}
 	r := v.rows[v.inspector]
 	number, notation, click := v.fieldTransfer(gtx, r)
+	taps := click.Kind == 0 && number == sameField && notation == sameField && v.startTap(gtx)
+	if taps && v.textFocused(gtx) {
+		if v.number != nil && gtx.Focused(&v.number.field) {
+			number = leavingField | toTap
+		} else {
+			notation = leavingField | toTap
+		}
+		v.releaseFocus(gtx)
+	}
 	if v.number != nil {
 		v.number.seen = false
 		v.readNumber(gtx, number)
@@ -90,6 +101,9 @@ func (v *View) readInputs(gtx layout.Context) {
 		notation = enteringField | pressedField
 	}
 	v.readNotation(gtx, r, notation)
+	if taps {
+		v.finishTaps(gtx)
+	}
 }
 
 // Finish an entire number edit that falls between two clicks.
@@ -120,7 +134,7 @@ func (v *View) finishFirstNumber(gtx layout.Context, r *rowState, first pointer.
 	// Retire the matching press too. A drag edits the number itself
 	// and must not open the text field on release.
 	gtx.Event(presses(&w.secondary))
-	n := v.nav.adjustments[site.adjustment-1].integer
+	n := v.nav.adjustments[site.adjustment-1]
 	n.value = v.trackDrag(gtx, &w.drag, n, 0)
 	gtx.Execute(key.FocusCmd{Tag: target})
 	if v.released != &w.drag {
@@ -229,10 +243,8 @@ func (v *View) finishInputs(gtx layout.Context) {
 		v.number = nil
 		gtx.Execute(op.InvalidateCmd{})
 	}
-	if owner := v.edit.owner; owner != nil && !gtx.Focused(owner) {
-		if _, dragging := owner.(*gesture.Drag); !dragging {
-			v.endEdit()
-		}
+	if owner := v.edit.owner; owner != nil && v.drag == nil && !gtx.Focused(owner) {
+		v.endEdit()
 	}
 }
 
@@ -446,38 +458,67 @@ func (c canvas) nudgeKey(tag event.Tag, n *integer, k key.Event) {
 func (c canvas) scrub(b box, w *control) bool {
 	defer clip.Rect(c.rect(b)).Push(c.gtx.Ops).Pop()
 	defer pointer.PassOp{}.Push(c.gtx.Ops).Pop()
-	w.drag.Add(c.gtx.Ops)
+	event.Op(c.gtx.Ops, &w.drag)
 	return c.released == &w.drag
 }
+
+type dragHandle struct{ down bool }
 
 // A zero span means a relative drag on a number. Sliders map the position
 // to their full range. The binding lives only until release or cancellation.
 type dragEdit struct {
 	integer
-	tag           *gesture.Drag
+	tag           *dragHandle
+	pointer       pointer.ID
 	span, initial int
 	start         float32
 	moved         bool
 }
 
-func (v *View) trackDrag(gtx layout.Context, tag *gesture.Drag, n integer, span int) int {
+func (v *View) trackDrag(gtx layout.Context, tag *dragHandle, n integer, span int) int {
+	// Read movement and Save together. A gesture reader looking only for
+	// pointer events could consume a later position before the shortcut.
+	input := pointer.Filter{Target: tag, Kinds: pointer.Press | pointer.Drag | pointer.Release | pointer.Cancel}
 	for {
-		e, ok := tag.Update(gtx.Metric, gtx.Source, gesture.Horizontal)
+		var save event.Filter
+		if tag.down && v.lab == nil && v.session.Path != "" && !v.busy && len(v.menuEvents) == 0 && !v.access.busy() {
+			save = namedSave
+		}
+		ev, ok := gtx.Event(input, save)
 		if !ok {
 			return n.value
 		}
+		if k, ok := ev.(key.Event); ok {
+			if k.State == key.Press {
+				v.save()
+			}
+			continue
+		}
+		e := ev.(pointer.Event)
 		if e.Kind == pointer.Press {
+			if tag.down || e.Source == pointer.Mouse && e.Buttons != pointer.ButtonPrimary {
+				continue
+			}
 			v.pointerFocus(gtx)
 			v.beginEdit(tag, time.Time{})
-			v.drag = &dragEdit{integer: n, tag: tag, span: span, initial: n.value, start: e.Position.X}
+			tag.down = true
+			v.drag = &dragEdit{integer: n, tag: tag, span: span, initial: n.value, start: e.Position.X, pointer: e.PointerID}
 		}
 		d := v.drag
 		if d == nil || d.tag != tag {
 			continue
 		}
+		// Gio cancels the handler without a pointer ID.
 		if e.Kind == pointer.Cancel {
 			v.endEdit()
+			return n.value
+		}
+		if e.PointerID != d.pointer {
 			continue
+		}
+		// Match Gio's horizontal drag threshold before taking the pointer.
+		if e.Kind == pointer.Drag && e.Priority < pointer.Grabbed && math.Abs(float64(e.Position.X-d.start)) > float64(gtx.Dp(3)) {
+			gtx.Execute(pointer.GrabCmd{Tag: tag, ID: e.PointerID})
 		}
 		next := d.initial
 		if d.span == 0 {
@@ -497,6 +538,8 @@ func (v *View) trackDrag(gtx layout.Context, tag *gesture.Drag, n integer, span 
 				v.released = tag
 			}
 			v.endEdit()
+			// Another press can start a separate edit after Save.
+			return n.value
 		}
 	}
 }

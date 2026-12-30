@@ -134,17 +134,27 @@ type saveNotice struct {
 	pressed, visible bool
 }
 
-func (s *saveNotice) waiting(gtx layout.Context) bool {
+func (s *saveNotice) next(gtx layout.Context) pointer.Event {
 	if !gtx.Enabled() {
 		s.pressed = false
 	}
 	for {
 		ev, ok := gtx.Event(pointer.Filter{Target: s, Kinds: pointer.Press | pointer.Release})
 		if !ok {
-			return s.pressed && !s.visible
+			return pointer.Event{}
 		}
-		s.pressed = ev.(pointer.Event).Kind == pointer.Press
+		p := ev.(pointer.Event)
+		s.pressed = p.Kind == pointer.Press
+		if p.Kind == pointer.Press || p.Kind == pointer.Release {
+			return p
+		}
 	}
+}
+
+func (s *saveNotice) waiting(gtx layout.Context) bool {
+	for s.next(gtx).Kind != 0 {
+	}
+	return s.pressed && !s.visible
 }
 
 // Keep the progress line visible. Reserve space for the actual editor,

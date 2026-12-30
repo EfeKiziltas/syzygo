@@ -9,7 +9,10 @@ import (
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/op/clip"
+	"gioui.org/unit"
 	"gioui.org/widget"
+
+	"github.com/EfeKiziltas/syzygo/internal/document"
 )
 
 // A list may lay out a neighbour before the first visible row. Keep row
@@ -24,14 +27,11 @@ type focusSite struct {
 	adjustment           int
 }
 
-type adjustment struct {
-	integer
-	bounds image.Rectangle
-}
-
 type navigation struct {
+	listTop                  int
+	rowY                     [document.MaxTracks + 3]int
 	sites                    []focusSite
-	adjustments              []adjustment
+	adjustments              []integer
 	viewport                 image.Point
 	scale                    float32
 	last, back               focusSite
@@ -244,7 +244,7 @@ func (c canvas) register(tag event.Tag, id string, b box, selected bool) {
 // Keep the displayed bindings alongside their Tab stops until the
 // next frame can deliver the final arrow key before a click.
 func (n *navigation) adjustable(value integer) {
-	n.adjustments = append(n.adjustments, adjustment{integer: value})
+	n.adjustments = append(n.adjustments, value)
 	n.sites[len(n.sites)-1].adjustment = len(n.adjustments)
 }
 
@@ -318,7 +318,7 @@ func (n *navigation) nearby(last focusSite) int {
 // and find the nearest column in an incomplete final row.
 func (v *View) navigate(gtx layout.Context, top int, heights []int, before layout.Position) {
 	v.holdInput(gtx)
-	v.recordNumbers(gtx, top, heights)
+	v.recordRows(top, heights)
 	n := &v.nav
 	if n.modal && n.pointer {
 		n.back = focusSite{}
@@ -403,34 +403,34 @@ func (v *View) navigate(gtx layout.Context, top int, heights []int, before layou
 	n.last = s
 }
 
-// Two clicks can open two numbers between frames. Remember the
-// visible positions alongside their bindings so the first edit
-// can finish before layout, even if its row will be drawn last.
-func (v *View) recordNumbers(gtx layout.Context, top int, heights []int) {
-	if v.nav.modal || v.modalOpen() {
-		return
-	}
-	for _, site := range v.nav.sites {
-		if !site.opensField || site.adjustment == 0 {
-			continue
-		}
-		var b image.Rectangle
-		if site.row == 0 {
-			b = canvas{gtx: gtx}.rect(site.b)
-		} else {
-			b = v.focusRect(gtx, top, heights, site)
-			b.Min.Y = max(b.Min.Y, top)
-		}
-		v.nav.adjustments[site.adjustment-1].bounds = b
+// Presses refer to the layout already on screen. Remember the top
+// of each row in pixels, including the list's current scroll position.
+func (v *View) recordRows(top int, heights []int) {
+	v.nav.listTop = top
+	for i := 1; i < len(heights); i++ {
+		v.nav.rowY[i] = top + rowTop(v.list.Position, heights, i)
 	}
 }
 
-func (n *navigation) numberAt(click pointer.Event) focusSite {
+func (n *navigation) at(click pointer.Event) focusSite {
 	p := image.Pt(int(click.Position.X), int(click.Position.Y))
+	c := canvas{gtx: layout.Context{Metric: unit.Metric{PxPerDp: n.scale}}}
 	for _, s := range n.sites {
-		if i := s.adjustment; i > 0 && p.In(n.adjustments[i-1].bounds) {
+		if s.row != 0 && p.Y < n.listTop {
+			continue
+		}
+		local := p.Sub(image.Pt(0, n.rowY[s.row]))
+		if local.In(c.rect(s.b)) {
 			return s
 		}
+	}
+	return focusSite{}
+}
+
+func (n *navigation) numberAt(click pointer.Event) focusSite {
+	s := n.at(click)
+	if s.adjustment > 0 && s.opensField {
+		return s
 	}
 	return focusSite{}
 }

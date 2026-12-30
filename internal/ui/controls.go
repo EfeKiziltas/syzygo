@@ -6,7 +6,6 @@ import (
 	"math"
 	"time"
 
-	"gioui.org/gesture"
 	"gioui.org/io/event"
 	"gioui.org/io/key"
 	"gioui.org/io/pointer"
@@ -20,15 +19,17 @@ import (
 
 type control struct {
 	widget.Clickable
+	trackAction      trackAction
+	step             stepButton
 	secondary        struct{ tag byte }
 	since            time.Time
-	drag             gesture.Drag
+	drag             dragHandle
 	binding          any
 	visible, enabled bool
 }
 
-// Buttons and faders share this pointer tag only to mark their order
-// relative to Save. Each control still handles the tap itself.
+// One marker follows the pointer for Save and Undo. The other records
+// whether a new progress line could shift the pressed control.
 type savePress struct{}
 
 func (c canvas) watchPress(ops *op.Ops) {
@@ -36,10 +37,7 @@ func (c canvas) watchPress(ops *op.Ops) {
 		return
 	}
 	event.Op(ops, savePress{})
-	if c.slot > 0 {
-		// A new notice can shift the track list during this press.
-		event.Op(ops, &c.saveNotice)
-	}
+	event.Op(ops, &c.saveNotice)
 }
 
 // Only a pointer activation ends a physical press in this frame. Keyboard
@@ -230,6 +228,7 @@ func (c canvas) stepper(b box, id, name string, style numberStyle, source settin
 	c.hit(left, decrease, "Decrease "+name, value > low)
 	c.amount(box{b.x + side, b.y, b.w - 2*side, b.h}, amount, name, style, n)
 	c.hit(right, increase, "Increase "+name, value < high)
+	c.bindSteps(decrease, increase, source)
 	for _, x := range []int{left.x + side, right.x} {
 		c.line(x, b.y+2, x, b.y+b.h-2, border)
 	}
@@ -249,11 +248,14 @@ func (c canvas) stepper(b box, id, name string, style numberStyle, source settin
 }
 
 type slider struct {
-	gesture.Drag
+	source           setting
+	drag             dragHandle
 	tag              struct{ id byte }
 	span             int
 	visible, enabled bool
 }
+
+func (s *slider) Dragging() bool { return s.drag.down }
 
 func (c canvas) fader(b, field box, id, name string, source setting, tint ink, style numberStyle) {
 	n := source.bind(c.View)
@@ -263,6 +265,7 @@ func (c canvas) fader(b, field box, id, name string, source setting, tint ink, s
 	value := id + "/value"
 	n = c.readAmount(value, n, false)
 	n.value = c.adjust(b, id, name, n, tint, style.unit(), "", 1)
+	c.sliders[id].source = source
 	c.amount(field, value, "Edit "+name, style, n)
 }
 
@@ -279,7 +282,7 @@ func (c canvas) adjust(b box, id, name string, n integer, tint ink, unit, help s
 	if span <= 0 {
 		return n.value
 	}
-	n.value = c.trackDrag(c.gtx, &s.Drag, n, max(1, s.span))
+	n.value = c.trackDrag(c.gtx, &s.drag, n, max(1, s.span))
 	c.register(&s.tag, id, b, false)
 	if c.gtx.Focused(&s.tag) {
 		c.focused = true
@@ -304,7 +307,7 @@ func (c canvas) adjust(b box, id, name string, n integer, tint ink, unit, help s
 		semantic.DescriptionOp(fmt.Sprintf("Adjust from %d to %d with the arrow keys", low, high)).Add(gtx.Ops)
 		event.Op(gtx.Ops, &s.tag)
 		c.watchPress(gtx.Ops)
-		s.Add(gtx.Ops)
+		event.Op(gtx.Ops, &s.drag)
 	})
 	width := int(math.Round(float64(span) * float64(value-low) / float64(high-low)))
 	c.fill(box{left, b.mid() - 3, span, 6}, 3, sliderTrack)

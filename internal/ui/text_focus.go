@@ -52,12 +52,14 @@ func (v *View) holdInput(gtx layout.Context) {
 	if gtx.Focused(nil) || gtx.Focused(fieldButton{}) || gtx.Focused(fileInput{}) {
 		v.releaseFocus(gtx)
 	}
-	// Both tags have zero area here. The last registration of a shared
+	// These tags have zero area here. The last registration of a shared
 	// Gio tag sets the coordinate system for all its hits. Keep button
 	// positions relative to the window, even in a scrolled list.
 	defer clip.Rect(image.Rectangle{}).Push(gtx.Ops).Pop()
 	event.Op(gtx.Ops, idleInput{})
 	event.Op(gtx.Ops, fieldButton{})
+	event.Op(gtx.Ops, savePress{})
+	event.Op(gtx.Ops, &v.saveNotice)
 	gtx.Event(key.FocusFilter{Target: idleInput{}})
 }
 
@@ -247,16 +249,12 @@ func (v *View) leaveControl(gtx layout.Context, previous focusSite) {
 				}
 			case "Z":
 				if k.State == key.Press {
-					name := "undo"
-					if k.Modifiers.Contain(key.ModShift) {
-						name = "redo"
-					}
-					c.command(MenuAction{Name: name})
+					c.command(MenuAction{Name: historyCommand(k)})
 					previous.adjustment = 0
 				}
 			default:
 				if i := previous.adjustment; i > 0 {
-					c.nudgeKey(previous.tag, &v.nav.adjustments[i-1].integer, k)
+					c.nudgeKey(previous.tag, &v.nav.adjustments[i-1], k)
 				}
 			}
 		}

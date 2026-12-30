@@ -1,0 +1,166 @@
+package ui
+
+import (
+	"path/filepath"
+	"testing"
+
+	"gioui.org/f32"
+	"gioui.org/io/key"
+	"gioui.org/io/pointer"
+
+	"github.com/EfeKiziltas/syzygo/internal/app"
+	"github.com/EfeKiziltas/syzygo/internal/storage"
+)
+
+// Queue both taps and Save before the same redraw. The first edit must
+// be on disk. Undoing just the second edit should clear the edited mark.
+func TestSaveBetweenTaps(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		second  string
+		notes   string
+		toolbar bool
+	}{
+		{"reverse order", "Track 1 step 1:", "gxx.x..", false},
+		{"same pad", "Track 1 step 2:", "XXx.x..", true},
+		{"mute", "Track 1 mute", "Xxx.x..", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			w := window(t, 1200, 820)
+			s := w.session
+			s.Path = filepath.Join(t.TempDir(), "Ride.json")
+			before := s.Editor.Pattern()
+			if _, err := app.WriteFile(s.Path, before, s.Kit); err != nil {
+				t.Fatal(err)
+			}
+			if tc.toolbar {
+				w.focusButton(t, "play")
+			} else {
+				w.activate(t, "tempo")
+			}
+			tap := func(label string) {
+				b := w.findLabel(t, label).Bounds
+				p := b.Min.Add(b.Max).Div(2)
+				w.queueClick(p.X, p.Y, pointer.ButtonPrimary, 0)
+			}
+			tap("Track 1 step 2:")
+			if tc.toolbar {
+				tap("Save pattern")
+			} else {
+				w.queueShortcut("S", key.ModShortcut)
+			}
+			tap(tc.second)
+			w.frame()
+			w.frame()
+			w.finishFile(t)
+			want := before.Clone()
+			want.Tracks[0].Type("Xxx.x..")
+			saved, err := storage.Load(s.Path, s.Kit)
+			if err != nil || !saved.Equal(want) || !s.SavePoint().Equal(want) {
+				t.Fatal("Save crossed a tap", err)
+			}
+			after := want.Clone()
+			after.Tracks[0].Type(tc.notes)
+			after.Tracks[0].Muted = tc.name == "mute"
+			if !s.Dirty() || !s.Editor.Pattern().Equal(after) {
+				t.Fatal("lost the second tap", s.Editor.Pattern().Tracks[0].Notation())
+			}
+			w.shortcut("Z", key.ModShortcut)
+			if s.Dirty() || !s.Editor.Pattern().Equal(want) {
+				t.Fatal("Undo did not return to the saved pattern")
+			}
+			w.shortcut("Z", key.ModShortcut)
+			if !s.Dirty() || !s.Editor.Pattern().Equal(before) {
+				t.Fatal("could not undo the first tap separately")
+			}
+		})
+	}
+}
+
+func TestTapBetweenTypingAndUndo(t *testing.T) {
+	w := window(t, 1200, 820)
+	w.activate(t, "tempo")
+	w.router.Queue(key.EditEvent{Range: key.Range{End: 3}, Text: "97"}, key.SelectionEvent{Start: 2, End: 2})
+	// Faster, Undo, Faster, Faster. The last two clicks start at 97.
+	faster := func() { w.queueClick(345, 84, pointer.ButtonPrimary, 0) }
+	faster()
+	w.queueShortcut("Z", key.ModShortcut)
+	faster()
+	faster()
+	w.frame()
+	w.frame()
+	for i, want := range []int{99, 98, 97, 100} {
+		if i > 0 {
+			w.shortcut("Z", key.ModShortcut)
+		}
+		if got := w.session.Editor.Pattern().BPM; got != want {
+			t.Fatalf("tempo %d, want %d", got, want)
+		}
+	}
+}
+
+func TestCancelledDragReleasesFader(t *testing.T) {
+	w := window(t, 1200, 820)
+	w.router.Queue(pointer.Event{Source: pointer.Touch, Kind: pointer.Press, Position: f32.Pt(1030, 203), PointerID: 7})
+	w.frame()
+	if w.drag == nil {
+		t.Fatal("no drag")
+	}
+	after := w.session.Editor.Pattern().Tracks[0].Volume
+	w.router.Queue(pointer.Event{Kind: pointer.Cancel})
+	w.frame()
+	w.click(1090, 203, pointer.ButtonPrimary)
+	if got := w.session.Editor.Pattern().Tracks[0].Volume; got != 90 {
+		t.Fatalf("new drag left the volume at %d", got)
+	}
+	w.shortcut("Z", key.ModShortcut)
+	if got := w.session.Editor.Pattern().Tracks[0].Volume; got != after {
+		t.Fatalf("Undo after a cancelled drag gave %d, want %d", got, after)
+	}
+}
+
+func TestSaveWhilstDragging(t *testing.T) {
+	for _, start := range []string{"same redraw", "held", "already moving"} {
+		t.Run(start, func(t *testing.T) {
+			w := window(t, 1200, 820)
+			s := w.session
+			s.Path = filepath.Join(t.TempDir(), "Ride.json")
+			before := s.Editor.Pattern()
+			if _, err := app.WriteFile(s.Path, before, s.Kit); err != nil {
+				t.Fatal(err)
+			}
+			move := func(kind pointer.Kind, x float32) {
+				e := pointer.Event{Source: pointer.Mouse, Kind: kind, Position: f32.Pt(x, 203)}
+				if kind != pointer.Release {
+					e.Buttons = pointer.ButtonPrimary
+				}
+				w.router.Queue(e)
+			}
+			move(pointer.Press, 1030)
+			if start == "already moving" {
+				move(pointer.Move, 1016)
+			}
+			if start != "same redraw" {
+				w.frame()
+			}
+			move(pointer.Move, 1090) // 90 percent
+			w.queueShortcut("S", key.ModShortcut)
+			move(pointer.Release, 1120) // beyond the fader
+			w.frame()
+			w.finishFile(t)
+			want := before.Clone()
+			want.Tracks[0].Volume = 90
+			p, err := storage.Load(s.Path, s.Kit)
+			if err != nil || !p.Equal(want) || !s.SavePoint().Equal(want) {
+				t.Fatal("lost the position at Save", err)
+			}
+			if !s.Dirty() || s.Editor.Pattern().Tracks[0].Volume != 100 {
+				t.Fatal("lost the release")
+			}
+			w.shortcut("Z", key.ModShortcut)
+			if !s.Editor.Pattern().Equal(before) {
+				t.Fatal("Save split one drag into two edits")
+			}
+		})
+	}
+}

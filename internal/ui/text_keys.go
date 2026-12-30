@@ -85,6 +85,7 @@ const (
 	leavingField  fieldFocus = 1 << 1
 	pressedField  fieldFocus = 1 << 2
 	fromButton    fieldFocus = 1 << 3
+	toTap         fieldFocus = 1 << 4
 )
 
 // One field can receive several groups of edits between two redraws.
@@ -191,7 +192,12 @@ func (k *textKeys) collect(gtx layout.Context, focus fieldFocus, save bool) int 
 		filters = append(filters, key.FocusFilter{Target: fieldButton{}})
 	}
 	if save {
-		filters = append(filters, namedSave, presses(savePress{}))
+		filters = append(filters, namedSave)
+		// When focus ends on a tap, its markers and subsequent
+		// commands belong together in finishTaps.
+		if focus&toTap == 0 {
+			filters = append(filters, presses(savePress{}))
+		}
 	}
 	if focus&leavingField != 0 {
 		filters = append(filters, leavingKeys...)

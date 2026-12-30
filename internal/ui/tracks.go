@@ -169,12 +169,10 @@ func (c canvas) track(g geometry, p document.Pattern, i int) int {
 
 	bw := min(30, max(25, c.width/39))
 	mute, solo := box{g.mix, mid - bw/2, bw, bw}, box{g.mix + bw + 7, mid - bw/2, bw, bw}
-	if c.selectable(mute, id+"mute", "M", name+"mute", t.Muted, warning, semantic.CheckBox) {
-		c.session.Editor.EditTrack(t.ID, func(t *document.Track) { t.Muted = !t.Muted })
-	}
-	if c.selectable(solo, id+"solo", "S", name+"solo", t.Solo, gold, semantic.CheckBox) {
-		c.session.Editor.EditTrack(t.ID, func(t *document.Track) { t.Solo = !t.Solo })
-	}
+	muteClick := c.selectable(mute, id+"mute", "M", name+"mute", t.Muted, warning, semantic.CheckBox)
+	c.trackButton(id+"mute", trackAction{id: t.ID, kind: tapMute}, muteClick, false)
+	soloClick := c.selectable(solo, id+"solo", "S", name+"solo", t.Solo, gold, semantic.CheckBox)
+	c.trackButton(id+"solo", trackAction{id: t.ID, kind: tapSolo}, soloClick, false)
 	c.hint(mute, id+"mute", "Mute this track")
 	c.hint(solo, id+"solo", "Solo: hear only the soloed tracks")
 	x := solo.x + bw + 12

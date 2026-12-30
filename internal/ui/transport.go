@@ -195,6 +195,7 @@ func (c canvas) transport(y int) int {
 		next := bpm.value + op
 		c.iconButton(b, name, name, ic, next >= music.MinBPM && next <= music.MaxBPM)
 	}
+	c.bindSteps("Slower", "Faster", speed)
 	x += 58 + gap
 	divider(x)
 	x += gap
