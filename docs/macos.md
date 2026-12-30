@@ -141,10 +141,12 @@ follow a link.
    position**. Increase it once. The ride should move down to
    track 2, keeping focus with it. Decrease it once to restore the
    original order. You can also use Up Arrow or Down Arrow on the handle.
-6. Open **Track 1 settings** and find **Track 1 notation**. The field’s
-   help distinguishes capital X from lower-case x. Replace the text with
-   `x?x`. Check for an explanation of the question mark. The pads should
-   still show the original steps. Press **Close track settings**. Check
+6. Copy the three characters `x?x`. Open **Track 1 settings** and find
+   **Track 1 notation**. The field’s help distinguishes capital X from
+   lower-case x. Select all the notation and paste once. Check for an
+   explanation of the question mark. The pads should still show the
+   original seven steps. Typing the first `x` separately would make
+   that one stroke the last playable part. Press **Close track settings**. Check
    that focus returns to **Track 1 settings** and find the warning
    again. Press **Undo** to clear the warning.
 7. Reopen **Track 1 settings**. In the notation field, select just the
