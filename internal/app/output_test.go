@@ -3,6 +3,7 @@ package app
 import (
 	"path/filepath"
 	"slices"
+	"strconv"
 	"testing"
 	"time"
 
@@ -13,6 +14,33 @@ import (
 	"github.com/EfeKiziltas/syzygo/internal/storage"
 	"github.com/EfeKiziltas/syzygo/internal/synth"
 )
+
+// Measure preparing the starter on an empty output cache. This excludes
+// opening the device and the wait for the first callback.
+func BenchmarkPrepareStarter(b *testing.B) {
+	kit, err := instrument.Load()
+	if err != nil {
+		b.Fatal(err)
+	}
+	s := New(kit)
+	p := s.Editor.Pattern()
+	for _, rate := range synth.ReferenceRates() {
+		b.Run(strconv.Itoa(rate), func(b *testing.B) {
+			b.ReportAllocs()
+			for b.Loop() {
+				plan := NewLibrary(rate).Prepare(p, s.Practice)
+				if plan.Rate != rate || len(plan.Parts) != 4 {
+					b.Fatal("incomplete starter")
+				}
+				for i, part := range plan.Parts {
+					if part.Sound == nil || len(part.Sound.Accent.Samples) == 0 {
+						b.Fatalf("no sound on track %d", i+1)
+					}
+				}
+			}
+		})
+	}
+}
 
 func outputAt(t *testing.T, rate int) *player.Player {
 	t.Helper()
