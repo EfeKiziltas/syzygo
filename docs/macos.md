@@ -248,8 +248,10 @@ means it went backwards relative to the expected position. Each line
 gives the number of frames sent since opening and whether Play was
 requested at the time. On opening, Syzygo gives the device three silent
 buffers to settle, starting that count again if the sample clock jumps.
-The underrun total includes setup. The report tells you how many occurred
-before Play.
+The underrun total covers setup, playback and the last callbacks as
+the drums ring out. The report tells you how many occurred before Play.
+The command checks Stop after 300 ms, closes the output and then compares
+the mix. The final count can be higher than the sixth reading.
 
 For a test report, keep the command output, the build revision, macOS
 version and the output you used. Include any gap, click or lag you heard.

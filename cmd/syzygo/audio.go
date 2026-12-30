@@ -25,15 +25,15 @@ func checkAudio(kit instrument.Kit) error {
 	if err != nil {
 		return fmt.Errorf("open output: %w", err)
 	}
-	defer d.Close()
 	plan := app.NewLibrary(p.Rate()).Prepare(document.ThreeLimbs(kit), app.DefaultPractice())
 	// Preparing the three sounds takes time. Check the original route
 	// again before sending the first note.
 	if err := d.Err(); err != nil {
+		d.Close()
 		return fmt.Errorf("check output before playback: %w", err)
 	}
 	var start time.Time
-	err = playCheck(os.Stdout, p, plan, d.Info, func(dur time.Duration) (time.Duration, error) {
+	return playCheck(os.Stdout, p, plan, d, func(dur time.Duration) (time.Duration, error) {
 		if start.IsZero() {
 			start = time.Now()
 		}
@@ -41,7 +41,6 @@ func checkAudio(kit instrument.Kit) error {
 		err := d.Err()
 		return time.Since(start), err
 	})
-	return errors.Join(err, callbackReport(os.Stdout, d.Info()))
 }
 
 func callbackReport(w io.Writer, info device.Info) error {
@@ -77,10 +76,33 @@ func hardwareFrames(info device.Info) int {
 	return info.BufferFrames + info.LatencyFrames + info.SafetyFrames
 }
 
-// The device reports a delay to the end of the last submitted buffer.
-// Separately show the buffer, device latency and safety offset used by
-// the reference Mac backend. The two measurements can overlap.
+type checkOutput interface {
+	Info() device.Info
+	Close()
+}
+
+type playbackReadings struct {
+	longest     device.Info
+	before      uint64
+	firstSilent int
+}
+
+// Take ownership of the stream. Read the device while it is open, then
+// wait for the last callback before counting underruns or checking the mix.
 func playCheck(w io.Writer, p *player.Player, plan *audio.Plan,
+	output checkOutput, wait func(time.Duration) (time.Duration, error),
+) error {
+	var readings playbackReadings
+	err := readings.measure(w, p, plan, output.Info, wait)
+	info := output.Info()
+	output.Close()
+	if err == nil {
+		err = readings.report(w, p)
+	}
+	return errors.Join(err, callbackReport(w, info))
+}
+
+func (r *playbackReadings) measure(w io.Writer, p *player.Player, plan *audio.Plan,
 	output func() device.Info, wait func(time.Duration) (time.Duration, error),
 ) error {
 	if p.Requested() || p.State().Playing {
@@ -95,20 +117,19 @@ func playCheck(w io.Writer, p *player.Player, plan *audio.Plan,
 	// A second application can change the hardware period without
 	// changing the output or its sample rate. Keep the largest complete
 	// reading, with all three values from that same point in time.
-	longest := info
+	r.longest = info
 	sample := func() error {
 		now := output()
 		if now.Route != info.Route || now.Wireless != info.Wireless || now.Channels != info.Channels {
 			return errors.New("output route changed during playback")
 		}
-		if hardwareFrames(now) > hardwareFrames(longest) {
-			longest = now
+		if hardwareFrames(now) > hardwareFrames(r.longest) {
+			r.longest = now
 		}
 		return nil
 	}
 	var beat float64
-	var firstSilent int
-	before := p.Timing().Underruns
+	r.before = p.Timing().Underruns
 	p.Play(plan)
 	defer p.Stop()
 	for i := range 6 {
@@ -130,8 +151,8 @@ func playCheck(w io.Writer, p *player.Player, plan *audio.Plan,
 		level := "silent"
 		if peak := p.TakePeak(); peak > 0 {
 			level = fmt.Sprintf("%.1f dBFS", 20*math.Log10(float64(peak)))
-		} else if firstSilent == 0 {
-			firstSilent = i + 1
+		} else if r.firstSilent == 0 {
+			r.firstSilent = i + 1
 		}
 		fmt.Fprintf(w, "%.2f s · %.3f beats · %d frames · peak %s · output delay %s · underruns %d\n",
 			elapsed.Seconds(), beat, s.Timing.Frames, level, delay, s.Timing.Underruns)
@@ -159,15 +180,19 @@ func playCheck(w io.Writer, p *player.Player, plan *audio.Plan,
 	if _, err := wait(300 * time.Millisecond); err != nil {
 		return err
 	}
-	return reportPlayback(w, p, longest, before, firstSilent)
-}
-
-func reportPlayback(w io.Writer, p *player.Player, longest device.Info, before uint64, firstSilent int) error {
 	end := p.State()
 	if end.Playing || end.Requested {
 		return errors.New("output still playing 300 ms after Stop")
 	}
+	return nil
+}
+
+// The device reports a delay to the end of the last submitted buffer.
+// Separately show the buffer, device latency and safety offset used by
+// the reference Mac backend. The two measurements can overlap.
+func (r *playbackReadings) report(w io.Writer, p *player.Player) error {
 	fmt.Fprintln(w, "Stopped")
+	longest := r.longest
 	var hardware time.Duration
 	if longest.HasHardwareTiming {
 		// Split off whole seconds before multiplying three driver
@@ -189,15 +214,15 @@ func reportPlayback(w io.Writer, p *player.Player, longest device.Info, before u
 	var problems []error
 	if !stats.Signal {
 		problems = append(problems, errors.New("no signal seen at the output"))
-	} else if firstSilent != 0 {
-		problems = append(problems, fmt.Errorf("no signal at reading %d (silent throughout the interval)", firstSilent))
+	} else if r.firstSilent != 0 {
+		problems = append(problems, fmt.Errorf("no signal at reading %d (silent throughout the interval)", r.firstSilent))
 	} else if mix, err := app.CheckThreeLimbs(p); err != nil {
 		problems = append(problems, err)
 	} else {
 		fmt.Fprintln(w, mix)
 	}
-	if end.Timing.Underruns != 0 {
-		problems = append(problems, fmt.Errorf("output underrun count %d (%d before Play)", end.Timing.Underruns, before))
+	if n := p.Timing().Underruns; n != 0 {
+		problems = append(problems, fmt.Errorf("output underrun count %d (%d before Play)", n, r.before))
 	}
 	if stats.Missing > 0 {
 		problems = append(problems, fmt.Errorf("output delay unavailable for %d of %d playback buffers", stats.Missing, stats.Buffers))

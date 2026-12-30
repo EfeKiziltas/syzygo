@@ -105,6 +105,14 @@ func TestAudioCheckReferenceLimits(t *testing.T) {
 	}
 }
 
+type testOutput struct {
+	info  func() device.Info
+	close func()
+}
+
+func (o testOutput) Info() device.Info { return o.info() }
+func (o testOutput) Close()            { o.close() }
+
 // Render through the real player, with a controllable device clock and
 // buffer reports. Never open an output in the portable suite.
 func TestAudioCheck(t *testing.T) {
@@ -125,6 +133,7 @@ func TestAudioCheck(t *testing.T) {
 		{"opening hit only", "no signal at reading 2"},
 		{"missing kick", "three-part mix differs"}, {"pedal alone", "three-part mix differs"},
 		{"startup", "output underrun count 1 (1 before Play)"},
+		{"final callback", "output underrun count 1 (0 before Play)"},
 		{"frozen", "stopped advancing"}, {"unpaced", "clock differs"}, {"ignores stop", "still playing"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -165,7 +174,11 @@ func TestAudioCheck(t *testing.T) {
 			var out [512]float32
 			var elapsed time.Duration
 			var reads int
+			closed := false
 			output := func() device.Info {
+				if closed {
+					t.Fatal("queried a closed output")
+				}
 				current := info
 				switch tc.name {
 				case "period spike":
@@ -187,7 +200,17 @@ func TestAudioCheck(t *testing.T) {
 				}
 				return current
 			}
-			err := playCheck(&log, p, &q, output, func(interval time.Duration) (time.Duration, error) {
+			closeOutput := func() {
+				if closed || p.Requested() {
+					t.Fatal("expected a single close after Stop")
+				}
+				if tc.name == "final callback" {
+					// The driver waits for the last callback to return.
+					p.Underrun()
+				}
+				closed = true
+			}
+			err := playCheck(&log, p, &q, testOutput{output, closeOutput}, func(interval time.Duration) (time.Duration, error) {
 				reads++
 				elapsed += interval
 				if reads == 3 && tc.name == "lost" {
@@ -231,8 +254,11 @@ func TestAudioCheck(t *testing.T) {
 				}
 				return elapsed, nil
 			})
-			if p.Requested() {
-				t.Fatal("check left Play requested")
+			if !closed || p.Requested() {
+				t.Fatal("check left the output open or Play requested")
+			}
+			if tc.name == "final callback" && strings.Contains(log.String(), "Clock advanced and Stop worked.") {
+				t.Fatal("reported success before counting the final underrun")
 			}
 			if strings.Contains(log.String(), "hide the final device delay") != indirect {
 				t.Fatal("wrong advice for this route", info.Route, log.String())
@@ -286,7 +312,7 @@ func TestAudioCheckLastBuffer(t *testing.T) {
 			var out [256]float32
 			var frames, waits int
 			var info device.Info
-			output := func() device.Info { return info }
+			output := testOutput{func() device.Info { return info }, func() {}}
 			err := playCheck(&log, p, plan, output, func(d time.Duration) (time.Duration, error) {
 				clock += d
 				if clock > 3*time.Second && p.Requested() {

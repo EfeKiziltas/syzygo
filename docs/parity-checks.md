@@ -931,6 +931,14 @@ frames and three starting positions, all 126 simulated outputs matched
 the three-second reference. The check flagged all 18 combinations
 with a simulated output delay above 20 ms.
 
+At `5e0b1ff` the command read the final underrun count while the output
+was still running. In one Linux trial the virtual device reported one
+more underrun 317 ms after Stop, during the comparison. The [command
+test](../cmd/syzygo/audio_test.go) now simulates an underrun on the last
+callback. After moving the comparison past device closure, all 16 runs
+at 48 kHz matched the virtual device's counts, including two forced
+underruns. All 16 mixes matched the reference.
+
 At `b9617a3`, muting one or two tracks between readings in the last
 second went undetected in all 36 combinations of parts and rates.
 The earlier comparison stopped at two seconds. Comparing all three
