@@ -439,6 +439,12 @@ edit, keep its press, the last movement on either side of Save and
 its release or cancellation. Use the width at the time of the press.
 Check the fader is still present before applying the drag. A held
 gesture reads up to its release before the next reader action.
+In a [file dialog](internal/ui/files.go), keep a mouse click in order
+with accessibility edits to the path, even if the sheet closed with
+no focused field. Bind the button to the dialog, format and file it
+offered to replace. Editing that name retires the old decision.
+Escape belongs to the dialog and cancels before the field can submit.
+
 Resolve [numbers](internal/ui/settings.go) against the current pattern
 by track ID after typing or Undo. A removed track has no binding.
 

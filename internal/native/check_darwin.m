@@ -991,6 +991,30 @@ const char *syzygoCheck(uintptr_t view, const char *step, const char *expected, 
             NSApp.appearance = [NSAppearance appearanceNamed:name];
             return NULL;
         }
+        BOOL renameClick = [action isEqualToString:@"rename and click"];
+        if (renameClick || [action isEqualToString:@"rename and escape"]) {
+            id<NSAccessibility> field = control(content,@"File path");
+            id<NSAccessibility> button = control(content,renameClick ? @"Replace" : @"Export");
+            if (window.attachedSheet || !button || NSIsEmptyRect(button.accessibilityFrame) ||
+                ![field isAccessibilitySelectorAllowed:@selector(setAccessibilityValue:)])
+                return "missing editable path or file button";
+            NSRect frame = button.accessibilityFrame;
+            NSPoint point = [window convertPointFromScreen:NSMakePoint(NSMidX(frame),NSMidY(frame))];
+            NSString *name = [NSString stringWithUTF8String:expected];
+            dispatch_async(dispatch_get_main_queue(), ^{
+                [field setAccessibilityValue:name];
+                if (renameClick) clickPoint(content,point);
+                else sendPress(content,@"\033",53,0);
+            });
+            return NULL;
+        }
+        if ([action isEqualToString:@"renamed export"]) {
+            id<NSAccessibility> field = control(content,@"File path");
+            if (![field.accessibilityValue isEqual:[NSString stringWithUTF8String:expected]]) return "wait";
+            if (!control(content,@"Export") || control(content,@"Replace") || control(content,@"Name taken."))
+                return "renamed file still offered replacement";
+            return NULL;
+        }
         if ([action isEqualToString:@"replace question"] || [action isEqualToString:@"open question"]) {
             BOOL replacing = [action isEqualToString:@"replace question"];
             id<NSAccessibility> accept = control(content,replacing ? @"Replace" : @"Discard and open");

@@ -355,6 +355,41 @@ func (d *macWindow) file(s *app.Session, dir, command, ext string) string {
 	return proposed
 }
 
+// Change a name through accessibility and immediately click where
+// Replace was. Only the next, deliberate Export may write a new file.
+func (d *macWindow) cancelExport(dir string) {
+	d.t.Helper()
+	d.perform("midi")
+	checkDestination(d.t, dir, "mid", d.check("sheet mid", dir))
+	// As in file, AppKit has cancelled. Supply a temporary name that
+	// needs a separate decision in Syzygo.
+	original := filepath.Join(dir, "Existing.mid")
+	copyPath := filepath.Join(dir, "Étoile.mid")
+	cancelled := filepath.Join(dir, "Cancel.mid")
+	const prior = "Keep this file"
+	if err := storage.WriteNew(original, func(w io.Writer) error {
+		_, err := io.WriteString(w, prior)
+		return err
+	}); err != nil {
+		d.t.Fatal(err)
+	}
+	d.sheet = func(m *message) { m.path = original }
+	d.check("replace question", original)
+	d.check("rename and click", copyPath)
+	d.check("renamed export", copyPath)
+	d.check("rename and escape", cancelled)
+	d.wait("cancelled export", func() bool { return d.editor.Menu().Files })
+	if content, err := os.ReadFile(original); err != nil || string(content) != prior {
+		d.t.Fatal("old Replace overwrote the earlier file", err)
+	}
+	for _, path := range []string{copyPath, cancelled} {
+		if _, err := os.Lstat(path); !errors.Is(err, os.ErrNotExist) {
+			d.t.Fatalf("unexpected export to %q after renaming: %v", filepath.Base(path), err)
+		}
+	}
+	d.t.Log("The old Replace and Escape both preserved the original and wrote no copy")
+}
+
 // Use only files just written by this test. Cancel the real Open sheets,
 // then supply their replies to the window like the Save sheets above.
 func (d *macWindow) recording(s *app.Session, dir, pattern, wav string) {
@@ -1089,6 +1124,7 @@ func TestAppKitWindow(t *testing.T) {
 	d.file(s, dir, "saveAs", "cancel")
 	wav := d.file(s, dir, "wav", "wav")
 	d.recording(s, dir, pattern, wav)
+	d.cancelExport(dir)
 	d.file(s, dir, "midi", "mid")
 	d.file(s, dir, "svg", "svg")
 
