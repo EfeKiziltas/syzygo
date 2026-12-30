@@ -2,6 +2,7 @@ package ui
 
 import (
 	"testing"
+	"unicode/utf8"
 
 	"gioui.org/io/key"
 
@@ -14,6 +15,18 @@ func (w *testWindow) insertRune(letter rune) {
 	r := w.router.EditorState().Selection.Range
 	at := min(r.Start, r.End) + 1
 	w.router.Queue(key.EditEvent{Range: r, Text: string(letter)}, key.SelectionEvent{Start: at, End: at})
+}
+
+// AppKit keeps its own insertion point between redraws. Gio ends
+// composition inside each insertion, then sends the updated selection.
+func (w *testWindow) typeBeforeRedraw() func(string) {
+	r := w.router.EditorState().Selection.Range
+	return func(text string) {
+		at := min(r.Start, r.End) + utf8.RuneCountInString(text)
+		w.router.Queue(key.EditEvent{Range: r, Text: text},
+			key.CompositionEvent{Start: -1, End: -1}, key.SelectionEvent{Start: at, End: at})
+		r = key.Range{Start: at, End: at}
+	}
 }
 
 func TestTypeAfterReaderSelection(t *testing.T) {
@@ -97,16 +110,8 @@ func TestTypeAcrossReaderPress(t *testing.T) {
 			w.assisted(line.ID, "focus", "")
 			w.shortcut("A", key.ModShortcut)
 			tempo := w.accessItem(t, "slider", "Master tempo")
-			r := w.router.EditorState().Selection.Range
-			// Gio ends composition inside each AppKit insertion, then
-			// sends the updated selection. Neither changes fields.
+			insert := w.typeBeforeRedraw()
 			end := key.CompositionEvent{Start: -1, End: -1}
-			insert := func(text string) {
-				at := min(r.Start, r.End) + len(text)
-				w.router.Queue(key.EditEvent{Range: r, Text: text}, end,
-					key.SelectionEvent{Start: at, End: at})
-				r = key.Range{Start: at, End: at}
-			}
 			want, saved := line.Value, line.Value
 			switch action {
 			case "Undo then press":
@@ -143,6 +148,133 @@ func TestTypeAcrossReaderPress(t *testing.T) {
 			p = s.Editor.Pattern()
 			if p.BPM != 100 || p.Tracks[0].Notation() != want || s.Dirty() != (want != saved) {
 				t.Fatal("Undo changed more than the tempo")
+			}
+		})
+	}
+}
+
+func TestReaderReturnsFromTempo(t *testing.T) {
+	for _, redraw := range []string{"none", "after press", "after Save", "after selection"} {
+		t.Run(redraw, func(t *testing.T) {
+			w := window(t, 1000, 736)
+			w.saveStarter(t)
+			w.EnableAccess(true)
+			w.activate(t, "1/sound")
+			line := w.accessItem(t, "editor", "Track 1 notation")
+			w.assisted(line.ID, "focus", "")
+			w.shortcut("A", key.ModShortcut)
+			insert := w.typeBeforeRedraw()
+			draw := func(at string) {
+				if redraw == at {
+					w.frame()
+					insert = w.typeBeforeRedraw()
+				}
+			}
+			end := key.CompositionEvent{Start: -1, End: -1}
+			tempo := w.accessItem(t, "slider", "Master tempo")
+			w.QueueAccess(AccessAction{ID: tempo.ID, FromField: line.ID, Action: "press"})
+			w.router.Queue(end)
+			draw("after press")
+			insert("127")
+			w.queueShortcut("S", key.ModShortcut)
+			draw("after Save")
+			// AppKit still has the original notation field while Gio
+			// turns the tempo slider into an editor.
+			w.QueueAccess(AccessAction{ID: line.ID, FromField: line.ID, Action: "select",
+				Before: line.Value, Selection: TextRange{2, 3}})
+			w.router.Queue(end)
+			draw("after selection")
+			insert("g")
+			for range 6 {
+				w.frame()
+			}
+			w.finishFile(t)
+			s := w.session
+			disk, err := storage.Load(s.Path, s.Kit)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if disk.BPM != 127 || disk.Tracks[0].Notation() != line.Value {
+				t.Fatalf("saved %q at %d, want the original notes at 127", disk.Tracks[0].Notation(), disk.BPM)
+			}
+			f := w.accessItem(t, "editor", "Track 1 notation")
+			if !f.Focused || f.Value != "X.g.x.." || !s.Dirty() {
+				t.Fatal("lost the ghost after Save", f)
+			}
+			w.shortcut("Z", key.ModShortcut)
+			if s.Dirty() || !disk.Equal(s.Editor.Pattern()) {
+				t.Fatal("Undo changed more than the ghost")
+			}
+		})
+	}
+}
+
+func TestTypingBetweenReaderEdits(t *testing.T) {
+	for _, step := range []struct{ action, saved, live, undo string }{
+		{"keep typing", "X.x.x..", "gx", "X.x.x.."},
+		{"stale selection", "g", "gx", "g"},
+		{"second selection", "X.x.g..", "X.x.gx..", "X.x.g.."},
+		{"set text", "g", "x...", "..."},
+		{"undo first", "X.x.x..", "X.x.x..", "X.x.x.."},
+	} {
+		t.Run(step.action, func(t *testing.T) {
+			w := window(t, 1000, 736)
+			w.saveStarter(t)
+			w.EnableAccess(true)
+			w.activate(t, "1/sound")
+			line := w.accessItem(t, "editor", "Track 1 notation")
+			w.assisted(line.ID, "focus", "")
+			w.shortcut("A", key.ModShortcut)
+			insert := w.typeBeforeRedraw()
+			reader := func(action string, step int) {
+				w.QueueAccess(AccessAction{ID: line.ID, FromField: line.ID, Action: action,
+					Before: line.Value, Selection: TextRange{step - 1, step}, Value: "..."})
+				w.router.Queue(key.CompositionEvent{Start: -1, End: -1})
+			}
+			if step.action == "second selection" || step.action == "undo first" {
+				reader("select", 5)
+			}
+			insert("g")
+			if step.action == "undo first" {
+				w.queueShortcut("Z", key.ModShortcut)
+			} else if step.action != "keep typing" {
+				w.queueShortcut("S", key.ModShortcut)
+			}
+			// The range still describes the seven original steps. Accept
+			// it only if Undo has already restored those exact notes.
+			if step.action == "set text" {
+				reader("set", 1)
+			} else {
+				reader("select", 3)
+			}
+			if step.action != "undo first" {
+				insert("x")
+			}
+			for range 6 {
+				w.frame()
+			}
+			w.finishFile(t)
+			s := w.session
+			disk, err := storage.Load(s.Path, s.Kit)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := disk.Tracks[0].Notation(); got != step.saved {
+				t.Fatalf("saved %q, want %q", got, step.saved)
+			}
+			field := func() AccessItem { return w.accessItem(t, "editor", "Track 1 notation") }
+			if f := field(); f.Value != step.live || !f.Focused {
+				t.Fatalf("editing %+v, want %q", f, step.live)
+			}
+			if step.action == "undo first" {
+				if got := field().Selection; got != (TextRange{2, 3}) {
+					t.Fatal("expected step three selected", got)
+				}
+				return
+			}
+			w.shortcut("Z", key.ModShortcut)
+			if f := field(); f.Value != step.undo || s.Dirty() != (step.undo != step.saved) {
+				t.Fatalf("after Undo %+v, want %q", f, step.undo)
 			}
 		})
 	}

@@ -188,7 +188,7 @@ func (v *View) readNotation(gtx layout.Context, r *rowState, notation fieldFocus
 // typing, take the snapshot before that next edit. A trailing Save still
 // waits for other controls, such as a pad tapped during this frame.
 func (v *View) readPatternKeys(gtx layout.Context, e *widget.Editor, h *textHistory, focus fieldFocus, commit func(*fieldValue)) bool {
-	if v.access != nil && v.access.leaving == e {
+	if v.access != nil && v.access.unmarked == e {
 		focus |= leavingField
 	}
 	var save func(bool)

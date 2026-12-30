@@ -12,6 +12,7 @@ import (
 type readerBatch struct {
 	selection TextRange
 	focused   bool
+	ended     bool // another reader action ended composition after these keys
 	events    []event.Event
 	tabs      int
 	escape    bool
@@ -32,6 +33,7 @@ type readerInput struct {
 	id      uint64
 	file    MenuAction
 	batches readerKeys
+	stale   bool
 }
 
 func (a *accessState) item(id uint64) *AccessItem {
@@ -77,7 +79,7 @@ func (v *View) keepReaderKeys(gtx layout.Context) {
 		return
 	}
 	if a.text.file.Name != "" {
-		v.collectReader(gtx, nil, &a.text.batches)
+		v.collectReader(gtx, nil, &a.text.batches, false)
 		return
 	}
 	var last *accessEvent
@@ -86,24 +88,26 @@ func (v *View) keepReaderKeys(gtx layout.Context) {
 		cmd := &a.pending[i]
 		if cmd.menu.Name != "" {
 			if v.asksPath(cmd.menu.Name) {
-				v.collectReader(gtx, nil, &cmd.typing)
+				v.collectReader(gtx, nil, &cmd.typing, false)
 				return
 			}
 			break
 		}
 		if field := v.readerField(cmd); field != nil {
+			if cmd.FromField != 0 && !cmd.afterText {
+				// The same request can wait across several frames.
+				cmd.afterText = v.finishReaderField(gtx, cmd.FromField, last)
+			}
 			last, item = cmd, field
 		}
 	}
 	if last == nil {
 		return
 	}
-	if last.FromField != 0 {
-		v.finishReaderField(gtx, last.FromField)
-	}
-	if name := v.collectReader(gtx, item, &last.typing); name != "" {
+	after := last.afterText || a.unmarked != nil
+	if name := v.collectReader(gtx, item, &last.typing, after); name != "" {
 		file := accessEvent{menu: MenuAction{Version: v.menuVersion, Name: name}}
-		v.collectReader(gtx, nil, &file.typing)
+		v.collectReader(gtx, nil, &file.typing, false)
 		a.pending = append(a.pending, file)
 	}
 }
@@ -123,51 +127,92 @@ func (v *View) asksPath(name string) bool {
 	return false
 }
 
-// Pressing a different control ends text composition through AppKit.
-// Put all keys up to that point in the old editor's normal input batch.
-// Only the matching editor can hand later typing to the new field.
-func (v *View) finishReaderField(gtx layout.Context, id uint64) {
-	k := v.textInput
-	if k == nil || !gtx.Focused(k.field) || v.access.ids[k.field] != id {
-		return
+// Keys before the first reader action go to the active editor. Between
+// two actions, keep them with the field opened or selected by the first.
+func (v *View) finishReaderField(gtx layout.Context, id uint64, prior *accessEvent) bool {
+	a, k := v.access, v.textInput
+	field := a.item(id)
+	if field == nil || field.Role != "editor" {
+		return false
 	}
-	filters := []event.Filter{key.FocusFilter{Target: k.field}}
+	site := v.nav.focused(gtx)
+	opening := site.opensField && v.nav.readerPress != nil && site.tag == v.nav.readerPress
+	if !opening && (k == nil || !gtx.Focused(k.field) || a.ids[k.field] != id) {
+		return false
+	}
+	var dest *readerKeys
+	if prior != nil {
+		dest = &prior.typing
+	} else if opening {
+		// The press has reached its button. The editor will take
+		// these keys from the button when it opens.
+		a.text.id = a.ids[site.tag]
+		dest = &a.text.batches
+	}
+	if a.unmarked == nil {
+		a.desktop = field.Selection
+	}
+	batch := readerBatch{selection: a.desktop, focused: prior != nil && prior.ID == id}
+	filters := []event.Filter{key.FocusFilter{Target: site.tag}}
 	filters = append(filters, editCommands...)
 	if v.session.Path != "" && v.lab == nil && !v.busy {
 		filters = append(filters, namedSave)
 	}
 	editing := false
+read:
 	for {
 		e, ok := gtx.Event(filters...)
 		if !ok {
-			return
+			break
 		}
-		k.batch = append(k.batch, e)
+		if dest == nil {
+			k.batch = append(k.batch, e)
+		}
 		switch msg := e.(type) {
 		case key.EditEvent:
 			editing = true
 		case key.SelectionEvent:
 			editing = false
+			a.desktop = span(key.Range(msg))
 		case key.CompositionEvent:
 			// Gio also clears composition inside a normal insertion,
 			// between the edit and the new selection.
 			if !editing && msg.Start < 0 {
-				v.access.leaving = k.field
-				return
+				if k != nil {
+					a.unmarked = k.field
+				}
+				batch.ended = true
+				break read
+			}
+		}
+		if dest != nil {
+			batch.add(e)
+		}
+	}
+	if dest != nil {
+		if len(batch.events) > 0 {
+			*dest = append(*dest, batch)
+		}
+		// Earlier batches can include Save or Undo, even if the
+		// final frame carried only the end of composition.
+		if batch.ended {
+			for i := range *dest {
+				(*dest)[i].ended = true
 			}
 		}
 	}
+	return batch.ended
 }
 
-// Save and Undo before the end of composition still belong to the
-// previous field, ahead of the reader request that took focus away.
+// Save and Undo in the active field or with a selection already being
+// applied must run before the next reader request.
 func (a *accessState) beforeKeys(e *widget.Editor) bool {
-	return a != nil && a.leaving != e && len(a.pending) > 0
+	return a != nil && a.unmarked != e && len(a.pending) > 0
 }
 
 // A nil item denotes the filename. AppKit handles its own keyboard
 // input, so consume stray keys from Gio while a sheet is opening.
-func (v *View) collectReader(gtx layout.Context, item *AccessItem, dest *readerKeys) string {
+func (v *View) collectReader(gtx layout.Context, item *AccessItem, dest *readerKeys, afterText bool) string {
 	tag := v.nav.focused(gtx).tag
 	var b readerBatch
 	filters := []event.Filter{key.FocusFilter{Target: tag}}
@@ -176,7 +221,7 @@ func (v *View) collectReader(gtx layout.Context, item *AccessItem, dest *readerK
 			return ""
 		}
 		// Until the old field has finished, its last digits stay there.
-		if field, ok := tag.(*widget.Editor); ok && field != v.access.leaving && v.access.ids[field] != item.ID {
+		if field, ok := tag.(*widget.Editor); ok && !afterText && v.access.ids[field] != item.ID {
 			return ""
 		}
 	}
@@ -186,13 +231,18 @@ func (v *View) collectReader(gtx layout.Context, item *AccessItem, dest *readerK
 	} else {
 		b.selection = item.Selection
 		b.focused = item.Role == "editor" && item.Focused && !v.access.resetFocus
+		if b.focused && tag == v.access.unmarked {
+			// Earlier typing can have moved the insertion point
+			// since AppKit last saw this field.
+			b.selection = v.access.desktop
+		}
 		filters = append(filters, editCommands...)
 		if v.lab == nil && !v.busy && !v.modalOpen() {
 			filters = append(filters, saveKey, openKey, exportKey, overviewKey)
 		}
 		// Tab and Escape after a change of editor follow the new
 		// field. An earlier Escape can still close track settings.
-		if item.Role == "slider" || v.access.leaving != nil {
+		if item.Role == "slider" || afterText {
 			filters = append(filters, leavingKeys...)
 		}
 	}
@@ -261,21 +311,30 @@ func (u *fieldUpdate) afterReader(gtx layout.Context, k *textKeys, actions field
 			return
 		}
 		batches = a.text.batches
-		a.text = readerInput{}
 	}
-	// Record the reader's selection or replacement in its own Undo step
-	// before applying keys. Use the same input router as normal typing.
-	u.history.breakTyping()
-	u.apply(gtx, k, nil, actions, false)
+	// An accepted selection starts a new Undo step. An outdated
+	// request must not split consecutive letters in the same word.
+	if prior == nil || !a.text.stale {
+		u.history.breakTyping()
+		u.apply(gtx, k, nil, actions, false)
+	}
 	a.committing = false
 	for _, b := range batches {
 		u.desktop, u.entering = b.selection, !b.focused
+		// A menu command can already be waiting. Only a composition
+		// boundary establishes that these keys came before it.
+		active := a.unmarked
+		if b.ended {
+			a.unmarked = u.field
+		}
 		u.apply(gtx, k, b.events, actions, true)
+		a.unmarked = active
 		u.submitted = u.submitted || b.escape
 		a.tabs += b.tabs
 	}
 	u.desktop, u.entering = TextRange{}, true
 	if prior != nil {
+		a.text = readerInput{}
 		u.desktop, u.entering = prior.Selection, !prior.Focused || a.resetFocus
 	}
 }

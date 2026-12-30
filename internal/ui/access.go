@@ -42,7 +42,7 @@ type AccessAction struct {
 	ID            uint64
 	Action, Value string
 	// FromField identifies the editor where AppKit ended composition
-	// when the reader moved to a different control.
+	// before this action. It can be the same editor as ID.
 	FromField uint64
 	// A selection or replacement applies only to the text the reader saw.
 	Before    string
@@ -53,10 +53,11 @@ type AccessAction struct {
 // Preserve that boundary when Gio needs a frame to consume the first.
 type accessEvent struct {
 	AccessAction
-	menu     MenuAction
-	moveText func() bool
-	typing   readerKeys
-	quiet    bool
+	menu      MenuAction
+	moveText  func() bool
+	typing    readerKeys
+	afterText bool
+	quiet     bool
 }
 
 // A later row or Escape can close a panel after Gio has drawn it.
@@ -84,7 +85,8 @@ type accessState struct {
 	items, previous   []AccessItem
 	pending           []accessEvent
 	text              readerInput
-	leaving           *widget.Editor
+	unmarked          *widget.Editor
+	desktop           TextRange
 	resetFocus        bool
 	tabs              int
 	ready, committing bool
@@ -257,7 +259,7 @@ func (c canvas) finishAccess(top int, heights []int, refresh bool) {
 	defer a.reset()
 	// Any keys not taken by the original field have now expired.
 	a.text = readerInput{}
-	a.leaving = nil
+	a.unmarked = nil
 	a.resetFocus = false
 	a.tabs = 0
 	// Keep the last published layer for comparison even if the native
@@ -308,9 +310,15 @@ func (c canvas) finishAccess(top int, heights []int, refresh bool) {
 	// A menu command such as Undo can replace the pattern after Gio
 	// measured these controls. Read the resulting values and positions
 	// before applying the next request. A dialog already has a new layer.
-	if refresh && len(a.pending) > 0 && !c.modalOpen() {
-		c.gtx.Execute(op.InvalidateCmd{})
-		return
+	if len(a.pending) > 0 && !c.modalOpen() {
+		// Moving focus before a pressed slider accepts its first
+		// digits would discard the number. Menu commands already
+		// wait for the next layout, after the digits.
+		n := c.number
+		if refresh || a.pending[0].menu.Name == "" && n != nil && n.delayed && len(n.history.first) > 0 {
+			c.gtx.Execute(op.InvalidateCmd{})
+			return
+		}
 	}
 	a.dispatch(c)
 }
@@ -344,6 +352,7 @@ func (a *accessState) dispatch(c canvas) {
 				cmd.Action, cmd.typing = "focus", nil
 			}
 			focused := c.gtx.Focused(t.tag)
+			stale := false
 			if cmd.moveText != nil {
 				if !focused || !cmd.moveText() && len(cmd.typing) == 0 {
 					break
@@ -351,7 +360,8 @@ func (a *accessState) dispatch(c canvas) {
 			} else if cmd.Action == "select" || cmd.Action == "replace" {
 				// Reject a stale range. Fresh typing still belongs to
 				// the field if it remains visible and focused.
-				if !t.editSelection(cmd.AccessAction) && (len(cmd.typing) == 0 || !focused) {
+				stale = !t.editSelection(cmd.AccessAction)
+				if stale && (len(cmd.typing) == 0 || !focused) {
 					break
 				}
 				c.gtx.Execute(key.FocusCmd{Tag: t.tag})
@@ -362,7 +372,7 @@ func (a *accessState) dispatch(c canvas) {
 			// even if the reader returns to the field in this frame.
 			a.resetFocus = a.resetFocus || !focused
 			if t.item.Role == "editor" || len(cmd.typing) > 0 {
-				a.text = readerInput{id: cmd.ID, batches: cmd.typing}
+				a.text = readerInput{id: cmd.ID, batches: cmd.typing, stale: stale}
 			}
 			c.gtx.Execute(op.InvalidateCmd{})
 			if cmd.Action == "focus" && len(cmd.typing) == 0 {

@@ -43,10 +43,10 @@ static __weak SyzygoControl *focused;
 - (NSRect)accessibilityFrame { return [self screenRect:self.pixels]; }
 
 // A reader action and typing reach the window on different queues.
-// End composition on the old field through Gio's text input client
-// so its last keystrokes stay ahead of the change of focus.
+// End composition through Gio's text input client even if the reader
+// is moving the selection within the same field.
 - (uint64_t)previousField {
-    if (focused == self || !focused.editable || ![self.host respondsToSelector:@selector(unmarkText)])
+    if (!focused.editable || ![self.host respondsToSelector:@selector(unmarkText)])
         return 0;
     return focused.serial;
 }
