@@ -154,6 +154,21 @@ func (l *rowLabels) setSteps(cell music.Cell) {
 	}
 }
 
+func (c canvas) trackTitle(b box, name string, size int) {
+	// Reserve room for the arrow before Gio shortens the name. Use
+	// the width of the same line we drew, including any ellipsis.
+	const arrow, gap = 17, 3
+	showArrow := b.w > 88
+	if showArrow {
+		b.w -= arrow + gap
+	}
+	pixels := c.text(b, name, size, font.Bold, foreground, layout.W)
+	if showArrow {
+		x := b.x + min(b.w, c.dp(pixels)) + gap
+		c.icon(box{x, b.y + 1, arrow, b.h - 1}, downIcon, 18, foreground)
+	}
+}
+
 func (c canvas) track(g geometry, p document.Pattern, i int) int {
 	t := p.Tracks[i]
 	w := c.row(t.ID)
@@ -180,11 +195,7 @@ func (c canvas) track(g geometry, p document.Pattern, i int) int {
 	sound := labels.soundID
 	selectSound, _ := c.target(info, sound, labels.soundTitle, true, semantic.Button, c.inspector == t.ID)
 	size := min(19, max(15, c.width/70))
-	c.text(box{labelX, mid - 25, labelW, 27}, labels.instrument, size, font.Bold, foreground, layout.W)
-	arrowX := labelX + min(labelW-16, len(labels.instrument)*(size/2+1)+7)
-	if labelW > 88 {
-		c.icon(box{arrowX, mid - 24, 17, 26}, downIcon, 18, foreground)
-	}
+	c.trackTitle(box{labelX, mid - 25, labelW, 27}, labels.instrument, size)
 	c.label(box{labelX, mid + 1, labelW, 23}, label, min(14, max(11, c.width/85)), grey)
 	if c.controls[sound].Hovered() {
 		c.hint(info, sound, labels.instrument+" · "+label)

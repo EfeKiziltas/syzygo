@@ -2,8 +2,16 @@ package ui
 
 import (
 	"fmt"
+	"image"
 	"strings"
 	"testing"
+
+	"gioui.org/font"
+	"gioui.org/gpu/headless"
+	"gioui.org/layout"
+	"gioui.org/op"
+	"gioui.org/op/paint"
+	"gioui.org/unit"
 
 	"github.com/EfeKiziltas/syzygo/internal/document"
 	"github.com/EfeKiziltas/syzygo/internal/instrument"
@@ -128,5 +136,60 @@ func TestTrackDescriptionsAfterEdits(t *testing.T) {
 			t.Fatal("missing Undo")
 		}
 		check()
+	}
+}
+
+// Compare the track heading with its text alone on the same backend.
+// Wide letters, accents and a shortened name must each leave a gap.
+func checkTrackHeadings(t *testing.T) {
+	size := image.Pt(300, 60)
+	gpu, err := headless.NewWindow(size.X, size.Y)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer gpu.Release()
+	w := window(t, 1200, 820)
+	defer w.Stop()
+	c := canvas{View: w.View}
+	var ops op.Ops
+	c.gtx.Ops = &ops
+	draw := func(name string, arrow bool) *image.RGBA {
+		ops.Reset()
+		paint.Fill(&ops, c.resolve(background))
+		if arrow {
+			c.trackTitle(box{2, 0, 124, 27}, name, 17)
+		} else {
+			c.text(box{2, 0, 104, 27}, name, 17, font.Bold, foreground, layout.W)
+		}
+		if err := gpu.Frame(&ops); err != nil {
+			t.Fatal(err)
+		}
+		img := image.NewRGBA(image.Rectangle{Max: size})
+		if err := gpu.Screenshot(img); err != nil {
+			t.Fatal(err)
+		}
+		return img
+	}
+	for _, scale := range []float32{1, 1.5, 2} {
+		c.gtx.Metric = unit.Metric{PxPerDp: scale, PxPerSp: scale}
+		for _, name := range []string{"WWW", "Miércoles", "Winter Morning", "Çıngırak"} {
+			text, arrow := draw(name, false), draw(name, true)
+			right, left := 0, size.X
+			bg := text.RGBAAt(0, 0)
+			for y := range size.Y {
+				for x := range size.X {
+					a := text.RGBAAt(x, y)
+					if a != bg {
+						right = max(right, x+1)
+					}
+					if a != arrow.RGBAAt(x, y) {
+						left = min(left, x)
+					}
+				}
+			}
+			if gap := c.dp(left - right); gap < 3 || gap > 13 {
+				t.Errorf("%s at %gx: %d dp between name and arrow", name, scale, gap)
+			}
+		}
 	}
 }

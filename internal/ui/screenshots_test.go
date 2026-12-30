@@ -26,6 +26,7 @@ func TestScreenshots(t *testing.T) {
 	if err := os.MkdirAll(dir, 0755); err != nil {
 		t.Fatal(err)
 	}
+	t.Run("Track names", checkTrackHeadings)
 	t.Run("Pad changes", checkPadChanges)
 	t.Run("Drawing changes", checkDrawingChanges)
 	t.Run("Score changes", checkScoreChanges)

@@ -84,10 +84,12 @@ func (c canvas) at(b box, draw func(layout.Context)) {
 	draw(gtx)
 }
 
-func (c canvas) text(b box, s string, size int, weight font.Weight, col ink, align layout.Direction) {
+// text draws a single line and returns its laid-out width in pixels.
+func (c canvas) text(b box, s string, size int, weight font.Weight, col ink, align layout.Direction) int {
 	if b.w <= 0 || b.h <= 0 || s == "" {
-		return
+		return 0
 	}
+	var width int
 	c.at(b, func(gtx layout.Context) {
 		label := material.Label(c.theme, unit.Sp(size), s)
 		label.Font.Weight = weight
@@ -97,9 +99,12 @@ func (c canvas) text(b box, s string, size int, weight font.Weight, col ink, ali
 			// W and E retain the parent's minimum height. Measure a single
 			// line at its natural height before centring it beside an icon.
 			ctx.Constraints.Min.Y = 0
-			return label.Layout(ctx)
+			dims := label.Layout(ctx)
+			width = dims.Size.X
+			return dims
 		})
 	})
+	return width
 }
 
 func (c canvas) label(b box, s string, size int, col ink) {
