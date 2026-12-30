@@ -59,6 +59,7 @@ type accessEvent struct {
 	moveText  func() bool
 	typing    readerKeys
 	afterText bool
+	waited    bool
 	quiet     bool
 }
 
@@ -346,6 +347,16 @@ func (a *accessState) dispatch(c canvas) {
 				}
 			}
 			a.dispatchMenu(c, i, cmd)
+			return
+		}
+		// A redraw can split the native request from its composition
+		// marker. Give Gio one frame to deliver it so the next request
+		// cannot mistake that marker for its own. Without text focus
+		// Gio may drop it altogether.
+		if cmd.EndsText && !cmd.afterText && !cmd.waited {
+			a.pending[i].waited = true
+			a.pending = slices.Delete(a.pending, 0, i)
+			c.gtx.Execute(op.InvalidateCmd{})
 			return
 		}
 		t := a.target(cmd.AccessAction)

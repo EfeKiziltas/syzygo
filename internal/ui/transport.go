@@ -130,10 +130,7 @@ func (c canvas) header() int {
 	c.centreLabel(box{export.x + 4, export.y, 56, 30}, "Export", 14, foreground)
 	c.icon(box{w - 43, 9, 22, 30}, downIcon, 18, foreground)
 	if click {
-		c.ask(wavFile)
-		if c.dialog != nil && c.nativePanels {
-			c.dialog.formats = true
-		}
+		c.chooseExport()
 	}
 	c.line(0, h-1, w, h, edge)
 	return h

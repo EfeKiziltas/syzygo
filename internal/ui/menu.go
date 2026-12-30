@@ -24,6 +24,7 @@ type MenuAction struct {
 	Name    string
 	Family  instrument.Family
 	Slot    int
+	pointer bool // A toolbar click delayed by a reader edit.
 }
 
 func (v *View) Menu() MenuState {
@@ -147,6 +148,13 @@ func (c canvas) command(a MenuAction) {
 		}
 		return
 	}
+	if a.pointer {
+		// A click on a file button frees Space for playback, even
+		// when an earlier reader action had focus until this frame.
+		c.nav.pointer = true
+		c.pointerFocus(c.gtx)
+		c.endEdit()
+	}
 	// A file command can wait behind a reader edit. The filename
 	// and an early Cancel belong to that command alone.
 	var path readerKeys
@@ -192,6 +200,8 @@ func (c canvas) command(a MenuAction) {
 		c.menuFile(midiFile)
 	case "wav":
 		c.menuFile(wavFile)
+	case "export":
+		c.chooseExport()
 	case "svg":
 		c.menuFile(svgFile)
 	case "undo", "redo":

@@ -85,9 +85,17 @@ func (v *View) tapAt(p pointer.Event) tapTarget {
 	return v.buttonTap(site)
 }
 
-func (v *View) buttonTap(site focusSite) tapTarget {
+func (v *View) enabledButton(site focusSite) *control {
 	w := v.controls[site.id]
 	if w == nil || &w.Clickable != site.tag || !w.enabled {
+		return nil
+	}
+	return w
+}
+
+func (v *View) buttonTap(site focusSite) tapTarget {
+	w := v.enabledButton(site)
+	if w == nil {
 		return tapTarget{}
 	}
 	switch {
@@ -181,22 +189,23 @@ var tapEvents = pointer.Filter{Target: savePress{}, Kinds: pointer.Press | point
 // Clickable.Clicked reads up to the next completed click, even past
 // a cancelled press. Only ask after a release on the original button.
 // For a press in an earlier frame the widget remembers whether it is held.
-func (v *View) tapRelease(down, up pointer.Event) pointer.Event {
+func (v *View) tapRelease(down, up pointer.Event) (focusSite, pointer.Event) {
 	if up.Kind != pointer.Release {
-		return pointer.Event{}
+		return focusSite{}, pointer.Event{}
 	}
-	w := v.tapAt(up).button
+	site := v.nav.at(up)
+	w := v.enabledButton(site)
 	if w == nil {
-		return pointer.Event{}
+		return focusSite{}, pointer.Event{}
 	}
 	if down.Kind == 0 && w.Pressed() {
-		return up
+		return site, up
 	}
 	if down.Kind == pointer.Press && down.PointerID == up.PointerID &&
-		(down.Source != pointer.Mouse || down.Buttons == pointer.ButtonPrimary) && v.tapAt(down).button == w {
-		return down
+		(down.Source != pointer.Mouse || down.Buttons == pointer.ButtonPrimary) && v.nav.at(down).tag == site.tag {
+		return site, down
 	}
-	return pointer.Event{}
+	return focusSite{}, pointer.Event{}
 }
 
 // Layout order can differ from click order. Finish a tap before the next
@@ -255,7 +264,7 @@ func (v *View) finishTaps(gtx layout.Context) *widget.Editor {
 					v.finishTap(gtx, p)
 				}
 			case pointer.Release:
-				pending = v.tapRelease(press, p)
+				_, pending = v.tapRelease(press, p)
 				press = pointer.Event{}
 			case pointer.Cancel:
 				press = pointer.Event{}

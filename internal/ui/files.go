@@ -68,6 +68,18 @@ func (v *View) ask(a fileAction) {
 	}
 }
 
+// Export on the toolbar offers a choice before the native sheet.
+// The portable file dialog already includes the formats.
+func (c canvas) chooseExport() {
+	if c.dialog != nil || c.CloseApproved {
+		return
+	}
+	c.menuFile(wavFile)
+	if c.dialog != nil && c.nativePanels {
+		c.dialog.formats = true
+	}
+}
+
 // A dialog present during Save belongs to a later file command. Save
 // itself releases its dialog as soon as the worker takes the snapshot.
 func (v *View) waitingForSave() bool {
