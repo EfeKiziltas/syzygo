@@ -52,6 +52,7 @@ type accessEvent struct {
 	AccessAction
 	menu     MenuAction
 	moveText func() bool
+	typing   []readerBatch
 	quiet    bool
 }
 
@@ -79,6 +80,7 @@ type accessState struct {
 	targets           []accessTarget
 	items, previous   []AccessItem
 	pending           []accessEvent
+	text              readerInput
 	ready, committing bool
 	quiet             bool
 }
@@ -247,6 +249,8 @@ func (c canvas) finishAccess(top int, heights []int, refresh bool) {
 		return
 	}
 	defer a.reset()
+	// Any keys not taken by the original field have now expired.
+	a.text = readerInput{}
 	// Keep the last published layer for comparison even if the native
 	// window skips a frame.
 	if !a.ready {
@@ -323,19 +327,24 @@ func (a *accessState) dispatch(c canvas) {
 				continue
 			}
 			if cmd.moveText != nil {
-				if !c.gtx.Focused(t.tag) || !cmd.moveText() {
+				if !c.gtx.Focused(t.tag) || !cmd.moveText() && len(cmd.typing) == 0 {
 					break
 				}
 			} else if cmd.Action == "select" || cmd.Action == "replace" {
-				if !t.editSelection(cmd.AccessAction) {
+				// Reject a stale range. Fresh typing still belongs to
+				// the field if it remains visible and focused.
+				if !t.editSelection(cmd.AccessAction) && (len(cmd.typing) == 0 || !c.gtx.Focused(t.tag)) {
 					break
 				}
 				c.gtx.Execute(key.FocusCmd{Tag: t.tag})
 			} else if !t.act(c, cmd.AccessAction) {
 				break
 			}
+			if t.item.Role == "editor" {
+				a.text = readerInput{id: cmd.ID, batches: cmd.typing}
+			}
 			c.gtx.Execute(op.InvalidateCmd{})
-			if cmd.Action == "focus" {
+			if cmd.Action == "focus" && len(cmd.typing) == 0 {
 				break
 			}
 			// Recheck visibility after scrolling or moving a track.

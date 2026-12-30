@@ -189,6 +189,7 @@ func (v *View) Layout(gtx layout.Context) layout.Dimensions {
 		return layout.Dimensions{Size: gtx.Constraints.Max}
 	}
 	gtx = fitWindow(gtx)
+	v.keepReaderKeys(gtx)
 	v.artwork.begin()
 	v.playPressed = false
 	v.syncMenu()

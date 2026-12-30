@@ -153,6 +153,14 @@ Group consecutive insertions until the next command, selection change,
 change of focus or one-second pause. A redraw alone must leave the
 group intact.
 
+A reader can select a step just before a drummer types on the keyboard.
+The [field](internal/ui/text_access.go) keeps those keystrokes with the
+reader's request until the window checks that the field is still visible.
+Keep the desktop selection with each group of keys. Apply the reader's
+change first, then use the same keyboard handling and Undo history as
+for direct typing. Drop the keys if the field has disappeared. Leave
+the last digits of a different focused field with their original owner.
+
 Apply successive replacements in order, even within one frame. A
 mistyped step leaves the last valid notes playing. Field Undo restores
 the notation and selection. If the restored text is invalid, keep playing

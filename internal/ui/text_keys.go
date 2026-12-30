@@ -156,6 +156,7 @@ func (v *View) readKeys(gtx layout.Context, e *widget.Editor, h *textHistory, fo
 	}
 	k := v.textInput
 	k.seen = true
+	u.afterReader(gtx, k, actions)
 	click := k.collect(gtx, focus, actions.save != nil)
 	if (click >= 0 || focus&pressedField != 0) && focus&leavingField != 0 {
 		v.finishFieldClick(gtx, e)
@@ -165,7 +166,7 @@ func (v *View) readKeys(gtx layout.Context, e *widget.Editor, h *textHistory, fo
 		u.apply(gtx, k, batch[:click], actions, true)
 		batch = batch[click:]
 	}
-	if click >= 0 || u.entering {
+	if click >= 0 || focus&enteringField != 0 {
 		h.breakTyping()
 		readMargin(gtx, e)
 	}
@@ -273,7 +274,10 @@ func (u *fieldUpdate) apply(gtx layout.Context, k *textKeys, batch []event.Event
 			command = true
 			switch msg.Name {
 			case "S":
-				actions.save(beforeClickOrExit || moreInput(batch[i+1:]))
+				// A file job can start whilst a reader edit waits.
+				if actions.save != nil {
+					actions.save(beforeClickOrExit || moreInput(batch[i+1:]))
+				}
 				continue
 			case "Z":
 				delta := -1
