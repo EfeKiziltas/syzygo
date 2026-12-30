@@ -87,7 +87,7 @@ func (v *View) tapAt(p pointer.Event) tapTarget {
 		return tapTarget{}
 	}
 	switch {
-	case w.trackAction.kind != 0 || w.step.delta != 0:
+	case w.editsValue():
 		return tapTarget{button: w}
 	case site.id == "undo", site.id == "redo", site.id == "save" && v.session.Path != "":
 		return tapTarget{button: w, command: site.id}
@@ -175,13 +175,28 @@ func (v *View) finishTaps(gtx layout.Context) *widget.Editor {
 		save = namedSave
 	}
 	var press, pending pointer.Event
+	c := canvas{View: v, gtx: gtx}
+	previous := v.nav.focused(gtx)
+	filters := [3 + len(adjustmentKeys)]event.Filter{
+		pointer.Filter{Target: savePress{}, Kinds: pointer.Press | pointer.Release}, save, undoKey,
+	}
+	n := 3
+	if previous.adjustment > 0 {
+		n += copy(filters[n:], adjustmentKeys[:])
+	}
 	for {
-		ev, ok := gtx.Event(pointer.Filter{Target: savePress{}, Kinds: pointer.Press | pointer.Release}, save, undoKey)
+		ev, ok := gtx.Event(filters[:n]...)
 		if !ok {
 			return nil
 		}
-		if k, ok := ev.(key.Event); ok && k.State != key.Press {
-			continue
+		if k, ok := ev.(key.Event); ok {
+			if isNudge(k.Name) {
+				c.editKey(previous, k)
+				continue
+			}
+			if k.State != key.Press {
+				continue
+			}
 		}
 		if pending.Kind != 0 {
 			v.finishTap(gtx, pending)
@@ -192,11 +207,12 @@ func (v *View) finishTaps(gtx layout.Context) *widget.Editor {
 			if p.Name == "S" {
 				v.save()
 			} else {
-				canvas{gtx: gtx, View: v}.command(MenuAction{Name: historyCommand(p)})
+				c.command(MenuAction{Name: historyCommand(p)})
 			}
 		case pointer.Event:
 			switch p.Kind {
 			case pointer.Press:
+				previous = focusSite{}
 				site := v.nav.at(p)
 				if e, ok := site.tag.(*widget.Editor); ok || site.opensField {
 					return e
@@ -251,16 +267,24 @@ func (v *View) finishTap(gtx layout.Context, press pointer.Event) {
 		}
 	}
 	v.pointerFocus(gtx)
-	v.endEdit()
 	gtx.Execute(op.InvalidateCmd{})
-	switch {
-	case w.trackAction.kind != 0:
-		w.trackAction.apply(v.session.Editor, secondary)
-	case secondary:
-		return
-	case target.command != "":
+	if target.command == "" {
+		w.applyEdit(v, secondary)
+	} else if !secondary {
+		v.endEdit()
 		canvas{gtx: gtx, View: v}.command(MenuAction{Name: target.command})
-	default:
+	}
+}
+
+func (w *control) editsValue() bool {
+	return w != nil && (w.trackAction.kind != 0 || w.step.delta != 0)
+}
+
+func (w *control) applyEdit(v *View, secondary bool) {
+	v.endEdit()
+	if w.trackAction.kind != 0 {
+		w.trackAction.apply(v.session.Editor, secondary)
+	} else if !secondary {
 		n := w.step.source.bind(v)
 		n.add(w.step.delta)
 	}

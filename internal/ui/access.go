@@ -55,6 +55,7 @@ type AccessAction struct {
 type accessEvent struct {
 	AccessAction
 	menu      MenuAction
+	pointer   bool
 	moveText  func() bool
 	typing    readerKeys
 	afterText bool
@@ -358,7 +359,8 @@ func (a *accessState) dispatch(c canvas) {
 			c.retireMenu()
 			cmd.Action, cmd.typing = "focus", nil
 		}
-		if !t.deliver(c, cmd) {
+		site := c.editSite(t, cmd)
+		if !t.deliver(c, cmd, site) {
 			continue
 		}
 		c.gtx.Execute(op.InvalidateCmd{})
@@ -368,11 +370,11 @@ func (a *accessState) dispatch(c canvas) {
 
 		// A click takes effect in the next layout. Keep the preview
 		// decision with it and run its shortcuts before the next request.
-		a.committing = true
+		a.committing = site.tag == nil
 		a.quiet = cmd.quiet && cmd.Action == "press"
 		var next []accessEvent
 		if !takesTyping && len(cmd.typing) > 0 {
-			next = cmd.afterControl(c.menuVersion)
+			next = cmd.afterControl(c, site)
 		}
 		a.pending = slices.Replace(a.pending, 0, i+1, next...)
 		return
@@ -413,10 +415,41 @@ func (a *accessState) target(cmd AccessAction) *accessTarget {
 	return nil
 }
 
-func (t *accessTarget) deliver(c canvas, cmd accessEvent) bool {
+// A pad, mute, stepper or fader can edit the pattern immediately.
+// Other buttons need a layout to take the click or open their field.
+func (c canvas) editSite(t *accessTarget, cmd accessEvent) focusSite {
+	if c.lab != nil || c.modalOpen() || t.item.takesTyping(cmd.Action) {
+		return focusSite{}
+	}
+	i := c.nav.find(focusSite{tag: t.tag})
+	if i < 0 {
+		return focusSite{}
+	}
+	site := c.nav.sites[i]
+	if cmd.Action == "press" {
+		if !c.controls[site.id].editsValue() {
+			return focusSite{}
+		}
+	} else if site.adjustment == 0 {
+		return focusSite{}
+	}
+	return site
+}
+
+func (t *accessTarget) deliver(c canvas, cmd accessEvent, site focusSite) bool {
 	focused := c.gtx.Focused(t.tag)
 	stale := false
 	switch {
+	case site.tag != nil && cmd.Action == "press":
+		if cmd.pointer {
+			c.pointerFocus(c.gtx)
+		} else {
+			c.gtx.Execute(key.FocusCmd{Tag: t.tag})
+			c.nav.last = site
+		}
+		c.controls[site.id].applyEdit(c.View, false)
+	case cmd.pointer:
+		return false
 	case cmd.moveText != nil:
 		if !focused || !cmd.moveText() && len(cmd.typing) == 0 {
 			return false

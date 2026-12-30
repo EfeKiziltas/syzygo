@@ -5,6 +5,7 @@ import (
 
 	"gioui.org/io/event"
 	"gioui.org/io/key"
+	"gioui.org/io/pointer"
 	"gioui.org/layout"
 	"gioui.org/widget"
 )
@@ -16,6 +17,7 @@ type readerBatch struct {
 	focused   bool
 	ended     bool // another reader action or a file sheet followed these keys
 	events    []event.Event
+	tap       uint64
 	tabs      int
 	escape    bool
 }
@@ -132,15 +134,21 @@ func (v *View) keepReaderKeys(gtx layout.Context) {
 
 // A shortcut between two reader actions belongs just after the
 // preceding control. Undo and Redo must stay with that control.
-func (cmd accessEvent) afterControl(version uint64) []accessEvent {
+func (cmd accessEvent) afterControl(c canvas, site focusSite) []accessEvent {
 	var next []accessEvent
 	for _, b := range cmd.typing {
 		for _, e := range b.events {
 			k, ok := e.(key.Event)
-			if !ok || k.State != key.Press {
+			if !ok {
 				continue
 			}
-			action := accessEvent{menu: MenuAction{Version: version}}
+			if site.tag != nil && len(next) == 0 && c.editKey(site, k) {
+				continue
+			}
+			if k.State != key.Press {
+				continue
+			}
+			action := accessEvent{menu: MenuAction{Version: c.menuVersion}}
 			switch k.Name {
 			case "Z":
 				action.ID = cmd.ID
@@ -152,8 +160,31 @@ func (cmd accessEvent) afterControl(version uint64) []accessEvent {
 			}
 			next = append(next, action)
 		}
+		if b.tap != 0 {
+			next = append(next, accessEvent{AccessAction: AccessAction{ID: b.tap, Action: "press"}, pointer: true})
+		}
 	}
 	return next
+}
+
+// Keep a complete click after the reader action and any intervening Save.
+// The target must still be visible and enabled when its turn arrives.
+func (v *View) readerTap(gtx layout.Context, dest *readerKeys, b *readerBatch, p pointer.Event) {
+	if p.Kind != pointer.Press || p.Buttons != pointer.ButtonPrimary {
+		return
+	}
+	w := v.tapAt(p).button
+	if !w.editsValue() {
+		return
+	}
+	id := v.access.ids[&w.Clickable]
+	if id == 0 || !w.Clicked(gtx) {
+		return
+	}
+	gtx.Event(presses(&w.secondary))
+	b.tap = id
+	*dest = append(*dest, *b)
+	*b = readerBatch{}
 }
 
 // Put a file sheet after the preceding edits. Give it any typing
@@ -237,6 +268,9 @@ func (v *View) finishReaderField(gtx layout.Context, prior *accessEvent) (ended 
 	var button *widget.Clickable
 	if !active && dest == nil {
 		button = v.leavingButton(site)
+		filters = append(filters, presses(savePress{}))
+	} else if prior != nil && prior.afterText && !a.item(prior.ID).takesTyping(prior.Action) {
+		filters = append(filters, presses(savePress{}))
 	}
 	editing := false
 read:
@@ -244,6 +278,16 @@ read:
 		e, ok := gtx.Event(filters...)
 		if !ok {
 			break
+		}
+		if p, ok := e.(pointer.Event); ok {
+			// A click before the reader moved focus must reach
+			// its own control before Save takes a snapshot.
+			if dest != nil {
+				v.readerTap(gtx, dest, &batch, p)
+			} else if p.Kind == pointer.Press {
+				site.adjustment = 0
+			}
+			continue
 		}
 		if msg, ok := e.(key.Event); ok {
 			name := fileCommand(msg)
@@ -302,7 +346,7 @@ func (c canvas) beforeReaderKey(site *focusSite, button *widget.Clickable, k key
 		c.shortcut(k)
 		return
 	}
-	if name == "" {
+	if name == "" || name == "save" && site.adjustment > 0 {
 		name = c.controlKey(site, button, k)
 	}
 	if name != "" {
@@ -319,7 +363,8 @@ func (a *accessState) beforeKeys(e *widget.Editor) bool {
 // A nil action denotes the filename. AppKit handles its own keyboard
 // input, so consume stray keys from Gio while a sheet is opening.
 func (v *View) collectReader(gtx layout.Context, cmd *accessEvent, dest *readerKeys) string {
-	tag := v.nav.focused(gtx).tag
+	site := v.nav.focused(gtx)
+	tag := site.tag
 	var b readerBatch
 	var filters []event.Filter
 	var item *AccessItem
@@ -347,6 +392,13 @@ func (v *View) collectReader(gtx layout.Context, cmd *accessEvent, dest *readerK
 			return ""
 		}
 		filters = v.withReaderFiles([]event.Filter{undoKey})
+		if afterText {
+			filters = append(filters, presses(savePress{}))
+		}
+		if afterText && (site.adjustment > 0 || item.Role == "slider") {
+			// Only the new control can use an arrow after the marker.
+			filters = append(filters, adjustmentKeys[:]...)
+		}
 	default:
 		b.selection = item.Selection
 		b.focused = item.Role == "editor" && item.Focused && !v.access.resetFocus
@@ -369,6 +421,10 @@ func (v *View) collectReader(gtx layout.Context, cmd *accessEvent, dest *readerK
 			break
 		}
 		if item == nil && v.nativePanels {
+			continue
+		}
+		if p, ok := e.(pointer.Event); ok {
+			v.readerTap(gtx, dest, &b, p)
 			continue
 		}
 		if k, ok := e.(key.Event); ok {

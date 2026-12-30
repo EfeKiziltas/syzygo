@@ -430,17 +430,58 @@ func (c canvas) openNumber(id string, source setting, n integer, first readerKey
 	return edit
 }
 
+var adjustmentKeys = [...]event.Filter{
+	withRelease(nil, key.NameLeftArrow), withRelease(nil, key.NameRightArrow),
+	withRelease(nil, key.NameUpArrow), withRelease(nil, key.NameDownArrow),
+	withRelease(nil, key.NameHome), withRelease(nil, key.NameEnd),
+}
+
+func isNudge(name key.Name) bool {
+	switch name {
+	case key.NameLeftArrow, key.NameRightArrow, key.NameUpArrow, key.NameDownArrow, key.NameHome, key.NameEnd:
+		return true
+	}
+	return false
+}
+
+// An arrow, Undo, Save and another arrow can all precede one redraw.
+// Take the snapshot at the shortcut and recheck the control after Undo.
+func (c canvas) editKey(site focusSite, k key.Event) bool {
+	switch k.Name {
+	case "Z":
+		// Gio can defer a reader's focus change. Leave Undo behind
+		// the press until the old editor has lost focus.
+		if c.lab != nil || c.modalOpen() || len(c.menuEvents) != 0 || c.textFocused(c.gtx) {
+			return false
+		}
+		if k.State == key.Press {
+			c.command(MenuAction{Name: historyCommand(k)})
+		}
+	case "S":
+		if k.Modifiers != key.ModShortcut || c.lab != nil || c.modalOpen() || len(c.menuEvents) != 0 || c.session.Path == "" {
+			return false
+		}
+		if k.State == key.Press {
+			c.save()
+		}
+	default:
+		if site.adjustment == 0 || !isNudge(k.Name) {
+			return false
+		}
+		if n := c.nav.adjustments[site.adjustment-1].bind(c); n.set != nil {
+			c.nudgeKey(site.tag, &n, k)
+		}
+	}
+	return true
+}
+
 // Arrow repeat is a single history entry, even across many frames.
 func (c canvas) nudge(tag event.Tag, n integer) int {
 	if !c.gtx.Focused(tag) {
 		return n.value
 	}
 	for {
-		ev, ok := c.gtx.Event(
-			withRelease(tag, key.NameLeftArrow), withRelease(tag, key.NameRightArrow),
-			withRelease(tag, key.NameUpArrow), withRelease(tag, key.NameDownArrow),
-			withRelease(tag, key.NameHome), withRelease(tag, key.NameEnd),
-		)
+		ev, ok := c.gtx.Event(adjustmentKeys[:]...)
 		if !ok {
 			return n.value
 		}

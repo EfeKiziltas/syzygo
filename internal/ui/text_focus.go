@@ -155,6 +155,7 @@ func (v *View) finishFieldClick(gtx layout.Context, e *widget.Editor) {
 // each change so the previous control only sees its own keystrokes.
 func (v *View) nextField(gtx layout.Context, previous focusSite) bool {
 	files := v.lab == nil && !v.busy && v.nav.file.Name == ""
+	adjusting := previous.adjustment > 0 && v.canReadTaps()
 	button, _ := previous.tag.(*widget.Clickable)
 	activate := previous.opensField && button != nil
 	if activate {
@@ -162,32 +163,41 @@ func (v *View) nextField(gtx layout.Context, previous focusSite) bool {
 			return false
 		}
 		v.nav.keepPress(button)
-	} else if !files {
+	} else if !files && !adjusting {
 		return false
 	}
 	save := saveKey
-	if v.session.Path != "" {
+	if v.session.Path != "" && !adjusting {
 		// Save on a named pattern has no text field.
 		save.Required, save.Optional = key.ModShortcut|key.ModShift, 0
 	}
-	// A single literal keeps these interface values on the stack.
-	// The first four filters open files or exports, the last two a field.
-	const fileKeys = 4
-	filters := []event.Filter{
-		save, openKey, exportKey, overviewKey,
-		withRelease(button, key.NameReturn), withRelease(button, key.NameSpace),
+	// Keep the filters on the stack, including while a fader is focused.
+	var filters [4 + 2 + 1 + len(adjustmentKeys)]event.Filter
+	n := 0
+	if files {
+		filters[0], filters[1], filters[2], filters[3] = save, openKey, exportKey, overviewKey
+		n = 4
 	}
-	if !files {
-		filters = filters[fileKeys:]
-	} else if !activate {
-		filters = filters[:fileKeys]
+	if activate {
+		filters[n] = withRelease(button, key.NameReturn)
+		filters[n+1] = withRelease(button, key.NameSpace)
+		n += 2
 	}
+	if adjusting {
+		filters[n] = undoKey
+		n++
+		n += copy(filters[n:], adjustmentKeys[:])
+	}
+	c := canvas{View: v, gtx: gtx}
 	for {
-		ev, ok := gtx.Event(filters...)
+		ev, ok := gtx.Event(filters[:n]...)
 		if !ok {
 			return false
 		}
 		k := ev.(key.Event)
+		if adjusting && c.editKey(previous, k) {
+			continue
+		}
 		if k.Name == key.NameReturn || k.Name == key.NameSpace {
 			if v.nav.activate(k, button) {
 				gtx.Execute(key.FocusCmd{Tag: fieldButton{}})
@@ -226,7 +236,7 @@ func (v *View) leaveControl(gtx layout.Context, previous focusSite) {
 	// Read Save alongside Undo when a file sheet takes focus. Both
 	// must follow any reader press still waiting for its button.
 	sheet := v.nav.file.Name != ""
-	if sheet && v.session.Path != "" {
+	if (sheet || previous.adjustment > 0) && v.session.Path != "" {
 		filters = append(filters, namedSave)
 	}
 	c := canvas{View: v, gtx: gtx}
@@ -269,6 +279,9 @@ func (v *View) leavingButton(site focusSite) *widget.Clickable {
 // Handle the original control's keys before giving focus to an editor.
 // The caller orders any window command with surrounding file actions.
 func (c canvas) controlKey(site *focusSite, button *widget.Clickable, k key.Event) string {
+	if site.adjustment > 0 && c.editKey(*site, k) {
+		return ""
+	}
 	switch k.Name {
 	case key.NameReturn:
 		c.nav.enter.handle(k, button)
@@ -286,12 +299,6 @@ func (c canvas) controlKey(site *focusSite, button *widget.Clickable, k key.Even
 		if k.State == key.Press {
 			site.adjustment = 0
 			return historyCommand(k)
-		}
-	default:
-		if i := site.adjustment; i > 0 {
-			if n := c.nav.adjustments[i-1].bind(c); n.set != nil {
-				c.nudgeKey(site.tag, &n, k)
-			}
 		}
 	}
 	return ""
