@@ -108,19 +108,23 @@ func (m *Monitor) start(previous <-chan error) {
 			return
 		}
 		defer d.Close()
-		waitForTiming := !p.Timing().Measured
+		var firstDelay func()
+		if !p.Timing().Measured {
+			firstDelay = m.wake
+		}
 		ready <- Connection{Player: p}
 		m.wake()
-		if err := m.watch(d, p, waitForTiming, stop); err != nil {
+		if err := Watch(d, p, stop, firstDelay); err != nil {
 			lost <- err
 			m.wake()
 		}
 	}()
 }
 
-// Check the device without forcing idle frames or calling into Gio from
-// the audio callback. The first measured delay can wake an idle window once.
-func (m *Monitor) watch(d Stream, p *player.Player, waitForTiming bool, stop <-chan struct{}) error {
+// Watch checks a live output on a worker until stop or a failure. The
+// caller keeps the stream open until Watch returns. If supplied, firstDelay
+// wakes the window once when the output delay becomes available.
+func Watch(d Stream, p *player.Player, stop <-chan struct{}, firstDelay func()) error {
 	ticker := time.NewTicker(checkInterval)
 	defer ticker.Stop()
 	var previous uint64
@@ -133,9 +137,9 @@ func (m *Monitor) watch(d Stream, p *player.Player, waitForTiming bool, stop <-c
 			if err := d.Err(); err != nil {
 				return err
 			}
-			if waitForTiming && p.Timing().Measured {
-				waitForTiming = false
-				m.wake()
+			if firstDelay != nil && p.Timing().Measured {
+				firstDelay()
+				firstDelay = nil
 			}
 			// A driver can still report "running" long after its
 			// callbacks stop. Count observations, so a sleeping Mac

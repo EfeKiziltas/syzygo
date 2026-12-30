@@ -26,6 +26,45 @@ func (d *testStream) Err() error {
 }
 func (d *testStream) Close() { d.closes++ }
 
+type slowCheck struct {
+	testStream
+	calls int
+}
+
+func (s *slowCheck) Err() error {
+	s.calls++
+	time.Sleep(25 * time.Millisecond)
+	return s.testStream.Err()
+}
+
+func TestWatchDuringSlowCheck(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s := new(slowCheck)
+		p := new(player.Player)
+		stop := make(chan struct{})
+		done := make(chan error, 1)
+		go func() { done <- Watch(s, p, stop, nil) }()
+		synctest.Wait()
+		p.ReportOutput(256, 512)
+		time.Sleep(time.Second + time.Millisecond)
+		synctest.Wait()
+		if s.calls != 8 {
+			t.Fatal("expected one check every 125 ms", s.calls)
+		}
+		// Stop during check eight. The caller can close the device
+		// only when the last query has finished.
+		close(stop)
+		start := time.Now()
+		if err := <-done; err != nil {
+			t.Fatal(err)
+		}
+		if waited := time.Since(start); waited != 24*time.Millisecond || s.closes != 0 {
+			t.Fatal("wrong time or owner for Close", waited, s.closes)
+		}
+		s.Close()
+	})
+}
+
 func TestMonitor(t *testing.T) {
 	wake := make(chan struct{}, 1)
 	a, b := new(testStream), new(testStream)
