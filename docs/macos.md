@@ -199,7 +199,7 @@ any interval fails the check.
 
 After **Stopped**, look for **Three-part mix matched Syzygy v2.1.0**.
 At 48 kHz this covers 144,000 frames. Syzygo compares the
-first three seconds it sent to the output with the [reference mix](parity-checks.md#three-limb-playback-at-six-rates)
+first three seconds it sent to the output with the [reference mix](../cmd/syzygo/audio_test.go)
 at 44.1, 48, 88.2, 96, 176.4 and 192 kHz. A missing or changed part
 fails this comparison even when every level reading showed sound. At
 other rates the report says **No reference mix**. The check uses no
@@ -285,26 +285,6 @@ again after 15 beats, or nine seconds at 100 BPM. Try **Solo** on
 each track in turn to hear it by itself. Turn Solo off before choosing
 the next track. Press **Stop** when finished.
 
-## Compare the sounds
-
-Use the [listening set](parity-checks.md#kit-and-groove-comparison).
-Open the same JSON in each application, or play the two WAV exports on
-the same output at the same volume. Leave the metronome and count-in off.
-Start quietly. Take breaks between families.
-
-1. Compare each single accent. Listen for changes to the first strike,
-   the ring and the way the sound dies away.
-2. In each roll, listen for four quiet taps, four ordinary strokes and
-   four accents. Try both 140 and 164 BPM. Note any missing strike,
-   abrupt change in level or identical-sounding repeats.
-3. Compare the starter and the three-limb pattern. In grooves 03 and 05
-   listen for the pedal closing the open hi-hat. Listen for the same
-   effect in the full mix in 04 and 06.
-
-Keep the build revisions, output, sample rate, file names and whether
-you heard live playback or exports. Report the first different hit or
-beat, or say which comparisons sounded the same.
-
 ## Trial notes
 
 Copy the lines you need. A partial result is useful. Leave out personal
@@ -326,10 +306,6 @@ Scroll, track order, invalid notation, selected letter and ghost note
 Output, connection and sample rate
 What I heard during --check-audio and saw in the editor
 Full --check-audio output
-
-Listening comparison, versions and live playback or exports
-Single hits, quiet rolls, ordinary strokes and accents
-Grooves, pedal closures, repeats and any different hit or beat
 ```
 
 ## If macOS warns about opening

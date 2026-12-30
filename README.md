@@ -8,13 +8,7 @@ Syzygo is a Go and [Gio](https://github.com/gioui/gio) rewrite of
 [Syzygy](https://github.com/EfeKiziltas/syzygy). Start with a four-part
 groove at 100 BPM, change a part while it loops, or make an instrument
 from a kit sound or WAV recording. Share a pattern, MIDI file, WAV mix or
-SVG score. See [verified features and remaining work](docs/parity.md).
-
-**In development.** The [latest checks](docs/parity-checks.md) cover
-the Linux desktop, the portable renderer and native Gio windows, menus and
-file sheets on Apple silicon and Intel Macs. On a [MacBook Pro with an M4 Pro](docs/parity-checks.md#build-161-on-a-macbook-pro),
-both playback checks stayed below 20 ms. The [remaining Mac checks](docs/parity-checks.md#checks-on-a-physical-mac)
-cover VoiceOver and cancelling a renamed export.
+SVG score.
 
 ![Syzygo playing the starter groove. The ride, hi-hat, snare and kick repeat independently above a paged view of the 42-beat cycle.](docs/images/syzygo-starter.png)
 
@@ -212,7 +206,7 @@ for the selected design. Personal WAV recordings stay in the pattern editor.
 
 | If you want to… | Read |
 | --- | --- |
-| See what remains to be built and verified | [Feature parity checklist](docs/parity.md) |
+| Install the universal app on Apple silicon or Intel | [Mac trial](docs/macos.md) |
 | Understand musical rules, file versions and exports | [Compatibility](docs/compatibility.md) |
 | Trace an edit from a control to the speakers | [Architecture](ARCHITECTURE.md) |
 | Understand the technology choices and the redesign | [Decisions](docs/decisions/README.md) |
@@ -220,19 +214,8 @@ for the selected design. Personal WAV recordings stay in the pattern editor.
 | Check behaviour, latency and resource use | [Testing](TESTING.md) |
 | Work on the repository as a coding agent | [Agent instructions](AGENTS.md) |
 
-## Reference checks
+## Credits
 
-The [starter groove](docs/compatibility.md#starter-groove) gives **42 beats,
-52 limb meetings and no conflicts**. Its WAV and MIDI exports match the
-pinned Rust build byte for byte in the [recorded checks](docs/first-milestone.md).
-The [six-rate comparison](docs/parity-checks.md#six-output-rates) also
-checks all 36 kit sounds against the original attacks and tails.
-
-## Reference
-
-The [feature parity checklist](docs/parity.md) targets
-[Syzygy v2.1.0 at `60c975a`](https://github.com/EfeKiziltas/syzygy/tree/60c975aa748ef3ec9b026d32175b480e99b1a53b).
-Syzygy remains a separate, read-only reference. Syzygo owns its implementation,
-history and application data. The kit, sound designs, synthesis and audio
-reference tests use material from that revision under
-[Syzygy's MIT licence](docs/syzygy-LICENSE-MIT.txt).
+The kit, sound designs, synthesis and audio tests use material from
+[Syzygy v2.1.0](https://github.com/EfeKiziltas/syzygy/tree/60c975aa748ef3ec9b026d32175b480e99b1a53b)
+under [Syzygy's MIT licence](docs/syzygy-LICENSE-MIT.txt).

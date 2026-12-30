@@ -1,17 +1,13 @@
-# Syzygy compatibility
+# Musical rules and file compatibility
 
-This is the target for Syzygo. Track implementation evidence in the
-[parity checklist](parity.md). An internal rewrite or a different layout
-is welcome where it preserves what the drummer can do, hear and reopen.
+These rules describe how Syzygo plays a pattern, saves it and reopens it.
+Keep existing patterns and instruments usable when changing the editor,
+audio engine or file formats.
 
 ## Reference
 
-Use [Syzygy v2.1.0](https://github.com/EfeKiziltas/syzygy/tree/60c975aa748ef3ec9b026d32175b480e99b1a53b)
-at commit `60c975aa748ef3ec9b026d32175b480e99b1a53b`. Check the revision of any
-local copy before comparing behaviour. This target stays fixed as `main` moves.
-Check the [user guide][guide], [contributor guide][contrib], [scenarios][scenarios]
-and named tests. If they disagree, capture an example and record the discrepancy
-before changing the expected outcome.
+For files and test fixtures from [Syzygy v2.1.0](https://github.com/EfeKiziltas/syzygy/tree/60c975aa748ef3ec9b026d32175b480e99b1a53b),
+the source revision is `60c975aa748ef3ec9b026d32175b480e99b1a53b`.
 
 [Starter](#starter-groove) · [Timing](#musical-time) · [Kit](#kit-and-techniques) ·
 [Instruments](#editable-instruments) · [Files](#pattern-files) ·
@@ -355,9 +351,6 @@ the span **before** frame rounding. Keep a last in-range hit that rounds to
 the first tail frame. Never trigger the next cycle there. The SVG uses the
 whole eligible overview, independent of the MIDI and WAV span limit.
 
-[guide]: https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/README.md
-[contrib]: https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/CONTRIBUTING.md
-[scenarios]: https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/TESTING.md
 [starter]: https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/document/src/model/overview_tests.rs
 [advice]: https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/document/src/model/overview.rs
 [coordination]: https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/engine/src/coordination.rs

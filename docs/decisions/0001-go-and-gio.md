@@ -26,8 +26,7 @@ control and keep the track identifiable. Offer light and dark appearances.
 
 The mockup illustrates a view into the cycle. A partial view must leave the
 whole cycle reachable. Zoom, paging, a level meter and specific icon treatments
-are design ideas. Their presence in the picture creates no Rust parity claim.
-Exact stroke positions come from the engine.
+are design ideas. Exact stroke positions come from the engine.
 
 ## Trade-offs and validation
 
@@ -37,11 +36,11 @@ a cross-language data boundary. Go and Gio keep the main application in one
 language, with extra responsibility for audio deadlines and accessible custom
 widgets.
 
-The [output measurements](../parity-checks.md#device-negotiation) on a
-hosted Intel Mac favoured the direct unit. Both paths use the same Go
-renderer and ship with the OS. Keep the queue available for devices that
-refuse the direct format. The [trial package](../parity-checks.md#universal-mac-trial)
-contains both CPU slices, with an ad hoc signature for development.
+On macOS, prefer the [direct audio unit](../../internal/device/unit_darwin.c)
+and keep the [audio queue](../../internal/device/queue_darwin.c) available
+for devices that refuse the direct format. Both use the same Go renderer.
+The [trial package](../macos.md#make-a-trial-from-source) supports Apple
+silicon and Intel, with an ad hoc signature for development.
 
 Validate a representative screen on a physical Mac with keyboard input,
 VoiceOver, menus, dialogs and both themes. Recheck timing under allocation

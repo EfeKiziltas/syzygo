@@ -13,7 +13,6 @@ choices belong next to the code.
 **Accepted** records a direction the maintainer has chosen. **Proposed** means
 the decision still needs evidence or agreement. **Superseded** links to a later
 record explaining the change. These statuses describe design decisions.
-[Parity](../parity.md) tracks working software.
 
 ## Adding a record
 

@@ -1,14 +1,12 @@
 # Contributing to Syzygo
 
-Start with the change a drummer should notice. Find its
-[parity check](docs/parity.md), read the relevant
+Start with the change a drummer should notice. Read the relevant
 [compatibility rules](docs/compatibility.md) and identify the
 [package that owns the behaviour](ARCHITECTURE.md#who-owns-each-rule).
 
 Follow [Run from source](README.md#run-from-source) for Go, Gio and platform
-requirements. Start with `go test ./...`. The [first milestone](docs/first-milestone.md)
-records what has been exercised on each platform. Reviewing Markdown alone
-requires no Go installation.
+requirements. Start with `go test ./...`. Reviewing Markdown alone requires
+no Go installation.
 
 ## A small change from start to finish
 
@@ -23,7 +21,7 @@ requires no Go installation.
    Keep commits small, working and reviewable. Separate unrelated refactoring,
    formatting, dependency upgrades and intentional sound changes.
 5. Explain what changed for the drummer, include evidence and identify remaining
-   gaps. Update documentation and checklist entries affected by the change.
+   gaps. Update the documentation affected by the change.
 
 ## Where a change belongs
 

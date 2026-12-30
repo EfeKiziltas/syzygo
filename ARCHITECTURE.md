@@ -6,7 +6,7 @@ device driver.
 
 [Decisions](docs/decisions/README.md) record the choices and open questions.
 [Compatibility](docs/compatibility.md) defines the results to preserve.
-The [parity checklist](docs/parity.md) links each verified result to its evidence.
+[Testing](TESTING.md) explains how to check those results.
 
 ## What runs today
 

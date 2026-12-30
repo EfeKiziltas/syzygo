@@ -1,6 +1,6 @@
 # Working on Syzygo
 
-Applies throughout this repository. Read [the project status](README.md) first.
+Applies throughout this repository. Read the [README](README.md) first.
 Use British English and describe what a drummer sees, hears or does.
 
 ## Before changing anything
@@ -13,8 +13,8 @@ Use British English and describe what a drummer sees, hears or does.
    Review the intervening changes before updating links, checks and examples.
 2. Respect the scope of the request. While the task is documentation only, leave
    source, module files, dependencies and build automation alone.
-3. Find the relevant [parity IDs](docs/parity.md) and read the matching
-   [contract](docs/compatibility.md), [owner](ARCHITECTURE.md) and
+3. Read the relevant [compatibility rules](docs/compatibility.md),
+   [package responsibilities](ARCHITECTURE.md#who-owns-each-rule) and
    [decision](docs/decisions/README.md). State what should change, what must
    survive the next edit and how to verify both. Flag conflicting evidence.
 4. For a bug, reproduce the failure first when feasible. For a new rule, name
@@ -44,10 +44,8 @@ Use British English and describe what a drummer sees, hears or does.
 ## Before handing back
 
 - Follow the relevant [verification steps](TESTING.md). Inspect the whole diff
-  and untracked files. For text changes check links, headings, checklist IDs
-  and the accuracy of claims. Run the Go checks for implementation changes.
-- Change a parity box only with evidence for all its conditions. Reference
-  behaviour, a mockup and a successful build alone do not establish parity.
+  and untracked files. For text changes check links, headings and the accuracy
+  of claims. Run the Go checks for implementation changes.
 - Keep docs and decisions current where behaviour or ownership changed. Report
   what changed, checks performed, any failures and what remains unverified.
   Distinguish simulation, cross-compilation, native Mac testing and listening.

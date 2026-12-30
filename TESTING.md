@@ -1,18 +1,14 @@
 # Testing Syzygo
 
-A passing check should tell us what a drummer can rely on. Use the
-[parity checklist](docs/parity.md) to pick an outcome, the
-[compatibility guide](docs/compatibility.md) to get the numbers and the
-[pinned reference](docs/compatibility.md#reference) to investigate surprises.
-See the [first milestone](docs/first-milestone.md) for recorded results,
-environment and open platform checks. Later scenarios describe the full
-parity target. Some of them still need a test or an implementation.
+A passing check should tell us what a drummer can rely on. Choose a
+scenario that exercises the change and use the [compatibility guide](docs/compatibility.md)
+for expected timings, file formats and export behaviour.
 
 ## Checks by change
 
 | Change | Evidence to collect |
 | --- | --- |
-| Documentation | Render Markdown, follow links and anchors, check unique parity IDs and verify facts against the pinned source |
+| Documentation | Render Markdown, follow links and anchors, check claims against the implementation |
 | Musical logic | Table-driven unit tests, boundary cases, exact rational examples, independent properties and fuzz regressions |
 | Editor or application | Scripted sequences with a fake clock, dialog responses, queue capacity and device reports |
 | Storage | Historical fixtures, round trips in both directions, failing writes, permission changes and a second writer in temporary directories |
@@ -20,9 +16,8 @@ parity target. Some of them still need a test or an implementation.
 | UI | Input and focus tests, meaningful screenshots, real macOS controls and VoiceOver |
 | Release | Verify both architectures, install the packaged app in a clean environment and exercise real output |
 
-For document-only work, inspect new files as well as tracked diffs. A new task
-box starts unchecked. Verify each checked box has evidence and each link reaches
-the intended revision. No Go installation is needed for these steps.
+For document-only work, inspect new files as well as tracked diffs.
+No Go installation is needed for these steps.
 
 ## Go checks
 
@@ -63,11 +58,10 @@ measure different things. For a critical rule, break that rule in an isolated
 copy, check that the expected assertion fails, then discard the copy. A build
 failure gives no evidence about runtime behaviour.
 
-## Comparing newer builds
+## Audio and editor regression tests
 
-[Additional comparisons](docs/parity-checks.md) document the kit capture,
-pattern round trips, window checks and long WAV render. Run the long
-writer test separately from the race detector when measuring allocations.
+Run the long WAV writer test separately from the race detector when
+measuring allocations.
 
 ```sh
 go test -count=1 -run TestKitQuality ./internal/synth
@@ -90,7 +84,7 @@ The [starter benchmark](internal/app/output_test.go) prepares four
 parts from an empty sound cache at each reference rate. Compare the
 same rate across builds on the same host. The result excludes opening
 the device, window events and the time until a listener hears a beat.
-Push checks record two runs at 44.1, 48 and 192 kHz on each test host.
+Push checks record two runs at 44.1, 48 and 192 kHz on Ubuntu.
 Run the [ringing checks](internal/synth/sound_test.go) on both Intel
 and Apple silicon when changing synthesis. They check a soft attack
 sample by sample and a tone that ends partway through a group of four.
@@ -401,7 +395,7 @@ reporting the wrong one fails the check. Each of the 16 readings
 checks the track positions and compares the live buffer's peak with
 the same frames in an uninterrupted render.
 At any of the six
-[reference rates](docs/parity-checks.md#three-limb-playback-at-six-rates)
+[reference rates](cmd/syzygo/audio_test.go)
 expect `Three-part mix matched Syzygy v2.1.0`. This covers the first
 three seconds. Listen for each part on the Mac you use to play.
 
@@ -413,7 +407,7 @@ For a [trial build](docs/macos.md#check-the-installed-editor), run
 download the same archive, verify it in a fresh folder and run this check
 there. The diagnostic uses the normal window renderer and file workers.
 It supplies temporary destinations to the file panels, and reads the
-mix in memory. Check the [101 BPM reference exports](docs/parity-checks.md#installed-editor)
+mix in memory. Check the [101 BPM reference exports](cmd/syzygo/check.go)
 before changing the expected digests. [The portable test](cmd/syzygo/check_test.go)
 also cuts each file in half, changes the tempo or a final byte, and
 removes the saved file. Each damaged export and a fallback to an untitled
@@ -426,7 +420,7 @@ after an edit. Confirm file choices and spoken feedback in that window.
 
 On the hosted runners, the installed app also plays the
 [three-limb audio check](docs/macos.md#check-playback-and-output-delay).
-The [sample comparison](docs/parity-checks.md#three-limb-playback-at-six-rates)
+The [sample comparison](cmd/syzygo/audio_test.go)
 also runs without an audio device.
 Look for timing warnings in each job, even if it passed. A driver can
 report a built-in route in a virtual machine. Record physical playback
@@ -452,7 +446,7 @@ Repeat with two windows editing the same kit family. The second save
 must request review before publishing the combined result. Close with
 unsaved work and check both choices.
 
-## Reproduce the first checks
+## Playback, rendering and device checks
 
 The [cycle comparison](internal/app/files_test.go) checks every PCM frame
 of live playback after an edit, Undo and restart. The
@@ -592,31 +586,22 @@ replacement. Advance a fake clock deliberately instead of sleeping.
    receives focus. Repeat with a queued screen reader activation. Give one
    track its own tempo and confirm the link leads to the explanation.
 
-## Comparing reference results
-
-Record both revisions, fixture inputs, platform, sample rate, start position,
-buffer sizes, expected result and observed differences. Run any Rust build
-from a disposable copy. Keep the two applications' writable homes separate.
-Verify old files open in Syzygo and the Rust reader accepts compatible output.
-Compare stored meaning, including the next edit, across reopenings.
+## Reviewing changes to sound, files and layout
 
 - Compare exact stroke times and limb sets before rounding. Parse MIDI into
   ordered events and SVG into labelled shapes. Compare WAV sample positions,
   PCM conversion and tail separately. Include a stroke immediately before the
   export boundary that rounds onto the first tail frame.
-- Recreate the [48 kHz reference scene](https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/audio/tests/golden.rs).
+- Run the [48 kHz reference scene](internal/audio/golden_test.go).
   Preserve the dry and processed sample comparisons. The independent
   double-precision EQ check uses a worst absolute difference below `0.0005`.
-  That threshold belongs to that check alone. Investigate any cross-language
-  discrepancy before accepting a new baseline. Compare single-block and
+  That threshold belongs to that check alone. Compare single-block and
   irregularly split renders.
 - Check every kit sound and strength at 44.1, 48, 88.2, 96, 176.4 and 192 kHz.
   Compare attack, peak, decay, brightness, repeated strikes and hi-hat closure.
   Listen to isolated hits, sixteenths at 140 BPM and eighths at 164 BPM.
-  Use the [114 patterns and reference digests](docs/parity-checks.md#kit-and-groove-comparison).
-  Record what a person actually heard [on their output](docs/macos.md#compare-the-sounds).
-- Use the [21 reference views](https://github.com/EfeKiziltas/syzygy/tree/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/app/tests/snapshots)
-  as scenarios for the new design. Review both themes at 1000 × 736, 820 × 480,
+  Record the playback device, sample rate and what you heard.
+- Review both themes at 1000 × 736, 820 × 480,
   narrower available space and wide layouts. Include long names, count-in,
   busy mixes, EQ, an inspector, focus, notices and wrapped overview lanes.
   Record the Gio baselines separately. Check real menu shortcuts, file dialogs
@@ -628,7 +613,7 @@ Compare like-for-like release builds on the same machine and output. Record
 OS, CPU, build options, sample rate, actual buffer size, workload and run
 count. Keep race detection, coverage and profiling out of timing runs.
 
-- Match the [busy-buffer test](https://github.com/EfeKiziltas/syzygy/blob/60c975aa748ef3ec9b026d32175b480e99b1a53b/crates/player/src/player.rs).
+- Run the [busy-buffer test](internal/audio/mixer_test.go).
   Use 16 dense sixteenth-note rows at 300 BPM, alternating independent tempos,
   one-second tails, active track and master EQ. Warm up 200 buffers and measure
   2,000. At 48 kHz, 256 frames allow 5.33 ms. The reference requires a median
@@ -666,8 +651,6 @@ count. Keep race detection, coverage and profiling out of timing runs.
 
 ## Reporting evidence
 
-For each completed ID link the test or a durable result recording the
-revision, setup, expected and actual outcome, and verification environment.
-Identify simulated output, cross-builds, native runs and human listening
-separately. Leave a box open when any part is unverified. Keep an unexpected
-failure visible while working on a different case.
+Record the revision, environment, test inputs, expected result and what
+happened. Distinguish simulated output, cross-builds, native runs and
+human listening. Report failures and anything you could not verify.
