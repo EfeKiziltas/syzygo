@@ -1433,6 +1433,46 @@ and 0.76 for Starter. With the score off screen it was 1.00 for Compact
 and 1.01 for AllPads. These checks exclude GPU drawing, AppKit and the
 audio device.
 
+#### Control labels
+
+At `a0dceee` the length of a 1.25-second sound reached AppKit as
+1.25 s. Gio described the slider as 125 with limits of 5 and 600.
+At `03c2db3` the [slider test](../internal/ui/labels_test.go) checks
+1.25 s, the range 0.05–6 s and the next step to 1.26 s. Other tests
+change the recording, preset, volume, name, track order and number
+of tracks, then undo the edits. The [cycle test](../internal/app/alignment_test.go)
+shortens the ride and checks that Undo restores both descriptions.
+
+The window now keeps one reading per control and the session keeps
+one cycle summary. For each [layout](../internal/ui/frame_test.go),
+compare `a0dceee` and `03c2db3` in 64 paired runs on Linux with
+Go 1.27.5 and `GOMAXPROCS=2`. Alternate which build goes first. Use
+24 frames per run, or five with all pads visible. These medians
+include layout and reader updates for one playback report. Bytes
+are rounded to the nearest eight.
+
+| Window | Bytes allocated per frame | Allocations per frame |
+| --- | ---: | ---: |
+| Starter | 5,088 → 2,104 | 148 → 56 |
+| Compact | 4,576 → 1,592 | 139 → 47 |
+| Settings open | 5,968 → 3,160 | 233 → 150 |
+| All 512 pads | 8,736 → 3,048 | 361 → 83 |
+| Score | 1,384 → 1,008 | 55 → 33 |
+
+With the same runs alternating the ride between 71% and 72% on
+every frame, allocations fell from 153 to 66 in Starter and from
+365 to 92 with all pads visible. Across both sets the median ratio
+of new to old process CPU time ranged from 0.89 to 1.02. These
+checks exclude GPU drawing and audio rendering.
+
+After four frames and two garbage collections, the median increase
+in retained heap across 11 pairs of fresh processes was 4,728 bytes
+in Starter and 24,432 with all pads visible. This separate comparison
+used `GOMAXPROCS=1`. All 27 standard captures matched. So did the
+pixels, scroll positions and AppKit descriptions of 66 dense views.
+Allowing for the extra units in Gio, 72 input maps matched at
+1,348,860 sampled positions.
+
 ### Drawing a complete frame
 
 During playback, Gio used to turn the same rounded borders and cymbal

@@ -357,6 +357,9 @@ sound. A changed WAV can require fresh audio without a document edit.
 Use the same conflict check to test [limb advice](docs/compatibility.md#limb-advice)
 across a full cycle. Renaming an unselected pedal sound can change the advice
 while leaving the score and audio untouched.
+The [cycle summary](internal/app/alignment.go) depends on the exact cycle,
+the length of a bar and whether the parts realign after the next Play.
+Keep its short and spoken versions together until one of these changes.
 
 Use stable references for tracks and editable instruments. A replaced sound
 gets a fresh identity so a pending preview cannot target its successor. Preserve
@@ -434,6 +437,12 @@ Check the fader is still present before applying the drag. A held
 gesture reads up to its release before the next reader action.
 Resolve [numbers](internal/ui/settings.go) against the current pattern
 by track ID after typing or Undo. A removed track has no binding.
+
+Keep the last [slider reading](internal/ui/controls.go) in display units
+for both Gio and AppKit. A sound length of 125 hundredths reads as 1.25 s.
+Reuse [wording](internal/ui/input.go) only while the control name, style
+and value agree. Moving a track changes its number. Adding another track
+changes the total in the position control even if the first track stays put.
 
 [Cancel](internal/ui/dismiss.go) reads the visible dialog's controls
 before drawing either window. Discard its remaining keys and restore the
