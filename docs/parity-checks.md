@@ -14,10 +14,68 @@ lower the volume and note the device and sample rate.
 
 | Open item | What to check | Evidence so far |
 | --- | --- | --- |
-| [KEY-06](parity.md#input-and-accessibility) | [Listen to VoiceOver](macos.md#check-voiceover) as you edit, undo and read two conflicts. | [Accessibility actions and focus](#assistive-input) |
-| [PERF-05](parity.md#performance) | [Play the three parts](macos.md#check-playback-and-output-delay) and keep the delay report. | [Hosted Macs](#device-negotiation) and [sample checks](#three-limb-playback-at-six-rates) |
-| [PERF-07](parity.md#performance) | [Compare the kit and grooves](macos.md#compare-the-sounds), including repeats and chokes. | [Export pairs](#kit-and-groove-comparison) and [live loops](#live-loops-across-six-rates) |
-| [DIST-03](parity.md#distribution) | [Choose, cancel and replace files](macos.md#check-file-choices) in the installed app. Include the VoiceOver and output results above. | [File sheets](#menu-actions-and-file-sheets), [editor](#installed-editor) and [Sound Lab](#sound-lab) |
+| [KEY-06](parity.md#input-and-accessibility) | [Listen to VoiceOver](macos.md#check-voiceover) on closing both drafts and reading the conflicts at beats 2 and 8. | [Accessibility actions and focus](#assistive-input) |
+| [DIST-03](parity.md#distribution) | Confirm focus with VoiceOver and [cancel a renamed export](macos.md#check-file-choices) in the installed app. | [Build 161](#build-161-on-a-macbook-pro), [editor](#installed-editor) and [Sound Lab](#sound-lab) |
+
+### Build 161 on a MacBook Pro
+
+The local verification report covers the signed universal trial from
+[run 161](https://github.com/EfeKiziltas/syzygo/actions/runs/52796361506)
+at `1fa29bd69eccd73cf5b30c301497b150bdd351cf`. The MacBook Pro ran
+macOS 27.3.1 on an M4 Pro with built-in speakers at 48 kHz. The local
+trial did not cover Intel hardware, other outputs, a second display or
+the exact compact window size.
+
+**PERF-05.** Both runs of [the three-second check](macos.md#check-playback-and-output-delay)
+exited successfully. Each matched all 144,000 reference frames and
+reported 565 playback buffers, no late first samples and no underruns.
+The longest reported delay was 11.6875 ms and the device buffer time
+was 7.5833 ms in each run. Both passed the 20 ms limit independently.
+These are Core Audio timings. The test did not measure acoustic delay.
+
+In the editor, `ThreeLimbs.json` reached beat 53 in about 32 seconds.
+The tester soloed kick, pedal hi-hat and ride bell in turn, restored
+the mix and stopped playback. Captured system audio included all three
+parts and the final decay. The editor counted one underrun before Play.
+The count stayed at one throughout playback, solo changes and Stop.
+Neither separate run reproduced it. Its cause is unknown.
+
+**PERF-07.** All 114 pairs of 48 kHz WAV exports from Syzygy v2.1.0 and
+Syzygo `f0d72eec` matched byte for byte. The audio code was unchanged
+in build 161. All 72 rolls passed the numerical strength checks.
+The Mac session reviewed 10 pairs through captured system audio and 46
+through direct audio previews. It reported no audible difference across
+the 36 individual sounds, 14 rolls and six grooves, including pedal
+closures and full mixes at 140 and 164 BPM. The maintainer separately
+found the sound acceptable and accepted this coverage. The exact clips
+and output used for that earlier personal listening were unspecified.
+
+**DIST-03 and KEY-06.** Menus, zoom, scrolling, Save As, MIDI replacement
+and cancellation, WAV loading and reopening worked. The exported files
+matched the expected digests. Pasting `Pasted-Étoile.mid` and pressing
+Return used the intended destination. VoiceOver read the selected accent,
+tempo changes, track moves and selected letters. The accessibility tree
+contained both conflict explanations. Full spoken delivery still needs
+confirmation. The report also identified the two problems below.
+
+### Closing track settings and cancelling a replacement
+
+After both `x?x` and `X.g.x..`, Return on **Close track settings** moved
+VoiceOver to **Master equalizer**. Turning VoiceOver off restored the
+expected return to **Track 1 settings**. With build 161's code, the
+[Gio regression test](../internal/ui/access_test.go) found no focused
+element in the first update without Close at 820 × 480 and 1000 × 736.
+The opener gained focus one frame later. The editor now handles Close
+before drawing the row. AppKit publishes the restored focus before
+announcing the layout change. The [native check](../internal/native/check_darwin_test.go)
+inspects the first frame after Return. Repeat with VoiceOver enabled.
+
+In build 161, renaming a replacement and pressing Escape preserved
+the original MIDI file and wrote no copy, but left a “file already
+exists” error. The [replacement test](../internal/ui/menu_test.go)
+reproduced this after a sheet reply. The editor now keeps the question
+in the dialog. A change to the file by another writer still raises an
+error. Confirm cancellation in the installed app.
 
 ## Pattern interchange
 
@@ -1867,7 +1925,7 @@ reported a 48 kHz built-in route, 5.022 beats in 3.01 seconds and a clean
 Stop. All 565 buffers had timestamps. The maximum was 12.77 ms with no
 underruns. Both silent direct openings returned the period from 256 to
 512 frames on close. The forced queue fallback reached 39.33 ms. These
-are hosted results. Confirm the direct path on a physical Mac.
+are hosted results. See also the [physical output check](#build-161-on-a-macbook-pro).
 
 On [Intel at `96d67e2`](https://github.com/EfeKiziltas/syzygo/actions/runs/52434243494/job/162202164798)
 the clock skipped 1,868 frames after the first 256, before Play. The
@@ -2136,8 +2194,7 @@ delay was 11.47 ms and there were no late samples or clock jumps.
 Both command-line runs on that host failed the stricter timing check.
 The first reported three clock jumps and one first sample late during
 rendering. The second had one late arrival with no delay reading in
-519 playing buffers. This is a hosted result. Repeat the check on a
-physical Mac and listen for all three parts.
+519 playing buffers. See the [separate physical Mac results](#build-161-on-a-macbook-pro).
 
 At `e782839` the same editor check ran on both architectures. Both
 showed beats 2, 3, 4, 1 and 2, received the Stop command and had
@@ -2200,7 +2257,7 @@ On [Intel at `b601f0f`](https://github.com/EfeKiziltas/syzygo/actions/runs/52618
 all five sheets returned to the ghost note after Cancel. Both saves
 to the named pattern reopened with the expected part, first the ghost
 and then the original seven steps. The hosted check cancels AppKit
-sheets. A person still needs to confirm Save and Replace on a Mac.
+sheets. The [local trial](#build-161-on-a-macbook-pro) confirmed Save and Replace.
 
 At `ae75cc8`, clicking an unfocused part just before typing could still
 send the next command to the wrong queue. In 24 of 54 Gio comparisons
@@ -2437,7 +2494,7 @@ replacement trials kept the earlier file intact. The other cases
 covered format changes and export (24), the order of clicks and edits
 (64), an unfocused field (16), questions after a simulated sheet
 reply (60) and Escape (22). The [interactive check](macos.md#check-file-choices)
-still requires the actual Mac file picker.
+also covers the [actual Mac file picker](#build-161-on-a-macbook-pro).
 
 At `f0d72ee`, keystrokes after **Export** could still change the name
 before the next redraw. In 22 of 35 Gio trials the result differed

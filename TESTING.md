@@ -142,8 +142,12 @@ the number. AppKit inserts `7🥁3 percent` through the text input client.
 Check for 73% and the caret after the 3. Command-Z should select `80`
 again. The accessibility client then replaces that selection with `51`
 and presses Undo.
-After closing settings it checks for focus on the same button and
-reads the warning below the track. After Undo and reopening settings,
+The test focuses **Close track settings** and sends Return after an
+invalid edit and again after a valid ghost note. Check the first frame
+without the Close button. AppKit should already report **Track 1 settings**
+as the focused element. Waiting for the next redraw can hide a lost
+focus announcement. With the invalid draft, the client also reads
+the warning below the track. After Undo and reopening settings,
 the client requests keyboard focus on the notation field. It checks
 the current steps and the help that explains each letter and the full
 stop. It reads the selected `x`, finds its screen rectangle, then asks
@@ -222,7 +226,8 @@ Syzygo. In another trial, AppKit sets the path to `Étoile.mid`
 through accessibility and clicks the old **Replace** in the same
 callback. Look for the new path and **Export**. A second rename and
 Escape should close the dialog without writing either new name or
-changing `Existing.mid`. Check the log for `The old Replace and Escape`.
+changing `Existing.mid`. Check that the editor shows no export error.
+An actual change by another writer should still report a failure.
 The test also checks a theme change and a dirty quit. At the end,
 the test presses Play, increments the tempo, chooses Save and requests
 a window close together. It reads the temporary pattern back after the

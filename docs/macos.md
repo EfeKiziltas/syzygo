@@ -109,8 +109,9 @@ asked, it may ask again. Check the path before clicking **Replace**.
 If the file changed during the decision, Syzygo asks you to try again.
 To keep both versions, enter a different path in Syzygo’s question.
 The button should change from **Replace** to **Save** or **Export**.
-Check the name, then press the new button. Escape should cancel without
-writing either file.
+Check the name, then press the new button. In a separate attempt,
+rename the destination and press Escape. Neither file should change.
+Check that no new “file already exists” error remains in the editor.
 
 ## Check VoiceOver
 
@@ -153,14 +154,18 @@ follow a link.
    lower-case x. Select all the notation and paste once. Check for an
    explanation of the question mark. The pads should still show the
    original seven steps. Typing the first `x` separately would make
-   that one stroke the last playable part. Press **Close track settings**. Check
-   that focus returns to **Track 1 settings** and find the warning
+   that one stroke the last playable part. Move keyboard focus to
+   **Close track settings** and press Return. Check that the first
+   announcement and focus ring return to **Track 1 settings** without
+   a stop at **Master equalizer**. Find the warning
    again. Press **Undo** to clear the warning.
 7. Reopen **Track 1 settings**. In the notation field, select just the
    third character, a lower-case x. Check that you can hear the selection.
    Type `g`. Expect `X.g.x..` and a ghost note on step 3. Check that the
    insertion point is after the g. Select just that letter and check
-   that VoiceOver reads the g. Close track settings and press **Undo**.
+   that VoiceOver reads the g. Use Return on **Close track settings**
+   again. Check for the same immediate return to **Track 1 settings**
+   before pressing **Undo**.
 
 Record which controls you could find, what VoiceOver said and where
 focus went after each action. Include any skipped or repeated information
