@@ -16,6 +16,7 @@ import (
 	"github.com/EfeKiziltas/syzygo/internal/device"
 	"github.com/EfeKiziltas/syzygo/internal/document"
 	"github.com/EfeKiziltas/syzygo/internal/instrument"
+	"github.com/EfeKiziltas/syzygo/internal/music"
 	"github.com/EfeKiziltas/syzygo/internal/player"
 	"github.com/EfeKiziltas/syzygo/internal/ui"
 )
@@ -153,8 +154,65 @@ func checkEditorPlayback(t *testing.T, audible bool) {
 		}
 		t.Log(result)
 		checkBeatLevels(t, pattern, reports)
+	} else {
+		d.editDuringPlayback(s)
 	}
 	d.close()
+}
+
+// Keep the first run's timing and Stop focus check separate. Play the
+// muted starter again and wait for each edit to reach the output and
+// the displayed clock before sending the next one.
+func (d *macWindow) editDuringPlayback(s *app.Session) {
+	d.t.Helper()
+	p := s.Player
+	d.check("press", "Play")
+	d.waitFrames("restart the muted starter", 1, func() bool {
+		frame := d.editor.DisplayedPlayback()
+		return frame.Playing && frame.Position.Beat >= 1
+	})
+	last := p.State().Position.Beat
+	expect := func(bpm int, ride music.Cell, dirty bool) {
+		d.t.Helper()
+		d.waitFrames(fmt.Sprintf("live %s at %d BPM", ride, bpm), 1, func() bool {
+			// Compare submitted beats. The display also accounts for
+			// output delay, which can vary from one buffer to the next.
+			live := p.State()
+			if !live.Requested || !live.Playing || live.Position.Beat < last {
+				d.t.Fatalf("playback interrupted after beat %.3f, now %+v", last, live.Position)
+			}
+			frame := d.editor.DisplayedPlayback()
+			if !frame.Playing || frame.ClockPending || frame.Plan != live.Plan || p.Awaiting(frame) {
+				return false
+			}
+			part := frame.Plan.Parts[0]
+			if frame.Plan.BPM != bpm || part.Cell != ride || live.Position.Beat == last {
+				return false
+			}
+			pattern := s.Editor.Pattern()
+			if pattern.BPM != bpm || pattern.Tracks[0].Cell != ride || s.Dirty() != dirty ||
+				frame.Position.Lanes[0] != frame.Position.Beat || frame.Plan.CanStrike(0) {
+				d.t.Fatalf("editor and output disagree at %d BPM, ride %s, position %+v", bpm, ride, frame.Position)
+			}
+			last = live.Position.Beat
+			d.t.Logf("Live edit at beat %.3f, %d BPM, ride %s, modified %t", last, bpm, ride, dirty)
+			return true
+		})
+	}
+	d.perform("controls") // AppKit increments the master tempo.
+	expect(101, "X.x.x..", true)
+	d.check("press", "Track 1 step 1: accent · Change to ghost")
+	expect(101, "g.x.x..", true)
+	d.perform("undo")
+	expect(101, "X.x.x..", true)
+	d.perform("undo")
+	expect(100, "X.x.x..", false)
+	d.check("press", "Stop")
+	d.wait("stop after live edits", func() bool { return !s.WantPlay && !p.State().Playing })
+	if p.Measurements().Signal {
+		d.t.Fatal("muted edit produced a signal")
+	}
+	d.perform("stopped beat")
 }
 
 // Each meter reading describes one submitted buffer. AudibleState has

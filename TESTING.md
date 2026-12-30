@@ -313,6 +313,12 @@ the delay-adjusted position used to draw each frame. The audio device
 can already be playing the next beat when the test reads the label.
 It presses Stop through the accessibility client, using the menu
 command if that client is unavailable.
+On the next Play it raises the tempo to 101 BPM, changes the opening
+ride accent to a ghost and undoes both edits. Each `Live edit` line
+should show an advancing beat and the same part in the editor and
+the mixer. The last line should show `100 BPM` and `modified false`.
+This second run should stay silent too.
+
 Look for `AppKit Beat` and a non-zero buffer count with `Signal:false`.
 Compare the underrun totals at Play and after Stop. With the direct
 output, `Editor callbacks` shows how many buffers were already late
