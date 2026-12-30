@@ -437,6 +437,18 @@ func (d *macWindow) volumeKeys(s *app.Session, path string) {
 	checkExport(d.t, s, path)
 	d.perform("undo")
 	d.wait("restore the volume", func() bool { return s.Editor.Pattern().Tracks[0].Volume == 80 })
+	// With the tempo still selected, move to the fader and lower
+	// it through accessibility. Undo and Up both belong to volume.
+	d.check("press", "Master tempo")
+	d.perform("undo fader then adjust")
+	d.wait("save the arrow after Undo", func() bool {
+		p := s.Editor.Pattern()
+		return d.editor.Menu().Files && !s.Dirty() && p.BPM == 100 && p.Tracks[0].Volume == 81
+	})
+	checkExport(d.t, s, path)
+	d.check("focus", "Track 1 volume")
+	d.perform("undo")
+	d.wait("reverse just the Up arrow", func() bool { return s.Editor.Pattern().Tracks[0].Volume == 80 })
 	d.perform("save")
 	d.wait("save the original volume", func() bool { return d.editor.Menu().Files && !s.Dirty() })
 	checkExport(d.t, s, path)

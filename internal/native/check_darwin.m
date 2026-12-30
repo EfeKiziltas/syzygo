@@ -498,6 +498,23 @@ const char *syzygoCheck(uintptr_t view, const char *step, const char *expected, 
             });
             return NULL;
         }
+        if ([action isEqualToString:@"undo fader then adjust"]) {
+            id<NSAccessibility> tempo = control(content,@"Master tempo");
+            id<NSAccessibility> slider = control(content,@"Track 1 volume");
+            NSMenuItem *save = find(bar,@"Save");
+            if (![tempo.accessibilityRole isEqual:NSAccessibilityTextFieldRole] ||
+                !tempo.isAccessibilityFocused || ![tempo.accessibilitySelectedText isEqual:@"100"] ||
+                ![slider.accessibilityValue isEqual:@80] || !save.enabled ||
+                ![slider isAccessibilitySelectorAllowed:@selector(accessibilityPerformDecrement)])
+                return "expected selected tempo and 80% volume";
+            dispatch_async(dispatch_get_main_queue(), ^{
+                [slider accessibilityPerformDecrement];
+                sendPress(content,@"z",6,NSEventModifierFlagCommand);
+                sendPress(content,@"\uF700",126,0);
+                invoke(save);
+            });
+            return NULL;
+        }
         if ([action isEqualToString:@"save typed Stick"]) {
             NSMenuItem *save = find(bar,@"Save");
             id<NSAccessibility> field = control(content,@"Emphasise the stick landing");

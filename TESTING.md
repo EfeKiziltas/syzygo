@@ -215,7 +215,10 @@ the edits one by one, checks the file and saves the restored starter.
 With the first volume fader focused, AppKit sends Down, Save and
 Down again in one turn. Check for 79% on disk and 78% in the editor.
 Undo once to clear the edited mark and compare the file with the
-pattern. Undo again to restore 80% and save the starter.
+pattern. Undo again to restore 80%. Select the tempo, then decrease
+the volume through accessibility. Follow it immediately with Undo,
+Up and Save. Check for 81% in the file, 100 BPM and focus on volume.
+Undo the last arrow and save the starter.
 
 It clicks the end of the unfocused part, types `g`, invokes Open and types `x`.
 After Cancel it should read `X.x.x..g` with the caret at the end.
