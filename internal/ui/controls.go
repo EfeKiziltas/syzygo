@@ -159,10 +159,7 @@ func (c canvas) hint(b box, id, message string) {
 		c.gtx.Execute(op.InvalidateCmd{At: wait})
 		return
 	}
-	width := min(c.width-20, 20+len([]rune(message))*7)
-	x := max(8, min(b.centre()-width/2, c.width-width-8))
-	bg := box{x, b.y + b.h + 6, width, 28}
-	c.tooltip(b, bg, message, tipSurface)
+	c.tooltip(b, message, tipSurface, false)
 }
 
 func (c canvas) iconButton(b box, id, name string, icon *widget.Icon, enabled bool) bool {

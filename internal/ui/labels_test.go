@@ -193,3 +193,55 @@ func checkTrackHeadings(t *testing.T) {
 		}
 	}
 }
+
+func TestTrackHints(t *testing.T) {
+	w := window(t, 820, 480)
+	defer w.Stop()
+	e := w.session.Editor
+	if err := e.Make(1, func(string) bool { return false }); err != nil {
+		t.Fatal(err)
+	}
+	target := e.Target(e.Pattern().Tracks[0])
+	name, sound := strings.Repeat("W", instrument.MaxName), strings.Repeat("M", instrument.MaxName)
+	if err := e.EditInstrument(target, func(m *instrument.Made, s *instrument.Preset) error {
+		m.Name, s.Name = name, sound
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	w.frame()
+	w.hoverLabel(t, "Track 1 "+name)
+	title := name + " · " + sound
+	var ops op.Ops
+	c := canvas{View: w.View}
+	c.gtx.Ops = &ops
+	width := c.text(box{w: 820, h: 28}, title, 12, font.Medium, foreground, layout.W)
+	if hint := w.hintBounds(title); hint.Dx() < width {
+		t.Errorf("text needs %d pixels, hint occupies %v", width, hint)
+	}
+	for _, field := range []string{"Track 1 settings", "Track 4 settings", "Open pattern", "Save pattern"} {
+		w.hoverLabel(t, field)
+		if hint := w.hintBounds(field); hint.Empty() || !hint.In(image.Rectangle{Max: w.size}) {
+			t.Errorf("%s hint outside window: %v", field, hint)
+		}
+	}
+}
+
+func TestLongSampleHint(t *testing.T) {
+	w := window(t, 820, 480)
+	defer w.Stop()
+	c := canvas{View: w.View, width: w.size.X}
+	c.gtx = layout.Context{Ops: &w.ops, Constraints: layout.Exact(w.size)}
+	name := "Ride · " + strings.Repeat("W", 245) + ".wav"
+	for _, y := range []int{14, 410} {
+		w.ops.Reset()
+		track := box{32, y, 140, 56}
+		c.tooltip(track, name, tipSurface, false)
+		c.drawTooltip(0, nil)
+		w.router.Frame(&w.ops)
+		hint := w.hintBounds(name)
+		if hint.Dy() < 40 || !hint.In(image.Rectangle{Max: w.size}) || hint.Overlaps(c.rect(track)) {
+			t.Errorf("expected a wrapped hint next to track at %d, got %v", y, hint)
+		}
+	}
+}

@@ -118,11 +118,10 @@ func (w *testWindow) showInvalid(t *testing.T) {
 	w.hoverLabel(t, "Track 1 notation")
 }
 
-// A pad and its hint start with the same words. Only the button
-// describes the next press.
+// A hint can share the control's label. Only the control can act.
 func (w *testWindow) hintBounds(label string) image.Rectangle {
 	for _, item := range w.router.AppendSemantics(nil) {
-		if item.Desc.Label == label {
+		if item.Desc.Label == label && item.Desc.Class == semantic.Unknown && item.Desc.Gestures == 0 {
 			return item.Desc.Bounds
 		}
 	}

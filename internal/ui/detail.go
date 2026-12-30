@@ -32,15 +32,15 @@ func (h *hoverArea) scrollTo(origin int) {
 // A shortcut can open a dialog after a row has requested a hint.
 // Wait for the active layer and the row's final position before drawing.
 type hoverTip struct {
-	target, bounds box
-	text           string
-	surface        ink
-	row            int
-	modal          bool
+	target       box
+	text         string
+	surface      ink
+	row          int
+	modal, above bool
 }
 
-func (c canvas) tooltip(target, bounds box, text string, surface ink) {
-	c.tip = hoverTip{target: target, bounds: bounds, text: text, surface: surface, row: c.slot, modal: c.nav.modal}
+func (c canvas) tooltip(target box, text string, surface ink, above bool) {
+	c.tip = hoverTip{target: target, above: above, text: text, surface: surface, row: c.slot, modal: c.nav.modal}
 }
 
 func (c canvas) drawTooltip(top int, heights []int) {
@@ -61,18 +61,37 @@ func (c canvas) drawTooltip(top int, heights []int) {
 			return
 		}
 	}
-	// Allow for the centred label's bounds as well as its background.
+	// Measure the label using the current font and scale. Leave
+	// room for a long sample name to wrap above or below the row.
+	label := material.Label(c.theme, 12, t.text)
+	label.Font.Weight = font.Medium
+	label.Color = c.resolve(foreground)
+	label.MaxLines = 6
+	gtx := c.gtx
+	gtx.Constraints = layout.Constraints{Max: image.Pt(c.px(c.width-40), c.px(160))}
+	measure := op.Record(gtx.Ops)
+	size := label.Layout(gtx).Size
+	measure.Stop()
+
 	const gap = 8
-	b := t.bounds
-	if y+c.px(b.y+b.h+gap) > bottom {
-		b.y = t.target.y - b.h - gap
-	} else if y+c.px(b.y) < 0 {
-		b.y = t.target.y + t.target.h + gap
+	b := box{w: min(c.width-20, c.dp(size.X)+20), h: max(28, c.dp(size.Y)+12)}
+	textWidth := b.w - 16
+	if t.above {
+		// Align the notation key with the field it explains.
+		b.w = max(b.w, t.target.w)
+	}
+	b.x = max(10, min(t.target.centre()-b.w/2, c.width-b.w-10))
+	b.y = t.target.y + t.target.h + gap
+	above := t.target.y - b.h - 11
+	if y+c.px(b.y+b.h+gap) > bottom || t.above && y+c.px(above) >= 0 {
+		b.y = above
 	}
 	defer op.Offset(image.Pt(0, y)).Push(c.gtx.Ops).Pop()
 	c.fill(b, 5, t.surface)
 	c.stroke(b, 5, edge)
-	c.centreLabel(b, t.text, 12, foreground)
+	c.at(box{b.x + (b.w-textWidth)/2, b.y + 5, textWidth, b.h - 10}, func(gtx layout.Context) {
+		layout.Center.Layout(gtx, label.Layout)
+	})
 }
 
 func (c canvas) underlined(b box, s string) {
@@ -116,9 +135,7 @@ func (c canvas) marker(pad box, label string) {
 	if h := &c.mark; !c.gtx.Enabled() || !h.inside || !h.pos.In(rect) {
 		return
 	}
-	w := min(c.width-20, 28+len([]rune(label))*8)
-	bg := box{max(10, min(pad.centre()-w/2, c.width-w-10)), pad.y - 42, w, 30}
-	c.tooltip(target, bg, label, button)
+	c.tooltip(target, label, button, true)
 }
 
 // paragraph allows the full explanation to wrap. It returns the occupied

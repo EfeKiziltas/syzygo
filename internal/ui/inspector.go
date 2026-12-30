@@ -240,7 +240,7 @@ func (c canvas) notation(b box, r *rowState, t document.Track, name string) {
 	c.trackHover(b, &r.keyHover)
 	if r.keyHover.inside && c.gtx.Enabled() {
 		// Keep the notation key above the field and the diagnostic below it.
-		c.tooltip(b, box{b.x, b.y - 39, b.w, 28}, music.NotationKey, tipSurface)
+		c.tooltip(b, music.NotationKey, tipSurface, true)
 	}
 }
 
