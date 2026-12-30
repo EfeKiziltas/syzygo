@@ -221,6 +221,12 @@ func (v *View) readNumber(gtx layout.Context, focus fieldFocus) {
 		}
 		gtx.Execute(op.InvalidateCmd{})
 	})
+	// Even when Cancel beats the redraw that would have shown the
+	// file dialog, finish the number and return to its button.
+	if a := v.access; a != nil && a.text.file.Name != "" && v.currentMenu(a.text.file) && a.text.batches.cancelled() {
+		done = true
+		v.nav.restore = focusSite{tag: &n.field, id: n.id}
+	}
 	if done || !gtx.Focused(&n.field) {
 		if gtx.Focused(&n.field) {
 			v.releaseFocus(gtx)
@@ -398,6 +404,10 @@ func (c canvas) openNumber(id string, source setting, n integer) *numberEdit {
 	edit.source = source
 	e := &edit.field
 	c.number = edit
+	// Only the pressed number can claim its first digits.
+	if a := c.access; a != nil && a.text.id != 0 && a.ids[&c.controls[id].Clickable] == a.text.id {
+		edit.history.first = a.text.batches
+	}
 	edit.delayed = !c.focusField(e)
 	if !edit.delayed {
 		focus := enteringField | fromButton

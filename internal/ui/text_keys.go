@@ -156,6 +156,11 @@ func (v *View) readKeys(gtx layout.Context, e *widget.Editor, h *textHistory, fo
 	}
 	k := v.textInput
 	k.seen = true
+	// The first digits can precede the reader's press reaching
+	// this field. Do not start a second Undo step on the redraw.
+	if focus&enteringField != 0 {
+		h.breakTyping()
+	}
 	u.afterReader(gtx, k, actions)
 	click := k.collect(gtx, focus, actions.save != nil)
 	if (click >= 0 || focus&pressedField != 0) && focus&leavingField != 0 {
@@ -166,8 +171,10 @@ func (v *View) readKeys(gtx layout.Context, e *widget.Editor, h *textHistory, fo
 		u.apply(gtx, k, batch[:click], actions, true)
 		batch = batch[click:]
 	}
-	if click >= 0 || focus&enteringField != 0 {
+	if click >= 0 {
 		h.breakTyping()
+	}
+	if click >= 0 || focus&enteringField != 0 {
 		readMargin(gtx, e)
 	}
 	// Apply the click before keys that depend on its selection. When

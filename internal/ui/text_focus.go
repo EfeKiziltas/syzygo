@@ -195,13 +195,8 @@ func (v *View) nextField(gtx layout.Context, previous focusSite) bool {
 			}
 			continue
 		}
-		// AppKit sends both halves together. Its text interpreter can
-		// consume the Command-Option-E press before it reaches Gio.
-		// The matching release still marks the end of the notation.
-		if k.State == key.Release && v.nativePanels && k.Name == overviewKey.Name && k.Modifiers == overviewKey.Required && v.textFocused(gtx) {
+		if v.filePress(gtx, k) {
 			k.State = key.Press
-		}
-		if k.State == key.Press {
 			v.nav.file = k
 			if previous.tag != nil && previous.tag != (idleInput{}) {
 				v.nav.last = previous
@@ -210,6 +205,14 @@ func (v *View) nextField(gtx layout.Context, previous focusSite) bool {
 			return true
 		}
 	}
+}
+
+// AppKit sends both halves together. Its text interpreter can consume
+// the Command-Option-E press before it reaches Gio. The matching
+// release still marks the end of the notation.
+func (v *View) filePress(gtx layout.Context, k key.Event) bool {
+	return k.State == key.Press || v.nativePanels && k.Name == overviewKey.Name &&
+		k.Modifiers == overviewKey.Required && v.textFocused(gtx)
 }
 
 // Key commands are untagged. Process the ones before the click

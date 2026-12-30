@@ -69,8 +69,21 @@ func (n *navigation) resumeTab() int {
 	return target
 }
 
+func tabStep(k key.Event) int {
+	if k.State != key.Press || k.Modifiers&^key.ModShift != 0 {
+		return 0
+	}
+	if k.Modifiers.Contain(key.ModShift) {
+		return -1
+	}
+	return 1
+}
+
 func (v *View) tabTarget(gtx layout.Context, target int, heights []int) int {
 	n := &v.nav
+	if a := v.access; a != nil {
+		n.tab.remaining += a.tabs
+	}
 	// Several Tab presses can arrive together. Keep the remaining
 	// distance if a row needs to be laid out before we can continue.
 	for {
@@ -78,14 +91,8 @@ func (v *View) tabTarget(gtx layout.Context, target int, heights []int) int {
 		if !ok {
 			break
 		}
-		k, ok := ev.(key.Event)
-		if !ok || k.State != key.Press {
-			continue
-		}
-		if k.Modifiers.Contain(key.ModShift) {
-			n.tab.remaining--
-		} else {
-			n.tab.remaining++
+		if k, ok := ev.(key.Event); ok {
+			n.tab.remaining += tabStep(k)
 		}
 	}
 	if n.tab.remaining != 0 {

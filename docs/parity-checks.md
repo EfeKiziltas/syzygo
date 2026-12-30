@@ -1741,6 +1741,14 @@ of its press. At widths of 820, 1,000 and 1,280 and scales of 1, 1.25,
 1.5 and 2, all 1,008 cases retained the new value and caret, then
 accepted Return without starting playback.
 
+At `0f9e78d`, typing before delivery of the reader press could leave
+the tempo at 100 BPM. The [opening tests](../internal/ui/input_test.go)
+now enter `127` before the first redraw and check Tab, Escape and a
+correction to `137`. A separate Gio check tried 560 combinations of
+starting control, command and redraws between digits. All agreed
+with typing after the field opened. Undo restored the selected `100`
+in one step even with a redraw after the first digit.
+
 The [paste checks](../internal/ui/paste_test.go) cover a failed clipboard
 read, a signed gain, extra text between digits, a partial selection and
 Undo. Limit the recognised digits and signs in one pass. A clipboard
@@ -2081,6 +2089,16 @@ both moves in one frame. They also select the fifth stroke, move to
 Mute, select the third and type `g`. Save must write `X.g.x..` and
 leave a following `x` for the next save. Undo returns to the saved
 line and then to the original seven steps with the third selected.
+
+At `0f9e78d`, selecting that step, typing `g`, pressing Open and
+typing `kit4` together could leave `X.gkit4.x..` in the part.
+The [file tests](../internal/ui/files_test.go) now check for
+`X.g.x..` and the caret after the ghost on Cancel. They check
+the filename separately, exercise Escape before Open is drawn and
+cover a Command-Option-E release delivered without its press during
+a native edit. In 160 Gio trials a filename split across redraws
+stayed out of both notation and tempo. Another 320 checked focus
+after cancelling immediately or leaving the dialog open first.
 
 Changing the fader from 80% to 50% and immediately increasing its
 number used to give 81%. The [volume test](../internal/ui/access_test.go)

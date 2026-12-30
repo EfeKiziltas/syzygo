@@ -163,6 +163,12 @@ change first, then use the same keyboard handling and Undo history as
 for direct typing. Drop the keys if the field has disappeared. Leave
 the last digits of a different focused field with their original owner.
 
+A reader press on an editable number can precede its first digit by
+less than a frame. Keep the digits with the press until that button
+opens its field and the field takes keyboard focus. A Tab, Return or
+Escape can already be waiting behind the digits. Finish the edit
+before moving on.
+
 Apply successive replacements in order, even within one frame. A
 mistyped step leaves the last valid notes playing. Field Undo restores
 the notation and selection. If the restored text is invalid, keep playing
@@ -226,8 +232,12 @@ old field's focus events before a pending click can reclaim focus.
 Gio may then deliver the rest of the input on the next frame. The
 portable path field accepts that typing, Escape and Undo. Retire
 keystrokes intended for a native sheet even if it closes before
-the next redraw. Ordinary Save on a named pattern leaves keyboard
-input with the editor. In a number or a part, finish typing up to
+the next redraw. When a file command waits behind a reader edit, keep
+any filename keystrokes with the command. If Escape cancels the portable
+dialog before it opens, leave the editor's controls available throughout.
+
+Ordinary Save on a named pattern leaves keyboard input with the
+editor. In a number or a part, finish typing up to
 that Save before applying a later edit or Undo. The file worker keeps
 that snapshot. If Save comes last, let the other controls finish first
 so the file includes a tap or fader move from the same frame.

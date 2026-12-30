@@ -607,7 +607,7 @@ func TestTypeAcrossOpen(t *testing.T) {
 // must not contribute any digits to the edit.
 func TestOpenNumberThenSave(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
-	for _, via := range []string{"click", "Return", "Space", "reader"} {
+	for _, via := range []string{"click", "Return", "Space", "reader", "immediate reader"} {
 		t.Run(via, func(t *testing.T) {
 			w := window(t, 1000, 736)
 			w.EnableAccess(true)
@@ -617,9 +617,11 @@ func TestOpenNumberThenSave(t *testing.T) {
 			case "click":
 				mid := tempo.Bounds.Min.Add(tempo.Bounds.Max).Div(2)
 				w.queueClick(mid.X, mid.Y, pointer.ButtonPrimary, 0)
-			case "reader":
+			case "reader", "immediate reader":
 				w.QueueAccess(AccessAction{ID: tempo.ID, Action: "press"})
-				w.frame()
+				if via == "reader" {
+					w.frame()
+				}
 			case "Return":
 				w.focusButton(t, "tempo")
 				w.queueShortcut(key.NameReturn, 0)
@@ -631,6 +633,11 @@ func TestOpenNumberThenSave(t *testing.T) {
 			w.queueShortcut("S", key.ModShortcut)
 			w.router.Queue(key.EditEvent{Range: key.Range{Start: 2, End: 2}, Text: "kit4"},
 				key.SelectionEvent{Start: 6, End: 6})
+			if via == "immediate reader" {
+				for range 3 {
+					w.frame()
+				}
+			}
 			w.frame()
 			f := w.accessItem(t, "editor", "File path")
 			if !f.Focused || !strings.HasSuffix(f.Value, ".jsonkit4") || w.session.Editor.Pattern().BPM != 97 {
@@ -641,6 +648,73 @@ func TestOpenNumberThenSave(t *testing.T) {
 			w.shortcut("Z", key.ModShortcut)
 			if w.session.Editor.Pattern().BPM != 100 || w.session.Dirty() || w.session.WantPlay {
 				t.Fatal("Cancel and Undo should restore the original tempo in silence")
+			}
+		})
+	}
+}
+
+func TestOpenAfterReaderSelection(t *testing.T) {
+	for _, via := range []string{"path", "native request", "overview release", "early Cancel"} {
+		t.Run(via, func(t *testing.T) {
+			w := window(t, 1000, 736)
+			w.saveStarter(t)
+			w.EnableAccess(true)
+			w.NativePanels(via == "native request" || via == "overview release")
+			w.activate(t, "1/sound")
+			field := func() AccessItem { return w.accessItem(t, "editor", "Track 1 notation") }
+			f := field()
+			if via == "overview release" {
+				w.assisted(f.ID, "focus", "")
+				w.shortcut("A", key.ModShortcut)
+			}
+			span := TextRange{2, 3}
+			w.QueueAccess(AccessAction{ID: f.ID, Action: "select", Before: f.Value, Selection: span})
+			w.insertRune('g')
+			if via == "overview release" {
+				// AppKit can consume the press in its text interpreter.
+				w.router.Queue(key.Event{Name: "E", Modifiers: key.ModShortcut | key.ModAlt, State: key.Release})
+			} else {
+				w.queueShortcut("O", key.ModShortcut)
+			}
+			w.router.Queue(key.EditEvent{Range: key.Range{Start: 1, End: 1}, Text: "kit4"},
+				key.SelectionEvent{Start: 5, End: 5})
+			if via == "early Cancel" {
+				w.queueShortcut(key.NameEscape, 0)
+			}
+			for range 5 {
+				w.frame()
+			}
+			dir := filepath.Dir(w.session.Path)
+			switch via {
+			case "overview release":
+				p, ok := w.TakePanel()
+				if !ok || p.Extension != "svg" || p.Folder != dir {
+					t.Fatal("wrong overview sheet", p)
+				}
+				w.AnswerPanel(p.ID, "", nil)
+			case "native request":
+				p, ok := w.TakePanel()
+				if !ok || !p.Open || p.Folder != dir || p.Filename != "" {
+					t.Fatal("wrong sheet", p)
+				}
+				w.AnswerPanel(p.ID, "", nil)
+			case "path":
+				path := w.accessItem(t, "editor", "File path")
+				if !path.Focused || path.Value != filepath.Join(dir, "kit4") {
+					t.Fatal("wrong filename", path.Value)
+				}
+				w.shortcut(key.NameEscape, 0)
+			}
+			w.frame()
+			if w.dialog != nil || w.busy || w.session.WantPlay {
+				t.Fatal("Cancel left a dialog open or started work")
+			}
+			if got := field(); !got.Focused || got.Value != "X.g.x.." || got.Selection != (TextRange{3, 3}) {
+				t.Fatal("expected only the ghost after Cancel", got)
+			}
+			w.shortcut("Z", key.ModShortcut)
+			if got := field(); got.Value != f.Value || got.Selection != span || w.session.Dirty() {
+				t.Fatal("Undo did not select the original x", got)
 			}
 		})
 	}

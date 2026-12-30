@@ -140,6 +140,15 @@ func (c canvas) command(a MenuAction) {
 	if c.modalOpen() || c.CloseApproved {
 		return
 	}
+	// A file command can wait behind a reader edit. The filename
+	// and an early Cancel belong to that command alone.
+	var path readerKeys
+	if c.access != nil && c.access.text.file == a {
+		path = c.access.text.batches
+		if path.cancelled() {
+			return
+		}
+	}
 	switch a.Name {
 	case "escape":
 		c.order.held = ""
@@ -220,6 +229,9 @@ func (c canvas) command(a MenuAction) {
 		c.togglePlay()
 	default:
 		return
+	}
+	if c.dialog != nil && !c.dialog.native {
+		c.dialog.history.first = path
 	}
 	c.gtx.Execute(op.InvalidateCmd{})
 }

@@ -449,6 +449,27 @@ func historyCommand(k key.Event) string {
 	return "undo"
 }
 
+func fileCommand(k key.Event) string {
+	switch k.Name {
+	case "O":
+		return "open"
+	case "S":
+		if k.Modifiers.Contain(key.ModShift) {
+			return "saveAs"
+		}
+		return "save"
+	case "E":
+		if k.Modifiers.Contain(key.ModAlt) {
+			return "svg"
+		}
+		if k.Modifiers.Contain(key.ModShift) {
+			return "wav"
+		}
+		return "midi"
+	}
+	return ""
+}
+
 func (c canvas) shortcut(k key.Event) {
 	v := c.View
 	gtx := c.gtx
@@ -478,24 +499,12 @@ func (c canvas) shortcut(k key.Event) {
 		if !v.typing {
 			action = historyCommand(k)
 		}
-	case "O":
-		action = "open"
 	case "N":
 		if v.lab != nil {
 			action = "new"
 		}
-	case "S":
-		action = "save"
-		if k.Modifiers.Contain(key.ModShift) {
-			action = "saveAs"
-		}
-	case "E":
-		action = "midi"
-		if k.Modifiers.Contain(key.ModAlt) {
-			action = "svg"
-		} else if k.Modifiers.Contain(key.ModShift) {
-			action = "wav"
-		}
+	default:
+		action = fileCommand(k)
 	}
 	if action != "" {
 		v.queueCommand(MenuAction{Name: action, Version: v.menuVersion})

@@ -52,7 +52,7 @@ type accessEvent struct {
 	AccessAction
 	menu     MenuAction
 	moveText func() bool
-	typing   []readerBatch
+	typing   readerKeys
 	quiet    bool
 }
 
@@ -82,6 +82,7 @@ type accessState struct {
 	pending           []accessEvent
 	text              readerInput
 	resetFocus        bool
+	tabs              int
 	ready, committing bool
 	quiet             bool
 }
@@ -253,6 +254,7 @@ func (c canvas) finishAccess(top int, heights []int, refresh bool) {
 	// Any keys not taken by the original field have now expired.
 	a.text = readerInput{}
 	a.resetFocus = false
+	a.tabs = 0
 	// Keep the last published layer for comparison even if the native
 	// window skips a frame.
 	if !a.ready {
@@ -318,6 +320,9 @@ func (a *accessState) dispatch(c canvas) {
 		if cmd.menu.Name != "" {
 			// The preceding change is now part of the document. Run
 			// the command during the next layout.
+			if c.asksPath(cmd.menu.Name) {
+				a.text = readerInput{file: cmd.menu, batches: cmd.typing}
+			}
 			c.menuEvents = append(c.menuEvents, cmd.menu)
 			c.gtx.Execute(op.InvalidateCmd{})
 			a.pending = slices.Delete(a.pending, 0, i+1)
@@ -346,7 +351,7 @@ func (a *accessState) dispatch(c canvas) {
 			// Gio clears the desktop selection on a change of focus,
 			// even if the reader returns to the field in this frame.
 			a.resetFocus = a.resetFocus || !focused
-			if t.item.Role == "editor" {
+			if t.item.Role == "editor" || len(cmd.typing) > 0 {
 				a.text = readerInput{id: cmd.ID, batches: cmd.typing}
 			}
 			c.gtx.Execute(op.InvalidateCmd{})

@@ -46,7 +46,7 @@ func TestFocusedQuantityOpensForTyping(t *testing.T) {
 // A digit can arrive before the first redraw of the new field. Its
 // replacement range still describes whatever had focus before the click.
 func TestOpenNumberAndType(t *testing.T) {
-	for _, start := range []string{"idle", "notation", "last note", "volume", "nudge", "play", "Return", "Space", "reader"} {
+	for _, start := range []string{"idle", "notation", "last note", "volume", "nudge", "play", "Return", "Space", "reader", "immediate reader"} {
 		t.Run(start, func(t *testing.T) {
 			w := window(t, 1000, 736)
 			w.EnableAccess(true)
@@ -64,7 +64,7 @@ func TestOpenNumberAndType(t *testing.T) {
 				volume--
 			case "play":
 				w.focusButton(t, "play")
-			case "Return", "Space", "reader":
+			case "Return", "Space", "reader", "immediate reader":
 				w.focusButton(t, "tempo")
 			}
 			previous := w.router.EditorState().Selection.Range
@@ -86,9 +86,11 @@ func TestOpenNumberAndType(t *testing.T) {
 				w.queueShortcut(key.NameReturn, 0)
 			case "Space":
 				w.queueShortcut(key.NameSpace, 0)
-			case "reader":
+			case "reader", "immediate reader":
 				w.QueueAccess(AccessAction{ID: tempo.ID, Action: "press"})
-				w.frame() // Deliver the reader's press to the number.
+				if start == "reader" {
+					w.frame() // Deliver the reader's press to the number.
+				}
 			default:
 				mid := tempo.Bounds.Min.Add(tempo.Bounds.Max).Div(2)
 				w.queueClick(mid.X, mid.Y, pointer.ButtonPrimary, 0)
@@ -111,6 +113,63 @@ func TestOpenNumberAndType(t *testing.T) {
 			check(127, "127", TextRange{3, 3})
 			w.shortcut("Z", key.ModShortcut)
 			check(100, "100", TextRange{0, 3})
+		})
+	}
+}
+
+func TestReaderTempoBeforeDigits(t *testing.T) {
+	for _, action := range []string{"Undo", "Tab", "Escape", "correct"} {
+		t.Run(action, func(t *testing.T) {
+			w := window(t, 1000, 736)
+			w.EnableAccess(true)
+			w.frame()
+			tempo := w.accessItem(t, "slider", "Master tempo")
+			w.QueueAccess(AccessAction{ID: tempo.ID, Action: "press"})
+			// A redraw between digits must not split one Undo step.
+			if action == "Undo" {
+				w.insertRune('1')
+				w.frame()
+				r := w.router.EditorState().Selection.Range
+				at := min(r.Start, r.End) + 2
+				w.router.Queue(key.EditEvent{Range: r, Text: "27"}, key.SelectionEvent{Start: at, End: at})
+			} else {
+				w.router.Queue(key.EditEvent{Text: "127"}, key.SelectionEvent{Start: 3, End: 3})
+			}
+			want := 127
+			switch action {
+			case "Undo":
+				w.queueShortcut("Z", key.ModShortcut)
+				want = 100
+			case "Tab":
+				w.queueShortcut(key.NameTab, 0)
+			case "Escape":
+				w.queueShortcut(key.NameEscape, 0)
+			case "correct":
+				w.queueShortcut(key.NameLeftArrow, 0)
+				w.queueShortcut(key.NameDeleteBackward, 0)
+				w.router.Queue(key.EditEvent{Range: key.Range{Start: 3, End: 3}, Text: "3"},
+					key.SelectionEvent{Start: 4, End: 4})
+				w.queueShortcut(key.NameReturn, 0)
+				want = 137
+			}
+			for range 4 {
+				w.frame()
+			}
+			if got := w.session.Editor.Pattern().BPM; got != want || w.session.WantPlay {
+				t.Fatal("tempo or playback", got, w.session.WantPlay)
+			}
+			if action == "Undo" {
+				f := w.accessItem(t, "editor", "Master tempo")
+				if !f.Focused || f.Value != "100" || f.Selection != (TextRange{0, 3}) {
+					t.Fatal("Undo did not select 100", f)
+				}
+			} else if w.number != nil {
+				t.Fatal("tempo still open")
+			} else if action == "Tab" {
+				w.wantFocus(t, "Slower")
+			} else if !w.router.Source().Focused(idleInput{}) {
+				t.Fatal("window shortcuts still unavailable")
+			}
 		})
 	}
 }

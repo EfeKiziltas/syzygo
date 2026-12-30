@@ -11,6 +11,7 @@ import (
 // field is shown. Keep the starting value and user edits separate from
 // assignments by the document. Position zero is always a real value.
 type textHistory struct {
+	first     readerKeys // held until the field receives keyboard focus
 	entries   []fieldValue
 	at        int
 	clipboard *byte
