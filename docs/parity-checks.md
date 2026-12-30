@@ -649,6 +649,30 @@ With Mac key bindings on Linux, put a click on Save between a reader
 decrement and a click on Mute. Then reverse the two edits. The files
 held 79% unmuted and 80% muted respectively. In all 64 trials the
 editor showed 79% muted and Undo returned to the file.
+On the [Intel Mac at `f0ff9f1`](https://github.com/EfeKiziltas/syzygo/actions/runs/52725190603)
+AppKit repeated both orders and checked the file after Undo.
+
+At `f0ff9f1` a quick Open, Export or first Save could lose a reader
+adjustment. Clicking Save just after typing into a reader selection
+could also write the original part. Six of the
+[file button tests](../internal/ui/reader_taps_test.go) failed.
+After putting the click in order with the text and reader requests,
+all passed.
+
+The wider test compared 207 sequences of typing, edits and commands
+with the results of letting each action finish. Another 36 tried a
+volume change before and after each file button. Three sets of 504
+trials checked early filename typing, Cancel and late adjustments.
+Use a click, a press and release on separate frames, then a reader
+press. All 1,755 trials gave the expected editor and file results.
+
+With Mac key bindings on Linux, put Open between two requests to
+lower volume. Vary the redraws between each request, its end of
+composition and each half of the click or key press. In all 192
+trials, Cancel left the volume at 79%. Command-O returned focus to
+the fader. A reader press returned focus to Open. A mouse click
+left no control focused. In all 64 mouse timings, Space then started
+playback. Undo in a separate pass restored 80%.
 
 At `4298e2b`, a pad, Save and immediate typing could reach the editor
 out of order. In a private Linux window, three of eight trials saved

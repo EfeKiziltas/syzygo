@@ -168,15 +168,19 @@ selection and keep typing at the current caret in the same Undo step.
 with each reader action. A press can open the tempo field or leave
 the notation for Mute before AppKit sees the change. Read the keys
 at Gio's current focus and use the end of composition to separate
-the two runs of typing.
+the two runs of typing. A redraw can split the reader request from
+that marker. Allow one more frame for the marker to arrive. After
+a loss of focus, Gio can drop the marker altogether.
 An ordinary insertion also clears composition between the edit and
 the new caret. That belongs to the insertion. Keep Save and Undo with
 the preceding selection even when the reader stays in one field.
 A Tab after a change of field moves from the new one.
-Keep Save and Undo in order when leaving a button, including when
-Open follows them. Save writes the edits so far. A fader can receive
-Undo and the next arrow before Gio releases the old text field. Use
-the pattern history once the new control has accepted the action.
+
+Keep [commands](internal/ui/reader_commands.go) in order when
+leaving a button, including when Open follows them. Save writes
+the edits so far. A fader can receive Undo and the next arrow before
+Gio releases the old text field. Use the pattern history once the
+new control has accepted the action.
 For a button still waiting to act, check it still has focus before
 delivering Undo. Keep a completed toolbar click on its side of
 the reader action. For example, clicking Save before lowering the
@@ -184,9 +188,12 @@ volume writes the original level and leaves the new one unsaved.
 The toolbar's Undo and Redo use pattern history even if Gio still
 shows a field in focus. A click takes the following keys with it.
 If its target disappears, retire the click and its keys together.
-Record a reader's change of focus straight away.
-A sheet can open before the next navigation pass. It blocks later
-edits to the pattern and returns focus to that control on Cancel.
+Record a reader's change of focus straight away. A file button can
+open a sheet before the next navigation pass. Finish earlier edits
+and keep later keys with the filename. Discard reader requests for
+covered controls. Cancel returns focus to the control that opened
+the sheet by keyboard or reader. A mouse click leaves Space free for
+playback. Export offers the formats in Gio before the native sheet.
 
 Stop must reach the player on the next frame, even when the reader
 has other edits waiting. Leave its composition marker in the queue
