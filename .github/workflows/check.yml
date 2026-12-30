@@ -71,7 +71,8 @@ jobs:
 
   trial:
     name: Package the universal Mac trial
-    runs-on: macos-15-intel
+    # Reserve the Intel runner for checking the installed x86_64 app.
+    runs-on: macos-15
     timeout-minutes: 20
     steps:
       - *checkout
