@@ -1265,6 +1265,34 @@ speed change. All 27 standard captures and 66 dense comparisons matched.
 The [test for moving a part](../internal/ui/frame_test.go) checks nine
 controls, changes the repeat length and undoes the edits.
 
+#### Following the cycle
+
+The [cycle overview](../internal/ui/score_page.go) at `7a317cf` records one
+visible page per window. Moving the playhead reuses the ruler, marks and
+lanes. A changed note, page, colour, mute, solo or display scale redraws
+them. A pointer over a marked score still checks the current hit after a
+scroll. The [drawing test](../internal/ui/score_page_test.go) compares
+the result with a freshly recorded picture. All 27 standard captures and
+66 dense views matched the previous pixels, with the same scroll positions
+and accessibility data in the dense views.
+
+The [Score case](../internal/ui/frame_test.go) scrolls the 512-pad
+pattern to its 16 lanes and conflict marks. With the same benchmark at
+`56732d5` and `7a317cf`, six pairs of 500-frame runs alternated which build
+went first on Linux with Go 1.27.5 and `GOMAXPROCS=2`. Median layout time
+fell from 3.83 to 1.80 ms in Score and from 1.71 to 1.50 ms in Starter.
+Score was faster in five pairs and Starter in four. Score still allocated
+1,384 bytes in 55 allocations per frame. Starter went from 153 to 148
+allocations.
+
+In a separate check, each frame advanced the in-memory mixer by 800
+samples, reported output, laid out the window and collected reader
+updates. Six pairs of windows ran 16 paired batches each on one logical
+CPU. The median ratio of new to old process CPU time was 0.53 for Score
+and 0.76 for Starter. With the score off screen it was 1.00 for Compact
+and 1.01 for AllPads. These checks exclude GPU drawing, AppKit and the
+audio device.
+
 ### Drawing a complete frame
 
 During playback, Gio used to turn the same rounded borders and cymbal
