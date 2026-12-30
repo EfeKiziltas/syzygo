@@ -469,6 +469,10 @@ func TestAppKitFileInput(t *testing.T) {
 		d.wait("restore seven steps", func() bool { return !s.Dirty() })
 		d.perform("all steps selected")
 	}
+	// Return before the first change of focus has reached the window.
+	// The next key must still replace the selected part.
+	d.perform("return to notation via Mute")
+	d.perform("all steps selected")
 	// Save on a named pattern leaves the field active. Check both the
 	// last stroke and its Undo on disk in the temporary folder.
 	for _, step := range []struct{ action, notes string }{

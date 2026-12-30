@@ -2195,6 +2195,14 @@ trials now agree, as do 360 with two reader actions. The
 [Mac check](../internal/native/check_darwin_test.go) also invokes
 Save and changes the mute in one turn of the AppKit event loop.
 
+When a reader visits Mute and returns to the notation before the next
+redraw, the last published focus can still be on the notation. At
+`515677b` the [Mac adapter](../internal/native/access_darwin.m) would
+skip the return. In 9 of 16 simulated sequences, typing a ghost after
+a redraw and saving left the original notes on disk. Sending both
+requests kept focus and saved the ghost in all 16. The AppKit check
+returns via Mute, reads the selection and then types and saves.
+
 The [Stop test](../internal/ui/access_test.go) types a ghost, stops
 playback, saves and mutes the part before the next redraw. Stop has
 to take effect on that redraw. The file should contain the ghost

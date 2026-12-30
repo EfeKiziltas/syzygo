@@ -471,6 +471,14 @@ const char *syzygoCheck(uintptr_t view, const char *step, const char *expected, 
             });
             return NULL;
         }
+        if ([action isEqualToString:@"return to notation via Mute"]) {
+            id<NSAccessibility> mute = control(content,@"Track 1 mute");
+            if (!notation.isAccessibilityFocused || !mute.isAccessibilityEnabled)
+                return "missing notation focus or Mute before returning";
+            [mute setAccessibilityFocused:YES];
+            [notation setAccessibilityFocused:YES];
+            return NULL;
+        }
         if ([action isEqualToString:@"all steps selected"]) {
             if (!notation.isAccessibilityFocused ||
                 !NSEqualRanges(notation.accessibilitySelectedTextRange,NSMakeRange(0,7)) ||

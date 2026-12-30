@@ -56,7 +56,9 @@
     return YES;
 }
 - (void)setAccessibilityFocused:(BOOL)focused {
-    if (focused && !self.focused) [self send:"focus" value:nil];
+    // The last published focus can predate a move away and back.
+    // Let Gio apply both requests before the next keystroke.
+    if (focused) [self send:"focus" value:nil];
 }
 - (void)setAccessibilityValue:(id)value {
     if (self.editable && [value isKindOfClass:NSString.class]) [self send:"set" value:value];
