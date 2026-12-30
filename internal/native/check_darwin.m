@@ -496,6 +496,34 @@ const char *syzygoCheck(uintptr_t view, const char *step, const char *expected, 
             pressKey(content,@"g",5,0);
             return NULL;
         }
+        BOOL saveTempo = [action isEqualToString:@"save tempo and return to notation"];
+        if (saveTempo || [action isEqualToString:@"save between reader selections"]) {
+            NSMenuItem *save = find(bar,@"Save");
+            id<NSAccessibility> tempo = saveTempo ? control(content,@"Master tempo") : nil;
+            if (saveTempo && (![tempo.accessibilityRole isEqual:NSAccessibilitySliderRole] ||
+                              ![content respondsToSelector:@selector(insertText:replacementRange:)]))
+                return "missing tempo button or text input before Save";
+            if (!save.enabled || !notation.isAccessibilityFocused ||
+                ![notation.accessibilitySelectedText isEqual:@"X.x.x.."])
+                return "expected all seven steps selected before Save";
+            dispatch_async(dispatch_get_main_queue(), ^{
+                if (saveTempo) {
+                    [tempo accessibilityPerformPress];
+                    id<NSTextInputClient> client = (id<NSTextInputClient>)content;
+                    [client insertText:@"127" replacementRange:NSMakeRange(NSNotFound,0)];
+                } else {
+                    [notation setAccessibilitySelectedTextRange:NSMakeRange(4,1)];
+                    sendPress(content,@"g",5,0);
+                }
+                invoke(save);
+                // This range still describes the original seven steps.
+                // Only the tempo change leaves those steps intact.
+                [notation setAccessibilitySelectedTextRange:NSMakeRange(2,1)];
+                if (saveTempo) sendPress(content,@"g",5,0);
+                else sendPress(content,@"x",7,0);
+            });
+            return NULL;
+        }
         BOOL undoBeforeSave = [action isEqualToString:@"undo before Save"];
         BOOL undoAfterSave = [action isEqualToString:@"undo after Save"];
         if (undoBeforeSave || undoAfterSave || [action isEqualToString:@"file whilst typing"]) {

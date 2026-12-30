@@ -481,6 +481,33 @@ func TestAppKitFileInput(t *testing.T) {
 		checkExport(t, s, path)
 	}
 	d.perform("all steps selected")
+	d.perform("save between reader selections")
+	d.wait("save step five before the next selection", func() bool {
+		return d.editor.Menu().Files && s.Dirty() && s.SavePoint().Tracks[0].Notation() == "X.x.g.." &&
+			s.Editor.Pattern().Tracks[0].Notation() == "X.x.gx.."
+	})
+	d.check("field history", "Undo")
+	d.wait("undo just the stroke after Save", func() bool { return !s.Dirty() })
+	checkExport(t, s, path)
+	d.check("undo before Save", "Save")
+	d.wait("restore the original seven steps", func() bool {
+		return d.editor.Menu().Files && !s.Dirty() && s.Editor.Pattern().Tracks[0].Notation() == "X.x.x.."
+	})
+	checkExport(t, s, path)
+	d.perform("select all by key")
+	d.perform("all steps selected")
+	d.perform("save tempo and return to notation")
+	d.wait("save 127 BPM before the ghost", func() bool {
+		saved := s.SavePoint()
+		return d.editor.Menu().Files && s.Dirty() && saved.BPM == 127 && saved.Tracks[0].Notation() == "X.x.x.." &&
+			s.Editor.Pattern().Tracks[0].Notation() == "X.g.x.."
+	})
+	d.perform("notation caret")
+	d.check("field history", "Undo")
+	d.wait("keep the saved tempo", func() bool { return !s.Dirty() && s.Editor.Pattern().BPM == 127 })
+	checkExport(t, s, path)
+	d.perform("select all by key")
+	d.perform("all steps selected")
 	d.check("undo after Save", "Save")
 	d.wait("Undo after saving the ghost", func() bool {
 		return d.editor.Menu().Files && s.Dirty() && s.SavePoint().Tracks[0].Notation() == "g" &&

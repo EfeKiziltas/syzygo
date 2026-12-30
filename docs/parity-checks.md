@@ -2108,6 +2108,18 @@ Mute, select the third and type `g`. Save must write `X.g.x..` and
 leave a following `x` for the next save. Undo returns to the saved
 line and then to the original seven steps with the third selected.
 
+At `cbc94ad` a second selection in the same field could move the
+preceding letter as well. In a Gio trial the file contained `X.g.x..`
+instead of `X.x.g..` when the reader selected step five, the drummer
+typed `g` and saved, then the reader selected step three. The [field
+tests](../internal/ui/text_access_test.go) now keep the ghost on step
+five. They reject the second selection if the notes have changed and
+accept it after Undo restores the original notes. The [AppKit file
+test](../internal/native/check_darwin_test.go) also reopens the saved
+file after Undo removes the next stroke. In a second pass the drummer
+sets the tempo to 127 BPM and saves before returning to step three.
+Undo must remove the ghost there and keep the saved tempo.
+
 At `5f41c83`, with all seven steps selected, pressing tempo through
 accessibility and typing `127` immediately could put the digits in
 the part. In 112 of 224 Gio trials the result differed from waiting
