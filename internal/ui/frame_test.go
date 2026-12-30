@@ -305,8 +305,9 @@ func TestControlLabelsAfterMovingAndUndo(t *testing.T) {
 		t.Fatal("the controls did not move with the track")
 	}
 	w.accessItem(t, "button", "Track 2 settings · EQ active")
-	w.accessItem(t, "button", "Track 2 step duration 5:4 · Own tempo 97 BPM")
+	w.accessItem(t, "button", "Track 2 step duration · 5 steps over 4 beats · Repeats after 7 steps · Own tempo 97 BPM")
 	w.assisted(w.accessItem(t, "button", "Increase Track 2 length").ID, "press", "")
+	w.accessItem(t, "button", "Track 2 step duration · 5 steps over 4 beats · Repeats after 8 steps · Own tempo 97 BPM")
 	labels := &w.rows[1].labels
 	if row := e.Pattern().Tracks[1]; row.ID != 1 || len(row.Cell) != 8 || labels.repeats != "Repeats after 8 steps" {
 		t.Fatal("wrong repeat length", row, labels.repeats)

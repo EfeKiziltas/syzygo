@@ -402,7 +402,11 @@ func (c canvas) amount(b box, id, name string, style numberStyle, source setting
 		text = w.describeAmount(name, style, n.value)
 		w.amount = text
 	}
-	if t := c.exposeNumber(&w.Clickable, b, name, n, 1, text.reading, "Press to type a value"); t != nil {
+	help := "Press to type a value"
+	if style == spacing {
+		help = spacingTip + " Press to type a value."
+	}
+	if t := c.exposeNumber(&w.Clickable, b, name, n, 1, text.reading, help); t != nil {
 		t.item.CanPress, t.item.OpensField = true, true
 	}
 	weight, size, align := font.Medium, 14, layout.Center

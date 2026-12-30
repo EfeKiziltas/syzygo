@@ -89,7 +89,7 @@ Syzygo belongs beside the individual check.
 - [x] **EDIT-12** Finish a simultaneous field edit before moving or deleting its target. A delayed result for a removed track cannot land on its replacement. [Final edits](../internal/ui/reorder_test.go) · [Delayed results](../internal/ui/sample_test.go)
 - [x] **EDIT-13** Hover over notation to see `X accent · x stroke · g ghost · . rest`. An unknown symbol stays visible with an error that names it and lists all four choices. Keep the key clear of the error at both window sizes. [Tooltip and diagnostic bounds](../internal/ui/detail_test.go) · [Desktop sizes](parity-checks.md#editor-input-and-focus)
 - [x] **EDIT-14** Hover hints explain that M mutes this track and S plays only the soloed tracks. Keep track-specific accessible names. [Track hints](../internal/ui/tracks.go) · [Mute and solo](../internal/ui/edit_test.go)
-- [x] **EDIT-15** Explain spacing on both tuplet numbers. Show “Repeats after 1 step” or the plural length beside − and +. Changing either number leaves the length intact. Resizing the cell preserves spacing. [Spacing hints](../internal/ui/detail_test.go) · [Step and beat edits](../internal/ui/edit_test.go)
+- [x] **EDIT-15** Explain spacing on both tuplet numbers. Use the singular for one step and one beat independently. Show “Repeats after 1 step” or the plural length beside − and +. Changing either number leaves the length intact. Resizing the cell preserves spacing. [Spacing hints](../internal/ui/detail_test.go) · [Step and beat edits](../internal/ui/edit_test.go) · [Moving and resizing](../internal/ui/frame_test.go)
 
 ## History
 

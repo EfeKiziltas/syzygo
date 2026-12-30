@@ -119,14 +119,16 @@ func (l *rowLabels) moveTo(position int) {
 func (l *rowLabels) setTiming(grid music.Grid, bpm, steps int) {
 	l.grid, l.bpm = grid, bpm
 	l.spacing = grid.String()
-	l.rate.name = l.name + "step duration " + l.spacing
 	l.ownTempo, l.repeats = "", ""
+	duration := l.spacing
+	if grid.Tuplet {
+		l.repeats = "Repeats after " + countLabel(steps, "step")
+		duration = "· " + countLabel(grid.Steps, "step") + " over " + countLabel(grid.Beats, "beat") + " · " + l.repeats
+	}
+	l.rate.name = l.name + "step duration " + duration
 	if bpm != 0 {
 		l.ownTempo = fmt.Sprintf("%d BPM", bpm)
 		l.rate.name += " · Own tempo " + l.ownTempo
-	}
-	if grid.Tuplet {
-		l.repeats = "Repeats after " + countLabel(steps, "step")
 	}
 }
 
@@ -223,6 +225,9 @@ func (c canvas) track(g geometry, p document.Pattern, i int) int {
 	c.stepper(lenBox, labels.length, plain, setting{field: trackLength, track: t.ID})
 	rateBox := box{g.rate, mid - 15, g.mix - g.rate - 14, 30}
 	rate, _ := c.hit(rateBox, labels.rate.id, labels.rate.name, true)
+	if t.Grid.Tuplet {
+		c.hint(rateBox, labels.rate.id, labels.rate.name)
+	}
 	c.fill(rateBox, 5, buttonBase)
 	c.stroke(rateBox, 5, edge)
 	c.centreLabel(box{rateBox.x + 1, rateBox.y, rateBox.w - 14, 30}, labels.spacing, 13, foreground)

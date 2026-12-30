@@ -164,10 +164,18 @@ func (c canvas) inspect(y int, t document.Track, w *rowState, id, name string) i
 	}
 	yy += 38
 	if t.Grid.Tuplet {
+		const note = "   ·   Spacing only. Set the repeat length above."
+		steps, beats := "steps over", "beats"+note
+		if t.Grid.Steps == 1 {
+			steps = "step over"
+		}
+		if t.Grid.Beats == 1 {
+			beats = "beat" + note
+		}
 		c.stepper(box{116, yy, 96, 28}, stepperText(id+"tsteps", name+"tuplet steps"), spacing, setting{field: tupletSteps, track: t.ID})
-		c.label(box{224, yy, 83, 28}, "steps over", 13, grey)
+		c.label(box{224, yy, 83, 28}, steps, 13, grey)
 		c.stepper(box{308, yy, 96, 28}, stepperText(id+"tbeats", name+"tuplet beats"), spacing, setting{field: tupletBeats, track: t.ID})
-		c.label(box{414, yy, 366, 28}, "beats   ·   Spacing only. Set the repeat length above.", 13, grey)
+		c.label(box{414, yy, 366, 28}, beats, 13, grey)
 		yy += 40
 	}
 	c.label(box{31, yy, 82, 30}, "Notation", 13, grey)

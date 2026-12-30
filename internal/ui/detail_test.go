@@ -201,6 +201,38 @@ func TestNotationHelpAndRepeat(t *testing.T) {
 	}
 }
 
+func TestTupletWords(t *testing.T) {
+	w := window(t, 820, 480)
+	w.EnableAccess(true)
+	w.activate(t, "1/rate")
+	w.activate(t, "1/Tuplet")
+	w.numberText(t, "1/length/value", "1")
+	// Leave the pointer in place while the keyboard changes each number.
+	w.hoverLabel(t, "Track 1 step duration")
+	for _, trial := range []struct{ steps, beats, stepWord, beatWord string }{
+		{"1", "3", "step", "beats"},
+		{"3", "1", "steps", "beat"},
+		{"1", "1", "step", "beat"},
+		{"32", "32", "steps", "beats"},
+	} {
+		w.numberText(t, "1/tsteps/value", trial.steps)
+		w.numberText(t, "1/tbeats/value", trial.beats)
+		w.findLabel(t, trial.stepWord+" over")
+		w.findLabel(t, trial.beatWord+" ")
+		w.findLabel(t, "Repeats after 1 step")
+		for _, name := range []string{"Track 1 tuplet steps", "Track 1 tuplet beats"} {
+			if help := w.accessItem(t, "slider", name).Hint; !strings.Contains(help, spacingTip) {
+				t.Fatal(name, help)
+			}
+		}
+		phrase := trial.steps + " " + trial.stepWord + " over " + trial.beats + " " + trial.beatWord
+		rate := w.accessItem(t, "button", "Track 1 step duration · "+phrase+" · Repeats after 1 step")
+		if bounds := w.hintBounds(rate.Label); bounds.Empty() || !bounds.In(image.Rectangle{Max: w.size}) {
+			t.Fatal("missing or clipped tuplet hint", rate.Label, bounds)
+		}
+	}
+}
+
 func TestSemanticStateAndRecording(t *testing.T) {
 	w := window(t, 820, 840)
 	w.activate(t, "1/mute")
