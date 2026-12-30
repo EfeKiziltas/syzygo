@@ -217,8 +217,8 @@ With all seven steps selected, it then types `g`, invokes a File menu
 item and types `x` before the next redraw. It cancels Open, Save As
 and each of the three export sheets. The first update after each
 cancellation must focus **Track 1 notation**. Only the ghost note
-should remain, with the caret
-after it. Undo should restore the selected seven steps. The test then saves
+should remain, with the caret after it. Undo should restore the
+selected seven steps. The test then saves
 a ghost and immediately after Undo saves the original part. It reopens
 both versions from disk and checks the selection. Finally it types
 another ghost, saves and immediately undoes the change. The seven steps
@@ -231,6 +231,13 @@ a rest and the editor should read `.g`. After Undo, close and reopen the
 track settings and try again. This time the file should contain `x`
 and the editor should read `xg`. In both cases check that the caret
 follows the ghost and that Undo restores the file contents.
+
+Finally the test mutes the part and invokes Save just before the
+reader replaces `x` with `g`. Undo should restore the saved, muted
+stroke. It then types the ghost, saves and immediately presses Mute
+through accessibility. The unmuted part should contain `g`. Undo
+should restore just the mute and leave the ghost on disk. Check the
+file after both Undo commands.
 
 The [portable sheet tests](internal/native/window_test.go) simulate
 edits while the system question is open and after the answer is queued.

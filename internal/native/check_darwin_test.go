@@ -523,6 +523,16 @@ func TestAppKitFileInput(t *testing.T) {
 	d.check("field history", "Undo")
 	d.wait("undo just the reader replacement", func() bool { return !s.Dirty() })
 	checkExport(t, s, path)
+	d.perform("save before unmute")
+	d.wait("save the ghost before unmuting", func() bool {
+		saved, live := s.SavePoint().Tracks[0], s.Editor.Pattern().Tracks[0]
+		return d.editor.Menu().Files && s.Dirty() && saved.Muted && saved.Notation() == "g" &&
+			!live.Muted && live.Notation() == "g"
+	})
+	d.check("focus", "Track 1 mute")
+	d.perform("undo")
+	d.wait("undo just the unmute", func() bool { return !s.Dirty() })
+	checkExport(t, s, path)
 	d.close()
 }
 

@@ -601,6 +601,17 @@ Open and add `2` while the write result is held back. They check
 that only the filename changes, a failed Save takes priority and
 Open stays disabled for new requests during a write.
 
+With a button focused, invoking Save, Undo and Open together could
+undo the mute before saving it. The [file tests](../internal/ui/files_test.go)
+now check that a muted part is on disk and that Undo has unmuted it
+on screen. They also send the commands just as a reader presses Mute
+or just after it gets focus. The sheet takes the next letter and Undo.
+Cancelling must leave the unsaved change intact.
+Across 240 trials in Gio, the reopened file and the unsaved edits
+matched the results of waiting after each shortcut. These trials
+included Undo and Save after Open and three different starting
+points for keyboard focus.
+
 On Linux under Xvfb, typing within 1 to 8 ms of a click on Open at
 `acefd3e` put the letter before the folder in five of six trials.
 With the ride notation selected the letter could replace the part
@@ -2152,6 +2163,22 @@ press gives keyboard focus to a field. Check which control received
 the typing in Gio even if AppKit still reports focus on Mute. All 180
 trials then agreed. The AppKit check repeats the tempo change at
 123 BPM starting on Mute.
+
+At `819765b` a Save immediately before a reader press on Mute could
+include the mute. Of 192 Gio trials with a single control, 46 differed
+from letting the controls settle between actions. The [reader
+tests](../internal/ui/text_access_test.go) type a ghost, move between
+notation, Mute and tempo, and reopen the saved pattern. All 192
+trials now agree, as do 360 with two reader actions. The
+[Mac check](../internal/native/check_darwin_test.go) also invokes
+Save and changes the mute in one turn of the AppKit event loop.
+
+The [Stop test](../internal/ui/access_test.go) types a ghost, stops
+playback, saves and mutes the part before the next redraw. Stop has
+to take effect on that redraw. The file should contain the ghost
+and only the live part should be muted. The [Cancel test](../internal/ui/dismiss_test.go)
+also checks that moving focus to Mute just before Open restores focus
+there on the first frame after Cancel, without changing the mix.
 
 At `69d3bd5`, Save on a muted track could also include a whole line
 replaced afterwards through accessibility. The [shortcut tests](../internal/ui/text_access_test.go)

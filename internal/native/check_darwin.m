@@ -513,6 +513,21 @@ const char *syzygoCheck(uintptr_t view, const char *step, const char *expected, 
             });
             return NULL;
         }
+        if ([action isEqualToString:@"save before unmute"]) {
+            NSMenuItem *save = find(bar,@"Save");
+            id<NSAccessibility> mute = control(content,@"Track 1 mute");
+            notation = control(content,@"Track 1 notation");
+            if (!save.enabled || !mute.isAccessibilityEnabled || !notation.isAccessibilityFocused ||
+                ![notation.accessibilityValue isEqual:@"x"])
+                return "expected a single stroke with notation focused before Save";
+            dispatch_async(dispatch_get_main_queue(), ^{
+                sendPress(content,@"a",0,NSEventModifierFlagCommand);
+                sendPress(content,@"g",5,0);
+                invoke(save);
+                [mute accessibilityPerformPress];
+            });
+            return NULL;
+        }
         BOOL saveTempo = [action isEqualToString:@"save tempo and return to notation"];
         if (saveTempo || [action isEqualToString:@"save between reader selections"]) {
             BOOL fromMute = strcmp(expected,"mute") == 0;
